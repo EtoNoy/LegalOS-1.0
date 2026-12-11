@@ -44,6 +44,51 @@ export const documents: DirectoryRow[] = [
   { id: 'DOC-016', name: 'Client identification.pdf', secondary: 'Emma Thompson · MAT-2026-039', category: 'Identification', status: 'Received', owner: 'Alex Morgan', date: '08 Dec 2026' },
   { id: 'DOC-015', name: 'Estate planning questionnaire.pdf', secondary: 'William Parker · MAT-2026-040', category: 'Client requests', status: 'Requested', owner: 'Sarah Mitchell', date: '11 Dec 2026' },
 ];
+export type MatterProfile = {
+  summary: string;
+  opened: string;
+  nextStep: string;
+  keyDates: { date: string; label: string; kind: string }[];
+  activity: { date: string; title: string; detail: string; actor: string }[];
+};
+export const matterProfiles: Record<string, MatterProfile> = {
+  'MAT-2026-042': {
+    summary: 'Reviewing the proposed property settlement and supporting financial documents before the next client conference.',
+    opened: '01 Dec 2026', nextStep: 'Confirm the final settlement position with Olivia after the draft review.',
+    keyDates: [{ date: '11 Dec 2026', label: 'Property settlement review', kind: 'Appointment' }, { date: '14 Dec 2026', label: 'Settlement response due', kind: 'Key deadline' }],
+    activity: [{ date: '10 Dec 2026 · 16:42', title: 'Draft moved to internal review', detail: 'Property settlement — draft.pdf is ready for solicitor review.', actor: 'Sarah Mitchell' }, { date: '10 Dec 2026 · 09:18', title: 'Client correspondence received', detail: 'Olivia supplied updated documents for review.', actor: 'Olivia Bennett' }, { date: '08 Dec 2026 · 14:05', title: 'Supporting documents received', detail: 'Identification and financial documents added to the matter.', actor: 'Sarah Mitchell' }],
+  },
+  'MAT-2026-041': {
+    summary: 'Negotiating proposed amendments to a commercial lease and confirming the client’s preferred position.',
+    opened: '28 Nov 2026', nextStep: 'Discuss the proposed amendments with Hartley Developments.',
+    keyDates: [{ date: '11 Dec 2026', label: 'Commercial lease discussion', kind: 'Appointment' }, { date: '15 Dec 2026', label: 'Client instructions due', kind: 'Follow-up' }],
+    activity: [{ date: '11 Dec 2026 · 08:52', title: 'Client requested a discussion', detail: 'Hartley Developments asked to discuss the proposed lease amendments.', actor: 'Hartley Developments' }, { date: '09 Dec 2026 · 15:20', title: 'Lease agreement prepared', detail: 'Commercial lease agreement.pdf is awaiting signature.', actor: 'James Chen' }],
+  },
+  'MAT-2026-040': {
+    summary: 'Initial estate planning enquiry covering the client’s objectives, family circumstances and required documents.',
+    opened: '11 Dec 2026', nextStep: 'Complete the initial consultation and confirm the scope of work.',
+    keyDates: [{ date: '11 Dec 2026', label: 'Initial consultation', kind: 'Appointment' }, { date: '16 Dec 2026', label: 'Estate questionnaire due', kind: 'Client request' }],
+    activity: [{ date: '11 Dec 2026 · 08:30', title: 'Questionnaire requested', detail: 'Estate planning questionnaire.pdf added as a client request.', actor: 'Sarah Mitchell' }, { date: '11 Dec 2026 · 08:15', title: 'Matter opened', detail: 'New estate planning matter assigned to Sarah Mitchell.', actor: 'Sarah Mitchell' }],
+  },
+  'MAT-2026-039': {
+    summary: 'Managing conveyancing checks, client identification and preparation for the upcoming settlement.',
+    opened: '24 Nov 2026', nextStep: 'Complete the remaining settlement checks with the client.',
+    keyDates: [{ date: '18 Dec 2026', label: 'Settlement', kind: 'Key deadline' }],
+    activity: [{ date: '10 Dec 2026 · 11:10', title: 'Conveyancing update sent', detail: 'Emma was updated on the remaining settlement requirements.', actor: 'Alex Morgan' }, { date: '08 Dec 2026 · 13:45', title: 'Identification received', detail: 'Client identification.pdf added to the matter.', actor: 'Alex Morgan' }],
+  },
+  'MAT-2026-038': {
+    summary: 'Reviewing a proposed business agreement and consolidating commercial terms for client consideration.',
+    opened: '20 Nov 2026', nextStep: 'Finish the agreement review and provide a consolidated summary.',
+    keyDates: [{ date: '21 Dec 2026', label: 'Review summary due', kind: 'Milestone' }],
+    activity: [{ date: '08 Dec 2026 · 15:30', title: 'Invoice paid', detail: 'INV-2026-125 was marked as paid in the sample ledger.', actor: 'James Chen' }, { date: '07 Dec 2026 · 10:00', title: 'Agreement review commenced', detail: 'Commercial terms are being reviewed against the client’s instructions.', actor: 'James Chen' }],
+  },
+  'MAT-2026-037': {
+    summary: 'Completed probate application with the final matter documents retained for review.',
+    opened: '03 Nov 2026', nextStep: 'No further action is recorded for this closed sample matter.',
+    keyDates: [{ date: '02 Dec 2026', label: 'Matter closed', kind: 'Completed' }],
+    activity: [{ date: '02 Dec 2026 · 16:00', title: 'Matter closed', detail: 'The sample probate application was marked complete.', actor: 'Alex Morgan' }],
+  },
+};
 export const appointments = [
   { time: '09:00', end: '09:45', name: 'Initial consultation', client: 'William Parker', type: 'Wills & estates', staff: 'Sarah Mitchell', mode: 'In person' },
   { time: '10:30', end: '11:15', name: 'Property settlement review', client: 'Olivia Bennett', type: 'Family law', staff: 'Sarah Mitchell', mode: 'Video call' },
