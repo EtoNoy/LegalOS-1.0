@@ -1,0 +1,6 @@
+# LegalOS foundation
+- [x] Establish editorial design system and shared, collapsible workspace.
+- [x] Build Overview and initial structures for all eleven other departments.
+- [x] Verify navigation, searching, filters, themes and mobile layout.
+- [x] Explain sample-data boundaries and external connection steps.
+- [x] Apply Frontline Lawyers as the firm name throughout the interface.

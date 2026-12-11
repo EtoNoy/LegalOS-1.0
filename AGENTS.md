@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep the shared workspace in the root layout and give each department its own typed route so navigation and page metadata remain independent.
+- Keep synthetic records in a browser-safe data module and integrations in a separate catalogue so real services can replace the foundation without rewriting presentation.
+- This foundation is presentation-only; do not persist or claim to save firm/client records until the user's external database is connected and firm-isolation rules are implemented.
