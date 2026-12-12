@@ -86,7 +86,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       <div className="profile-overview">
         <section className="profile-card">
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
-          <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
+          <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
         <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div></section>
       </div>
