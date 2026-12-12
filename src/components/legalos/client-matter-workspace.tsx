@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { BriefcaseBusiness, FilePlus, FileText, Plus, Receipt, Wallet } from 'lucide-react';
+import { BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Plus, Receipt, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from '@/components/legalos/firm-context';
