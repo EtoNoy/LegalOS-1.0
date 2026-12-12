@@ -57,3 +57,14 @@
 - [x] Sort matter events newest-first and limit the feed to the latest 15 events for a readable client workspace.
 - [ ] Replace the current multi-write payment workflow with a database transaction/RPC before production use; simultaneous payments can still race.
 - [ ] Add a durable enquiry-to-client relationship and atomic conversion only after the database schema change is approved.
+
+
+# Priority 5 — Document centre experience (frontend first)
+- [x] Replace the generic document records table with a dedicated firm document-centre layout.
+- [x] Provide a central library view, suggested folder taxonomy, folder navigation and client-file navigation.
+- [x] Show existing document records with client and matter context when that relationship is available.
+- [x] Include active and inactive clients in the filing association selector.
+- [x] Design the filing flow to choose a general folder, a client, and optionally a matter.
+- [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
+- [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
+- [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
