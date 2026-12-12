@@ -66,3 +66,8 @@ A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the requir
 - Enquiry age is calculated from its recorded creation timestamp. The 48-hour indicator is a follow-up prompt, not a legal deadline or an automated notification.
 - Enquiry status changes continue through the authenticated server function and existing firm-scoped update policy.
 - No automatic enquiry-to-client conversion has been added. The current schema does not establish a confirmed durable enquiry-to-client foreign-key relationship or atomic conversion function; a two-write client-create/status-update flow could leave inconsistent records if one write failed.
+
+
+## Priority 3 — Client integrity and modal focus
+- The shared modal previously re-ran its focus-management effect whenever an inline `onClose` callback changed identity. On every form state update, cleanup restored focus to the opener, interrupting the active text input. The effect now installs once per modal instance and reads the latest close callback through a ref; focus is restored only when the modal actually unmounts.
+- Client activity creation now verifies the client belongs to the active firm and validates that any selected matter belongs to that exact client and firm before inserting the communication. This prevents cross-client matter associations within the same firm.
