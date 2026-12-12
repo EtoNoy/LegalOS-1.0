@@ -66,5 +66,8 @@
 - [x] Include active and inactive clients in the filing association selector.
 - [x] Design the filing flow to choose a general folder, a client, and optionally a matter.
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
+- [x] Add document status/category filters, sorting, and expanded search across document, client and matter details (frontend only).
+- [x] Add a document detail view with filing metadata and an explicit preview/version-history placeholder.
+- [x] Expand the filing preview with description, tags, file metadata and a live filing summary without persisting anything.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
