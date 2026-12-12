@@ -136,7 +136,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
     fail(clientResult.error);
     if (!clientResult.data) throw new Error('Client not found or you do not have permission to view it.');
-    const [mattersResult, communicationsResult, documentsResult, membersResult] = await Promise.all([
+    const [mattersResult, communicationsResult, membersResult] = await Promise.all([
       context.supabase.from('matters')
         .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
@@ -145,18 +145,23 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('occurred_at', { ascending: false }).limit(200),
-      context.supabase.from('documents')
-        .select('id,firm_id,matter_id,name,category,status,storage_path,created_at')
-        .eq('firm_id', data.firmId).order('created_at', { ascending: false }).limit(200),
       context.supabase.from('firm_memberships')
         .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at', { ascending: true }).limit(100),
     ]);
     fail(mattersResult.error);
     fail(communicationsResult.error);
-    fail(documentsResult.error);
     fail(membersResult.error);
     const matters = mattersResult.data ?? [];
     const matterIds = matters.map((matter) => matter.id);
+    let documents: Array<{id:string;firm_id:string;matter_id:string|null;name:string;category:string|null;status:string;storage_path:string|null;created_at:string}> = [];
+    if (matterIds.length) {
+      const documentsResult = await context.supabase.from('documents')
+        .select('id,firm_id,matter_id,name,category,status,storage_path,created_at')
+        .eq('firm_id', data.firmId).in('matter_id', matterIds)
+        .order('created_at', { ascending: false }).limit(200);
+      fail(documentsResult.error);
+      documents = documentsResult.data ?? [];
+    }
     let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;completed:boolean;created_at:string}> = [];
     if (matterIds.length) {
       const taskResult = await context.supabase.from('tasks')
@@ -166,7 +171,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(taskResult.error);
       tasks = taskResult.data ?? [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents: documentsResult.data ?? [], members: membersResult.data ?? [] };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members: membersResult.data ?? [] };
   });
 
 const activityInput = firmIdSchema.extend({
