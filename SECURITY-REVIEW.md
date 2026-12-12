@@ -57,3 +57,12 @@ The RLS design is the correct architectural direction, but source code alone is 
 ## Document storage implementation boundary
 
 A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. The repository's `AGENTS.md` prohibits hand-editing Lovable-managed migrations, so storage provisioning and policies must be performed through the supported Lovable-managed workflow before implementation.
+
+
+## Priority 2 — Operational interface changes
+- CRM and task CSV exports are generated in the browser from the already-loaded, firm-scoped records; they do not send records to a third-party service.
+- CSV cells are quoted and values beginning with spreadsheet formula characters are prefixed to reduce formula-injection risk when opened in spreadsheet software.
+- CRM export respects the current search and status filters; task export respects current search, completion, assignment and due-date filters.
+- Enquiry age is calculated from its recorded creation timestamp. The 48-hour indicator is a follow-up prompt, not a legal deadline or an automated notification.
+- Enquiry status changes continue through the authenticated server function and existing firm-scoped update policy.
+- No automatic enquiry-to-client conversion has been added. The current schema does not establish a confirmed durable enquiry-to-client foreign-key relationship or atomic conversion function; a two-write client-create/status-update flow could leave inconsistent records if one write failed.
