@@ -8,6 +8,7 @@ import { PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
+import { isTaskOverdue } from '@/lib/legalos/task-utils';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -75,7 +76,21 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
   const client = data.client;
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
-  const sortedFollowUps = [...followUps].sort((a, b) => Number(a.completed) - Number(b.completed) || (a.due_at ?? '').localeCompare(b.due_at ?? ''));
+  const sortedFollowUps = [...followUps].sort((a, b) => {
+    if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
+    const aOverdue = isTaskOverdue(a);
+    const bOverdue = isTaskOverdue(b);
+    if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
+    const aDue = a.due_at ? new Date(a.due_at).getTime() : Number.POSITIVE_INFINITY;
+    const bDue = b.due_at ? new Date(b.due_at).getTime() : Number.POSITIVE_INFINITY;
+    return aDue - bDue;
+  });
+  const followUpDueLabel = (item: FollowUp) => {
+    if (!item.due_at) return 'No due date';
+    const due = new Date(item.due_at);
+    if (!Number.isFinite(due.getTime())) return 'Invalid due date';
+    return `${isTaskOverdue(item) ? 'Overdue · ' : ''}${due.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}`;
+  };
 
   return (
     <div className="client-profile">
@@ -126,7 +141,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           </section>
           <section className="profile-section">
             <div className="section-heading"><div><h2>Follow-ups</h2><p>Tasks attached to this client’s matters</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0].id); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
-            {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{dateOnly(item.due_at)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
+            {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
           </section>
         </div>
       </div>
