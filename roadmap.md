@@ -50,3 +50,10 @@
 - [x] Validate client activity records against the selected client and, when supplied, ensure the linked matter belongs to that same client and firm.
 - [ ] Add atomic enquiry-to-client conversion after the database relationship and transaction path are approved.
 - [ ] Add duplicate-client review warnings for matching email/phone without silently merging records.
+
+
+# Priority 4 — Matter visibility and billing workflow
+- [x] Add a unified recent matter activity feed combining recorded communications, tasks, document-register entries, invoices and payments.
+- [x] Sort matter events newest-first and limit the feed to the latest 15 events for a readable client workspace.
+- [ ] Replace the current multi-write payment workflow with a database transaction/RPC before production use; simultaneous payments can still race.
+- [ ] Add a durable enquiry-to-client relationship and atomic conversion only after the database schema change is approved.
