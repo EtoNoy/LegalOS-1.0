@@ -1,0 +1,128 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { BriefcaseBusiness, FilePlus, FileText, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { useFirm } from '@/components/legalos/firm-context';
+import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+
+type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
+type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; assignee_id?: string | null };
+type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
+type Member = { user_id: string; role: string };
+const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
+const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
+
+export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
+  const { firm, role, userId } = useFirm();
+  const firmId = firm?.id ?? '';
+  const canManage = role === 'owner' || role === 'solicitor';
+  const queryClient = useQueryClient();
+  const getProfile = useServerFn(getClientProfile);
+  const createMatter = useServerFn(createClientMatter);
+  const updateMatter = useServerFn(updateClientMatter);
+  const createTask = useServerFn(addMatterTask);
+  const createDocument = useServerFn(addMatterDocumentRecord);
+  const completeTask = useServerFn(setClientFollowUpCompleted);
+  const [matterOpen, setMatterOpen] = useState(false);
+  const [matterTitle, setMatterTitle] = useState('');
+  const [reference, setReference] = useState('');
+  const [practiceArea, setPracticeArea] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [status, setStatus] = useState<(typeof statuses)[number]>('new');
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [taskMatter, setTaskMatter] = useState('');
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDue, setTaskDue] = useState('');
+  const [taskAssignee, setTaskAssignee] = useState('');
+  const [documentOpen, setDocumentOpen] = useState(false);
+  const [documentMatter, setDocumentMatter] = useState('');
+  const [documentName, setDocumentName] = useState('');
+  const [documentCategory, setDocumentCategory] = useState('');
+  const [documentStatus, setDocumentStatus] = useState('received');
+
+  const profile = useQuery({
+    queryKey: ['crm', firmId, 'client', clientId],
+    queryFn: () => getProfile({ data: { firmId, clientId } }),
+    enabled: !!firmId && !!clientId,
+  });
+  const matters = (profile.data?.matters ?? []) as Matter[];
+  const tasks = (profile.data?.tasks ?? []) as Task[];
+  const documents = ((profile.data as { documents?: DocumentRecord[] } | undefined)?.documents ?? []) as DocumentRecord[];
+  const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
+    await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
+  };
+  const memberLabel = (id: string) => id === userId ? 'You' : (members.find(member => member.user_id === id)?.role ?? 'Member') + ' · ' + id.slice(0, 8);
+
+  const matterMutation = useMutation({
+    mutationFn: () => createMatter({ data: { firmId, clientId, title: matterTitle, reference, practiceArea, status, responsibleUserId: assignee } }),
+    onSuccess: async () => { await refresh(); setMatterOpen(false); setMatterTitle(''); setReference(''); setPracticeArea(''); setAssignee(''); setStatus('new'); toast.success('Matter opened.'); },
+    onError: error => toast.error(error.message),
+  });
+  const statusMutation = useMutation({
+    mutationFn: (matter: Matter & { status: (typeof statuses)[number] }) => updateMatter({ data: { firmId, matterId: matter.id, title: matter.title, reference: matter.reference ?? '', practiceArea: matter.practice_area ?? '', status: matter.status, responsibleUserId: matter.responsible_user_id ?? '' } }),
+    onSuccess: refresh,
+    onError: error => toast.error(error.message),
+  });
+  const taskMutation = useMutation({
+    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee } }),
+    onSuccess: async () => { await refresh(); setTaskOpen(false); setTaskTitle(''); setTaskDue(''); setTaskAssignee(''); toast.success('Matter task created.'); },
+    onError: error => toast.error(error.message),
+  });
+  const documentMutation = useMutation({
+    mutationFn: () => createDocument({ data: { firmId, matterId: documentMatter, name: documentName, category: documentCategory, status: documentStatus as 'draft' | 'received' | 'reviewed' | 'final' | 'archived' } }),
+    onSuccess: async () => { await refresh(); setDocumentOpen(false); setDocumentName(''); setDocumentCategory(''); setDocumentStatus('received'); toast.success('Document record added.'); },
+    onError: error => toast.error(error.message),
+  });
+  const taskCompletion = useMutation({
+    mutationFn: (task: Task) => completeTask({ data: { firmId, taskId: task.id, completed: !task.completed } }),
+    onSuccess: refresh,
+    onError: error => toast.error(error.message),
+  });
+  const submitMatter = (event: FormEvent) => { event.preventDefault(); matterMutation.mutate(); };
+  const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
+  const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
+
+  if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
+  if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
+
+  return <section className="profile-section client-matter-workspace">
+    <div className="section-heading"><div><h2>Matters & work</h2><p>Open legal matters, assign responsibility and manage related work.</p></div>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div>
+    {matters.length ? <div className="profile-list">{matters.map(matter => <article className="matter-management-card" key={matter.id}>
+      <div className="matter-management-heading"><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span>{matter.responsible_user_id && <span>Responsible: {memberLabel(matter.responsible_user_id)}</span>}</div>{canManage ? <select className="select-field matter-inline-status" aria-label={'Status for ' + matter.title} value={matter.status} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, status: event.target.value as (typeof statuses)[number] })}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select> : <span className="status-text">{matter.status.replaceAll('_', ' ')}</span>}</div>
+      <div className="matter-management-content">
+        <div><h3>Tasks</h3>{tasks.filter(task => task.matter_id === matter.id).length ? tasks.filter(task => task.matter_id === matter.id).map(task => <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}><input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/><span><strong>{task.title}</strong><small>{dateLabel(task.due_at)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span></label>) : <p className="muted-copy">No tasks for this matter.</p>}</div>
+        <div><h3>Documents</h3>{documents.filter(document => document.matter_id === matter.id).length ? documents.filter(document => document.matter_id === matter.id).map(document => <div className="matter-document-row" key={document.id}><FileText size={15}/><span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span></div>) : <p className="muted-copy">No document records for this matter.</p>}</div>
+      </div>
+    </article>)}</div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}</div>}
+    {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0].id); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0].id); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
+    <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
+
+    {matterOpen && <div className="overlay" onClick={() => setMatterOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Open matter" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Open matter for {profile.data.client.name}</h2><Button size="icon" variant="ghost" onClick={() => setMatterOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitMatter}>
+      <label>Matter name<input className="field" required maxLength={200} value={matterTitle} onChange={event => setMatterTitle(event.target.value)} placeholder="e.g. Sale of residential property"/></label>
+      <label>Reference (optional)<input className="field" maxLength={80} value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. MAT-2026-001"/></label>
+      <label>Practice area<input className="field" maxLength={120} value={practiceArea} onChange={event => setPracticeArea(event.target.value)} placeholder="e.g. Property, commercial, wills & estates"/></label>
+      <label>Responsible solicitor<select className="select-field" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Assign to me</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
+      <label>Initial status<select className="select-field" value={status} onChange={event => setStatus(event.target.value as (typeof statuses)[number])}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
+      <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={matterMutation.isPending}>{matterMutation.isPending ? 'Opening…' : 'Open matter'}</Button></div>
+    </form></div></div>}
+    {taskOpen && <div className="overlay" onClick={() => setTaskOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Add matter task" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Add matter task</h2><Button size="icon" variant="ghost" onClick={() => setTaskOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitTask}>
+      <label>Matter<select className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
+      <label>Task<input className="field" required maxLength={200} value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="e.g. Prepare and send draft contract"/></label>
+      <label>Due date and time<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+      <label>Assign to<select className="select-field" value={taskAssignee} onChange={event => setTaskAssignee(event.target.value)}><option value="">Me</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
+      <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTaskOpen(false)}>Cancel</Button><Button type="submit" disabled={taskMutation.isPending}>{taskMutation.isPending ? 'Saving…' : 'Create task'}</Button></div>
+    </form></div></div>}
+    {documentOpen && <div className="overlay" onClick={() => setDocumentOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Add document record" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Add document record</h2><Button size="icon" variant="ghost" onClick={() => setDocumentOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitDocument}>
+      <label>Matter<select className="select-field" value={documentMatter} onChange={event => setDocumentMatter(event.target.value)}>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
+      <label>Document name<input className="field" required maxLength={240} value={documentName} onChange={event => setDocumentName(event.target.value)} placeholder="e.g. Signed costs agreement"/></label>
+      <label>Category<input className="field" maxLength={120} value={documentCategory} onChange={event => setDocumentCategory(event.target.value)} placeholder="e.g. Costs agreement, correspondence"/></label>
+      <label>Status<select className="select-field" value={documentStatus} onChange={event => setDocumentStatus(event.target.value)}><option value="draft">Draft</option><option value="received">Received</option><option value="reviewed">Reviewed</option><option value="final">Final</option><option value="archived">Archived</option></select></label>
+      <p className="sample-note">This creates a document register entry only; it does not upload or store the file.</p>
+      <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setDocumentOpen(false)}>Cancel</Button><Button type="submit" disabled={documentMutation.isPending}>{documentMutation.isPending ? 'Saving…' : 'Add record'}</Button></div>
+    </form></div></div>}
+  </section>;
+}
