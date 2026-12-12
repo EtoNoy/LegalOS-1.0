@@ -98,7 +98,7 @@ export function TaskWorkspace() {
   const exportTasks = () => {
     const cell = (value: unknown) => {
       const raw = String(value ?? '');
-      const safe = /^[=+\\-@\\t\\r]/.test(raw) ? `'${raw}` : raw;
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
       return `"${safe.replaceAll('"', '""')}"`;
     };
     const rows = [
@@ -109,8 +109,8 @@ export function TaskWorkspace() {
         return [task.title, matter?.title ?? 'General firm task', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : isOverdue(task.due_at, false) ? 'Overdue' : 'Open'];
       }),
     ];
-    const csv = rows.map(row => row.map(cell).join(',')).join('\\r\\n');
-    const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const csv = rows.map(row => row.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = 'legalos-tasks.csv'; link.click();
     URL.revokeObjectURL(url);
