@@ -14,3 +14,36 @@ export function canManuallySetEnquiryStatus(currentStatus: string, nextStatus: s
   if (nextStatus === 'converted' && currentStatus !== 'converted') return false;
   return true;
 }
+
+export type EnquiryQuickView = 'all' | 'follow_up' | 'consultations' | 'closed';
+
+type EnquiryQuickViewRecord = { status: string; created_at: string };
+
+export function matchesEnquiryQuickView(
+  status: string,
+  createdAt: string,
+  view: EnquiryQuickView,
+  now = Date.now(),
+): boolean {
+  const normalizedStatus = status.trim().toLowerCase();
+  const isClosed = normalizedStatus === 'converted' || normalizedStatus === 'declined';
+  if (view === 'all') return true;
+  if (view === 'closed') return isClosed;
+  if (view === 'consultations') return normalizedStatus === 'consultation_booked';
+  if (isClosed) return false;
+  const createdAtMs = new Date(createdAt).getTime();
+  return Number.isFinite(createdAtMs) && now - createdAtMs >= 48 * 60 * 60 * 1000;
+}
+
+export function getEnquiryQuickViewCounts<T extends EnquiryQuickViewRecord>(enquiries: T[], now = Date.now()) {
+  return enquiries.reduce(
+    (counts, enquiry) => {
+      counts.all += 1;
+      if (matchesEnquiryQuickView(enquiry.status, enquiry.created_at, 'follow_up', now)) counts.follow_up += 1;
+      if (matchesEnquiryQuickView(enquiry.status, enquiry.created_at, 'consultations', now)) counts.consultations += 1;
+      if (matchesEnquiryQuickView(enquiry.status, enquiry.created_at, 'closed', now)) counts.closed += 1;
+      return counts;
+    },
+    { all: 0, follow_up: 0, consultations: 0, closed: 0 },
+  );
+}

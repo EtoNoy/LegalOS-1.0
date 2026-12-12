@@ -34,6 +34,7 @@
 # Priority 2 — Daily operations and visibility
 - [x] Export filtered client and enquiry lists to CSV.
 - [x] Highlight open enquiries that have been sitting for 48 hours or longer.
+- [x] Add enquiry quick views for all records, open enquiries needing follow-up after 48 hours, consultations booked and closed enquiries.
 - [x] Change enquiry pipeline status directly from the enquiry list.
 - [x] Filter the firm task queue by overdue, due within seven days, or no due date.
 - [x] Export the currently filtered task list to CSV.

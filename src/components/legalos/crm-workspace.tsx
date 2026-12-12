@@ -16,7 +16,7 @@ import {
   updateCrmEnquiry,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
-import { canManuallySetEnquiryStatus, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -62,6 +62,7 @@ export function CrmWorkspace() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
   const [clientName, setClientName] = useState('');
@@ -92,10 +93,13 @@ export function CrmWorkspace() {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id].join(' ').toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
   }), [clients, search, statusFilter]);
+  const enquiryNow = Date.now();
+  const enquiryQuickViewCounts = getEnquiryQuickViewCounts(enquiries, enquiryNow);
   const visibleEnquiries = useMemo(() => enquiries.filter((row) => {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
-  }), [enquiries, search, statusFilter]);
+    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
+      && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
+  }), [enquiries, search, statusFilter, enquiryView, enquiryNow]);
 
   const possibleDuplicateClients = useMemo(() => {
     const email = clientEmail.trim().toLowerCase();
@@ -232,10 +236,16 @@ export function CrmWorkspace() {
         </select>
         <div className="heading-actions">
           <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
-          <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); }}>Clients</Button>
-          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); }}>Enquiries</Button>
+          <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
+          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
         </div>
       </div>
+      {tab === 'enquiries' && <div className="crm-enquiry-quick-views" aria-label="Enquiry quick views">
+        <Button size="sm" variant={enquiryView === 'all' ? 'default' : 'outline'} aria-pressed={enquiryView === 'all'} onClick={() => setEnquiryView('all')}>All enquiries <span className="crm-quick-count">{enquiryQuickViewCounts.all}</span></Button>
+        <Button size="sm" variant={enquiryView === 'follow_up' ? 'default' : 'outline'} aria-pressed={enquiryView === 'follow_up'} onClick={() => setEnquiryView('follow_up')}>Needs follow-up <span className="crm-quick-count">{enquiryQuickViewCounts.follow_up}</span></Button>
+        <Button size="sm" variant={enquiryView === 'consultations' ? 'default' : 'outline'} aria-pressed={enquiryView === 'consultations'} onClick={() => setEnquiryView('consultations')}>Consultations <span className="crm-quick-count">{enquiryQuickViewCounts.consultations}</span></Button>
+        <Button size="sm" variant={enquiryView === 'closed' ? 'default' : 'outline'} aria-pressed={enquiryView === 'closed'} onClick={() => setEnquiryView('closed')}>Closed <span className="crm-quick-count">{enquiryQuickViewCounts.closed}</span></Button>
+      </div>}
 
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>

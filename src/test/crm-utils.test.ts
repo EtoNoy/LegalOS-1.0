@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canManuallySetEnquiryStatus, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -35,5 +35,34 @@ describe('manual enquiry status changes', () => {
   it('preserves existing converted records but does not permit unknown statuses', () => {
     expect(canManuallySetEnquiryStatus('converted', 'converted')).toBe(true);
     expect(canManuallySetEnquiryStatus('new', 'unexpected')).toBe(false);
+  });
+});
+
+describe('enquiry quick views', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z');
+
+  it('identifies open enquiries at least 48 hours old', () => {
+    expect(matchesEnquiryQuickView('new', '2026-12-11T11:59:00Z', 'follow_up', now)).toBe(true);
+    expect(matchesEnquiryQuickView('contacted', '2026-12-11T12:01:00Z', 'follow_up', now)).toBe(false);
+  });
+
+  it('excludes closed enquiries from follow-up even when old', () => {
+    expect(matchesEnquiryQuickView('declined', '2026-12-01T00:00:00Z', 'follow_up', now)).toBe(false);
+    expect(matchesEnquiryQuickView('converted', '2026-12-01T00:00:00Z', 'follow_up', now)).toBe(false);
+  });
+
+  it('separates consultations and closed records', () => {
+    expect(matchesEnquiryQuickView('consultation_booked', '2026-12-13T10:00:00Z', 'consultations', now)).toBe(true);
+    expect(matchesEnquiryQuickView('declined', '2026-12-13T10:00:00Z', 'closed', now)).toBe(true);
+    expect(matchesEnquiryQuickView('contacted', '2026-12-13T10:00:00Z', 'closed', now)).toBe(false);
+  });
+
+  it('ignores invalid dates and counts each quick view from the same timestamp', () => {
+    expect(matchesEnquiryQuickView('new', 'not-a-date', 'follow_up', now)).toBe(false);
+    expect(getEnquiryQuickViewCounts([
+      { status: 'new', created_at: '2026-12-10T10:00:00Z' },
+      { status: 'consultation_booked', created_at: '2026-12-13T10:00:00Z' },
+      { status: 'declined', created_at: '2026-12-01T00:00:00Z' },
+    ], now)).toEqual({ all: 3, follow_up: 1, consultations: 1, closed: 1 });
   });
 });
