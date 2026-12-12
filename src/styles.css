@@ -529,3 +529,16 @@
 @media(max-width:650px) {
   .documents-client-controls { grid-column:1/-1; }
 }
+
+
+/* Document filing hierarchy */
+.document-folder-group { margin:.1rem 0; }
+.document-folder-group-toggle { display:flex; justify-content:space-between; align-items:center; width:100%; padding:.45rem .55rem; border:0; border-radius:7px; background:transparent; color:hsl(var(--muted-foreground)); font-size:.67rem; font-weight:650; text-align:left; cursor:pointer; }
+.document-folder-group-toggle:hover { background:hsl(var(--muted)); color:hsl(var(--foreground)); }
+.document-folder-group-toggle svg { transition:transform .15s ease; }
+.document-folder-group-toggle svg.is-expanded { transform:rotate(180deg); }
+.document-folder-group .document-folder { padding-left:.9rem; }
+@media(max-width:650px) {
+  .document-folder-group { min-width:0; }
+  .document-folder-group-toggle { font-size:.64rem; }
+}
