@@ -26,7 +26,7 @@ export function uniqueDocumentCategories(categories: string[], standardFolders: 
   const standard = new Set(standardFolders.map(folder => folder.trim().toLowerCase()));
   return [...new Set(
     categories
-      .map(category => category.trim().replaceAll('_', ' ').replace(/\\b\\w/g, letter => letter.toUpperCase()))
+      .map(category => category.trim().replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()))
       .filter(category => category.length > 0 && !standard.has(category.toLowerCase())),
   )].sort((a, b) => a.localeCompare(b));
 }
