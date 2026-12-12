@@ -22,4 +22,6 @@
 - [ ] Verify task queue against a test firm with multiple matters and members.
 - [ ] Add task assignment display using an approved firm-member directory.
 - [x] Support standalone/general tasks with an optional matter association; assign new tasks to the creating member.
+- [x] Add a one-click enquiry follow-up task action with an optional due date; assign it to the current member.
+- [x] Filter the task queue by everyone, tasks assigned to the current member, or unassigned tasks.
 - [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
