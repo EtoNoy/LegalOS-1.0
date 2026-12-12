@@ -43,7 +43,7 @@ type DocumentCsvRow = {
 };
 
 function csvCell(value: string): string {
-  const safeValue = /^[\\u0000-\\u0020]*[=+\\-@]/.test(value) ? `'${value}` : value;
+  const safeValue = /^[\u0000-\u0020]*[=+\-@]/.test(value) ? `'${value}` : value;
   return `"${safeValue.replaceAll('"', '""')}"`;
 }
 
@@ -59,5 +59,5 @@ export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
     row.createdAt,
     row.id,
   ]);
-  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\\r\\n');
+  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\r\n');
 }
