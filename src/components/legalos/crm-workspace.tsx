@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -28,7 +28,25 @@ type EnquiryRecord = {
 type Tab = 'clients' | 'enquiries';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
-const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+const enquiryAge = (value: string) => {
+  const hours = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 3_600_000));
+  if (hours < 24) return { label: hours < 1 ? 'Just received' : `${hours}h`, stale: false };
+  const days = Math.floor(hours / 24);
+  return { label: `${days}d`, stale: days >= 2 };
+};
+const csvCell = (value: unknown) => {
+  const raw = String(value ?? '');
+  const safe = /^[=+\\-@\\t\\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replaceAll('"', '""')}"`;
+};
+const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => {
+  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\\r\\n');
+  const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.click();
+  URL.revokeObjectURL(url);
+};
 
 export function CrmWorkspace() {
   const { firm } = useFirm();
@@ -79,6 +97,31 @@ export function CrmWorkspace() {
   }), [enquiries, search, statusFilter]);
 
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId] }); };
+  const exportCurrentRecords = () => {
+    if (tab === 'clients') {
+      downloadCsv('legalos-clients.csv',
+        ['Name', 'Email', 'Phone', 'Type', 'Status', 'Added'],
+        visibleClients.map(row => [row.name, row.email, row.phone, row.client_type, row.status, row.created_at]));
+    } else {
+      downloadCsv('legalos-enquiries.csv',
+        ['Name', 'Email', 'Phone', 'Practice area', 'Message', 'Status', 'Received'],
+        visibleEnquiries.map(row => [row.name, row.email, row.phone, row.practice_area, row.message, row.status, row.created_at]));
+    }
+    toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} visible records.`);
+  };
+  const changeEnquiryStatus = useMutation({
+    mutationFn: ({ row, status }: { row: EnquiryRecord; status: string }) => updateEnquiry({ data: {
+      firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
+      practice_area: row.practice_area ?? '', message: row.message ?? '',
+      status: status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
+    } }),
+    onSuccess: async () => {
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
+      toast.success('Enquiry status updated.');
+    },
+    onError: error => toast.error(error.message),
+  });
   const clientMutation = useMutation({
     mutationFn: async () => {
       const fields = { firmId, name: clientName, email: clientEmail, phone: clientPhone, client_type: clientType as 'individual' | 'business', status: clientStatus as 'active' | 'inactive' };
@@ -165,6 +208,7 @@ export function CrmWorkspace() {
           {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
         </select>
         <div className="heading-actions">
+          <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
           <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); }}>Clients</Button>
           <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); }}>Enquiries</Button>
         </div>
@@ -176,8 +220,8 @@ export function CrmWorkspace() {
         </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
-        <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Actions</th></tr></thead><tbody>
-          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
+        <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
+          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted">Converted</option><option value="declined">Declined</option></select><Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
 
