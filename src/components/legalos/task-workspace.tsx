@@ -26,11 +26,12 @@ function isOverdue(value: string | null, completed: boolean) {
 }
 
 export function TaskWorkspace() {
-  const { firm } = useFirm();
+  const { firm, userId } = useFirm();
   const client = useQueryClient();
   const getTasks = useServerFn(getFirmTaskWorkspace);
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
+  const [assignmentFilter, setAssignmentFilter] = useState<'everyone' | 'mine' | 'unassigned'>('everyone');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
@@ -63,8 +64,9 @@ export function TaskWorkspace() {
   const visible = tasks.filter(task => {
     const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
     const matchesFilter = filter === 'all' || (filter === 'open' ? !task.completed : task.completed);
+    const matchesAssignment = assignmentFilter === 'everyone' || (assignmentFilter === 'mine' ? task.assignee_id === userId : !task.assignee_id);
     const matchesSearch = [task.title, matter?.title ?? '', matter?.reference ?? '', task.id].join(' ').toLowerCase().includes(search.toLowerCase());
-    return matchesFilter && matchesSearch;
+    return matchesFilter && matchesAssignment && matchesSearch;
   });
   const openCount = tasks.filter(task => !task.completed).length;
   const overdueCount = tasks.filter(task => isOverdue(task.due_at, task.completed)).length;
@@ -93,6 +95,9 @@ export function TaskWorkspace() {
         <input className="field" aria-label="Search tasks" placeholder="Search tasks or matters…" value={search} onChange={event => setSearch(event.target.value)} />
         <select className="select-field" aria-label="Task status" value={filter} onChange={event => setFilter(event.target.value as typeof filter)}>
           <option value="open">Open tasks</option><option value="all">All tasks</option><option value="completed">Completed</option>
+        </select>
+        <select className="select-field" aria-label="Task assignment" value={assignmentFilter} onChange={event => setAssignmentFilter(event.target.value as typeof assignmentFilter)}>
+          <option value="everyone">Everyone</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option>
         </select>
       </div>
       {query.isPending ? <p role="status">Loading tasks…</p> : query.error ? <p role="alert">{query.error.message}</p> : visible.length ? <div className="task-list">
