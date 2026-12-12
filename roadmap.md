@@ -4,5 +4,10 @@
 - [x] Verify navigation, searching, filters, themes and mobile layout.
 - [x] Explain sample-data boundaries and external connection steps.
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
+- [x] Document the proposed secure firm, membership, role and tenant-isolation architecture in `SECURITY-FOUNDATION.md`.
+- [ ] Connect the intended database and authentication provider through Lovable.
+- [ ] Implement firm accounts, controlled invitations, memberships and database-enforced tenant isolation through the Lovable-managed database workflow.
+- [ ] Implement and test server-side authorization, role boundaries and private file access.
+- [ ] Pass cross-firm isolation tests before entering real client data.
 - [ ] Expand matter records into a tabbed workspace with key dates, activity, tasks, documents and billing.
 - [ ] Verify the matter workspace, preview-only changes and mobile layout.
