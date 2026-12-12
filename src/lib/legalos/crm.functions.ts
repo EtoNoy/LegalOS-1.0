@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 
@@ -26,7 +28,7 @@ function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
-async function requireActiveFirm(context: { supabase: any }, firmId: string) {
+async function requireActiveFirm(context: { supabase: SupabaseClient<Database> }, firmId: string) {
   const access = await context.supabase.rpc('is_firm_member', { _firm: firmId });
   fail(access.error);
   if (!access.data) throw new Error('Your firm membership is no longer active.');
