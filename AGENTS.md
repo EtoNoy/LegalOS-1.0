@@ -30,6 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application architecture
-- Keep the shared workspace in the root layout and give each department its own typed route so navigation and page metadata remain independent.
+- Keep the shared workspace in the authenticated layout and give each department its own typed route so navigation and page metadata remain independent.
 - Keep synthetic records in a browser-safe data module and integrations in a separate catalogue so real services can replace the foundation without rewriting presentation.
-- This foundation is presentation-only; do not persist or claim to save firm/client records until the user's external database is connected and firm-isolation rules are implemented.
+- All application pages are under the client-only authenticated pathless layout; public sign-in and recovery remain outside it to avoid refresh redirect loops.
+- Firm operations use authenticated TanStack server functions and RLS; never use a service-role client for ordinary firm reads or writes.
+- Tenant-scoped roles are stored separately from profiles in firm_memberships; active membership is evaluated by the database on every operation.
+- Synthetic directory editing is isolated to the explicitly labeled sample workspace; real record lists read only the selected firm.

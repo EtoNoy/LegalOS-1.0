@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SettingsPage } from '@/components/legalos/departments';
+import { FirmSettings } from '@/components/legalos/firm-settings';
 import { pageHead } from '@/lib/legalos/data';
 
-export const Route = createFileRoute('/settings')({
+export const Route = createFileRoute('/_authenticated/settings')({
   head: () => pageHead('Settings', 'Review the foundation for firm branding, staff and application preferences.'),
-  component: SettingsPage,
+  component: FirmSettings,
 });

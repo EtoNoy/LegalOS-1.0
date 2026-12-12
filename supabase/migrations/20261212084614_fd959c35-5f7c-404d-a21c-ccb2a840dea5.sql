@@ -1,0 +1,15 @@
+drop policy "Read own or colleague profiles" on public.profiles;
+create policy "Read own profile" on public.profiles for select to authenticated using (id = (select auth.uid()));
+drop function public.shares_firm_with(uuid);
+create index matters_client_firm_idx on public.matters(client_id,firm_id);
+create index documents_matter_firm_idx on public.documents(matter_id,firm_id);
+create index invoices_matter_firm_idx on public.invoices(matter_id,firm_id);
+create index payments_invoice_firm_idx on public.payments(invoice_id,firm_id);
+create index communications_matter_firm_idx on public.communications(matter_id,firm_id);
+create index communications_client_firm_idx on public.communications(client_id,firm_id);
+create index tasks_matter_firm_idx on public.tasks(matter_id,firm_id);
+comment on function public.is_firm_member(uuid) is 'Intentional authenticated security-definer helper: checks only auth.uid(), active membership, fixed search_path. Required to avoid recursive membership RLS.';
+comment on function public.has_firm_role(uuid,public.firm_role[]) is 'Intentional authenticated security-definer helper: checks only auth.uid(), active membership and requested firm roles. No write path.';
+comment on function public.create_firm(text,text,text) is 'Intentional authenticated onboarding RPC: requires auth.uid(), creates only a new firm and the caller owner membership atomically.';
+comment on function public.add_firm_member(uuid,text,public.firm_role) is 'Intentional owner-authorized RPC: active owner of requested firm required before email lookup; refuses caller own membership.';
+comment on function public.record_sign_in() is 'Best-effort session observation, not authoritative Auth provider login evidence. Writes only caller active memberships.';

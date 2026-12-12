@@ -1,0 +1,41 @@
+import { createServerFn } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+const firmInput = z.object({ firmId: z.uuid() });
+const role = z.enum(['owner', 'solicitor', 'staff']);
+const status = z.enum(['active', 'suspended', 'revoked']);
+function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
+export const getWorkspace = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  setResponseHeader('Cache-Control', 'private, no-store');
+  const memberships = await context.supabase.from('firm_memberships').select('*').eq('user_id', context.userId).eq('status','active').order('created_at').limit(100);
+  fail(memberships.error);
+  const ids = (memberships.data ?? []).map(m => m.firm_id);
+  const firms = ids.length ? await context.supabase.from('firms').select('*').in('id', ids).order('name').limit(100) : { data: [], error: null };
+  fail(firms.error);
+  const profile = await context.supabase.from('profiles').select('full_name,email').eq('id', context.userId).maybeSingle();
+  fail(profile.error);
+  return { userId: context.userId, profile: profile.data, memberships: memberships.data ?? [], firms: firms.data ?? [] };
+});
+export const createFirm = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input) => z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().max(254), phone: z.string().trim().max(50) }).parse(input)).handler(async ({ data, context }) => {
+  const result = await context.supabase.rpc('create_firm', { _name: data.name, _contact_email: data.email, _phone: data.phone }); fail(result.error); return result.data;
+});
+export const saveFirm = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ name: z.string().trim().min(1).max(200), email: z.string().trim().max(254), phone: z.string().trim().max(50), address: z.string().trim().max(1000) }).parse(input)).handler(async ({ data, context }) => {
+  const result = await context.supabase.from('firms').update({ name: data.name, contact_email: data.email, phone: data.phone, address: data.address }).eq('id',data.firmId).select('id').single(); fail(result.error); return result.data;
+});
+export const getMembers = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator((input) => firmInput.parse(input)).handler(async ({ data, context }) => {
+  setResponseHeader('Cache-Control', 'private, no-store');
+  const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] }); fail(permission.error); if (!permission.data) throw new Error('Only active firm owners can manage members.');
+  const result = await context.supabase.from('firm_memberships').select('*').eq('firm_id',data.firmId).order('created_at').limit(200); fail(result.error); return result.data ?? [];
+});
+export const addMember = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
+  const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
+});
+export const changeMember = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input)).handler(async ({ data, context }) => {
+  const result = await context.supabase.from('firm_memberships').update({ role: data.role, status: data.status }).eq('id',data.id).eq('firm_id',data.firmId).select('id').single(); fail(result.error); return result.data;
+});
+export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ kind: z.enum(['clients','matters','enquiries','documents','invoices','payments','communications','tasks','audit_events']) }).parse(input)).handler(async ({ data, context }) => {
+  setResponseHeader('Cache-Control', 'private, no-store');
+  const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId }); fail(access.error); if (!access.data) throw new Error('Your firm membership is no longer active.');
+  const result = await context.supabase.from(data.kind).select('*').eq('firm_id',data.firmId).order('created_at', { ascending: false }).limit(100); fail(result.error); return result.data ?? [];
+});

@@ -616,7 +616,6 @@ export type Database = {
       }
       is_firm_member: { Args: { _firm: string }; Returns: boolean }
       record_sign_in: { Args: Record<PropertyKey, never>; Returns: undefined }
-      shares_firm_with: { Args: { _user: string }; Returns: boolean }
     }
     Enums: {
       firm_role: "owner" | "solicitor" | "staff"

@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ClientsPage } from '@/components/legalos/departments';
+import { LiveRecords } from '@/components/legalos/live-records';
 import { pageHead } from '@/lib/legalos/data';
 
-export const Route = createFileRoute('/clients')({
+export const Route = createFileRoute('/_authenticated/clients')({
   head: () => pageHead('Clients & CRM', 'Manage your sample client directory, relationships and enquiries.'),
-  component: ClientsPage,
+  component: () => <LiveRecords kind="clients" title="Clients & CRM"/>,
 });
