@@ -62,3 +62,33 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     fail(matters.error);
     return { tasks: tasks.data ?? [], matters: matters.data ?? [] };
   });
+
+
+export const createFirmTask = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    title: z.string().trim().min(1).max(200),
+    matterId: z.union([z.uuid(), z.literal('')]).optional(),
+    dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Matter not found in this firm.');
+    }
+    const result = await context.supabase.from('tasks').insert({
+      firm_id: data.firmId,
+      matter_id: data.matterId || null,
+      title: data.title,
+      due_at: data.dueAt || null,
+      assignee_id: context.userId,
+      created_by: context.userId,
+    }).select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
