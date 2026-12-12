@@ -6,6 +6,7 @@ import { Plus, Search, Users, Inbox, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
+import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import {
   createCrmClient,
   createCrmEnquiry,
