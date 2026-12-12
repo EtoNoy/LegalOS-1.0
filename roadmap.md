@@ -71,5 +71,7 @@
 - [x] Expand the filing preview with description, tags, file metadata and a live filing summary without persisting anything.
 - [x] Add a dedicated client-profile document list, sorted newest first and showing each record's matter, category and status.
 - [x] Add searchable active/inactive client navigation and client search in the filing preview.
+- [x] Group the folder navigation into collapsible Client work, Legal work and Administration sections.
+- [x] Add a matter-level document filter alongside client, status and category filters.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
