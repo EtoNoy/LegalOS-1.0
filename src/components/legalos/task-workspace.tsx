@@ -105,7 +105,7 @@ export function TaskWorkspace() {
 
   return <>
     <PageHeading title="Tasks & follow-ups" subtitle={firm?.name ?? 'Your firm'} />
-    <div className="stats-row">
+    <div className="stats-row task-stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
       <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
       <div className="stat"><div className="stat-label">DUE TODAY</div><div className="stat-number">{dueTodayCount}</div></div>
@@ -142,7 +142,7 @@ export function TaskWorkspace() {
       {query.isPending ? <p role="status">Loading tasks…</p> : query.error ? <p role="alert">{query.error.message}</p> : visible.length ? <div className="task-list">
         {visible.map(task => {
           const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
-          const overdue = !!task.due_at && !task.completed && Number.isFinite(new Date(task.due_at).getTime()) && new Date(task.due_at).getTime() < now;
+          const overdue = isTaskOverdue(task, now);
           return <article className={`task-item ${task.completed ? 'completed' : ''}`} key={task.id}>
             <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending} onClick={() => mutation.mutate(task)}>
               {task.completed ? <CheckCircle2 size={18}/> : <Circle size={18}/>}
