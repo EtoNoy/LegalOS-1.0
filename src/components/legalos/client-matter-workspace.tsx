@@ -12,7 +12,8 @@ type Task = { id: string; matter_id: string | null; title: string; due_at: strin
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
-type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string };
+type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
+type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
@@ -68,6 +69,14 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
+  const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
+  const matterActivity = [
+    ...communications.filter(item => item.matter_id).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
+    ...tasks.filter(item => item.matter_id).map(item => ({ id: `task-${item.id}`, at: item.due_at ?? '', title: item.completed ? `Task completed: ${item.title}` : `Task: ${item.title}`, detail: item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date', kind: 'task' })),
+    ...documents.filter(item => item.matter_id).map(item => ({ id: `document-${item.id}`, at: item.created_at, title: `Document record: ${item.name}`, detail: `${item.category || 'Uncategorised'} · ${item.status}`, kind: 'document' })),
+    ...invoices.filter(item => item.matter_id).map(item => ({ id: `invoice-${item.id}`, at: item.created_at, title: `Invoice created: ${item.number}`, detail: `${aud(item.amount_cents, item.currency)} · ${item.status.replaceAll('_', ' ')}`, kind: 'invoice' })),
+    ...payments.map(item => { const invoice = invoices.find(candidate => candidate.id === item.invoice_id); return invoice ? { id: `payment-${item.id}`, at: item.paid_on, title: `Payment recorded: ${invoice.number}`, detail: `${aud(item.amount_cents, invoice.currency)} · ${(item.method ?? 'Payment').replaceAll('_', ' ')}`, kind: 'payment' } : null; }).filter((item): item is { id: string; at: string; title: string; detail: string; kind: string } => !!item),
+  ].filter(item => !!item.at).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 15);
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
@@ -127,6 +136,13 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
         <div><h3>Documents</h3>{documents.filter(document => document.matter_id === matter.id).length ? documents.filter(document => document.matter_id === matter.id).map(document => <div className="matter-document-row" key={document.id}><FileText size={15}/><span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span></div>) : <p className="muted-copy">No document records for this matter.</p>}</div>
       </div>
     </article>)}</div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}</div>}
+    {matters.length > 0 && <section className="profile-section matter-activity-section">
+      <div className="section-heading"><div><h2>Recent matter activity</h2><p>Communications, tasks, document records and billing events across this client’s matters.</p></div></div>
+      {matterActivity.length ? <div className="activity-timeline">{matterActivity.map(item => <article className="activity-item" key={item.id}>
+        <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : <FileText size={15}/>}</div>
+        <div className="activity-content"><div className="activity-meta"><strong>{item.title}</strong><time>{dateLabel(item.at)}</time></div><p>{item.detail}</p></div>
+      </article>)}</div> : <p className="muted-copy">Matter activity will appear here as work is recorded.</p>}
+    </section>}
     {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0].id); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0].id); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
     <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
     {canManage && <section className="profile-section matter-billing-section">
