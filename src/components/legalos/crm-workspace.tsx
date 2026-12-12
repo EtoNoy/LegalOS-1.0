@@ -2,11 +2,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
+import { ClientProfile } from '@/components/legalos/client-profile';
 import {
   createCrmClient,
   createCrmEnquiry,
@@ -37,6 +38,7 @@ export function CrmWorkspace() {
   const createEnquiry = useServerFn(createCrmEnquiry);
   const updateEnquiry = useServerFn(updateCrmEnquiry);
   const [tab, setTab] = useState<Tab>('clients');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
@@ -135,7 +137,7 @@ export function CrmWorkspace() {
 
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
-          {visibleClients.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email || 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone || '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Edit ${row.name}`} onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
+          {visibleClients.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email || 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone || '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Edit ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
