@@ -124,6 +124,7 @@
 .text-link { font-size: 10px; color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 6px; }
 .text-link:hover { color: var(--primary); }
 .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 24px 0; margin-bottom: 30px; }
+.task-stats-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stat { padding: 0 24px; border-right: 1px solid var(--border); }
 .stat:first-child { padding-left: 0; }
 .stat:last-child { border: 0; }
