@@ -171,7 +171,28 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(taskResult.error);
       tasks = taskResult.data ?? [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members: membersResult.data ?? [] };
+    const canViewBilling = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
+    fail(canViewBilling.error);
+    let invoices: Array<{id:string;firm_id:string;matter_id:string|null;number:string;amount_cents:number;currency:string;status:string;due_on:string|null;created_at:string}> = [];
+    let payments: Array<{id:string;firm_id:string;invoice_id:string;amount_cents:number;method:string|null;paid_on:string;created_at:string}> = [];
+    if (canViewBilling.data && matterIds.length) {
+      const invoiceResult = await context.supabase.from('invoices')
+        .select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at')
+        .eq('firm_id', data.firmId).in('matter_id', matterIds)
+        .order('created_at', { ascending: false }).limit(200);
+      fail(invoiceResult.error);
+      invoices = invoiceResult.data ?? [];
+      const invoiceIds = invoices.map(invoice => invoice.id);
+      if (invoiceIds.length) {
+        const paymentResult = await context.supabase.from('payments')
+          .select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at')
+          .eq('firm_id', data.firmId).in('invoice_id', invoiceIds)
+          .order('paid_on', { ascending: false }).limit(500);
+        fail(paymentResult.error);
+        payments = paymentResult.data ?? [];
+      }
+    }
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members: membersResult.data ?? [], invoices, payments };
   });
 
 const activityInput = firmIdSchema.extend({
@@ -357,4 +378,73 @@ export const addMatterDocumentRecord = createServerFn({ method: 'POST' })
     }).select('id,firm_id,matter_id,name,category,status,storage_path,created_at').single();
     fail(result.error);
     return result.data;
+  });
+
+
+const invoiceInput = firmIdSchema.extend({
+  matterId: z.uuid(),
+  number: z.string().trim().min(1).max(80),
+  amountCents: z.number().int().positive().max(100000000000),
+  dueOn: z.union([z.iso.date(), z.literal('')]).optional(),
+});
+
+export const createMatterInvoice = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => invoiceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners and solicitors can create invoices.');
+    const matter = await context.supabase.from('matters').select('id')
+      .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+    fail(matter.error);
+    if (!matter.data) throw new Error('Matter not found in this firm.');
+    const result = await context.supabase.from('invoices').insert({
+      firm_id: data.firmId, matter_id: data.matterId, number: data.number,
+      amount_cents: data.amountCents, currency: 'AUD', status: 'draft',
+      due_on: data.dueOn || null,
+    }).select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
+export const recordInvoicePayment = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({
+    invoiceId: z.uuid(),
+    amountCents: z.number().int().positive().max(100000000000),
+    method: z.enum(['bank_transfer', 'card', 'cash', 'cheque', 'other']),
+    paidOn: z.iso.date().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners and solicitors can record payments.');
+    const invoice = await context.supabase.from('invoices')
+      .select('id,amount_cents,status').eq('id', data.invoiceId)
+      .eq('firm_id', data.firmId).maybeSingle();
+    fail(invoice.error);
+    if (!invoice.data) throw new Error('Invoice not found in this firm.');
+    const existing = await context.supabase.from('payments')
+      .select('amount_cents').eq('invoice_id', data.invoiceId).eq('firm_id', data.firmId);
+    fail(existing.error);
+    const paidSoFar = (existing.data ?? []).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
+    const outstanding = Number(invoice.data.amount_cents) - paidSoFar;
+    if (data.amountCents > outstanding) throw new Error('Payment exceeds the outstanding invoice balance.');
+    const payment = await context.supabase.from('payments').insert({
+      firm_id: data.firmId, invoice_id: data.invoiceId,
+      amount_cents: data.amountCents, method: data.method,
+      paid_on: data.paidOn || new Date().toISOString().slice(0, 10),
+    }).select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at').single();
+    fail(payment.error);
+    const totalPaid = paidSoFar + data.amountCents;
+    const nextStatus = totalPaid >= Number(invoice.data.amount_cents) ? 'paid' : 'partially_paid';
+    const update = await context.supabase.from('invoices').update({ status: nextStatus })
+      .eq('id', data.invoiceId).eq('firm_id', data.firmId);
+    fail(update.error);
+    return { payment: payment.data, status: nextStatus, outstandingCents: Number(invoice.data.amount_cents) - totalPaid };
   });
