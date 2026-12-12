@@ -1,10 +1,14 @@
 # LegalOS secure firm foundation
 
-## Status
+## Current implementation status
 
-Architecture preparation only. This document does not implement authentication, database persistence, authorization, or compliance controls. The application currently uses synthetic browser-side records. Do not enter real client or matter information.
+The LegalOS project reports its Supabase database as enabled and connected. The project uses an externally managed Supabase database, so Lovable's database query endpoint returns `database_not_managed`; that endpoint cannot inspect or administer this database. The repository's Supabase project reference is recorded in `supabase/config.toml`.
 
-The Lovable-managed database is not connected. Follow `AGENTS.md`: do not hand-edit Supabase or Drizzle migrations. Implement the schema through the project's approved Lovable/database workflow only after the owner connects the intended backend.
+The application still has no verified production authentication flow, firm-scoped persistence, or database-enforced tenant isolation. The current interface uses synthetic browser-side records. Do not enter real client or matter information.
+
+The repository now contains a shared, default-deny role policy in `src/lib/legalos/authorization.ts` and unit tests in `src/lib/legalos/authorization.test.ts`. These functions are policy primitives only. They are not an authorization boundary until enforced by trusted server handlers and Supabase RLS. The tests do not prove database isolation.
+
+Follow `AGENTS.md`: do not hand-edit `supabase/migrations/` or `drizzle/`. Database schema and RLS changes must use the approved database workflow for this externally managed Supabase project, with migrations tracked and reviewed.
 
 ## Phase 1 scope
 
@@ -31,13 +35,13 @@ Every firm-owned business record must have a non-null `firm_id`. Use database-ge
 
 ## Roles and authorization
 
-Initial roles:
+Initial roles and their conservative starter permissions:
 
 - `firm_owner`: manage firm settings, memberships, and all firm records.
-- `solicitor`: access and manage permitted client and enquiry work.
-- `staff`: access only the operational records and actions explicitly granted to staff.
+- `solicitor`: read, create, update, and archive client and enquiry records; no firm or membership administration.
+- `staff`: read client records and read/create/update enquiries; no client edits, archiving, firm settings, or membership administration.
 
-The exact action matrix must be agreed before implementation. Hiding a button or filtering a query in React is not authorization.
+The policy is centralized in `src/lib/legalos/authorization.ts`. Treat this as the initial least-privilege proposal; confirm the firm's real staff duties before production. Hiding a button or filtering a query in React is not authorization.
 
 ## Required security controls
 
@@ -70,12 +74,12 @@ Run tests against the actual database policies and server routes, not only mocke
 
 ## Rollout gates
 
-- [ ] Owner connects the intended database/auth provider in Lovable.
+- [x] Supabase database is enabled for the LegalOS project (external management confirmed; schema not yet inspected).
 - [ ] Confirm the production project and environment; do not use a shared demo database.
-- [ ] Agree the role/action matrix and invitation process.
-- [ ] Implement schema and RLS through the Lovable-managed workflow.
-- [ ] Implement server-side authorization and private file storage.
-- [ ] Pass cross-firm isolation and role tests.
+- [ ] Confirm the role/action matrix and invitation process with the firm owner.
+- [ ] Implement schema and RLS through the approved workflow for the external Supabase project.
+- [ ] Implement authentication, server-side authorization, and private file storage.
+- [ ] Pass cross-firm isolation and role tests against the real database.
 - [ ] Review backup, recovery, retention, and incident procedures.
 - [ ] Only then consider importing real firm/client data.
 
