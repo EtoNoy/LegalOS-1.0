@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -21,6 +21,8 @@ export function DocumentsWorkspace() {
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState('All documents');
   const [clientFilter, setClientFilter] = useState('all');
+  const [matterFilter, setMatterFilter] = useState('all');
+  const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [clientSearch, setClientSearch] = useState('');
   const [clientStatusFilter, setClientStatusFilter] = useState('all');
   const [uploadClientSearch, setUploadClientSearch] = useState('');
@@ -44,6 +46,7 @@ export function DocumentsWorkspace() {
   const clients = (clientsQuery.data ?? []) as Client[];
   const matters = (mattersQuery.data ?? []) as Matter[];
   const allFolders = [...folders, ...customFolders];
+  const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(customFolders.length ? [{ name: 'Custom folders', items: customFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === matter?.client_id); };
   const getFolder = (doc: Doc) => doc.category ? pretty(doc.category) : 'Other';
@@ -58,9 +61,10 @@ export function DocumentsWorkspace() {
       const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
       const matchesFolder = folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase();
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !client : client?.id === clientFilter);
+      const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      return matchesSearch && matchesFolder && matchesClient && matchesStatus && matchesCategory;
+      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory;
     });
     return filtered.sort((a, b) => {
       if (sortBy === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
@@ -68,7 +72,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [docs, clients, matters, search, folder, clientFilter, statusFilter, categoryFilter, sortBy]);
+  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy]);
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
@@ -77,7 +81,7 @@ export function DocumentsWorkspace() {
     if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]);
     setNewFolder('');
   };
-  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); };
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); };
   const openUpload = () => { setSelectedFile(null); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
@@ -96,7 +100,7 @@ export function DocumentsWorkspace() {
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
         <button className={folder === 'All documents' ? 'document-folder active' : 'document-folder'} onClick={() => setFolder('All documents')}><FolderOpen size={16}/> All documents <span>{docs.length}</span></button>
-        {allFolders.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={16}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}
+        {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
         <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Create folder…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
         <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('all')}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
@@ -109,9 +113,10 @@ export function DocumentsWorkspace() {
         <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length} of {docs.length} document {docs.length === 1 ? 'record' : 'records'}</p></div><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div></div>
         <div className="documents-filters">
           <label><Filter size={13}/><span>Status</span><select className="select-field" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{statuses.map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label>
+          <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
-          {(search || folder !== 'All documents' || clientFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{visible.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>General filing</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{new Date(doc.created_at).toLocaleDateString('en-AU')}</time></div><button className="document-open-button" onClick={() => setSelectedDoc(doc)}><Eye size={13}/> View details</button></div></article>; })}</div> : <div className="empty-state"><FolderOpen size={28}/><h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2><p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>{docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}</div>}
       </section>
