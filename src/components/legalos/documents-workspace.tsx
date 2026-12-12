@@ -91,11 +91,12 @@ export function DocumentsWorkspace() {
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> File a document</Button>
     </PageHeading>
     <div className="stats-row">
-      <div className="stat"><div className="stat-label"><FileText size={14}/> Document records</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
-      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Linked through matters</span></div></div>
+      <div className="stat"><div className="stat-label"><FileText size={14}/> Records loaded</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Latest records returned</span></div></div>
+      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Within loaded records</span></div></div>
       <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
+    {(docs.length >= 100 || clients.length >= 100 || matters.length >= 100) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>This workspace currently retrieves up to 100 records per data type. One or more lists has reached that limit, so older documents, clients or matters may not appear. Full-library pagination is required before this can be treated as a complete firm archive.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
