@@ -111,7 +111,7 @@ export function CrmWorkspace() {
   if (!firm) return <FirmOnboarding />;
   if (selectedClientId) {
     const selectedClient = clients.find((client) => client.id === selectedClientId);
-    return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={() => { if (selectedClient) openClient(selectedClient); }} />;
+    return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={() => { if (selectedClient) { setSelectedClientId(null); openClient(selectedClient); } }} />;
   }
 
   return (
