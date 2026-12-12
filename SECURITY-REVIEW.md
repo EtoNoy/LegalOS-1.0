@@ -29,6 +29,7 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 - Create matters directly from a client profile, with a reference, practice area, status and responsible active firm owner/solicitor.
 - Update matter status and manage assigned tasks against the matter; task assignees must be active firm members.
 - Maintain a matter document register with category and status metadata. Actual file upload, storage and secure sharing are not implemented.
+- Create draft invoices against matters, record payments, calculate outstanding balances and show payment history. Billing reads and writes are limited to active firm owners and solicitors; actual invoice delivery, card processing and accounting integrations are not implemented.
 - Client profile document queries are restricted to the selected client’s matters; member assignment options are based on active firm memberships.
 - Matter creation and updates check the owner/solicitor role server-side; all records remain subject to the existing Supabase RLS policies.
 - Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
