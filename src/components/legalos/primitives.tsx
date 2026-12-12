@@ -19,7 +19,28 @@ export function Metric({ label, value, change, note, warning, icon }: { label: s
 }
 export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const previous = document.activeElement; ref.current?.focus(); const listener = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); if (event.key === 'Tab' && ref.current) { const elements = Array.from(ref.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')); const first = elements[0]; const last = elements.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }; document.addEventListener('keydown', listener); return () => { document.removeEventListener('keydown', listener); if (previous instanceof HTMLElement) previous.focus(); }; }, [onClose]);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement;
+    ref.current?.focus();
+    ref.current?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select')?.focus();
+    const listener = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseRef.current();
+      if (event.key === 'Tab' && ref.current) {
+        const elements = Array.from(ref.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]'));
+        const first = elements[0];
+        const last = elements.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener('keydown', listener);
+    return () => {
+      document.removeEventListener('keydown', listener);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, []);
   return <div className="overlay" onClick={onClose}><div ref={ref} tabIndex={-1} className={`dialog-panel ${wide ? 'dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>{title}</h2><Button variant="ghost" size="icon" aria-label="Close dialog" onClick={onClose}><X/></Button></div>{children}</div></div>;
 }
 export function RecordDetail({ row, onClose }: { row: DirectoryRow; onClose: () => void }) {

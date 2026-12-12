@@ -210,6 +210,16 @@ export const addClientActivity = createServerFn({ method: 'POST' })
   .inputValidator((input) => activityInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
+    const client = await context.supabase.from('clients').select('id')
+      .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+    fail(client.error);
+    if (!client.data) throw new Error('Client not found in this firm.');
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('id', data.matterId).eq('client_id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Choose a matter belonging to this client.');
+    }
     const result = await context.supabase.from('communications').insert({
       firm_id: data.firmId,
       client_id: data.clientId,
