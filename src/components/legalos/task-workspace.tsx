@@ -22,7 +22,7 @@ type MemberRow = { user_id: string; role: string; full_name: string | null; emai
 function dueLabel(value: string | null) {
   if (!value) return 'No due date';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'No due date' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime()) ? 'Invalid due date' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 export function TaskWorkspace() {
@@ -64,7 +64,7 @@ export function TaskWorkspace() {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
-        client.invalidateQueries({ queryKey: ['client-profile'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
     },
     onError: error => toast.error(error.message),
