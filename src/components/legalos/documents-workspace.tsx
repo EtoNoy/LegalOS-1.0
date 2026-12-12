@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Archive, ArrowDownUp, BriefcaseBusiness, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
@@ -29,6 +29,7 @@ export function DocumentsWorkspace() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [quickView, setQuickView] = useState<'all' | 'review' | 'final' | 'archived'>('all');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadFolder, setUploadFolder] = useState('Other');
@@ -46,7 +47,7 @@ export function DocumentsWorkspace() {
   const clients = (clientsQuery.data ?? []) as Client[];
   const matters = (mattersQuery.data ?? []) as Matter[];
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
-  const categoryFolders = categories.map(pretty).filter(category => !folders.some(folderName => folderName.toLowerCase() === category.toLowerCase()));
+  const categoryFolders = [...new Set(categories.map(pretty).filter(category => !folders.some(folderName => folderName.toLowerCase() === category.toLowerCase())))].sort((a, b) => a.localeCompare(b));
   const allFolders = [...new Set([...folders, ...categoryFolders, ...customFolders])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : []), ...(customFolders.length ? [{ name: 'Custom folders', items: customFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
@@ -65,7 +66,9 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory;
+      const normalizedStatus = doc.status.toLowerCase();
+      const matchesQuickView = quickView === 'all' || (quickView === 'review' ? ['draft', 'received'].includes(normalizedStatus) : quickView === 'final' ? normalizedStatus === 'final' : normalizedStatus === 'archived');
+      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView;
     });
     return filtered.sort((a, b) => {
       if (sortBy === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
@@ -73,8 +76,11 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy]);
+  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView]);
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
+  const reviewCount = docs.filter(doc => ['draft', 'received'].includes(doc.status.toLowerCase())).length;
+  const finalCount = docs.filter(doc => doc.status.toLowerCase() === 'final').length;
+  const archivedCount = docs.filter(doc => doc.status.toLowerCase() === 'archived').length;
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const addFolder = () => {
@@ -82,11 +88,22 @@ export function DocumentsWorkspace() {
     if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]);
     setNewFolder('');
   };
-  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); };
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); };
   const openUpload = () => { setSelectedFile(null); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
+  useEffect(() => {
+    if (!showUpload && !selectedDoc) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowUpload(false);
+        setSelectedDoc(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showUpload, selectedDoc]);
   return <div className="documents-centre">
     <PageHeading title="Document centre" subtitle="A central filing library for your firm's documents.">
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> File a document</Button>
@@ -96,6 +113,12 @@ export function DocumentsWorkspace() {
       <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Within loaded records</span></div></div>
       <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
+    </div>
+    <div className="document-quick-views" aria-label="Document status views">
+      <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{docs.length}</strong></button>
+      <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{reviewCount}</strong></button>
+      <button type="button" className={quickView === 'final' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'final'} onClick={() => setQuickView('final')}><span>Final</span><strong>{finalCount}</strong></button>
+      <button type="button" className={quickView === 'archived' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'archived'} onClick={() => setQuickView('archived')}><span>Archived</span><strong>{archivedCount}</strong></button>
     </div>
     {(docs.length >= 100 || clients.length >= 100 || matters.length >= 100) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>This workspace currently retrieves up to 100 records per data type. One or more lists has reached that limit, so older documents, clients or matters may not appear. Full-library pagination is required before this can be treated as a complete firm archive.</span></div>}
     <div className="documents-layout">
@@ -118,7 +141,7 @@ export function DocumentsWorkspace() {
           <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
-          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{visible.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>General filing</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{new Date(doc.created_at).toLocaleDateString('en-AU')}</time></div><button className="document-open-button" onClick={() => setSelectedDoc(doc)}><Eye size={13}/> View details</button></div></article>; })}</div> : <div className="empty-state"><FolderOpen size={28}/><h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2><p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>{docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}</div>}
       </section>
