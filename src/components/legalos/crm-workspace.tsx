@@ -16,7 +16,7 @@ import {
   updateCrmEnquiry,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
-import { normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { canManuallySetEnquiryStatus, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -124,11 +124,16 @@ export function CrmWorkspace() {
     toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} visible records.`);
   };
   const changeEnquiryStatus = useMutation({
-    mutationFn: ({ row, status }: { row: EnquiryRecord; status: string }) => updateEnquiry({ data: {
-      firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
-      practice_area: row.practice_area ?? '', message: row.message ?? '',
-      status: status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
-    } }),
+    mutationFn: ({ row, status }: { row: EnquiryRecord; status: string }) => {
+      if (!canManuallySetEnquiryStatus(row.status, status)) {
+        throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
+      }
+      return updateEnquiry({ data: {
+        firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
+        practice_area: row.practice_area ?? '', message: row.message ?? '',
+        status: status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
+      } });
+    },
     onSuccess: async () => {
       await refresh();
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
@@ -171,6 +176,9 @@ export function CrmWorkspace() {
   });
   const enquiryMutation = useMutation({
     mutationFn: async () => {
+      if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
+        throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
+      }
       const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined' };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
@@ -235,9 +243,12 @@ export function CrmWorkspace() {
         </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
+        <>
+        <div className="notice-band" role="note">Marking an enquiry as converted is temporarily disabled until LegalOS can create and link the corresponding client record safely. Existing converted records remain visible.</div>
         <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
-          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted">Converted</option><option value="declined">Declined</option></select><Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
+          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select><Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
+        </>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
 
       {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={() => setClientEditor(undefined)}>
@@ -266,7 +277,8 @@ export function CrmWorkspace() {
           <label>Phone number<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={(event) => setEnquiryPhone(event.target.value)}/></label>
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
-          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted">Converted</option><option value="declined">Declined</option></select></label>
+          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select></label>
+          <p className="sample-note">Conversion is disabled until LegalOS can create a client record and link it to this enquiry in one safe operation. Existing converted records can still be edited without changing that status.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
       </Modal>}
