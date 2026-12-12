@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { canManuallySetEnquiryStatus, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -17,5 +17,23 @@ describe('phone duplicate matching', () => {
   it('strips punctuation but leaves non-Australian country codes intact', () => {
     expect(normalizePhoneForDuplicateCheck('+1 (415) 555-0100')).toBe('14155550100');
     expect(normalizePhoneForDuplicateCheck(null)).toBe('');
+  });
+});
+
+describe('manual enquiry status changes', () => {
+  it('allows normal pipeline progress without claiming a client was created', () => {
+    expect(canManuallySetEnquiryStatus('new', 'contacted')).toBe(true);
+    expect(canManuallySetEnquiryStatus('contacted', 'consultation_booked')).toBe(true);
+    expect(canManuallySetEnquiryStatus('new', 'declined')).toBe(true);
+  });
+
+  it('blocks manually converting an enquiry without a linked client workflow', () => {
+    expect(canManuallySetEnquiryStatus('new', 'converted')).toBe(false);
+    expect(canManuallySetEnquiryStatus('consultation_booked', 'converted')).toBe(false);
+  });
+
+  it('preserves existing converted records but does not permit unknown statuses', () => {
+    expect(canManuallySetEnquiryStatus('converted', 'converted')).toBe(true);
+    expect(canManuallySetEnquiryStatus('new', 'unexpected')).toBe(false);
   });
 });
