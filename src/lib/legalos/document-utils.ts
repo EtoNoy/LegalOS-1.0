@@ -30,3 +30,34 @@ export function uniqueDocumentCategories(categories: string[], standardFolders: 
       .filter(category => category.length > 0 && !standard.has(category.toLowerCase())),
   )].sort((a, b) => a.localeCompare(b));
 }
+
+type DocumentCsvRow = {
+  name: string;
+  category: string;
+  status: string;
+  client: string;
+  matter: string;
+  matterReference: string;
+  createdAt: string;
+  id: string;
+};
+
+function csvCell(value: string): string {
+  const safeValue = /^[\u0000-\u0020]*[=+\-@]/.test(value) ? `'${value}` : value;
+  return `"${safeValue.replaceAll('"', '""')}"`;
+}
+
+export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
+  const headers = ['Document', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'Date added', 'Record ID'];
+  const lines = rows.map(row => [
+    row.name,
+    row.category,
+    row.status,
+    row.client,
+    row.matter,
+    row.matterReference,
+    row.createdAt,
+    row.id,
+  ]);
+  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\r\n');
+}

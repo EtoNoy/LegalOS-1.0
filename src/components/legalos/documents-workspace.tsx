@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
-import { getDocumentQuickViewCounts, matchesDocumentQuickView, uniqueDocumentCategories, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, getDocumentQuickViewCounts, matchesDocumentQuickView, uniqueDocumentCategories, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
@@ -91,6 +91,31 @@ export function DocumentsWorkspace() {
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
+  const exportDocuments = () => {
+    const csv = buildDocumentCsv(visible.map(doc => {
+      const matter = getMatter(doc.matter_id);
+      const client = getClient(doc);
+      return {
+        name: doc.name,
+        category: getFolder(doc),
+        status: pretty(doc.status),
+        client: client?.name ?? '',
+        matter: matter?.title ?? '',
+        matterReference: matter?.reference ?? '',
+        createdAt: doc.created_at,
+        id: doc.id,
+      };
+    }));
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'legalos-documents-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
   useEffect(() => {
     if (!showUpload && !selectedDoc) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -133,7 +158,7 @@ export function DocumentsWorkspace() {
         <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('unassigned')}><Archive size={15}/> General / unassigned</button>
       </aside>
       <section className="documents-main">
-        <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length} of {docs.length} document {docs.length === 1 ? 'record' : 'records'}</p></div><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div></div>
+        <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length} of {docs.length} document {docs.length === 1 ? 'record' : 'records'}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered records"><Download size={14}/> Export CSV</Button></div></div>
         <div className="documents-filters">
           <label><Filter size={13}/><span>Status</span><select className="select-field" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{statuses.map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label>
           <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
