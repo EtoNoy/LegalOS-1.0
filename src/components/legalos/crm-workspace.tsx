@@ -96,6 +96,19 @@ export function CrmWorkspace() {
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
   }), [enquiries, search, statusFilter]);
 
+  const possibleDuplicateClients = useMemo(() => {
+    const email = clientEmail.trim().toLowerCase();
+    const phone = clientPhone.replace(/\\D/g, '');
+    if (!email && phone.length < 6) return [];
+    return clients.filter((row) => {
+      if (row.id === clientEditor?.id) return false;
+      const sameEmail = !!email && row.email?.trim().toLowerCase() === email;
+      const existingPhone = (row.phone ?? '').replace(/\\D/g, '');
+      const samePhone = phone.length >= 6 && existingPhone.length >= 6 && existingPhone === phone;
+      return sameEmail || samePhone;
+    }).slice(0, 3);
+  }, [clients, clientEmail, clientPhone, clientEditor]);
+
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId] }); };
   const exportCurrentRecords = () => {
     if (tab === 'clients') {
@@ -231,6 +244,7 @@ export function CrmWorkspace() {
           <label>Full name / business name<input className="field" required maxLength={200} value={clientName} onChange={(event) => setClientName(event.target.value)}/></label>
           <label>Email address<input className="field" type="email" maxLength={254} value={clientEmail} onChange={(event) => setClientEmail(event.target.value)}/></label>
           <label>Phone number<input className="field" type="tel" maxLength={50} value={clientPhone} onChange={(event) => setClientPhone(event.target.value)}/></label>
+          {possibleDuplicateClients.length > 0 && <div className="notice-band" role="status"><strong>Possible existing client</strong><p>These records share the same email address or phone number. Check before creating another record.</p><ul>{possibleDuplicateClients.map((row) => <li key={row.id}>{row.name}{row.email ? ` · ${row.email}` : ''}{row.phone ? ` · ${row.phone}` : ''}</li>)}</ul></div>}
           <label>Client type<select className="select-field" value={clientType} onChange={(event) => setClientType(event.target.value)}><option value="individual">Individual</option><option value="business">Business</option></select></label>
           <label>Status<select className="select-field" value={clientStatus} onChange={(event) => setClientStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setClientEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={clientMutation.isPending}>{clientMutation.isPending ? 'Saving…' : clientEditor ? 'Save changes' : 'Create client'}</Button></div>
