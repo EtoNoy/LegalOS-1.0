@@ -25,4 +25,6 @@
 - [x] Add a one-click enquiry follow-up task action with an optional due date; assign it to the current member.
 - [x] Add one-click status progression from New to Contacted, with dashboard refresh.
 - [x] Filter the task queue by everyone, tasks assigned to the current member, or unassigned tasks.
+- [x] Refresh the live dashboard whenever tasks are created, completed or reopened.
+- [x] Add direct email and click-to-call links to client and enquiry contact details.
 - [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
