@@ -1,0 +1,40 @@
+# LegalOS Priority 1 — Security Review
+
+Review branch: `phase-1/security-hardening`
+Base: Lovable's Priority 1 changes on `main`
+
+## Change made in this review
+
+The first implementation created a client-side middleware (`attachFirmSession`) that reads the Supabase browser session and forwards its access token as a Bearer header. However, none of the seven server functions in `src/lib/legalos/firm.functions.ts` used that middleware. The server authentication middleware requires that exact header, so authenticated workspace calls would fail with an unauthorised response.
+
+All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. This connects the existing browser session to the server-side token verification step.
+
+## What the current implementation contains
+
+- Supabase email/password registration, sign-in and password reset screens.
+- A protected authenticated route group.
+- Server-side token verification using Supabase `getClaims`.
+- Firm, profile and membership tables.
+- Owner, solicitor and staff roles.
+- Firm-scoped RLS policies for clients, matters, enquiries, documents, invoices, payments, communications and tasks.
+- Firm onboarding and owner membership management functions.
+- Audit-event storage and database triggers.
+
+## Important verification limits
+
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed.
+
+## Remaining checks before Priority 1 can be called complete
+
+1. Run the migrations against a non-production/test Supabase project first, then verify the live schema and RLS policies.
+2. Run automated cross-tenant tests with two firms and users assigned different roles.
+3. Verify suspended and revoked memberships immediately lose access to every firm-owned table.
+4. Verify staff cannot read invoices or payments and cannot create or edit matters.
+5. Verify the owner cannot alter their own membership or bypass role controls.
+6. Verify the audit trigger works for INSERT, UPDATE and DELETE on every audited table, and that ordinary members cannot modify audit events.
+7. Run the TypeScript build, lint and existing Vitest suite.
+8. Verify email confirmation, password reset, refresh, sign-out and expired-session flows in the actual preview.
+
+## Security posture
+
+The RLS design is the correct architectural direction, but source code alone is not proof of tenant isolation. Database execution, adversarial RLS tests and runtime verification are still required before production use.
