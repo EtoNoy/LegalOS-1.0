@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Circle, ListTodo, Plus } from 'lucide-react';
+import { CheckCircle2, Circle, ListTodo, Plus, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
@@ -33,6 +33,7 @@ export function TaskWorkspace() {
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
   const [assignmentFilter, setAssignmentFilter] = useState<'everyone' | 'mine' | 'unassigned'>('everyone');
+  const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'next7' | 'no_date'>('all');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
@@ -78,11 +79,43 @@ export function TaskWorkspace() {
     const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
     const matchesFilter = filter === 'all' || (filter === 'open' ? !task.completed : task.completed);
     const matchesAssignment = assignmentFilter === 'everyone' || (assignmentFilter === 'mine' ? task.assignee_id === userId : !task.assignee_id);
+    const dueTime = task.due_at ? new Date(task.due_at).getTime() : null;
+    const now = Date.now();
+    const matchesDue = dueFilter === 'all'
+      || (dueFilter === 'overdue' && isOverdue(task.due_at, task.completed))
+      || (dueFilter === 'next7' && !task.completed && dueTime !== null && dueTime >= now && dueTime <= now + 7 * 24 * 60 * 60 * 1000)
+      || (dueFilter === 'no_date' && !task.due_at);
     const matchesSearch = [task.title, matter?.title ?? '', matter?.reference ?? '', task.id].join(' ').toLowerCase().includes(search.toLowerCase());
-    return matchesFilter && matchesAssignment && matchesSearch;
+    return matchesFilter && matchesAssignment && matchesDue && matchesSearch;
   });
   const openCount = tasks.filter(task => !task.completed).length;
   const overdueCount = tasks.filter(task => isOverdue(task.due_at, task.completed)).length;
+  const dueSoonCount = tasks.filter(task => {
+    if (task.completed || !task.due_at) return false;
+    const due = new Date(task.due_at).getTime();
+    return due >= Date.now() && due <= Date.now() + 7 * 24 * 60 * 60 * 1000;
+  }).length;
+  const exportTasks = () => {
+    const cell = (value: unknown) => {
+      const raw = String(value ?? '');
+      const safe = /^[=+\\-@\\t\\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
+    const rows = [
+      ['Task', 'Matter', 'Assignee', 'Due date', 'Status'],
+      ...visible.map(task => {
+        const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
+        const member = task.assignee_id ? memberById.get(task.assignee_id) : undefined;
+        return [task.title, matter?.title ?? 'General firm task', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : isOverdue(task.due_at, false) ? 'Overdue' : 'Open'];
+      }),
+    ];
+    const csv = rows.map(row => row.map(cell).join(',')).join('\\r\\n');
+    const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'legalos-tasks.csv'; link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${visible.length} visible tasks.`);
+  };
 
   if (!firm) return <FirmOnboarding/>;
 
@@ -91,10 +124,12 @@ export function TaskWorkspace() {
     <div className="stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
       <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
+      <div className="stat"><div className="stat-label">DUE IN 7 DAYS</div><div className="stat-number">{dueSoonCount}</div></div>
       <div className="stat"><div className="stat-label">COMPLETED</div><div className="stat-number">{tasks.length - openCount}</div></div>
     </div>
     <section className="mt-8">
       <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
+        <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
         <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
@@ -114,6 +149,9 @@ export function TaskWorkspace() {
         </select>
         <select className="select-field" aria-label="Task assignment" value={assignmentFilter} onChange={event => setAssignmentFilter(event.target.value as typeof assignmentFilter)}>
           <option value="everyone">Everyone</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option>
+        </select>
+        <select className="select-field" aria-label="Filter by due date" value={dueFilter} onChange={event => setDueFilter(event.target.value as typeof dueFilter)}>
+          <option value="all">Any due date</option><option value="overdue">Overdue</option><option value="next7">Due in 7 days</option><option value="no_date">No due date</option>
         </select>
       </div>
       {query.isPending ? <p role="status">Loading tasks…</p> : query.error ? <p role="alert">{query.error.message}</p> : visible.length ? <div className="task-list">
