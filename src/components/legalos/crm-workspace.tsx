@@ -108,6 +108,12 @@ export function CrmWorkspace() {
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
   const submitEnquiry = (event: FormEvent) => { event.preventDefault(); enquiryMutation.mutate(); };
 
+  if (!firm) return <FirmOnboarding />;
+  if (selectedClientId) {
+    const selectedClient = clients.find((client) => client.id === selectedClientId);
+    return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={() => { if (selectedClient) openClient(selectedClient); }} />;
+  }
+
   return (
     <>
       <PageHeading title="Clients & CRM" subtitle={firm?.name ?? 'Your firm’s client relationships'}>
