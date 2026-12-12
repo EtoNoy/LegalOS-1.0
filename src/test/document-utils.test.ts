@@ -34,14 +34,14 @@ describe('document CSV export', () => {
       category: 'Client documents',
       status: 'Final',
       client: 'Alex Example',
-      matter: 'Sale\\nsettlement',
+      matter: 'Sale\nsettlement',
       matterReference: 'MAT-01',
       createdAt: '2026-12-12T10:00:00Z',
       id: 'doc-1',
     }]);
 
     expect(csv).toContain('"Client, ""signed"" agreement"');
-    expect(csv).toContain('"Sale\\nsettlement"');
+    expect(csv).toContain('"Sale\nsettlement"');
   });
 
   it('neutralises spreadsheet formulas in untrusted document metadata', () => {
@@ -56,9 +56,9 @@ describe('document CSV export', () => {
       id: 'doc-2',
     }]);
 
-    expect(csv).toContain('"'=HYPERLINK(""https://example.invalid"",""open"")"');
-    expect(csv).toContain('"'+SUM(1,1)"');
-    expect(csv).toContain('"'-1+1"');
-    expect(csv).toContain('"'@SUM(A1:A2)"');
+    expect(csv).toContain(String.raw`"'=HYPERLINK(""https://example.invalid"",""open"")"`);
+    expect(csv).toContain(String.raw`"'+SUM(1,1)"`);
+    expect(csv).toContain(String.raw`"'-1+1"`);
+    expect(csv).toContain(String.raw`"'@SUM(A1:A2)"`);
   });
 });
