@@ -78,7 +78,7 @@ export function FirmOverview() {
       </div>
       {counts?.canViewBilling && <section className="profile-section mt-6">
         <div className="flex items-center justify-between gap-4">
-          <div><h2>Outstanding invoices</h2><p className="muted-copy mt-1">{counts.outstandingInvoices} unpaid or partially paid invoices · {counts.overdueInvoices} past their due date</p></div>
+          <div><h2>Outstanding invoices</h2><p className="muted-copy mt-1">{counts.outstandingInvoices} partially paid invoices · {counts.overdueInvoices} past their due date</p></div>
           {counts.overdueInvoices > 0 && <CircleAlert className="text-destructive" size={20}/>}
           <Link to="/payments" className="text-sm">View payments <ArrowRight className="inline" size={14}/></Link>
         </div>
