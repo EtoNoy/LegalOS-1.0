@@ -542,3 +542,14 @@
   .document-folder-group { min-width:0; }
   .document-folder-group-toggle { font-size:.64rem; }
 }
+
+
+/* Document status shortcuts */
+.document-quick-views { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; margin:0 0 1rem; }
+.document-quick-view { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0; padding:.75rem .9rem; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); color:hsl(var(--muted-foreground)); text-align:left; cursor:pointer; transition:border-color .15s ease,background .15s ease,color .15s ease; }
+.document-quick-view span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.76rem; font-weight:600; }
+.document-quick-view strong { color:hsl(var(--foreground)); font-size:1rem; font-variant-numeric:tabular-nums; }
+.document-quick-view:hover,.document-quick-view.active { border-color:hsl(var(--primary)/.45); background:hsl(var(--primary)/.055); color:hsl(var(--foreground)); }
+.document-quick-view.active { box-shadow:inset 0 0 0 1px hsl(var(--primary)/.12); }
+@media(max-width:760px) { .document-quick-views { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; } .document-quick-view { padding:.65rem .75rem; } }
+@media(max-width:390px) { .document-quick-view span { font-size:.69rem; } }
