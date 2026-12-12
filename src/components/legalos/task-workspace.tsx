@@ -6,9 +6,9 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
-import { pageHead } from '@/lib/legalos/data';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
+import { FirmOnboarding } from './firm-settings';
 
 type TaskRow = {
   id: string; matter_id: string | null; title: string; due_at: string | null;
@@ -38,6 +38,7 @@ export function TaskWorkspace() {
   const [taskDue, setTaskDue] = useState('');
   const createTask = useServerFn(createFirmTask);
   const firmId = firm?.id ?? '';
+  if (!firm) return <FirmOnboarding/>;
   const query = useQuery({
     queryKey: ['firm', firmId, 'task-workspace'],
     queryFn: () => getTasks({ data: { firmId } }),
@@ -77,7 +78,7 @@ export function TaskWorkspace() {
       <div className="stat"><div className="stat-label">COMPLETED</div><div className="stat-number">{tasks.length - openCount}</div></div>
     </div>
     <section className="mt-8">
-      <SectionHeading title="Your firm’s work queue" subtitle="Tasks created from client and matter profiles.">
+      <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
         <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
@@ -109,7 +110,7 @@ export function TaskWorkspace() {
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>
           </article>;
         })}
-      </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2><p>Create follow-ups from a client’s matter profile and they will appear here.</p></div>}
+      </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2><p>Create a general task here or add a matter-specific follow-up from a client profile.</p></div>}
     </section>
     <p className="sample-note mt-6">Completing a task updates the firm’s live task record. Create and assign new tasks from the relevant client matter.</p>
   </>;
