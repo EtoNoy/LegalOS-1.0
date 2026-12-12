@@ -49,7 +49,8 @@
 - [x] Keep modal focus management stable while forms rerender, so typing remains in the selected input instead of focus jumping back to the opener.
 - [x] Validate client activity records against the selected client and, when supplied, ensure the linked matter belongs to that same client and firm.
 - [ ] Add atomic enquiry-to-client conversion after the database relationship and transaction path are approved.
-- [ ] Add duplicate-client review warnings for matching email/phone without silently merging records.
+- [x] Add duplicate-client review warnings for matching email/phone without silently merging records.
+- [x] Normalize Australian national and international phone formats before comparing possible client duplicates.
 
 
 # Priority 4 — Matter visibility and billing workflow
