@@ -9,7 +9,7 @@ import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
-import { getTaskCounts, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
+import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 
 type TaskRow = {
@@ -32,7 +32,7 @@ export function TaskWorkspace() {
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
   const [assignmentFilter, setAssignmentFilter] = useState<'everyone' | 'mine' | 'unassigned'>('everyone');
-  const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'next7' | 'no_date'>('all');
+  const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'today' | 'next7' | 'no_date'>('all');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
@@ -90,7 +90,7 @@ export function TaskWorkspace() {
     const rows = visible.map(task => {
       const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
       const member = task.assignee_id ? memberById.get(task.assignee_id) : undefined;
-      const overdue = !!task.due_at && !task.completed && Number.isFinite(new Date(task.due_at).getTime()) && new Date(task.due_at).getTime() < now;
+      const overdue = isTaskOverdue(task, now);
       return [task.title, matter?.title ?? 'General firm task', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'];
     });
     const csv = buildCrmCsv(['Task', 'Matter', 'Assignee', 'Due date', 'Status'], rows);
