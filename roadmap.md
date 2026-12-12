@@ -43,3 +43,10 @@
 - [ ] Add a proper enquiry activity history and assigned enquiry owner.
 - [ ] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
 - [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
+
+
+# Priority 3 — Client integrity and interaction quality
+- [x] Keep modal focus management stable while forms rerender, so typing remains in the selected input instead of focus jumping back to the opener.
+- [x] Validate client activity records against the selected client and, when supplied, ensure the linked matter belongs to that same client and firm.
+- [ ] Add atomic enquiry-to-client conversion after the database relationship and transaction path are approved.
+- [ ] Add duplicate-client review warnings for matching email/phone without silently merging records.
