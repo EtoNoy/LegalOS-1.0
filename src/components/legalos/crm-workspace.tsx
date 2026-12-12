@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -15,6 +15,7 @@ import {
   updateCrmClient,
   updateCrmEnquiry,
 } from '@/lib/legalos/crm.functions';
+import { createFirmTask } from '@/lib/legalos/firm.functions';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -37,6 +38,7 @@ export function CrmWorkspace() {
   const updateClient = useServerFn(updateCrmClient);
   const createEnquiry = useServerFn(createCrmEnquiry);
   const updateEnquiry = useServerFn(updateCrmEnquiry);
+  const createTask = useServerFn(createFirmTask);
   const [tab, setTab] = useState<Tab>('clients');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -54,6 +56,8 @@ export function CrmWorkspace() {
   const [practiceArea, setPracticeArea] = useState('');
   const [enquiryMessage, setEnquiryMessage] = useState('');
   const [enquiryStatus, setEnquiryStatus] = useState('new');
+  const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
+  const [followUpDue, setFollowUpDue] = useState('');
 
   const firmId = firm?.id ?? '';
   const query = useQuery({
@@ -81,6 +85,19 @@ export function CrmWorkspace() {
       return clientEditor ? updateClient({ data: { ...fields, id: clientEditor.id } }) : createClient({ data: fields });
     },
     onSuccess: async () => { await refresh(); setClientEditor(undefined); toast.success(clientEditor ? 'Client updated.' : 'Client added.'); },
+    onError: (error) => toast.error(error.message),
+  });
+  const followUpMutation = useMutation({
+    mutationFn: () => {
+      if (!followUpEnquiry) throw new Error('Choose an enquiry first.');
+      return createTask({ data: { firmId, title: 'Follow up enquiry: ' + followUpEnquiry.name, matterId: '', dueAt: followUpDue ? new Date(followUpDue).toISOString() : '' } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
+      setFollowUpEnquiry(null); setFollowUpDue('');
+      toast.success('Enquiry follow-up task created and assigned to you.');
+    },
     onError: (error) => toast.error(error.message),
   });
   const enquiryMutation = useMutation({
@@ -147,7 +164,7 @@ export function CrmWorkspace() {
         </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
-        <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th/></tr></thead><tbody>
+        <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Actions</th></tr></thead><tbody>
           {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email || 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone || '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
@@ -163,6 +180,13 @@ export function CrmWorkspace() {
         </form>
       </Modal>}
 
+      {followUpEnquiry && <Modal title={"Create follow-up for " + followUpEnquiry.name} onClose={() => setFollowUpEnquiry(null)}>
+        <form className="form-stack" onSubmit={event => { event.preventDefault(); followUpMutation.mutate(); }}>
+          <p className="sample-note">Creates a general firm task titled with this enquirer’s name and assigns it to your account. The task is searchable in Tasks & Follow-ups; it is not a separate enquiry activity record.</p>
+          <label>Due date and time (optional)<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
+        </form>
+      </Modal>}
       {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Update enquiry' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
         <form className="form-stack" onSubmit={submitEnquiry}>
           <label>Enquirer name<input className="field" required maxLength={200} value={enquiryName} onChange={(event) => setEnquiryName(event.target.value)}/></label>
