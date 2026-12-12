@@ -33,6 +33,7 @@
 
 # Priority 2 — Daily operations and visibility
 - [x] Export filtered client and enquiry lists to CSV.
+- [x] Centralize CRM CSV serialization and harden formula-injection protection for values prefixed with whitespace or control characters.
 - [x] Highlight open enquiries that have been sitting for 48 hours or longer.
 - [x] Add enquiry quick views for all records, open enquiries needing follow-up after 48 hours, consultations booked and closed enquiries.
 - [x] Change enquiry pipeline status directly from the enquiry list.
