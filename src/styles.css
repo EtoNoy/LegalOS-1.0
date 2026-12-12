@@ -378,3 +378,27 @@
 
 .activity-timeline .activity-item { grid-template-columns:30px minmax(0,1fr); }
 .activity-timeline .activity-item:not(:last-child)::before { left:14px; top:30px; }
+
+
+/* Live client matter workspace */
+.client-matter-workspace { margin: 1.5rem 0; }
+.matter-management-card { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 1rem; background: hsl(var(--card)); }
+.matter-management-card + .matter-management-card { margin-top: .75rem; }
+.matter-management-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.matter-management-heading > div { display: grid; gap: .25rem; min-width: 0; }
+.matter-management-heading strong { font-weight: 600; }
+.matter-management-heading span, .matter-document-row small, .matter-management-content small { color: hsl(var(--muted-foreground)); font-size: .78rem; }
+.matter-inline-status { min-width: 9rem; max-width: 12rem; }
+.matter-management-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid hsl(var(--border)); }
+.matter-management-content h3 { margin: 0 0 .55rem; font-size: .82rem; font-weight: 650; }
+.matter-management-content .task-item { padding: .45rem 0; }
+.matter-management-content .task-item span { display: grid; gap: .15rem; }
+.matter-document-row { display: flex; align-items: flex-start; gap: .55rem; padding: .4rem 0; }
+.matter-document-row > span { display: grid; gap: .15rem; min-width: 0; }
+.matter-document-row strong { font-size: .82rem; font-weight: 550; overflow-wrap: anywhere; }
+.matter-work-actions { justify-content: flex-start; margin-top: .85rem; }
+@media (max-width: 720px) {
+  .matter-management-content { grid-template-columns: 1fr; gap: .9rem; }
+  .matter-management-heading { flex-direction: column; }
+  .matter-inline-status { max-width: none; width: 100%; }
+}
