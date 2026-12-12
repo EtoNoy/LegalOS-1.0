@@ -52,3 +52,8 @@ This review is based on source inspection. It has not established that the SQL m
 ## Security posture
 
 The RLS design is the correct architectural direction, but source code alone is not proof of tenant isolation. Database execution, adversarial RLS tests and runtime verification are still required before production use.
+
+
+## Document storage implementation boundary
+
+A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. The repository's `AGENTS.md` prohibits hand-editing Lovable-managed migrations, so storage provisioning and policies must be performed through the supported Lovable-managed workflow before implementation.
