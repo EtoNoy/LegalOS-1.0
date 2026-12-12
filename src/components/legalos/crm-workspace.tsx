@@ -16,6 +16,7 @@ import {
   updateCrmEnquiry,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
+import { normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -98,12 +99,12 @@ export function CrmWorkspace() {
 
   const possibleDuplicateClients = useMemo(() => {
     const email = clientEmail.trim().toLowerCase();
-    const phone = clientPhone.replace(/\\D/g, '');
+    const phone = normalizePhoneForDuplicateCheck(clientPhone);
     if (!email && phone.length < 6) return [];
     return clients.filter((row) => {
       if (row.id === clientEditor?.id) return false;
       const sameEmail = !!email && row.email?.trim().toLowerCase() === email;
-      const existingPhone = (row.phone ?? '').replace(/\\D/g, '');
+      const existingPhone = normalizePhoneForDuplicateCheck(row.phone);
       const samePhone = phone.length >= 6 && existingPhone.length >= 6 && existingPhone === phone;
       return sameEmail || samePhone;
     }).slice(0, 3);
