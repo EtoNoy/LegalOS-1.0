@@ -20,5 +20,5 @@
 - [x] Keep task creation in the existing matter workflow so tasks remain associated with legal work.
 - [ ] Verify task queue against a test firm with multiple matters and members.
 - [ ] Add task assignment display using an approved firm-member directory.
-- [ ] Add standalone/general tasks only if the firm confirms they need tasks without a matter.
+- [x] Support standalone/general tasks with an optional matter association; assign new tasks to the creating member.
 - [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
