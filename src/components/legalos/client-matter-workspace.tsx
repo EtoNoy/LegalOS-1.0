@@ -9,7 +9,7 @@ import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
-type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id?: string | null };
+type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
