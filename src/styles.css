@@ -375,3 +375,6 @@
 .follow-up-item.is-complete strong { text-decoration:line-through; color:var(--muted-foreground); }
 @media (max-width:800px) { .profile-overview,.profile-columns { grid-template-columns:1fr; } }
 @media (max-width:520px) { .profile-contact { grid-template-columns:1fr; gap:12px; } .profile-counts strong { font-size:22px; } .profile-card,.profile-section { padding:15px; } .activity-meta { flex-direction:column; gap:4px; } }
+
+.activity-timeline .activity-item { grid-template-columns:30px minmax(0,1fr); }
+.activity-timeline .activity-item:not(:last-child)::before { left:14px; top:30px; }
