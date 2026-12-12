@@ -36,7 +36,7 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 
 ## Important verification limits
 
-This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM additions have not yet been run through a TypeScript build, lint or automated test suite.
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions have not yet been run through a TypeScript build, lint or automated test suite. Payment recording checks the outstanding balance server-side, but concurrent simultaneous payment submissions are not protected by a database transaction and need a transactional database implementation before production use.
 
 ## Remaining checks before Priority 1 can be called complete
 
