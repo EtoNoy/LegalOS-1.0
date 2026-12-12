@@ -71,3 +71,9 @@ A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the requir
 ## Priority 3 — Client integrity and modal focus
 - The shared modal previously re-ran its focus-management effect whenever an inline `onClose` callback changed identity. On every form state update, cleanup restored focus to the opener, interrupting the active text input. The effect now installs once per modal instance and reads the latest close callback through a ref; focus is restored only when the modal actually unmounts.
 - Client activity creation now verifies the client belongs to the active firm and validates that any selected matter belongs to that exact client and firm before inserting the communication. This prevents cross-client matter associations within the same firm.
+
+
+## Priority 4 — Matter activity visibility
+- The matter workspace now derives a read-only recent-activity feed from the existing firm-scoped communications, tasks, document metadata, invoices and payments returned for the selected client.
+- Events are limited to the selected client's matter records and sorted newest-first. The feed is a convenience view, not a new audit log; task dates use due dates, while communication entries use their recorded occurrence timestamps.
+- Payment recording remains a multi-write operation (insert payment, then update invoice status). This interface work does not resolve the documented concurrency/transaction risk; use a database RPC/transaction before production billing.
