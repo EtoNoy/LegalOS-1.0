@@ -118,7 +118,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     let overdueInvoices = 0;
     if (canViewBilling.data) {
       const invoiceResult = await context.supabase.from('invoices')
-        .select('id,status,due_on').eq('firm_id', data.firmId).neq('status', 'paid').limit(500);
+        .select('id,status,due_on').eq('firm_id', data.firmId).eq('status', 'partially_paid').limit(500);
       fail(invoiceResult.error);
       const invoices = invoiceResult.data ?? [];
       outstandingInvoices = invoices.length;
