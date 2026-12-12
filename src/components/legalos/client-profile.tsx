@@ -1,0 +1,129 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { ArrowLeft, CalendarClock, CheckCircle2, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { PageHeading, Status } from '@/components/legalos/primitives';
+import { useFirm } from '@/components/legalos/firm-context';
+import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+
+type Props = { clientId: string; onBack: () => void; onEdit: () => void };
+type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
+type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
+type FollowUp = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
+const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+const dateOnly = (value: string | null) => value ? new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
+
+export function ClientProfile({ clientId, onBack, onEdit }: Props) {
+  const { firm } = useFirm();
+  const firmId = firm?.id ?? '';
+  const queryClient = useQueryClient();
+  const getProfile = useServerFn(getClientProfile);
+  const addActivity = useServerFn(addClientActivity);
+  const addFollowUp = useServerFn(addClientFollowUp);
+  const completeFollowUp = useServerFn(setClientFollowUpCompleted);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [activityType, setActivityType] = useState('internal_note');
+  const [activitySubject, setActivitySubject] = useState('');
+  const [activityBody, setActivityBody] = useState('');
+  const [activityMatter, setActivityMatter] = useState('');
+  const [followUpOpen, setFollowUpOpen] = useState(false);
+  const [followUpTitle, setFollowUpTitle] = useState('');
+  const [followUpMatter, setFollowUpMatter] = useState('');
+  const [followUpDue, setFollowUpDue] = useState('');
+
+  const profile = useQuery({
+    queryKey: ['crm', firmId, 'client', clientId],
+    queryFn: () => getProfile({ data: { firmId, clientId } }),
+    enabled: !!firmId && !!clientId,
+  });
+  const data = profile.data;
+  const matters = (data?.matters ?? []) as Matter[];
+  const activities = (data?.communications ?? []) as Activity[];
+  const followUps = (data?.tasks ?? []) as FollowUp[];
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
+    await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
+  };
+
+  const activityMutation = useMutation({
+    mutationFn: () => addActivity({ data: { firmId, clientId, matterId: activityMatter, channel: activityType as 'internal_note' | 'email' | 'phone' | 'meeting' | 'other', subject: activitySubject, body: activityBody } }),
+    onSuccess: async () => { await refresh(); setActivityOpen(false); setActivitySubject(''); setActivityBody(''); setActivityMatter(''); toast.success(activityType === 'internal_note' ? 'Internal note saved.' : 'Activity recorded.'); },
+    onError: (error) => toast.error(error.message),
+  });
+  const followUpMutation = useMutation({
+    mutationFn: () => addFollowUp({ data: { firmId, clientId, matterId: followUpMatter, title: followUpTitle, dueAt: new Date(followUpDue).toISOString() } }),
+    onSuccess: async () => { await refresh(); setFollowUpOpen(false); setFollowUpTitle(''); setFollowUpDue(''); setFollowUpMatter(''); toast.success('Follow-up created.'); },
+    onError: (error) => toast.error(error.message),
+  });
+  const completionMutation = useMutation({
+    mutationFn: (item: FollowUp) => completeFollowUp({ data: { firmId, taskId: item.id, completed: !item.completed } }),
+    onSuccess: refresh,
+    onError: (error) => toast.error(error.message),
+  });
+
+  const submitActivity = (event: FormEvent) => { event.preventDefault(); activityMutation.mutate(); };
+  const submitFollowUp = (event: FormEvent) => { event.preventDefault(); followUpMutation.mutate(); };
+
+  if (profile.isPending) return <div role="status" className="notice-band">Loading client profile…</div>;
+  if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
+
+  const client = data.client;
+  const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
+  const sortedFollowUps = [...followUps].sort((a, b) => Number(a.completed) - Number(b.completed) || (a.due_at ?? '').localeCompare(b.due_at ?? ''));
+
+  return (
+    <div className="client-profile">
+      <div className="profile-back"><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={15}/> Back to clients</Button></div>
+      <PageHeading title={client.name} subtitle={client.client_type === 'business' ? 'Business client' : 'Individual client'}>
+        <Button size="sm" variant="outline" onClick={onEdit}><Pencil size={14}/> Edit details</Button>
+        <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add activity</Button>
+      </PageHeading>
+
+      <div className="profile-overview">
+        <section className="profile-card">
+          <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
+          <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email || 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone || 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
+        </section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div></section>
+      </div>
+
+      <div className="profile-columns">
+        <section className="profile-section">
+          <div className="section-heading"><div><h2>Activity & notes</h2><p>Client communications and internal notes</p></div><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div>
+          {activities.length ? <div className="activity-timeline">{activities.map((item) => <article className="activity-item" key={item.id}>
+            <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
+            <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Private firm note' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
+          </article>)}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
+        </section>
+
+        <div className="profile-side">
+          <section className="profile-section">
+            <div className="section-heading"><div><h2>Matters</h2><p>Legal work linked to this client</p></div></div>
+            {matters.length ? <div className="profile-list">{matters.map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
+          </section>
+          <section className="profile-section">
+            <div className="section-heading"><div><h2>Follow-ups</h2><p>Tasks attached to this client’s matters</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0].id); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
+            {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{dateOnly(item.due_at)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
+          </section>
+        </div>
+      </div>
+
+      {activityOpen && <div className="overlay" onClick={() => setActivityOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Add client activity" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Record client activity</h2><Button size="icon" variant="ghost" onClick={() => setActivityOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitActivity}>
+        <label>Activity type<select className="select-field" value={activityType} onChange={(event) => setActivityType(event.target.value)}><option value="internal_note">Internal note (private)</option><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
+        <label>Related matter (optional)<select className="select-field" value={activityMatter} onChange={(event) => setActivityMatter(event.target.value)}><option value="">General client activity</option>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' — ' : ''}{matter.title}</option>)}</select></label>
+        <label>Subject (optional)<input className="field" maxLength={200} value={activitySubject} onChange={(event) => setActivitySubject(event.target.value)}/></label>
+        <label>Details<textarea className="field" rows={5} required maxLength={10000} value={activityBody} onChange={(event) => setActivityBody(event.target.value)} placeholder="Record what happened, what was discussed and any agreed next steps…"/></label>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setActivityOpen(false)}>Cancel</Button><Button type="submit" disabled={activityMutation.isPending}>{activityMutation.isPending ? 'Saving…' : 'Save activity'}</Button></div>
+      </form></div></div>}
+
+      {followUpOpen && <div className="overlay" onClick={() => setFollowUpOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Create follow-up" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Schedule follow-up</h2><Button size="icon" variant="ghost" onClick={() => setFollowUpOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitFollowUp}>
+        <label>Related matter<select required className="select-field" value={followUpMatter} onChange={(event) => setFollowUpMatter(event.target.value)}>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
+        <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
+        <label>Due date and time<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? 'Saving…' : 'Schedule follow-up'}</Button></div>
+      </form></div></div>}
+    </div>
+  );
+}
