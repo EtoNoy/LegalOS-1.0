@@ -38,7 +38,6 @@ export function TaskWorkspace() {
   const [taskDue, setTaskDue] = useState('');
   const createTask = useServerFn(createFirmTask);
   const firmId = firm?.id ?? '';
-  if (!firm) return <FirmOnboarding/>;
   const query = useQuery({
     queryKey: ['firm', firmId, 'task-workspace'],
     queryFn: () => getTasks({ data: { firmId } }),
@@ -69,6 +68,8 @@ export function TaskWorkspace() {
   });
   const openCount = tasks.filter(task => !task.completed).length;
   const overdueCount = tasks.filter(task => isOverdue(task.due_at, task.completed)).length;
+
+  if (!firm) return <FirmOnboarding/>;
 
   return <>
     <PageHeading title="Tasks & follow-ups" subtitle={firm?.name ?? 'Your firm'} />
