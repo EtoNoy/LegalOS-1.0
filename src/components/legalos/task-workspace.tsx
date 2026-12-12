@@ -58,9 +58,9 @@ export function TaskWorkspace() {
   return <>
     <PageHeading title="Tasks & follow-ups" subtitle={firm?.name ?? 'Your firm'} />
     <div className="stats-row">
-      <div className="stat-card"><span className="eyebrow">OPEN TASKS</span><strong>{openCount}</strong></div>
-      <div className="stat-card"><span className="eyebrow">OVERDUE</span><strong>{overdueCount}</strong></div>
-      <div className="stat-card"><span className="eyebrow">COMPLETED</span><strong>{tasks.length - openCount}</strong></div>
+      <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
+      <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
+      <div className="stat"><div className="stat-label">COMPLETED</div><div className="stat-number">{tasks.length - openCount}</div></div>
     </div>
     <section className="mt-8">
       <SectionHeading title="Your firm’s work queue" subtitle="Tasks created from client and matter profiles." />
