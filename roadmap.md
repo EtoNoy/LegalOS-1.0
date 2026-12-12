@@ -6,3 +6,9 @@
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
 - [ ] Expand matter records into a tabbed workspace with key dates, activity, tasks, documents and billing.
 - [ ] Verify the matter workspace, preview-only changes and mobile layout.
+
+# Priority 1 — Secure firm foundation
+- [ ] Database: firms, profiles, memberships, roles, core legal tables, audit events, with firm-level RLS.
+- [ ] Sign in, registration, password reset, sign out and protected pages.
+- [ ] Firm onboarding, current-firm switcher, firm settings and member management for owners.
+- [ ] Automated security tests (cross-firm isolation, roles, suspension, self-elevation).
