@@ -16,6 +16,7 @@
 
 ## Immediate-use workflows — development branch
 - [x] Add a live firm-wide task and follow-up queue with open, overdue and completed views.
+- [x] Replace the authenticated firm overview's sample figures and preview-only tasks with tenant-scoped live counts, open tasks, enquiry follow-ups and lawyer-only invoice balances.
 - [x] Allow authorised active firm members to complete and reopen tasks from the queue.
 - [x] Keep task creation in the existing matter workflow so tasks remain associated with legal work.
 - [ ] Verify task queue against a test firm with multiple matters and members.
