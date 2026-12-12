@@ -50,17 +50,32 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const [tasks, matters] = await Promise.all([
+    const [tasks, matters, memberships] = await Promise.all([
       context.supabase.from('tasks')
         .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at')
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).limit(500),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
         .eq('firm_id', data.firmId).limit(500),
+      context.supabase.from('firm_memberships')
+        .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200),
     ]);
     fail(tasks.error);
     fail(matters.error);
-    return { tasks: tasks.data ?? [], matters: matters.data ?? [] };
+    fail(memberships.error);
+    const memberIds = (memberships.data ?? []).map(member => member.user_id);
+    const profiles = memberIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    const members = (memberships.data ?? []).map(member => ({
+      user_id: member.user_id,
+      role: member.role,
+      full_name: profileById.get(member.user_id)?.full_name ?? null,
+      email: profileById.get(member.user_id)?.email ?? null,
+    }));
+    return { tasks: tasks.data ?? [], matters: matters.data ?? [], members };
   });
 
 
@@ -70,6 +85,7 @@ export const createFirmTask = createServerFn({ method: 'POST' })
     title: z.string().trim().min(1).max(200),
     matterId: z.union([z.uuid(), z.literal('')]).optional(),
     dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
+    assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -81,12 +97,17 @@ export const createFirmTask = createServerFn({ method: 'POST' })
       fail(matter.error);
       if (!matter.data) throw new Error('Matter not found in this firm.');
     }
+    const assigneeId = data.assigneeId || context.userId;
+    const membership = await context.supabase.from('firm_memberships').select('user_id')
+      .eq('firm_id', data.firmId).eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
+    fail(membership.error);
+    if (!membership.data) throw new Error('Choose an active member of this firm as the assignee.');
     const result = await context.supabase.from('tasks').insert({
       firm_id: data.firmId,
       matter_id: data.matterId || null,
       title: data.title,
       due_at: data.dueAt || null,
-      assignee_id: context.userId,
+      assignee_id: assigneeId,
       created_by: context.userId,
     }).select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
     fail(result.error);
