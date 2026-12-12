@@ -237,7 +237,7 @@ export function CrmWorkspace() {
         <div className="heading-actions">
           <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
           <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
-          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); }}>Enquiries</Button>
+          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
         </div>
       </div>
       {tab === 'enquiries' && <div className="crm-enquiry-quick-views" aria-label="Enquiry quick views">
