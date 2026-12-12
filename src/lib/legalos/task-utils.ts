@@ -1,5 +1,3 @@
-import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-
 export type TaskStatusFilter = 'open' | 'all' | 'completed';
 export type TaskAssignmentFilter = 'everyone' | 'mine' | 'unassigned';
 export type TaskDueFilter = 'all' | 'overdue' | 'today' | 'next7' | 'no_date';
@@ -90,8 +88,4 @@ export function sortTasksByPriority<T extends TaskFilterRecord>(tasks: T[], now 
     }
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
-}
-
-export function buildTaskCsv(headers: string[], rows: unknown[][]): string {
-  return buildCrmCsv(headers, rows);
 }
