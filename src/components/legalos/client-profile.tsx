@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -89,6 +90,8 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         </section>
         <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div></section>
       </div>
+
+      <ClientMatterWorkspace clientId={clientId}/>
 
       <div className="profile-columns">
         <section className="profile-section">
