@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, FileText, Folder, FolderOpen, Search, ShieldCheck, UploadCloud, UserRound, BriefcaseBusiness, Plus, X } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -21,13 +21,19 @@ export function DocumentsWorkspace() {
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState('All documents');
   const [clientFilter, setClientFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadFolder, setUploadFolder] = useState('Other');
   const [uploadClient, setUploadClient] = useState('');
   const [uploadMatter, setUploadMatter] = useState('');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadTags, setUploadTags] = useState('');
   const [customFolders, setCustomFolders] = useState<string[]>([]);
   const [newFolder, setNewFolder] = useState('');
+  const [selectedDoc, setSelectedDoc] = useState<Doc | null>(null);
   const docsQuery = useQuery({ queryKey: ['firm', firmId, 'documents-library'], queryFn: () => get({ data: { firmId, kind: 'documents' } }), enabled: !!firmId });
   const clientsQuery = useQuery({ queryKey: ['firm', firmId, 'documents-clients'], queryFn: () => get({ data: { firmId, kind: 'clients' } }), enabled: !!firmId });
   const mattersQuery = useQuery({ queryKey: ['firm', firmId, 'documents-matters'], queryFn: () => get({ data: { firmId, kind: 'matters' } }), enabled: !!firmId });
@@ -38,24 +44,46 @@ export function DocumentsWorkspace() {
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === matter?.client_id); };
   const getFolder = (doc: Doc) => doc.category ? pretty(doc.category) : 'Other';
-  const visible = useMemo(() => docs.filter(doc => {
-    const client = getClient(doc);
-    const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', doc.id].join(' ').toLowerCase().includes(search.toLowerCase());
-    const matchesFolder = folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase();
-    const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !client : client?.id === clientFilter);
-    return matchesSearch && matchesFolder && matchesClient;
-  }), [docs, clients, matters, search, folder, clientFilter]);
+  const categories = [...new Set(docs.map(doc => doc.category).filter((value): value is string => !!value))].sort();
+  const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
+  const visible = useMemo(() => {
+    const filtered = docs.filter(doc => {
+      const client = getClient(doc);
+      const matter = getMatter(doc.matter_id);
+      const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
+      const matchesFolder = folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase();
+      const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !client : client?.id === clientFilter);
+      const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
+      const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
+      return matchesSearch && matchesFolder && matchesClient && matchesStatus && matchesCategory;
+    });
+    return filtered.sort((a, b) => {
+      if (sortBy === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      if (sortBy === 'name') return a.name.localeCompare(b.name);
+      if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [docs, clients, matters, search, folder, clientFilter, statusFilter, categoryFilter, sortBy]);
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
-  const addFolder = () => { const value = newFolder.trim(); if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]); setNewFolder(''); };
+  const addFolder = () => {
+    const value = newFolder.trim();
+    if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]);
+    setNewFolder('');
+  };
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); };
+  const openUpload = () => { setSelectedFile(null); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setShowUpload(true); };
+  const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
+  const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
+  const selectedUploadClient = clients.find(client => client.id === uploadClient);
   return <div className="documents-centre">
     <PageHeading title="Document centre" subtitle="A central filing library for your firm's documents.">
-      <Button size="sm" onClick={() => setShowUpload(true)}><UploadCloud size={15}/> File a document</Button>
+      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> File a document</Button>
     </PageHeading>
     <div className="stats-row">
       <div className="stat"><div className="stat-label"><FileText size={14}/> Document records</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
-      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Appear in client profiles</span></div></div>
+      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Linked through matters</span></div></div>
       <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
@@ -63,20 +91,26 @@ export function DocumentsWorkspace() {
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
         <button className={folder === 'All documents' ? 'document-folder active' : 'document-folder'} onClick={() => setFolder('All documents')}><FolderOpen size={16}/> All documents <span>{docs.length}</span></button>
-        {allFolders.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={16}/>{item}<span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}
-        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="New folder name" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()}><Plus size={14}/></Button></div>
+        {allFolders.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={16}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}
+        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Create folder…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
-        <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('all')}><UsersIcon/> All clients <span>{clients.length}</span></button>
+        <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('all')}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         {clients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter(client.id)}><UserRound size={15}/><span className="document-client-name">{client.name}</span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
         <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('unassigned')}><Archive size={15}/> General / unassigned</button>
       </aside>
       <section className="documents-main">
-        <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : folder}</h2><p>{visible.length} document {visible.length === 1 ? 'record' : 'records'}</p></div><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search documents…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div></div>
-        {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{visible.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>General filing</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{new Date(doc.created_at).toLocaleDateString('en-AU')}</time></div></div></article>; })}</div> : <div className="empty-state"><FolderOpen size={28}/><h2>No documents in this view</h2><p>File a document to start building the firm's organised library.</p><Button size="sm" onClick={() => setShowUpload(true)}><UploadCloud size={14}/> File a document</Button></div>}
+        <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length} of {docs.length} document {docs.length === 1 ? 'record' : 'records'}</p></div><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div></div>
+        <div className="documents-filters">
+          <label><Filter size={13}/><span>Status</span><select className="select-field" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{statuses.map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label>
+          <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
+          <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
+          {(search || folder !== 'All documents' || clientFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+        </div>
+        {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{visible.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>General filing</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{new Date(doc.created_at).toLocaleDateString('en-AU')}</time></div><button className="document-open-button" onClick={() => setSelectedDoc(doc)}><Eye size={13}/> View details</button></div></article>; })}</div> : <div className="empty-state"><FolderOpen size={28}/><h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2><p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>{docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}</div>}
       </section>
     </div>
-    <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen currently displays document records only. Upload, download, version history, folder persistence and storage security will be implemented in a separate backend phase. Do not store real client files here yet.</p></div></div>
-    {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="File a document" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>File a document</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div><p className="sample-note">Choose how this document should be organised. This is a filing-flow preview; uploading is not connected yet.</p><label className="document-dropzone"><UploadCloud size={25}/><strong>{selectedFile?.name ?? 'Choose a document'}</strong><span>{selectedFile ? `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB` : 'Select a file from your device'}</span><input type="file" onChange={event => setSelectedFile(event.target.files?.[0] ?? null)}/></label><div className="form-grid"><label className="field-label">File in folder<select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select></label><label className="field-label">Associate with client<select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}><option value="">No client — general firm filing</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}</select></label><label className="field-label">Matter (optional)<select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}><option value="">No matter selected</option>{matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div><div className="notice-band"><ShieldCheck size={15}/> Client association is independent of client status. Active and inactive clients can both have a document library.</div><div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled>Upload unavailable until secure storage is connected</Button></div></div></div>}
+    <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen displays existing document records only. Upload, download, version history, persistent folders and storage security require a separately reviewed backend implementation. Do not store real client files here yet.</p></div></div>
+    {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}><div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File a document" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>File a document</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div><p className="sample-note">Set up the filing details before upload. This is a local preview only; nothing is saved or sent to storage.</p><label className="document-dropzone"><UploadCloud size={25}/><strong>{selectedFile?.name ?? 'Choose a document'}</strong><span>{selectedFile ? (selectedFile.size / 1024 / 1024).toFixed(2) + ' MB · ' + (selectedFile.type || 'File type not detected') : 'Select a file from your device'}</span><input type="file" onChange={event => setSelectedFile(event.target.files?.[0] ?? null)}/></label><div className="form-grid"><label className="field-label">File in folder<select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select></label><label className="field-label">Associate with client<select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}><option value="">No client — general firm filing</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}</select></label><label className="field-label">Matter (optional)<select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}><option value="">No matter selected</option>{matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label><label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this document…"/></label><label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label></div><div className="document-filing-summary"><strong>Filing summary</strong><span><Folder size={13}/>{uploadFolder}</span><span><UserRound size={13}/>{selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'General firm filing'}</span>{uploadMatter && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title}</span>}</div><div className="notice-band"><ShieldCheck size={15}/> Active and inactive clients can both be selected. Client and matter choices are a preview and are not persisted.</div><div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div></div></div>}
+    {selectedDoc && <div className="overlay" onClick={() => setSelectedDoc(null)}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2><p>Document record details</p></div></div><Button size="icon" variant="ghost" onClick={() => setSelectedDoc(null)} aria-label="Close"><X/></Button></div><div className="document-detail-grid"><div><span>Filing category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? 'General / unassigned'}</strong></div><div><span>Matter</span><strong>{selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{new Date(selectedDoc.created_at).toLocaleString('en-AU')}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div><div className="document-detail-placeholder"><HardDrive size={18}/><div><strong>File preview and version history not available</strong><p>This record contains metadata only. The original file, secure preview, download controls and version history will appear after private document storage is implemented.</p></div></div><div className="heading-actions"><Button variant="outline" onClick={() => setSelectedDoc(null)}>Close details</Button></div></div></div>}
   </div>;
 }
-function UsersIcon() { return <UserRound size={15}/>; }
