@@ -40,6 +40,7 @@
 - [x] Show due-within-seven-days task count in the task workspace.
 - [x] Add click-to-email and click-to-call links to client profile contact details.
 - [ ] Add a safe, atomic enquiry-to-client conversion workflow with duplicate prevention and a durable relationship between the enquiry and created client.
+- [x] Prevent manual enquiry status changes from claiming conversion until a durable client relationship and atomic conversion workflow exist; preserve already-converted records.
 - [ ] Add a proper enquiry activity history and assigned enquiry owner.
 - [ ] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
 - [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
