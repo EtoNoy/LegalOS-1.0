@@ -29,3 +29,17 @@
 - [x] Assign new general tasks to any active firm member and display the assignee’s name.
 - [x] Add direct email and click-to-call links to client and enquiry contact details.
 - [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
+
+
+# Priority 2 — Daily operations and visibility
+- [x] Export filtered client and enquiry lists to CSV.
+- [x] Highlight open enquiries that have been sitting for 48 hours or longer.
+- [x] Change enquiry pipeline status directly from the enquiry list.
+- [x] Filter the firm task queue by overdue, due within seven days, or no due date.
+- [x] Export the currently filtered task list to CSV.
+- [x] Show due-within-seven-days task count in the task workspace.
+- [x] Add click-to-email and click-to-call links to client profile contact details.
+- [ ] Add a safe, atomic enquiry-to-client conversion workflow with duplicate prevention and a durable relationship between the enquiry and created client.
+- [ ] Add a proper enquiry activity history and assigned enquiry owner.
+- [ ] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
+- [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
