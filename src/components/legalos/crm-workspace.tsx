@@ -1,0 +1,170 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { toast } from 'sonner';
+import { Plus, Search, Users, Inbox, Pencil, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
+import { useFirm } from '@/components/legalos/firm-context';
+import {
+  createCrmClient,
+  createCrmEnquiry,
+  getCrmWorkspace,
+  updateCrmClient,
+  updateCrmEnquiry,
+} from '@/lib/legalos/crm.functions';
+
+type ClientRecord = {
+  id: string; name: string; email: string | null; phone: string | null;
+  client_type: string; status: string; created_at: string;
+};
+type EnquiryRecord = {
+  id: string; name: string; email: string | null; phone: string | null;
+  practice_area: string | null; message: string | null; status: string; created_at: string;
+};
+type Tab = 'clients' | 'enquiries';
+
+const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
+const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+export function CrmWorkspace() {
+  const { firm } = useFirm();
+  const queryClient = useQueryClient();
+  const getWorkspace = useServerFn(getCrmWorkspace);
+  const createClient = useServerFn(createCrmClient);
+  const updateClient = useServerFn(updateCrmClient);
+  const createEnquiry = useServerFn(createCrmEnquiry);
+  const updateEnquiry = useServerFn(updateCrmEnquiry);
+  const [tab, setTab] = useState<Tab>('clients');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
+  const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
+  const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [clientType, setClientType] = useState('individual');
+  const [clientStatus, setClientStatus] = useState('active');
+  const [enquiryName, setEnquiryName] = useState('');
+  const [enquiryEmail, setEnquiryEmail] = useState('');
+  const [enquiryPhone, setEnquiryPhone] = useState('');
+  const [practiceArea, setPracticeArea] = useState('');
+  const [enquiryMessage, setEnquiryMessage] = useState('');
+  const [enquiryStatus, setEnquiryStatus] = useState('new');
+
+  const firmId = firm?.id ?? '';
+  const query = useQuery({
+    queryKey: ['crm', firmId],
+    queryFn: () => getWorkspace({ data: { firmId } }),
+    enabled: !!firmId,
+    staleTime: 0,
+  });
+  const clients = (query.data?.clients ?? []) as ClientRecord[];
+  const enquiries = (query.data?.enquiries ?? []) as EnquiryRecord[];
+
+  const visibleClients = useMemo(() => clients.filter((row) => {
+    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id].join(' ').toLowerCase().includes(search.toLowerCase());
+    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
+  }), [clients, search, statusFilter]);
+  const visibleEnquiries = useMemo(() => enquiries.filter((row) => {
+    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
+    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
+  }), [enquiries, search, statusFilter]);
+
+  const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId] }); };
+  const clientMutation = useMutation({
+    mutationFn: async () => {
+      const fields = { firmId, name: clientName, email: clientEmail, phone: clientPhone, client_type: clientType as 'individual' | 'business', status: clientStatus as 'active' | 'inactive' };
+      return clientEditor ? updateClient({ data: { ...fields, id: clientEditor.id } }) : createClient({ data: fields });
+    },
+    onSuccess: async () => { await refresh(); setClientEditor(undefined); toast.success(clientEditor ? 'Client updated.' : 'Client added.'); },
+    onError: (error) => toast.error(error.message),
+  });
+  const enquiryMutation = useMutation({
+    mutationFn: async () => {
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined' };
+      return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
+    },
+    onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const openNewClient = () => {
+    setClientName(''); setClientEmail(''); setClientPhone(''); setClientType('individual'); setClientStatus('active'); setClientEditor(null);
+  };
+  const openClient = (row: ClientRecord) => {
+    setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
+  };
+  const openNewEnquiry = () => {
+    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryEditor(null);
+  };
+  const openEnquiry = (row: EnquiryRecord) => {
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryEditor(row);
+  };
+
+  const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
+  const submitEnquiry = (event: FormEvent) => { event.preventDefault(); enquiryMutation.mutate(); };
+
+  return (
+    <>
+      <PageHeading title="Clients & CRM" subtitle={firm?.name ?? 'Your firm’s client relationships'}>
+        {tab === 'clients'
+          ? <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>
+          : <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}
+      </PageHeading>
+
+      <div className="stats-row">
+        <div className="stat"><div className="stat-label"><Users size={14}/> Clients</div><div className="stat-number">{clients.length}</div><div className="stat-comparison"><span>Firm records</span></div></div>
+        <div className="stat"><div className="stat-label"><Inbox size={14}/> Open enquiries</div><div className="stat-number">{enquiries.filter((item) => !['converted','declined'].includes(item.status)).length}</div><div className="stat-comparison"><span>Awaiting next step</span></div></div>
+        <div className="stat"><div className="stat-label">Active clients</div><div className="stat-number">{clients.filter((item) => item.status === 'active').length}</div><div className="stat-comparison"><span>Currently active</span></div></div>
+        <div className="stat"><div className="stat-label">Consultations booked</div><div className="stat-number">{enquiries.filter((item) => item.status === 'consultation_booked').length}</div><div className="stat-comparison"><span>Enquiry pipeline</span></div></div>
+      </div>
+
+      <div className="filter-bar">
+        <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/></div>
+        <select className="select-field" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option value="all">All statuses</option>
+          {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
+        </select>
+        <div className="heading-actions">
+          <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); }}>Clients</Button>
+          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); }}>Enquiries</Button>
+        </div>
+      </div>
+
+      {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
+        visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
+          {visibleClients.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email || 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone || '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Edit ${row.name}`} onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
+        </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
+        : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
+      ) : visibleEnquiries.length ? (
+        <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th/></tr></thead><tbody>
+          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email || 'No email recorded'}</div></td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone || '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
+        </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
+      ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
+
+      {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={() => setClientEditor(undefined)}>
+        <form className="form-stack" onSubmit={submitClient}>
+          <label>Full name / business name<input className="field" required maxLength={200} value={clientName} onChange={(event) => setClientName(event.target.value)}/></label>
+          <label>Email address<input className="field" type="email" maxLength={254} value={clientEmail} onChange={(event) => setClientEmail(event.target.value)}/></label>
+          <label>Phone number<input className="field" type="tel" maxLength={50} value={clientPhone} onChange={(event) => setClientPhone(event.target.value)}/></label>
+          <label>Client type<select className="select-field" value={clientType} onChange={(event) => setClientType(event.target.value)}><option value="individual">Individual</option><option value="business">Business</option></select></label>
+          <label>Status<select className="select-field" value={clientStatus} onChange={(event) => setClientStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setClientEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={clientMutation.isPending}>{clientMutation.isPending ? 'Saving…' : clientEditor ? 'Save changes' : 'Create client'}</Button></div>
+        </form>
+      </Modal>}
+
+      {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Update enquiry' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
+        <form className="form-stack" onSubmit={submitEnquiry}>
+          <label>Enquirer name<input className="field" required maxLength={200} value={enquiryName} onChange={(event) => setEnquiryName(event.target.value)}/></label>
+          <label>Email address<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={(event) => setEnquiryEmail(event.target.value)}/></label>
+          <label>Phone number<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={(event) => setEnquiryPhone(event.target.value)}/></label>
+          <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
+          <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
+          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted">Converted</option><option value="declined">Declined</option></select></label>
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
+        </form>
+      </Modal>}
+    </>
+  );
+}
