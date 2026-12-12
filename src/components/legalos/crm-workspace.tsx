@@ -16,7 +16,7 @@ import {
   updateCrmEnquiry,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
-import { canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -36,13 +36,8 @@ const enquiryAge = (value: string) => {
   const days = Math.floor(hours / 24);
   return { label: `${days}d`, stale: days >= 2 };
 };
-const csvCell = (value: unknown) => {
-  const raw = String(value ?? '');
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return `"${safe.replaceAll('"', '""')}"`;
-};
 const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => {
-  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+  const csv = buildCrmCsv(headers, rows);
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url; link.download = filename; link.click();

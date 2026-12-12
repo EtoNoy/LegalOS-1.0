@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -64,5 +64,31 @@ describe('enquiry quick views', () => {
       { status: 'consultation_booked', created_at: '2026-12-13T10:00:00Z' },
       { status: 'declined', created_at: '2026-12-01T00:00:00Z' },
     ], now)).toEqual({ all: 3, follow_up: 1, consultations: 1, closed: 1 });
+  });
+});
+
+describe('CRM CSV export', () => {
+  it('quotes commas, embedded quotes and line breaks', () => {
+    const csv = buildCrmCsv(['Name', 'Notes'], [['Alex, Example', 'Said "hello"\nthen left']]);
+    expect(csv).toBe('"Name","Notes"\r\n"Alex, Example","Said ""hello""\nthen left"');
+  });
+
+  it('neutralises formulas even when preceded by whitespace or control characters', () => {
+    const csv = buildCrmCsv(['Name'], [
+      ['=1+1'],
+      ['  =HYPERLINK("https://example.invalid","open")'],
+      ['\t@SUM(A1:A2)'],
+      ['-2+3'],
+      ['+cmd'],
+    ]);
+    expect(csv).toContain('"\'=1+1"');
+    expect(csv).toContain('"\'  =HYPERLINK(""https://example.invalid"",""open"")"');
+    expect(csv).toContain('"\'\t@SUM(A1:A2)"');
+    expect(csv).toContain('"\'-2+3"');
+    expect(csv).toContain('"\'+cmd"');
+  });
+
+  it('preserves ordinary values and renders nullish cells as empty strings', () => {
+    expect(buildCrmCsv(['Name', 'Phone'], [['Alex', null]])).toBe('"Name","Phone"\r\n"Alex",""');
   });
 });

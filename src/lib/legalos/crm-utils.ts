@@ -47,3 +47,13 @@ export function getEnquiryQuickViewCounts<T extends EnquiryQuickViewRecord>(enqu
     { all: 0, follow_up: 0, consultations: 0, closed: 0 },
   );
 }
+
+function crmCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const safe = /^[\u0000-\u0020]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+export function buildCrmCsv(headers: string[], rows: unknown[][]): string {
+  return [headers, ...rows].map(row => row.map(crmCsvCell).join(',')).join('\r\n');
+}
