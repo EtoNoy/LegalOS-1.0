@@ -12,6 +12,7 @@ import { ClientMatterWorkspace } from '@/components/legalos/client-matter-worksp
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
+type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type FollowUp = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
 const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const dateOnly = (value: string | null) => value ? new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -44,6 +45,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
   const followUps = (data?.tasks ?? []) as FollowUp[];
+  const documents = (data?.documents ?? []) as ClientDocument[];
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
@@ -92,6 +94,21 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       </div>
 
       <ClientMatterWorkspace clientId={clientId}/>
+
+      <section className="profile-section client-documents-section">
+        <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} document {documents.length === 1 ? 'record' : 'records'} linked to this client's matters</p></div></div>
+        {documents.length ? <div className="client-document-list">{[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(document => {
+          const matter = matters.find(item => item.id === document.matter_id);
+          return <article className="client-document-item" key={document.id}>
+            <div className="client-document-icon"><FileText size={17}/></div>
+            <div className="client-document-main"><strong>{document.name}</strong><span>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : 'General client record'}</span></div>
+            <span className="client-document-category">{document.category || 'Uncategorised'}</span>
+            <span className="status status-neutral">{document.status.replaceAll('_', ' ')}</span>
+            <time>{new Date(document.created_at).toLocaleDateString('en-AU')}</time>
+          </article>;
+        })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>Document records added to this client's matters will appear here.</p></div>}
+        <p className="sample-note">This list reflects records currently linked through matters. Direct client-level filing and actual file storage are not connected yet.</p>
+      </section>
 
       <div className="profile-columns">
         <section className="profile-section">
