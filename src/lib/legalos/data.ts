@@ -1,9 +1,10 @@
-import { LayoutDashboard, Users, BriefcaseBusiness, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, BriefcaseBusiness, ListTodo, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
 
 export const navigation = [
   { title: 'Overview', path: '/', icon: LayoutDashboard },
   { title: 'Clients & CRM', path: '/clients', icon: Users },
   { title: 'Matters', path: '/matters', icon: BriefcaseBusiness },
+  { title: 'Tasks & Follow-ups', path: '/tasks', icon: ListTodo },
   { title: 'Calendar', path: '/calendar', icon: CalendarDays },
   { title: 'Communications', path: '/communications', icon: MessagesSquare },
   { title: 'Documents', path: '/documents', icon: Files },

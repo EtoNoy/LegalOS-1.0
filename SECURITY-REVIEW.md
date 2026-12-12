@@ -1,0 +1,59 @@
+# LegalOS Priority 1 — Security Review
+
+Review branch: `phase-1/crm-workflows`
+Base: Lovable's Priority 1 changes on `main`
+
+## Change made in this review
+
+The first implementation created a client-side middleware (`attachFirmSession`) that reads the Supabase browser session and forwards its access token as a Bearer header. However, none of the seven server functions in `src/lib/legalos/firm.functions.ts` used that middleware. The server authentication middleware requires that exact header, so authenticated workspace calls would fail with an unauthorised response.
+
+All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. This connects the existing browser session to the server-side token verification step.
+
+## What the current implementation contains
+
+- Supabase email/password registration, sign-in and password reset screens.
+- A protected authenticated route group.
+- Server-side token verification using Supabase `getClaims`.
+- Firm, profile and membership tables.
+- Owner, solicitor and staff roles.
+- Firm-scoped RLS policies for clients, matters, enquiries, documents, invoices, payments, communications and tasks.
+- Firm onboarding and owner membership management functions.
+- Audit-event storage and database triggers.
+
+## CRM work added on this branch
+
+- A live client directory with create, edit, search and status filtering.
+- A client profile view showing contact details and linked matters.
+- A client activity timeline backed by the existing `communications` table, including internal firm notes, emails, calls and meetings.
+- Follow-up tasks backed by the existing `tasks` table and linked to a matter belonging to the selected client.
+- Create matters directly from a client profile, with a reference, practice area, status and responsible active firm owner/solicitor.
+- Update matter status and manage assigned tasks against the matter; task assignees must be active firm members.
+- Maintain a matter document register with category and status metadata. Actual file upload, storage and secure sharing are not implemented.
+- Create draft invoices against matters, record payments, calculate outstanding balances and show payment history. Billing reads and writes are limited to active firm owners and solicitors; actual invoice delivery, card processing and accounting integrations are not implemented.
+- Client profile document queries are restricted to the selected client’s matters; member assignment options are based on active firm memberships.
+- Matter creation and updates check the owner/solicitor role server-side; all records remain subject to the existing Supabase RLS policies.
+- Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
+
+## Important verification limits
+
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions have not yet been run through a TypeScript build, lint or automated test suite. Payment recording checks the outstanding balance server-side, but concurrent simultaneous payment submissions are not protected by a database transaction and need a transactional database implementation before production use.
+
+## Remaining checks before Priority 1 can be called complete
+
+1. Run the migrations against a non-production/test Supabase project first, then verify the live schema and RLS policies.
+2. Run automated cross-tenant tests with two firms and users assigned different roles.
+3. Verify suspended and revoked memberships immediately lose access to every firm-owned table.
+4. Verify staff cannot read invoices or payments and cannot create or edit matters.
+5. Verify the owner cannot alter their own membership or bypass role controls.
+6. Verify the audit trigger works for INSERT, UPDATE and DELETE on every audited table, and that ordinary members cannot modify audit events.
+7. Run the TypeScript build, lint and existing Vitest suite.
+8. Verify email confirmation, password reset, refresh, sign-out and expired-session flows in the actual preview.
+
+## Security posture
+
+The RLS design is the correct architectural direction, but source code alone is not proof of tenant isolation. Database execution, adversarial RLS tests and runtime verification are still required before production use.
+
+
+## Document storage implementation boundary
+
+A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. The repository's `AGENTS.md` prohibits hand-editing Lovable-managed migrations, so storage provisioning and policies must be performed through the supported Lovable-managed workflow before implementation.

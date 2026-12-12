@@ -12,3 +12,20 @@
 - [ ] Sign in, registration, password reset, sign out and protected pages.
 - [ ] Firm onboarding, current-firm switcher, firm settings and member management for owners.
 - [ ] Automated security tests (cross-firm isolation, roles, suspension, self-elevation).
+
+
+## Immediate-use workflows — development branch
+- [x] Add a live firm-wide task and follow-up queue with open, overdue and completed views.
+- [x] Replace the authenticated firm overview's sample figures and preview-only tasks with tenant-scoped live counts, open tasks, enquiry follow-ups and lawyer-only invoice balances.
+- [x] Allow authorised active firm members to complete and reopen tasks from the queue.
+- [x] Keep task creation in the existing matter workflow so tasks remain associated with legal work.
+- [ ] Verify task queue against a test firm with multiple matters and members.
+- [ ] Add task assignment display using an approved firm-member directory.
+- [x] Support standalone/general tasks with an optional matter association; assign new tasks to the creating member.
+- [x] Add a one-click enquiry follow-up task action with an optional due date; assign it to the current member.
+- [x] Add one-click status progression from New to Contacted, with dashboard refresh.
+- [x] Filter the task queue by everyone, tasks assigned to the current member, or unassigned tasks.
+- [x] Refresh the live dashboard whenever tasks are created, completed or reopened.
+- [x] Assign new general tasks to any active firm member and display the assignee’s name.
+- [x] Add direct email and click-to-call links to client and enquiry contact details.
+- [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
