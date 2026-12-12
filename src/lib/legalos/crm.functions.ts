@@ -265,10 +265,10 @@ export const createClientMatter = createServerFn({ method: 'POST' })
     fail(client.error);
     if (!client.data) throw new Error('Client not found in this firm.');
     if (data.responsibleUserId) {
-      const member = await context.supabase.from('firm_memberships').select('user_id')
+      const member = await context.supabase.from('firm_memberships').select('user_id,role')
         .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();
       fail(member.error);
-      if (!member.data) throw new Error('The responsible solicitor must be an active member of this firm.');
+      if (!member.data || !['owner', 'solicitor'].includes(member.data.role)) throw new Error('The responsible person must be an active firm owner or solicitor.');
     }
     const result = await context.supabase.from('matters').insert({
       firm_id: data.firmId, client_id: data.clientId, title: data.title,
