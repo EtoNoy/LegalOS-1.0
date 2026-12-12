@@ -517,3 +517,15 @@
   .client-document-item .status { grid-column:3; grid-row:1; }
   .client-document-item time { grid-column:2 / -1; }
 }
+
+
+/* Large client-library navigation */
+.documents-client-controls { display:grid; gap:.4rem; margin:.55rem 0 .65rem; }
+.documents-client-controls .field,.documents-client-controls .select-field { min-width:0; width:100%; height:33px; font-size:.7rem; }
+.document-client-name { display:grid; gap:.12rem; min-width:0; }
+.document-client-name > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.document-client-name small { color:hsl(var(--muted-foreground)); font-size:.59rem; font-weight:400; text-transform:capitalize; }
+.documents-client-empty { padding:.55rem; color:hsl(var(--muted-foreground)); font-size:.68rem; }
+@media(max-width:650px) {
+  .documents-client-controls { grid-column:1/-1; }
+}
