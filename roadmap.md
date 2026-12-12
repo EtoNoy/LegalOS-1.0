@@ -74,6 +74,9 @@
 - [x] Group the folder navigation into collapsible Client work, Legal work and Administration sections.
 - [x] Add a matter-level document filter alongside client, status and category filters.
 - [x] Surface existing document categories as navigable folders so custom legal categories are not hidden outside the main library.
+- [x] Add at-a-glance document status views for all records, items needing review (draft/received), final records and archived records.
+- [x] Add Escape-key dismissal for document filing and detail dialogs.
+- [x] Normalize duplicate display folder names when existing free-text categories differ only by case or formatting.
 - [ ] Add paginated firm-wide document, client and matter retrieval; current shared records query is capped at 100 rows per data type.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
