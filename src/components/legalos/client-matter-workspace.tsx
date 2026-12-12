@@ -10,9 +10,12 @@ import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; assignee_id?: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
-type Member = { user_id: string; role: string };\ntype Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };\ntype Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string };
+type Member = { user_id: string; role: string };
+type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
+type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
-const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';\nconst aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
+const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
 
 export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const { firm, role, userId } = useFirm();
@@ -24,7 +27,9 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const updateMatter = useServerFn(updateClientMatter);
   const createTask = useServerFn(addMatterTask);
   const createDocument = useServerFn(addMatterDocumentRecord);
-  const completeTask = useServerFn(setClientFollowUpCompleted);\n  const createInvoice = useServerFn(createMatterInvoice);\n  const addPayment = useServerFn(recordInvoicePayment);
+  const completeTask = useServerFn(setClientFollowUpCompleted);
+  const createInvoice = useServerFn(createMatterInvoice);
+  const addPayment = useServerFn(recordInvoicePayment);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
@@ -40,7 +45,17 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const [documentMatter, setDocumentMatter] = useState('');
   const [documentName, setDocumentName] = useState('');
   const [documentCategory, setDocumentCategory] = useState('');
-  const [documentStatus, setDocumentStatus] = useState('received');\n  const [invoiceOpen, setInvoiceOpen] = useState(false);\n  const [invoiceMatter, setInvoiceMatter] = useState('');\n  const [invoiceNumber, setInvoiceNumber] = useState('');\n  const [invoiceAmount, setInvoiceAmount] = useState('');\n  const [invoiceDue, setInvoiceDue] = useState('');\n  const [paymentOpen, setPaymentOpen] = useState(false);\n  const [paymentInvoice, setPaymentInvoice] = useState('');\n  const [paymentAmount, setPaymentAmount] = useState('');\n  const [paymentMethod, setPaymentMethod] = useState('bank_transfer');\n  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0,10));
+  const [documentStatus, setDocumentStatus] = useState('received');
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [invoiceMatter, setInvoiceMatter] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [invoiceAmount, setInvoiceAmount] = useState('');
+  const [invoiceDue, setInvoiceDue] = useState('');
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentInvoice, setPaymentInvoice] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0,10));
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
@@ -50,7 +65,9 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const matters = (profile.data?.matters ?? []) as Matter[];
   const tasks = (profile.data?.tasks ?? []) as Task[];
   const documents = ((profile.data as { documents?: DocumentRecord[] } | undefined)?.documents ?? []) as DocumentRecord[];
-  const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];\n  const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];\n  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
+  const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
+  const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
+  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
@@ -77,14 +94,26 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
     onSuccess: async () => { await refresh(); setDocumentOpen(false); setDocumentName(''); setDocumentCategory(''); setDocumentStatus('received'); toast.success('Document record added.'); },
     onError: error => toast.error(error.message),
   });
-  const invoiceMutation = useMutation({\n    mutationFn: () => createInvoice({ data: { firmId, matterId: invoiceMatter, number: invoiceNumber, amountCents: Math.round(Number(invoiceAmount) * 100), dueOn: invoiceDue } }),\n    onSuccess: async () => { await refresh(); setInvoiceOpen(false); setInvoiceNumber(''); setInvoiceAmount(''); setInvoiceDue(''); toast.success('Invoice created as a draft.'); },\n    onError: error => toast.error(error.message),\n  });\n  const paymentMutation = useMutation({\n    mutationFn: () => addPayment({ data: { firmId, invoiceId: paymentInvoice, amountCents: Math.round(Number(paymentAmount) * 100), method: paymentMethod as 'bank_transfer' | 'card' | 'cash' | 'cheque' | 'other', paidOn: paymentDate } }),\n    onSuccess: async () => { await refresh(); setPaymentOpen(false); setPaymentAmount(''); toast.success('Payment recorded.'); },\n    onError: error => toast.error(error.message),\n  });\n  const taskCompletion = useMutation({
+  const invoiceMutation = useMutation({
+    mutationFn: () => createInvoice({ data: { firmId, matterId: invoiceMatter, number: invoiceNumber, amountCents: Math.round(Number(invoiceAmount) * 100), dueOn: invoiceDue } }),
+    onSuccess: async () => { await refresh(); setInvoiceOpen(false); setInvoiceNumber(''); setInvoiceAmount(''); setInvoiceDue(''); toast.success('Invoice created as a draft.'); },
+    onError: error => toast.error(error.message),
+  });
+  const paymentMutation = useMutation({
+    mutationFn: () => addPayment({ data: { firmId, invoiceId: paymentInvoice, amountCents: Math.round(Number(paymentAmount) * 100), method: paymentMethod as 'bank_transfer' | 'card' | 'cash' | 'cheque' | 'other', paidOn: paymentDate } }),
+    onSuccess: async () => { await refresh(); setPaymentOpen(false); setPaymentAmount(''); toast.success('Payment recorded.'); },
+    onError: error => toast.error(error.message),
+  });
+  const taskCompletion = useMutation({
     mutationFn: (task: Task) => completeTask({ data: { firmId, taskId: task.id, completed: !task.completed } }),
     onSuccess: refresh,
     onError: error => toast.error(error.message),
   });
   const submitMatter = (event: FormEvent) => { event.preventDefault(); matterMutation.mutate(); };
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
-  const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };\n  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) return toast.error('Enter a valid invoice amount.'); invoiceMutation.mutate(); };\n  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) return toast.error('Enter a valid payment amount.'); paymentMutation.mutate(); };
+  const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
+  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) return toast.error('Enter a valid invoice amount.'); invoiceMutation.mutate(); };
+  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) return toast.error('Enter a valid payment amount.'); paymentMutation.mutate(); };
 
   if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
@@ -99,7 +128,8 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
       </div>
     </article>)}</div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}</div>}
     {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0].id); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0].id); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
-    <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>\n    {canManage && <section className="profile-section matter-billing-section">
+    <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
+    {canManage && <section className="profile-section matter-billing-section">
       <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setInvoiceMatter(matters[0].id); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {invoices.length ? <div className="profile-list">{invoices.map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
