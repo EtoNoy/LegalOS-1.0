@@ -7,6 +7,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
+import { getDocumentQuickViewCounts, matchesDocumentQuickView, uniqueDocumentCategories, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
@@ -29,7 +30,7 @@ export function DocumentsWorkspace() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
-  const [quickView, setQuickView] = useState<'all' | 'review' | 'final' | 'archived'>('all');
+  const [quickView, setQuickView] = useState<DocumentQuickView>('all');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadFolder, setUploadFolder] = useState('Other');
@@ -47,7 +48,7 @@ export function DocumentsWorkspace() {
   const clients = (clientsQuery.data ?? []) as Client[];
   const matters = (mattersQuery.data ?? []) as Matter[];
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
-  const categoryFolders = [...new Set(categories.map(pretty).filter(category => !folders.some(folderName => folderName.toLowerCase() === category.toLowerCase())))].sort((a, b) => a.localeCompare(b));
+  const categoryFolders = uniqueDocumentCategories(categories, folders);
   const allFolders = [...new Set([...folders, ...categoryFolders, ...customFolders])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : []), ...(customFolders.length ? [{ name: 'Custom folders', items: customFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
@@ -66,8 +67,7 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      const normalizedStatus = doc.status.toLowerCase();
-      const matchesQuickView = quickView === 'all' || (quickView === 'review' ? ['draft', 'received'].includes(normalizedStatus) : quickView === 'final' ? normalizedStatus === 'final' : normalizedStatus === 'archived');
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView);
       return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView;
     });
     return filtered.sort((a, b) => {
@@ -78,9 +78,7 @@ export function DocumentsWorkspace() {
     });
   }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView]);
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
-  const reviewCount = docs.filter(doc => ['draft', 'received'].includes(doc.status.toLowerCase())).length;
-  const finalCount = docs.filter(doc => doc.status.toLowerCase() === 'final').length;
-  const archivedCount = docs.filter(doc => doc.status.toLowerCase() === 'archived').length;
+  const quickViewCounts = getDocumentQuickViewCounts(docs);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const addFolder = () => {
@@ -115,10 +113,10 @@ export function DocumentsWorkspace() {
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
     <div className="document-quick-views" aria-label="Document status views">
-      <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{docs.length}</strong></button>
-      <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{reviewCount}</strong></button>
-      <button type="button" className={quickView === 'final' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'final'} onClick={() => setQuickView('final')}><span>Final</span><strong>{finalCount}</strong></button>
-      <button type="button" className={quickView === 'archived' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'archived'} onClick={() => setQuickView('archived')}><span>Archived</span><strong>{archivedCount}</strong></button>
+      <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{quickViewCounts.all}</strong></button>
+      <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{quickViewCounts.review}</strong></button>
+      <button type="button" className={quickView === 'final' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'final'} onClick={() => setQuickView('final')}><span>Final</span><strong>{quickViewCounts.final}</strong></button>
+      <button type="button" className={quickView === 'archived' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'archived'} onClick={() => setQuickView('archived')}><span>Archived</span><strong>{quickViewCounts.archived}</strong></button>
     </div>
     {(docs.length >= 100 || clients.length >= 100 || matters.length >= 100) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>This workspace currently retrieves up to 100 records per data type. One or more lists has reached that limit, so older documents, clients or matters may not appear. Full-library pagination is required before this can be treated as a complete firm archive.</span></div>}
     <div className="documents-layout">
