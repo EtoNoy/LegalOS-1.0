@@ -45,12 +45,13 @@ export function DocumentsWorkspace() {
   const docs = (docsQuery.data ?? []) as Doc[];
   const clients = (clientsQuery.data ?? []) as Client[];
   const matters = (mattersQuery.data ?? []) as Matter[];
-  const allFolders = [...folders, ...customFolders];
-  const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(customFolders.length ? [{ name: 'Custom folders', items: customFolders }] : [])];
+  const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
+  const categoryFolders = categories.map(pretty).filter(category => !folders.some(folderName => folderName.toLowerCase() === category.toLowerCase()));
+  const allFolders = [...new Set([...folders, ...categoryFolders, ...customFolders])];
+  const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : []), ...(customFolders.length ? [{ name: 'Custom folders', items: customFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === matter?.client_id); };
-  const getFolder = (doc: Doc) => doc.category ? pretty(doc.category) : 'Other';
-  const categories = [...new Set(docs.map(doc => doc.category).filter((value): value is string => !!value))].sort();
+  const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Other';
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
