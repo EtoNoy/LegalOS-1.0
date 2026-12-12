@@ -15,6 +15,7 @@ type TaskRow = {
   assignee_id: string | null; completed: boolean; created_at: string;
 };
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
+type MemberRow = { user_id: string; role: string; full_name: string | null; email: string | null };
 
 function dueLabel(value: string | null) {
   if (!value) return 'No due date';
@@ -37,6 +38,7 @@ export function TaskWorkspace() {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskMatter, setTaskMatter] = useState('');
   const [taskDue, setTaskDue] = useState('');
+  const [taskAssignee, setTaskAssignee] = useState('');
   const createTask = useServerFn(createFirmTask);
   const firmId = firm?.id ?? '';
   const query = useQuery({
@@ -45,9 +47,9 @@ export function TaskWorkspace() {
     enabled: !!firmId,
   });
   const createMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: taskDue ? new Date(taskDue).toISOString() : '' } }),
+    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee || userId || '' } }),
     onSuccess: async () => {
-      setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setAdding(false);
+      setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setTaskAssignee(''); setAdding(false);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
@@ -69,6 +71,8 @@ export function TaskWorkspace() {
   });
   const tasks = (query.data?.tasks ?? []) as TaskRow[];
   const matters = (query.data?.matters ?? []) as MatterRow[];
+  const members = (query.data?.members ?? []) as MemberRow[];
+  const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const visible = tasks.filter(task => {
     const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
@@ -96,8 +100,11 @@ export function TaskWorkspace() {
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
         <label>Task description<input className="field" required maxLength={200} autoFocus placeholder="e.g. Call client to confirm instructions" value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
         <label>Related matter (optional)<select className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+        <label>Assign to<select className="select-field" value={taskAssignee || userId || ''} onChange={event => setTaskAssignee(event.target.value)}>
+          {members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
+        </select></label>
         <label>Due date and time (optional)<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
-        <p className="sample-note">This task will be assigned to your account. You can create client-specific tasks from a matter profile too.</p>
+        <p className="sample-note">Tasks can be assigned to any active member of this firm. Matter-specific tasks can also be created from a client profile.</p>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
       </form>}
       <div className="filter-bar">
@@ -119,7 +126,7 @@ export function TaskWorkspace() {
             </Button>
             <div className="min-w-0 flex-1">
               <h3>{task.title}</h3>
-              <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to a firm member' : 'Unassigned'}</p>
+              <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
               <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{dueLabel(task.due_at)}</small>
             </div>
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>
