@@ -24,6 +24,7 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
   useEffect(() => {
     const previous = document.activeElement;
     ref.current?.focus();
+    ref.current?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select')?.focus();
     const listener = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current();
       if (event.key === 'Tab' && ref.current) {
