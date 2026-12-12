@@ -40,3 +40,25 @@ export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([atta
   const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId }); fail(access.error); if (!access.data) throw new Error('Your firm membership is no longer active.');
   const result = await context.supabase.from(data.kind).select('*').eq('firm_id',data.firmId).order('created_at', { ascending: false }).limit(100); fail(result.error); return result.data ?? [];
 });
+
+
+export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const [tasks, matters] = await Promise.all([
+      context.supabase.from('tasks')
+        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at')
+        .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).limit(500),
+      context.supabase.from('matters')
+        .select('id,title,reference,client_id')
+        .eq('firm_id', data.firmId).limit(500),
+    ]);
+    fail(tasks.error);
+    fail(matters.error);
+    return { tasks: tasks.data ?? [], matters: matters.data ?? [] };
+  });
