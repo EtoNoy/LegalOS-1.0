@@ -298,10 +298,10 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
     fail(permission.error);
     if (!permission.data) throw new Error('Only firm owners and solicitors can update matters.');
     if (data.responsibleUserId) {
-      const member = await context.supabase.from('firm_memberships').select('user_id')
+      const member = await context.supabase.from('firm_memberships').select('user_id,role')
         .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();
       fail(member.error);
-      if (!member.data) throw new Error('The responsible solicitor must be an active member of this firm.');
+      if (!member.data || !['owner', 'solicitor'].includes(member.data.role)) throw new Error('The responsible person must be an active firm owner or solicitor.');
     }
     const result = await context.supabase.from('matters').update({
       title: data.title, reference: data.reference || null,
