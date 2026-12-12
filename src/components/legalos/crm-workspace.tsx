@@ -28,7 +28,7 @@ type EnquiryRecord = {
 type Tab = 'clients' | 'enquiries';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
-const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const enquiryAge = (value: string) => {
   const hours = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 3_600_000));
   if (hours < 24) return { label: hours < 1 ? 'Just received' : `${hours}h`, stale: false };
@@ -37,12 +37,12 @@ const enquiryAge = (value: string) => {
 };
 const csvCell = (value: unknown) => {
   const raw = String(value ?? '');
-  const safe = /^[=+\\-@\\t\\r]/.test(raw) ? `'${raw}` : raw;
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replaceAll('"', '""')}"`;
 };
 const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => {
-  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\\r\\n');
-  const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url; link.download = filename; link.click();
   URL.revokeObjectURL(url);
@@ -199,6 +199,7 @@ export function CrmWorkspace() {
         <div className="stat"><div className="stat-label"><Inbox size={14}/> Open enquiries</div><div className="stat-number">{enquiries.filter((item) => !['converted','declined'].includes(item.status)).length}</div><div className="stat-comparison"><span>Awaiting next step</span></div></div>
         <div className="stat"><div className="stat-label">Active clients</div><div className="stat-number">{clients.filter((item) => item.status === 'active').length}</div><div className="stat-comparison"><span>Currently active</span></div></div>
         <div className="stat"><div className="stat-label">Consultations booked</div><div className="stat-number">{enquiries.filter((item) => item.status === 'consultation_booked').length}</div><div className="stat-comparison"><span>Enquiry pipeline</span></div></div>
+        <div className="stat"><div className="stat-label">Follow-up overdue</div><div className="stat-number">{enquiries.filter(item => !['converted','declined'].includes(item.status) && enquiryAge(item.created_at).stale).length}</div><div className="stat-comparison"><span>Open 48+ hours</span></div></div>
       </div>
 
       <div className="filter-bar">
