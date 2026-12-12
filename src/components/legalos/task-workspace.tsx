@@ -48,14 +48,23 @@ export function TaskWorkspace() {
     mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: taskDue ? new Date(taskDue).toISOString() : '' } }),
     onSuccess: async () => {
       setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setAdding(false);
-      await client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+      ]);
       toast.success('Task created.');
     },
     onError: error => toast.error(error.message),
   });
   const mutation = useMutation({
     mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, completed: !task.completed } }),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }); await client.invalidateQueries({ queryKey: ['client-profile'] }); },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['client-profile'] }),
+      ]);
+    },
     onError: error => toast.error(error.message),
   });
   const tasks = (query.data?.tasks ?? []) as TaskRow[];
