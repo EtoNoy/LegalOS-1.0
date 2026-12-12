@@ -1,6 +1,6 @@
 # LegalOS Priority 1 — Security Review
 
-Review branch: `phase-1/security-hardening`
+Review branch: `phase-1/crm-workflows`
 Base: Lovable's Priority 1 changes on `main`
 
 ## Change made in this review
@@ -20,9 +20,18 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 - Firm onboarding and owner membership management functions.
 - Audit-event storage and database triggers.
 
+## CRM work added on this branch
+
+- A live client directory with create, edit, search and status filtering.
+- A client profile view showing contact details and linked matters.
+- A client activity timeline backed by the existing `communications` table, including internal firm notes, emails, calls and meetings.
+- Follow-up tasks backed by the existing `tasks` table and linked to a matter belonging to the selected client.
+- All new server operations require an authenticated active firm member, use firm-scoped filters, and remain subject to the existing Supabase RLS policies.
+- Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
+
 ## Important verification limits
 
-This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed.
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM additions have not yet been run through a TypeScript build, lint or automated test suite.
 
 ## Remaining checks before Priority 1 can be called complete
 
