@@ -92,3 +92,52 @@ export const createFirmTask = createServerFn({ method: 'POST' })
     fail(result.error);
     return result.data;
   });
+
+export const getFirmDashboard = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const [clients, matters, enquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling] = await Promise.all([
+      context.supabase.from('clients').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId),
+      context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId),
+      context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")'),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).lt('due_at', new Date().toISOString()),
+      context.supabase.from('tasks').select('id,title,due_at,completed,matter_id').eq('firm_id', data.firmId).eq('completed', false).order('due_at', { ascending: true, nullsFirst: false }).limit(6),
+      context.supabase.from('enquiries').select('id,name,practice_area,status,created_at').eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")').order('created_at', { ascending: false }).limit(5),
+      context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] }),
+    ]);
+    for (const result of [clients, matters, enquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling]) fail(result.error);
+
+    let outstandingInvoices = 0;
+    let overdueInvoices = 0;
+    if (canViewBilling.data) {
+      const invoiceResult = await context.supabase.from('invoices')
+        .select('id,status,due_on').eq('firm_id', data.firmId).neq('status', 'paid').limit(500);
+      fail(invoiceResult.error);
+      const invoices = invoiceResult.data ?? [];
+      outstandingInvoices = invoices.length;
+      const today = new Date().toISOString().slice(0, 10);
+      overdueInvoices = invoices.filter(invoice => invoice.due_on && invoice.due_on < today).length;
+    }
+
+    return {
+      counts: {
+        clients: clients.count ?? 0,
+        matters: matters.count ?? 0,
+        enquiries: enquiries.count ?? 0,
+        openTasks: openTasks.count ?? 0,
+        overdueTasks: overdueTasks.count ?? 0,
+        outstandingInvoices,
+        overdueInvoices,
+        canViewBilling: !!canViewBilling.data,
+      },
+      tasks: recentTasks.data ?? [],
+      enquiries: recentEnquiries.data ?? [],
+    };
+  });
