@@ -402,3 +402,7 @@
   .matter-management-heading { flex-direction: column; }
   .matter-inline-status { max-width: none; width: 100%; }
 }
+
+
+.matter-controls { display: flex; flex-direction: column; gap: .45rem; min-width: 11rem; }
+@media (max-width: 720px) { .matter-controls { width: 100%; } }
