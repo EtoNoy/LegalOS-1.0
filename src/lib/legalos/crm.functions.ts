@@ -136,7 +136,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
     fail(clientResult.error);
     if (!clientResult.data) throw new Error('Client not found or you do not have permission to view it.');
-    const [mattersResult, communicationsResult] = await Promise.all([
+    const [mattersResult, communicationsResult, documentsResult, membersResult] = await Promise.all([
       context.supabase.from('matters')
         .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
@@ -145,9 +145,16 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('occurred_at', { ascending: false }).limit(200),
+      context.supabase.from('documents')
+        .select('id,firm_id,matter_id,name,category,status,storage_path,created_at')
+        .eq('firm_id', data.firmId).order('created_at', { ascending: false }).limit(200),
+      context.supabase.from('firm_memberships')
+        .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at', { ascending: true }).limit(100),
     ]);
     fail(mattersResult.error);
     fail(communicationsResult.error);
+    fail(documentsResult.error);
+    fail(membersResult.error);
     const matters = mattersResult.data ?? [];
     const matterIds = matters.map((matter) => matter.id);
     let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;completed:boolean;created_at:string}> = [];
@@ -159,7 +166,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(taskResult.error);
       tasks = taskResult.data ?? [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents: documentsResult.data ?? [], members: membersResult.data ?? [] };
   });
 
 const activityInput = firmIdSchema.extend({
@@ -225,5 +232,124 @@ export const setClientFollowUpCompleted = createServerFn({ method: 'POST' })
       .select('id,firm_id,matter_id,title,due_at,completed,created_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('Follow-up not found or you do not have permission to update it.');
+    return result.data;
+  });
+
+
+const matterInput = firmIdSchema.extend({
+  clientId: z.uuid(),
+  title: z.string().trim().min(1, 'Matter title is required').max(200),
+  reference: z.string().trim().max(80).optional(),
+  practiceArea: z.string().trim().max(120).optional(),
+  status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']),
+  responsibleUserId: z.union([z.uuid(), z.literal('')]).optional(),
+  openedOn: z.iso.date().optional(),
+});
+
+export const createClientMatter = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => matterInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners and solicitors can open matters.');
+    const client = await context.supabase.from('clients').select('id')
+      .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+    fail(client.error);
+    if (!client.data) throw new Error('Client not found in this firm.');
+    if (data.responsibleUserId) {
+      const member = await context.supabase.from('firm_memberships').select('user_id')
+        .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();
+      fail(member.error);
+      if (!member.data) throw new Error('The responsible solicitor must be an active member of this firm.');
+    }
+    const result = await context.supabase.from('matters').insert({
+      firm_id: data.firmId, client_id: data.clientId, title: data.title,
+      reference: data.reference || null, practice_area: data.practiceArea || null,
+      status: data.status, responsible_user_id: data.responsibleUserId || context.userId,
+      opened_on: data.openedOn || new Date().toISOString().slice(0, 10),
+      created_by: context.userId,
+    }).select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
+export const updateClientMatter = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({
+    matterId: z.uuid(),
+    title: z.string().trim().min(1).max(200),
+    reference: z.string().trim().max(80).optional(),
+    practiceArea: z.string().trim().max(120).optional(),
+    status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']),
+    responsibleUserId: z.union([z.uuid(), z.literal('')]).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners and solicitors can update matters.');
+    if (data.responsibleUserId) {
+      const member = await context.supabase.from('firm_memberships').select('user_id')
+        .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();
+      fail(member.error);
+      if (!member.data) throw new Error('The responsible solicitor must be an active member of this firm.');
+    }
+    const result = await context.supabase.from('matters').update({
+      title: data.title, reference: data.reference || null,
+      practice_area: data.practiceArea || null, status: data.status,
+      responsible_user_id: data.responsibleUserId || null,
+    }).eq('id', data.matterId).eq('firm_id', data.firmId)
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('Matter not found or you do not have permission to update it.');
+    return result.data;
+  });
+
+export const addMatterTask = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({
+    matterId: z.uuid(), title: z.string().trim().min(1).max(200),
+    dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
+    assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const matter = await context.supabase.from('matters').select('id')
+      .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+    fail(matter.error);
+    if (!matter.data) throw new Error('Matter not found in this firm.');
+    const assigneeId = data.assigneeId || context.userId;
+    const member = await context.supabase.from('firm_memberships').select('user_id')
+      .eq('firm_id', data.firmId).eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
+    fail(member.error);
+    if (!member.data) throw new Error('The task assignee must be an active member of this firm.');
+    const result = await context.supabase.from('tasks').insert({
+      firm_id: data.firmId, matter_id: data.matterId, title: data.title,
+      due_at: data.dueAt || null, assignee_id: assigneeId, created_by: context.userId,
+    }).select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
+export const addMatterDocumentRecord = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({
+    matterId: z.uuid(), name: z.string().trim().min(1).max(240),
+    category: z.string().trim().max(120).optional(),
+    status: z.enum(['draft', 'received', 'reviewed', 'final', 'archived']),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const matter = await context.supabase.from('matters').select('id')
+      .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+    fail(matter.error);
+    if (!matter.data) throw new Error('Matter not found in this firm.');
+    const result = await context.supabase.from('documents').insert({
+      firm_id: data.firmId, matter_id: data.matterId, name: data.name,
+      category: data.category || null, status: data.status, created_by: context.userId,
+    }).select('id,firm_id,matter_id,name,category,status,storage_path,created_at').single();
+    fail(result.error);
     return result.data;
   });
