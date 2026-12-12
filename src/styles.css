@@ -425,3 +425,41 @@
 .invoice-payment-history > div { display: flex; justify-content: space-between; gap: .75rem; font-size: .78rem; }
 .invoice-actions { display: flex; justify-content: flex-end; margin-top: .75rem; }
 @media (max-width: 620px) { .invoice-amount-grid { gap: .35rem; } .invoice-amount-grid strong { font-size: .82rem; } .matter-invoice-heading { flex-direction: column; } }
+
+
+/* Document centre */
+.documents-layout { display:grid; grid-template-columns: 255px minmax(0,1fr); gap:1rem; align-items:start; margin:1rem 0; }
+.documents-sidebar,.documents-main { min-width:0; border:1px solid hsl(var(--border)); border-radius:14px; background:hsl(var(--card)); padding:1rem; }
+.documents-side-title { color:hsl(var(--muted-foreground)); font-size:.66rem; font-weight:700; letter-spacing:.12em; margin:.25rem .45rem .6rem; }
+.document-folder { display:flex; align-items:center; gap:.55rem; width:100%; min-height:36px; border:0; border-radius:8px; padding:.45rem .55rem; background:transparent; color:hsl(var(--foreground)); text-align:left; font-size:.78rem; cursor:pointer; }
+.document-folder:hover,.document-folder.active { background:hsl(var(--muted)); }
+.document-folder.active { font-weight:650; }
+.document-folder > span:last-child { margin-left:auto; color:hsl(var(--muted-foreground)); font-size:.7rem; }
+.document-client-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.documents-add-folder { display:flex; gap:.35rem; margin:.65rem 0 1rem; }
+.documents-add-folder .field { min-width:0; height:34px; font-size:.72rem; }
+.client-folder-title { margin-top:1.25rem; }
+.documents-toolbar { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
+.documents-toolbar h2 { margin:0; font-size:1rem; font-weight:650; }
+.documents-toolbar p { margin:.2rem 0 0; color:hsl(var(--muted-foreground)); font-size:.75rem; }
+.documents-toolbar .directory-search { max-width:290px; }
+.documents-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.document-card { display:flex; gap:.75rem; min-width:0; padding:.85rem; border:1px solid hsl(var(--border)); border-radius:10px; }
+.document-card-icon { display:grid; place-items:center; flex:0 0 38px; height:42px; border-radius:9px; background:hsl(var(--muted)); color:hsl(var(--primary)); }
+.document-card-body { display:grid; gap:.35rem; min-width:0; flex:1; }
+.document-card-body > strong { font-size:.8rem; font-weight:650; overflow-wrap:anywhere; }
+.document-card-body > span { color:hsl(var(--muted-foreground)); font-size:.7rem; }
+.document-card-meta,.document-card-footer { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; color:hsl(var(--muted-foreground)); font-size:.68rem; }
+.document-card-meta span { display:inline-flex; align-items:center; gap:.25rem; }
+.document-card-footer { justify-content:space-between; padding-top:.4rem; border-top:1px solid hsl(var(--border)); }
+.document-card-footer .status { font-size:.65rem; }
+.documents-security-note { display:flex; align-items:flex-start; gap:.7rem; border:1px solid hsl(var(--border)); border-radius:10px; padding:.85rem 1rem; color:hsl(var(--muted-foreground)); }
+.documents-security-note > svg { flex:0 0 auto; color:hsl(var(--primary)); }
+.documents-security-note strong { color:hsl(var(--foreground)); font-size:.78rem; }
+.documents-security-note p { margin:.2rem 0 0; font-size:.72rem; line-height:1.5; }
+.document-dropzone { display:grid; justify-items:center; gap:.35rem; border:1px dashed hsl(var(--border)); border-radius:12px; padding:1.5rem; margin:1rem 0; cursor:pointer; color:hsl(var(--muted-foreground)); }
+.document-dropzone strong { color:hsl(var(--foreground)); font-size:.85rem; }
+.document-dropzone span { font-size:.72rem; }
+.document-dropzone input { max-width:100%; margin-top:.4rem; font-size:.72rem; }
+@media(max-width:900px) { .documents-layout { grid-template-columns:210px minmax(0,1fr); } .documents-grid { grid-template-columns:1fr; } }
+@media(max-width:650px) { .documents-layout { grid-template-columns:1fr; } .documents-sidebar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem; } .documents-side-title { grid-column:1/-1; } .documents-add-folder { grid-column:1/-1; } .documents-toolbar { align-items:stretch; flex-direction:column; } .documents-toolbar .directory-search { max-width:none; } }
