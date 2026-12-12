@@ -26,7 +26,11 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 - A client profile view showing contact details and linked matters.
 - A client activity timeline backed by the existing `communications` table, including internal firm notes, emails, calls and meetings.
 - Follow-up tasks backed by the existing `tasks` table and linked to a matter belonging to the selected client.
-- All new server operations require an authenticated active firm member, use firm-scoped filters, and remain subject to the existing Supabase RLS policies.
+- Create matters directly from a client profile, with a reference, practice area, status and responsible active firm owner/solicitor.
+- Update matter status and manage assigned tasks against the matter; task assignees must be active firm members.
+- Maintain a matter document register with category and status metadata. Actual file upload, storage and secure sharing are not implemented.
+- Client profile document queries are restricted to the selected client’s matters; member assignment options are based on active firm memberships.
+- Matter creation and updates check the owner/solicitor role server-side; all records remain subject to the existing Supabase RLS policies.
 - Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
 
 ## Important verification limits
