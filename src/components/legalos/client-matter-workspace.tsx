@@ -6,9 +6,10 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment } from '@/lib/legalos/crm.functions';
+import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
-type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id?: string | null };
+type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
@@ -16,6 +17,11 @@ type Payment = { id: string; invoice_id: string; amount_cents: number; method: s
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
+const taskDueLabel = (task: Task) => {
+  if (!task.due_at) return 'No due date';
+  const due = new Date(task.due_at);
+  return Number.isFinite(due.getTime()) ? due.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Invalid due date';
+};
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
 
 export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
@@ -132,7 +138,10 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
     {matters.length ? <div className="profile-list">{matters.map(matter => <article className="matter-management-card" key={matter.id}>
       <div className="matter-management-heading"><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span>{matter.responsible_user_id && <span>Responsible: {memberLabel(matter.responsible_user_id)}</span>}</div>{canManage ? <div className="matter-controls"><select className="select-field matter-inline-status" aria-label={'Status for ' + matter.title} value={matter.status} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, status: event.target.value as (typeof statuses)[number] })}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select><select className="select-field matter-inline-status" aria-label={'Responsible solicitor for ' + matter.title} value={matter.responsible_user_id ?? ''} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, responsible_user_id: event.target.value || null, status: matter.status as (typeof statuses)[number] })}><option value="">Unassigned</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}</option>)}</select></div> : <span className="status-text">{matter.status.replaceAll('_', ' ')}</span>}</div>
       <div className="matter-management-content">
-        <div><h3>Tasks</h3>{tasks.filter(task => task.matter_id === matter.id).length ? tasks.filter(task => task.matter_id === matter.id).map(task => <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}><input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/><span><strong>{task.title}</strong><small>{dateLabel(task.due_at)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span></label>) : <p className="muted-copy">No tasks for this matter.</p>}</div>
+        <div><h3>Tasks <small>({tasks.filter(task => task.matter_id === matter.id && !task.completed).length} open · {tasks.filter(task => task.matter_id === matter.id && isTaskOverdue(task)).length} overdue)</small></h3>{tasks.filter(task => task.matter_id === matter.id).length ? sortTasksByPriority(tasks.filter(task => task.matter_id === matter.id)).map(task => {
+          const overdue = isTaskOverdue(task);
+          return <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}><input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/><span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span></label>;
+        }) : <p className="muted-copy">No tasks for this matter.</p>}</div>
         <div><h3>Documents</h3>{documents.filter(document => document.matter_id === matter.id).length ? documents.filter(document => document.matter_id === matter.id).map(document => <div className="matter-document-row" key={document.id}><FileText size={15}/><span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span></div>) : <p className="muted-copy">No document records for this matter.</p>}</div>
       </div>
     </article>)}</div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}</div>}
