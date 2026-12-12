@@ -25,6 +25,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
   const [activityOpen, setActivityOpen] = useState(false);
   const [activityType, setActivityType] = useState('internal_note');
+  const [activityDirection, setActivityDirection] = useState('outbound');
   const [activitySubject, setActivitySubject] = useState('');
   const [activityBody, setActivityBody] = useState('');
   const [activityMatter, setActivityMatter] = useState('');
@@ -48,7 +49,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   };
 
   const activityMutation = useMutation({
-    mutationFn: () => addActivity({ data: { firmId, clientId, matterId: activityMatter, channel: activityType as 'internal_note' | 'email' | 'phone' | 'meeting' | 'other', subject: activitySubject, body: activityBody } }),
+    mutationFn: () => addActivity({ data: { firmId, clientId, matterId: activityMatter, channel: activityType as 'internal_note' | 'email' | 'phone' | 'meeting' | 'other', direction: activityDirection as 'inbound' | 'outbound', subject: activitySubject, body: activityBody } }),
     onSuccess: async () => { await refresh(); setActivityOpen(false); setActivitySubject(''); setActivityBody(''); setActivityMatter(''); toast.success(activityType === 'internal_note' ? 'Internal note saved.' : 'Activity recorded.'); },
     onError: (error) => toast.error(error.message),
   });
@@ -112,6 +113,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
       {activityOpen && <div className="overlay" onClick={() => setActivityOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Add client activity" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Record client activity</h2><Button size="icon" variant="ghost" onClick={() => setActivityOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitActivity}>
         <label>Activity type<select className="select-field" value={activityType} onChange={(event) => setActivityType(event.target.value)}><option value="internal_note">Internal note (visible to authorised firm members)</option><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
+        {activityType !== 'internal_note' && <label>Direction<select className="select-field" value={activityDirection} onChange={(event) => setActivityDirection(event.target.value)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}
         <label>Related matter (optional)<select className="select-field" value={activityMatter} onChange={(event) => setActivityMatter(event.target.value)}><option value="">General client activity</option>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' — ' : ''}{matter.title}</option>)}</select></label>
         <label>Subject (optional)<input className="field" maxLength={200} value={activitySubject} onChange={(event) => setActivitySubject(event.target.value)}/></label>
         <label>Details<textarea className="field" rows={5} required maxLength={10000} value={activityBody} onChange={(event) => setActivityBody(event.target.value)} placeholder="Record what happened, what was discussed and any agreed next steps…"/></label>
