@@ -37,14 +37,15 @@
 - [x] Highlight open enquiries that have been sitting for 48 hours or longer.
 - [x] Add enquiry quick views for all records, open enquiries needing follow-up after 48 hours, consultations booked and closed enquiries.
 - [x] Change enquiry pipeline status directly from the enquiry list.
-- [x] Filter the firm task queue by overdue, due within seven days, or no due date.
+- [x] Filter the firm task queue by overdue, due today, due within seven days, or no due date.
+- [x] Prioritise open tasks by nearest deadline and keep completed work below active work.
 - [x] Export the currently filtered task list to CSV.
 - [x] Show due-within-seven-days task count in the task workspace.
 - [x] Add click-to-email and click-to-call links to client profile contact details.
 - [ ] Add a safe, atomic enquiry-to-client conversion workflow with duplicate prevention and a durable relationship between the enquiry and created client.
 - [x] Prevent manual enquiry status changes from claiming conversion until a durable client relationship and atomic conversion workflow exist; preserve already-converted records.
 - [ ] Add a proper enquiry activity history and assigned enquiry owner.
-- [ ] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
+- [x] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
 - [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
 
 
