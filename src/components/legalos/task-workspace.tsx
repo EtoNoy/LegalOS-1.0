@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Circle, ListTodo } from 'lucide-react';
+import { CheckCircle2, Circle, ListTodo, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
+import { createFirmTask, getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { pageHead } from '@/lib/legalos/data';
 import { PageHeading, SectionHeading, Status } from './primitives';
@@ -32,11 +32,25 @@ export function TaskWorkspace() {
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskMatter, setTaskMatter] = useState('');
+  const [taskDue, setTaskDue] = useState('');
+  const createTask = useServerFn(createFirmTask);
   const firmId = firm?.id ?? '';
   const query = useQuery({
     queryKey: ['firm', firmId, 'task-workspace'],
     queryFn: () => getTasks({ data: { firmId } }),
     enabled: !!firmId,
+  });
+  const createMutation = useMutation({
+    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: taskDue ? new Date(taskDue).toISOString() : '' } }),
+    onSuccess: async () => {
+      setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setAdding(false);
+      await client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
+      toast.success('Task created.');
+    },
+    onError: error => toast.error(error.message),
   });
   const mutation = useMutation({
     mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, completed: !task.completed } }),
@@ -63,7 +77,16 @@ export function TaskWorkspace() {
       <div className="stat"><div className="stat-label">COMPLETED</div><div className="stat-number">{tasks.length - openCount}</div></div>
     </div>
     <section className="mt-8">
-      <SectionHeading title="Your firm’s work queue" subtitle="Tasks created from client and matter profiles." />
+      <SectionHeading title="Your firm’s work queue" subtitle="Tasks created from client and matter profiles.">
+        <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> New task</Button>
+      </SectionHeading>
+      {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
+        <label>Task description<input className="field" required maxLength={200} autoFocus placeholder="e.g. Call client to confirm instructions" value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
+        <label>Related matter (optional)<select className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+        <label>Due date and time (optional)<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+        <p className="sample-note">This task will be assigned to your account. You can create client-specific tasks from a matter profile too.</p>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
+      </form>}
       <div className="filter-bar">
         <input className="field" aria-label="Search tasks" placeholder="Search tasks or matters…" value={search} onChange={event => setSearch(event.target.value)} />
         <select className="select-field" aria-label="Task status" value={filter} onChange={event => setFilter(event.target.value as typeof filter)}>
