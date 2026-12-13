@@ -109,7 +109,6 @@ export function CommunicationsWorkspace() {
     const matchesDirection = directionFilter === 'all' || (directionFilter === 'internal' ? row.channel === 'internal_note' : row.direction === directionFilter && row.channel !== 'internal_note');
     return matchesSearch && matchesChannel && matchesDirection;
   }).sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime());
-  const selectedClient = clients.find(client => client.id === clientId);
   const clientMatters = matters.filter(matter => matter.client_id === clientId);
   const filteredClients = clients.filter(client => client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
 
