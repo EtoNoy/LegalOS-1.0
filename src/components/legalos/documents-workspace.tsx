@@ -15,6 +15,7 @@ type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
 const pretty = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -38,6 +39,8 @@ export function DocumentsWorkspace() {
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
+  const [fileStatuses, setFileStatuses] = useState<Record<string, string>>({});
   const [isDropActive, setIsDropActive] = useState(false);
   const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
@@ -156,7 +159,7 @@ export function DocumentsWorkspace() {
     if (uploadScope === 'client' || (uploadScope === 'matter' && !uploadMatter)) return [];
     const matches = findPotentialDocumentDuplicates(docs, {
       name: file.name,
-      category: uploadFolder,
+      category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
       matter_id: uploadScope === 'matter' ? uploadMatter : null,
     });
     return matches.length ? [{ file, matches }] : [];
@@ -200,19 +203,19 @@ export function DocumentsWorkspace() {
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
   };
-  const openUpload = () => { setSelectedFiles([]); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
-    const incoming = Array.from(files);
-    setSelectedFiles(current => {
-      const seen = new Set(current.map(file => `${file.name}|${file.size}|${file.lastModified}`));
-      const additions = incoming.filter(file => {
-        const key = `${file.name}|${file.size}|${file.lastModified}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      return [...current, ...additions];
+    const seen = new Set(selectedFiles.map(fileQueueKey));
+    const additions = Array.from(files).filter(file => {
+      const key = fileQueueKey(file);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
+    if (!additions.length) return;
+    setSelectedFiles(current => [...current, ...additions.filter(file => !current.some(existing => fileQueueKey(existing) === fileQueueKey(file)))]);
+    setFileCategories(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? uploadFolder])) }));
+    setFileStatuses(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? 'received'])) }));
   };
   const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
@@ -444,10 +447,14 @@ export function DocumentsWorkspace() {
           <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => setSelectedFiles([])}>Clear queue</Button></div>
-          {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
-            <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
-            <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); }}>Clear queue</Button></div>
+          {selectedFiles.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
+            <div className="document-selected-file-info"><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
+            <div className="document-selected-file-fields">
+              <label>Category<select className="select-field" value={fileCategories[fileQueueKey(file)] ?? uploadFolder} onChange={event => setFileCategories(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{allFolders.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+              <label>Status<select className="select-field" value={fileStatuses[fileQueueKey(file)] ?? 'received'} onChange={event => setFileStatuses(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{['draft','received','reviewed','final','archived'].map(value => <option key={value} value={value}>{pretty(value)}</option>)}</select></label>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
           </div>)}
         </div>}
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
