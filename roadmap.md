@@ -114,6 +114,7 @@
 - [x] Add server-side, firm-scoped document pagination with exact total counts and progressive loading beyond the first 100 records.
 - [x] Add progressive firm-scoped pagination for client and matter directories in the document centre, keeping filing and relationship filters usable beyond the first 100 records.
 - [x] Extend progressive pagination to the main CRM client/enquiry lists and secondary firm record directories, including the standalone matters page.
-- [ ] Add a full document integrity review for orphaned matter references, missing client relationships and incomplete filing metadata.
+- [x] Add a matter-client relationship quick view that loads the full matter directory before reporting documents linked to matters without client associations.
+- [ ] Complete the broader document integrity review for orphaned matter references and all incomplete filing metadata.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
