@@ -1,4 +1,6 @@
 # LegalOS foundation
+- [x] Replace the raw communications record table with a searchable firm-wide activity register, client/matter context, CSV export and a role-scoped activity logging form using existing firm records.
+- [ ] Add real email inbox/sending integration, threaded correspondence and calendar-linked communication workflows after provider and permissions design.
 - [x] Extend the live firm overview with overdue-task metrics and role-gated partially-paid-invoice counts.
 - [ ] Add matter health, recent correspondence and a richer next-actions view to the firm dashboard.
 - [x] Establish editorial design system and shared, collapsible workspace.
