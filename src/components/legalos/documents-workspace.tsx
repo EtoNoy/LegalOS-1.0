@@ -7,7 +7,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
-import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
@@ -31,6 +31,7 @@ export function DocumentsWorkspace() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [quickView, setQuickView] = useState<DocumentQuickView>('all');
+  const [dateRange, setDateRange] = useState<DocumentDateRange>('all');
   const [documentPage, setDocumentPage] = useState(1);
   const [documentPageSize, setDocumentPageSize] = useState(25);
   const [showUpload, setShowUpload] = useState(false);
@@ -57,6 +58,9 @@ export function DocumentsWorkspace() {
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === matter?.client_id); };
   const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Other';
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
+  const visibleMatters = clientFilter !== 'all' && clientFilter !== 'unassigned'
+    ? matters.filter(matter => matter.client_id === clientFilter)
+    : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const visible = useMemo(() => {
@@ -70,7 +74,8 @@ export function DocumentsWorkspace() {
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
       const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category);
-      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView;
+      const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
+      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate;
     });
     return filtered.sort((a, b) => {
       if (sortBy === 'oldest') return compareDocumentDates(a.created_at, b.created_at, 'asc');
@@ -78,7 +83,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView]);
+  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const duplicateDocuments = selectedFile ? findPotentialDocumentDuplicates(docs, {
     name: selectedFile.name,
@@ -87,7 +92,7 @@ export function DocumentsWorkspace() {
   }) : [];
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   const quickViewCounts = getDocumentQuickViewCounts(docs);
-  useEffect(() => { setDocumentPage(1); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, documentPageSize]);
+  useEffect(() => { setDocumentPage(1); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const addFolder = () => {
@@ -95,7 +100,7 @@ export function DocumentsWorkspace() {
     if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]);
     setNewFolder('');
   };
-  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); };
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
   const openUpload = () => { setSelectedFile(null); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
@@ -161,20 +166,21 @@ export function DocumentsWorkspace() {
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
         <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Create folder…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
-        <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('all')}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
+        <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('all'); setMatterFilter('all'); }}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search clients" placeholder="Find a client…" value={clientSearch} onChange={event => setClientSearch(event.target.value)}/><select className="select-field" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event => setClientStatusFilter(event.target.value)}><option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option></select></div>
-        {sidebarClients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter(client.id)}><UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
+        {sidebarClients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter(client.id); setMatterFilter('all'); }}><UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
         {!sidebarClients.length && <p className="documents-client-empty">No clients match this view.</p>}
-        <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => setClientFilter('unassigned')}><Archive size={15}/> General / unassigned</button>
+        <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('unassigned'); setMatterFilter('all'); }}><Archive size={15}/> General / unassigned</button>
       </aside>
       <section className="documents-main">
         <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered records"><Download size={14}/> Export CSV</Button></div></div>
         <div className="documents-filters">
           <label><Filter size={13}/><span>Status</span><select className="select-field" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{statuses.map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label>
-          <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+          <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{visibleMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+          <label><span>Added</span><select className="select-field" value={dateRange} onChange={event => setDateRange(event.target.value as DocumentDateRange)}><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
-          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{page.items.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>General filing</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{formatDocumentDate(doc.created_at)}</time></div><button className="document-open-button" onClick={() => setSelectedDoc(doc)}><Eye size={13}/> View details</button></div></article>; })}</div>{visible.length > 0 && <div className="documents-pagination" aria-label="Document pages"><label>Rows per page<select className="select-field" value={documentPageSize} onChange={event => setDocumentPageSize(Number(event.target.value))}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><span>Page {page.page} of {page.pageCount}</span><div><Button size="sm" variant="outline" disabled={page.page <= 1} onClick={() => setDocumentPage(current => Math.max(1, current - 1))}>Previous</Button><Button size="sm" variant="outline" disabled={page.page >= page.pageCount} onClick={() => setDocumentPage(current => Math.min(page.pageCount, current + 1))}>Next</Button></div></div>} : <div className="empty-state"><FolderOpen size={28}/><h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2><p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>{docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}</div>}
       </section>
