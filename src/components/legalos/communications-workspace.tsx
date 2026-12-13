@@ -16,7 +16,7 @@ type CommunicationRecord = {
   id: string;
   client_id: string | null;
   matter_id: string | null;
-  channel: Channel;
+  channel: string;
   direction: string;
   subject: string | null;
   body: string | null;
