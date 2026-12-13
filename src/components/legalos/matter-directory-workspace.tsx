@@ -1,0 +1,120 @@
+import { useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { BriefcaseBusiness, Download, Eye, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
+import { useFirm } from '@/components/legalos/firm-context';
+import { getFirmMatterDirectory } from '@/lib/legalos/firm.functions';
+import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { PageHeading, Status } from '@/components/legalos/primitives';
+import { FirmOnboarding } from '@/components/legalos/firm-settings';
+
+const PAGE_SIZE = 100;
+type MatterRecord = {
+  id: string; client_id: string; reference: string | null; title: string;
+  practice_area: string | null; status: string; responsible_user_id: string | null;
+  opened_on: string | null; created_at: string;
+};
+type ClientRecord = { id: string; name: string };
+type MemberRecord = { user_id: string; role: string; full_name: string | null; email: string | null };
+
+const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const dateLabel = (value: string | null) => {
+  if (!value) return '—';
+  const date = new Date(value + (value.length === 10 ? 'T00:00:00' : ''));
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+};
+
+export function MatterDirectoryWorkspace() {
+  const { firm } = useFirm();
+  const getDirectory = useServerFn(getFirmMatterDirectory);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const firmId = firm?.id ?? '';
+  const query = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'matter-directory'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getDirectory({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: (lastPage, pages) => lastPage.matters.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    enabled: !!firmId,
+  });
+
+  const pages = query.data?.pages ?? [];
+  const matters = pages.flatMap(page => page.matters) as MatterRecord[];
+  const total = pages[0]?.total ?? 0;
+  const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name])), [pages]);
+  const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role])), [pages]);
+  const visible = matters.filter(matter => {
+    const clientName = clients.get(matter.client_id) ?? '';
+    const responsible = matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? '' : '';
+    const matchesSearch = [matter.title, matter.reference ?? '', matter.practice_area ?? '', clientName, responsible, matter.id]
+      .join(' ').toLowerCase().includes(search.trim().toLowerCase());
+    return matchesSearch && (statusFilter === 'all' || matter.status === statusFilter);
+  });
+
+  const exportVisible = () => {
+    const csv = buildCrmCsv(
+      ['Matter', 'Reference', 'Client', 'Practice area', 'Status', 'Responsible', 'Opened'],
+      visible.map(matter => [
+        matter.title, matter.reference, clients.get(matter.client_id) ?? 'Client unavailable',
+        matter.practice_area, matter.status, matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned',
+        matter.opened_on,
+      ]),
+    );
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'legalos-matters.csv'; link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (!firm) return <FirmOnboarding/>;
+  if (selectedClientId) return <div className="matter-directory-detail">
+    <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedClientId(null)}>← Back to all matters</Button></div>
+    <ClientMatterWorkspace clientId={selectedClientId}/>
+  </div>;
+
+  return <>
+    <PageHeading title="Matters" subtitle={firm.name}>
+      <Button size="sm" variant="outline" onClick={exportVisible} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
+    </PageHeading>
+    <div className="stats-row matter-directory-stats">
+      <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div><div className="stat-comparison"><span>Firm-wide records</span></div></div>
+      <div className="stat"><div className="stat-label">Open matters loaded</div><div className="stat-number">{matters.filter(matter => matter.status !== 'closed').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
+      <div className="stat"><div className="stat-label">Awaiting client loaded</div><div className="stat-number">{matters.filter(matter => matter.status === 'awaiting_client').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
+      <div className="stat"><div className="stat-label">In review loaded</div><div className="stat-number">{matters.filter(matter => matter.status === 'in_review').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
+    </div>
+    <div className="filter-bar matter-directory-filters">
+      <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search matters" placeholder="Search matter, reference, client or solicitor…" value={search} onChange={event => setSearch(event.target.value)}/></div>
+      <select className="select-field" aria-label="Filter matters by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+        <option value="all">All statuses</option>
+        {['new','in_progress','awaiting_client','in_review','closed'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}
+      </select>
+    </div>
+    {query.isPending ? <div className="notice-band">Loading firm matters…</div> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : visible.length ? <>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead><tr><th>Matter</th><th>Client</th><th>Practice area</th><th>Responsible</th><th>Status</th><th>Opened</th><th/></tr></thead>
+          <tbody>{visible.map(matter => <tr key={matter.id}>
+            <td><div className="table-name">{matter.title}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
+            <td>{clients.get(matter.client_id) ?? 'Client unavailable'}</td>
+            <td>{matter.practice_area || '—'}</td>
+            <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
+            <td><Status value={titleCase(matter.status)}/></td>
+            <td className="mono">{dateLabel(matter.opened_on)}</td>
+            <td>{clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(matter.client_id)}><Eye size={14}/> Open client workspace</Button>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="live-records-pagination" aria-live="polite">
+        <span>Loaded {matters.length} of {total} matters. Search and filters include loaded records.</span>
+        {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
+      </div>
+    </> : <div className="empty-state">
+      <BriefcaseBusiness className="mx-auto"/><h2>{matters.length ? 'No matching matters' : 'No matters yet'}</h2>
+      <p>{matters.length ? 'Try a different search or status filter.' : 'Matters appear here when they are opened from a client workspace.'}</p>
+      {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load next 100 matters</Button>}
+    </div>}
+  </>;
+}
