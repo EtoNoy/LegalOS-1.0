@@ -598,3 +598,8 @@
 .document-selected-file strong { font-size:.72rem; }
 .document-selected-file span { color:hsl(var(--muted-foreground)); font-size:.67rem; }
 @media(max-width:480px) { .document-selected-file { align-items:flex-start; flex-direction:column; } }
+
+
+/* Editable document metadata */
+.document-edit-form { display:grid; gap:1rem; padding-top:.5rem; }
+.document-edit-form .form-grid { margin:0; }
