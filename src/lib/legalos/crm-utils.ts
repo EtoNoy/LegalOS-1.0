@@ -1,3 +1,17 @@
+export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
+
+export function findPossibleDuplicateClients<T extends DuplicateContactRecord>(clients: T[], email: string | null | undefined, phone: string | null | undefined, excludeId?: string): T[] {
+  const normalizedEmail = (email ?? '').trim().toLowerCase();
+  const normalizedPhone = normalizePhoneForDuplicateCheck(phone);
+  if (!normalizedEmail && normalizedPhone.length < 6) return [];
+  return clients.filter(client => {
+    if (client.id === excludeId) return false;
+    const sameEmail = !!normalizedEmail && (client.email ?? '').trim().toLowerCase() === normalizedEmail;
+    const existingPhone = normalizePhoneForDuplicateCheck(client.phone);
+    const samePhone = normalizedPhone.length >= 6 && existingPhone.length >= 6 && existingPhone === normalizedPhone;
+    return sameEmail || samePhone;
+  }).slice(0, 3);
+}
 export function normalizePhoneForDuplicateCheck(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '');
   if (/^0061\d{9}$/.test(digits)) return digits.slice(2);
@@ -56,4 +70,28 @@ function crmCsvCell(value: unknown): string {
 
 export function buildCrmCsv(headers: string[], rows: unknown[][]): string {
   return [headers, ...rows].map(row => row.map(crmCsvCell).join(',')).join('\r\n');
+}
+
+export function getEnquiryAge(createdAt: string, now = Date.now()) {
+  const createdAtMs = new Date(createdAt).getTime();
+  if (!Number.isFinite(createdAtMs)) return { label: 'Date unavailable', stale: false, hours: null as number | null };
+  const hours = Math.max(0, Math.floor((now - createdAtMs) / 3_600_000));
+  if (hours < 24) return { label: hours < 1 ? 'Just received' : `${hours}h`, stale: false, hours };
+  const days = Math.floor(hours / 24);
+  return { label: `${days}d`, stale: days >= 2, hours };
+}
+
+export function sortEnquiriesByAttention<T extends { status: string; created_at: string }>(enquiries: T[]): T[] {
+  return [...enquiries].sort((a, b) => {
+    const aClosed = ['converted', 'declined'].includes(a.status.trim().toLowerCase());
+    const bClosed = ['converted', 'declined'].includes(b.status.trim().toLowerCase());
+    if (aClosed !== bClosed) return Number(aClosed) - Number(bClosed);
+    const aDate = new Date(a.created_at).getTime();
+    const bDate = new Date(b.created_at).getTime();
+    const aValid = Number.isFinite(aDate);
+    const bValid = Number.isFinite(bDate);
+    if (aValid !== bValid) return aValid ? -1 : 1;
+    if (!aValid) return 0;
+    return aClosed ? bDate - aDate : aDate - bDate;
+  });
 }
