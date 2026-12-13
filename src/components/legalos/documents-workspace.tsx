@@ -67,7 +67,7 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView);
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category);
       return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView;
     });
     return filtered.sort((a, b) => {
@@ -142,6 +142,7 @@ export function DocumentsWorkspace() {
       <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{quickViewCounts.review}</strong></button>
       <button type="button" className={quickView === 'final' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'final'} onClick={() => setQuickView('final')}><span>Final</span><strong>{quickViewCounts.final}</strong></button>
       <button type="button" className={quickView === 'archived' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'archived'} onClick={() => setQuickView('archived')}><span>Archived</span><strong>{quickViewCounts.archived}</strong></button>
+      <button type="button" className={quickView === 'uncategorised' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'uncategorised'} onClick={() => setQuickView('uncategorised')}><span>Uncategorised</span><strong>{quickViewCounts.uncategorised}</strong></button>
     </div>
     {(docs.length >= 100 || clients.length >= 100 || matters.length >= 100) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>This workspace currently retrieves up to 100 records per data type. One or more lists has reached that limit, so older documents, clients or matters may not appear. Full-library pagination is required before this can be treated as a complete firm archive.</span></div>}
     <div className="documents-layout">
