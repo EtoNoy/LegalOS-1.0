@@ -24,6 +24,7 @@ const taskDueLabel = (task: Task) => {
   return Number.isFinite(due.getTime()) ? due.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Invalid due date';
 };
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+const localDateInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: { clientId: string; matterId?: string }) {
   const { firm, role, userId } = useFirm();
@@ -73,7 +74,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const [paymentInvoice, setPaymentInvoice] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0,10));
+  const [paymentDate, setPaymentDate] = useState(localDateInput());
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
