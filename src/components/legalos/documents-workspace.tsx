@@ -366,19 +366,25 @@ export function DocumentsWorkspace() {
           <label className="field-label">File in folder
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
           </label>
-          {uploadScope !== 'general' && <label className="field-label">Find client
-            <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
-            <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}>
-              <option value="">Choose a client</option>
-              {uploadClients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}
-            </select>
-          </label>}
-          {uploadScope === 'matter' && <label className="field-label">Choose matter
-            <select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}>
-              <option value="">Choose a matter</option>
-              {matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}
-            </select>
-          </label>}
+          {uploadScope !== 'general' && <>
+            <label className="field-label">Find client
+              <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
+              <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}>
+                <option value="">Choose a client</option>
+                {uploadClients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}
+              </select>
+            </label>
+            {clientsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={clientsQuery.isFetchingNextPage} onClick={() => clientsQuery.fetchNextPage()}>{clientsQuery.isFetchingNextPage ? 'Loading clients…' : 'Load next 100 clients'}</Button>}
+          </>}
+          {uploadScope === 'matter' && <>
+            <label className="field-label">Choose matter
+              <select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}>
+                <option value="">Choose a matter</option>
+                {matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}
+              </select>
+            </label>
+            {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading matters…' : 'Load next 100 matters'}</Button>}
+          </>}
           <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
           <label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
         </div>
