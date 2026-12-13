@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -14,6 +14,7 @@ import {
   getCrmWorkspace,
   updateCrmClient,
   updateCrmEnquiry,
+  getEnquiryAuditHistory,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, sortEnquiriesByAttention, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
@@ -40,13 +41,14 @@ const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => 
 };
 
 export function CrmWorkspace() {
-  const { firm } = useFirm();
+  const { firm, role, userId } = useFirm();
   const queryClient = useQueryClient();
   const getWorkspace = useServerFn(getCrmWorkspace);
   const createClient = useServerFn(createCrmClient);
   const updateClient = useServerFn(updateCrmClient);
   const createEnquiry = useServerFn(createCrmEnquiry);
   const updateEnquiry = useServerFn(updateCrmEnquiry);
+  const loadEnquiryHistory = useServerFn(getEnquiryAuditHistory);
   const createTask = useServerFn(createFirmTask);
   const [tab, setTab] = useState<Tab>('clients');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function CrmWorkspace() {
   const [enquiryStatus, setEnquiryStatus] = useState('new');
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
+  const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
 
   const firmId = firm?.id ?? '';
   const query = useQuery({
@@ -75,6 +78,11 @@ export function CrmWorkspace() {
     queryFn: () => getWorkspace({ data: { firmId } }),
     enabled: !!firmId,
     staleTime: 0,
+  });
+  const historyQuery = useQuery({
+    queryKey: ['crm', firmId, 'enquiry-history', historyEnquiry?.id],
+    queryFn: () => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id } }),
+    enabled: !!firmId && !!historyEnquiry && role === 'owner',
   });
   const clients = (query.data?.clients ?? []) as ClientRecord[];
   const enquiries = (query.data?.enquiries ?? []) as EnquiryRecord[];
@@ -246,11 +254,30 @@ export function CrmWorkspace() {
         <>
         <div className="notice-band" role="note">Marking an enquiry as converted is temporarily disabled until LegalOS can create and link the corresponding client record safely. Existing converted records remain visible.</div>
         <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
-          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select><Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
+          {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
         </>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
 
+      {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
+        <p className="sample-note">This is the database audit trail for changes to this enquiry. It records when the record was created or updated; it is not a log of calls, emails or conversations unless those are separately recorded.</p>
+        {historyQuery.isPending ? <p role="status">Loading enquiry history…</p> : historyQuery.error ? <p role="alert">{historyQuery.error.message}</p> : historyQuery.data?.length ? <ol className="space-y-4">
+          {historyQuery.data.map(event => {
+            const before = event.old_data && typeof event.old_data === 'object' && !Array.isArray(event.old_data) ? event.old_data as Record<string, unknown> : null;
+            const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
+            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status'] as const;
+            const changed = before && after ? fields.filter(field => before[field] !== after[field]) : [];
+            const oldStatus = before?.status;
+            const newStatus = after?.status;
+            return <li key={event.id} className="border-b pb-4">
+              <div className="flex items-center justify-between gap-3"><strong className="capitalize">{event.action === 'insert' ? 'Enquiry created' : event.action === 'update' ? 'Enquiry updated' : 'Enquiry deleted'}</strong><time className="muted-copy">{new Date(event.created_at).toLocaleString('en-AU')}</time></div>
+              <p className="muted-copy mt-1">{event.actor_id === userId ? 'You' : event.actor_id ? 'Firm member' : 'System / unknown'} · {event.action === 'update' ? (changed.length ? `Changed: ${changed.join(', ').replaceAll('_', ' ')}` : 'Record saved without detectable field changes') : event.action === 'insert' ? 'Initial record saved' : 'Record removed'}</p>
+              {oldStatus !== undefined && newStatus !== undefined && oldStatus !== newStatus && <p className="mt-2 text-sm">Status: {titleCase(String(oldStatus))} → {titleCase(String(newStatus))}</p>}
+            </li>;
+          })}
+        </ol> : <p className="muted-copy">No audit events were found for this enquiry.</p>}
+        <div className="heading-actions mt-5"><Button variant="outline" onClick={() => setHistoryEnquiry(null)}>Close</Button></div>
+      </Modal>}
       {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={() => setClientEditor(undefined)}>
         <form className="form-stack" onSubmit={submitClient}>
           <label>Full name / business name<input className="field" required maxLength={200} value={clientName} onChange={(event) => setClientName(event.target.value)}/></label>
