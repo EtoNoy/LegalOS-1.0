@@ -10,7 +10,6 @@ import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 
 const PAGE_SIZE = 100;
 type MatterRecord = {
