@@ -36,6 +36,56 @@ export const addMember = createServerFn({ method: 'POST' }).middleware([attachFi
 export const changeMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.from('firm_memberships').update({ role: data.role, status: data.status }).eq('id',data.id).eq('firm_id',data.firmId).select('id').single(); fail(result.error); return result.data;
 });
+export const getFirmCommunicationPage = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    offset: z.number().int().min(0).max(10000000).default(0),
+    limit: z.number().int().min(1).max(100).default(100),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const result = await context.supabase.from('communications')
+      .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId)
+      .order('occurred_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
+    fail(result.error);
+
+    const rows = result.data ?? [];
+    const total = result.count ?? 0;
+    const clientIds = [...new Set(rows.map(row => row.client_id).filter((id): id is string => !!id))];
+    const matterIds = [...new Set(rows.map(row => row.matter_id).filter((id): id is string => !!id))];
+    const [clients, matters] = await Promise.all([
+      clientIds.length
+        ? context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
+        : Promise.resolve({ data: [], error: null }),
+      matterIds.length
+        ? context.supabase.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', matterIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    fail(clients.error);
+    fail(matters.error);
+
+    const clientById = new Map((clients.data ?? []).map(client => [client.id, client]));
+    const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
+    return {
+      records: rows.map(row => ({
+        ...row,
+        client_name: row.client_id ? clientById.get(row.client_id)?.name ?? null : null,
+        matter_title: row.matter_id ? matterById.get(row.matter_id)?.title ?? null : null,
+        matter_reference: row.matter_id ? matterById.get(row.matter_id)?.reference ?? null : null,
+      })),
+      total,
+      nextOffset: data.offset + rows.length < total ? data.offset + data.limit : null,
+    };
+  });
+
+
 export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ kind: z.enum(['clients','matters','enquiries','documents','invoices','payments','communications','tasks','audit_events']), offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input)).handler(async ({ data, context }) => {
   setResponseHeader('Cache-Control', 'private, no-store');
   const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId }); fail(access.error); if (!access.data) throw new Error('Your firm membership is no longer active.');
