@@ -26,6 +26,8 @@
 - [x] Add one-click status progression from New to Contacted, with dashboard refresh.
 - [x] Filter the task queue by everyone, tasks assigned to the current member, or unassigned tasks.
 - [x] Refresh the live dashboard whenever tasks are created, completed or reopened.
+- [x] Show matter context and assignee names beside upcoming dashboard task deadlines.
+- [x] Add direct email and click-to-call links to dashboard enquiry follow-up entries.
 - [x] Refresh client-profile CRM queries when tasks are completed from the firm-wide queue.
 - [x] Assign new general tasks to any active firm member and display the assignee’s name.
 - [x] Edit existing task descriptions, matter links, assignees and due dates with firm-scoped validation.
