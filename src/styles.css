@@ -603,3 +603,8 @@
 /* Editable document metadata */
 .document-edit-form { display:grid; gap:1rem; padding-top:.5rem; }
 .document-edit-form .form-grid { margin:0; }
+
+
+/* Progressive loading for the firm document library */
+.documents-load-more { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.85rem 0; color:hsl(var(--muted-foreground)); font-size:.72rem; }
+@media(max-width:560px) { .documents-load-more { align-items:stretch; flex-direction:column; } }
