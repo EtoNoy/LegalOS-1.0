@@ -117,7 +117,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     onError: error => toast.error(error.message),
   });
   const statusMutation = useMutation({
-    mutationFn: (matter: Matter & { status: (typeof statuses)[number] }) => updateMatter({ data: { firmId, activeMatterId: matter.id, title: matter.title, reference: matter.reference ?? '', practiceArea: matter.practice_area ?? '', status: matter.status, responsibleUserId: matter.responsible_user_id ?? '' } }),
+    mutationFn: (matter: Matter & { status: (typeof statuses)[number] }) => updateMatter({ data: { firmId, matterId: matter.id, title: matter.title, reference: matter.reference ?? '', practiceArea: matter.practice_area ?? '', status: matter.status, responsibleUserId: matter.responsible_user_id ?? '' } }),
     onSuccess: refresh,
     onError: error => toast.error(error.message),
   });
@@ -130,17 +130,17 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     onError: error => toast.error(error.message),
   });
   const taskMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, activeMatterId: taskMatter, title: taskTitle, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee } }),
+    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee } }),
     onSuccess: async () => { await refresh(); setTaskOpen(false); setTaskTitle(''); setTaskDue(''); setTaskAssignee(''); toast.success('Matter task created.'); },
     onError: error => toast.error(error.message),
   });
   const documentMutation = useMutation({
-    mutationFn: () => createDocument({ data: { firmId, activeMatterId: documentMatter, name: documentName, category: documentCategory, status: documentStatus as 'draft' | 'received' | 'reviewed' | 'final' | 'archived' } }),
+    mutationFn: () => createDocument({ data: { firmId, matterId: documentMatter, name: documentName, category: documentCategory, status: documentStatus as 'draft' | 'received' | 'reviewed' | 'final' | 'archived' } }),
     onSuccess: async () => { await refresh(); setDocumentOpen(false); setDocumentName(''); setDocumentCategory(''); setDocumentStatus('received'); toast.success('Document record added.'); },
     onError: error => toast.error(error.message),
   });
   const invoiceMutation = useMutation({
-    mutationFn: () => createInvoice({ data: { firmId, activeMatterId: invoiceMatter, number: invoiceNumber, amountCents: Math.round(Number(invoiceAmount) * 100), dueOn: invoiceDue } }),
+    mutationFn: () => createInvoice({ data: { firmId, matterId: invoiceMatter, number: invoiceNumber, amountCents: Math.round(Number(invoiceAmount) * 100), dueOn: invoiceDue } }),
     onSuccess: async () => { await refresh(); setInvoiceOpen(false); setInvoiceNumber(''); setInvoiceAmount(''); setInvoiceDue(''); toast.success('Invoice created as a draft.'); },
     onError: error => toast.error(error.message),
   });
