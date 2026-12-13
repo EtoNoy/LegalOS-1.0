@@ -1,6 +1,6 @@
 export type DocumentQuickView = 'all' | 'review' | 'final' | 'archived' | 'uncategorised' | 'no-matter' | 'needs-filing' | 'missing-client' | 'orphaned-matter';
 
-type DocumentStatusRecord = { status: string; matter_id?: string | null; matter_client_id?: string | null; matter_exists?: boolean };
+type DocumentStatusRecord = { status: string; matter_id?: string | null; matter_client_id?: string | null; matter_exists?: boolean | undefined };
 
 export function matchesDocumentQuickView(status: string, view: DocumentQuickView, category?: string | null, matterId?: string | null, matterClientId?: string | null, matterExists?: boolean): boolean {
   const normalized = status.trim().toLowerCase();
