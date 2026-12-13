@@ -483,7 +483,8 @@
 .document-description { min-height:74px; resize:vertical; }
 .document-filing-summary { display:flex; flex-wrap:wrap; align-items:center; gap:.7rem 1rem; padding:.8rem .9rem; margin:1rem 0; border:1px solid hsl(var(--border)); border-radius:9px; background:hsl(var(--muted)/.35); }
 .document-filing-summary > strong { width:100%; font-size:.74rem; }
-.document-filing-summary > span { display:inline-flex; align-items:center; gap:.35rem; color:hsl(var(--muted-foreground)); font-size:.7rem; }
+.document-filing-summary > span { display:inline-flex; align-items:flex-start; gap:.35rem; max-width:100%; color:hsl(var(--muted-foreground)); font-size:.7rem; line-height:1.5; overflow-wrap:anywhere; }
+.document-filing-summary > span > svg { flex:0 0 auto; margin-top:.12rem; }
 .document-detail-dialog { max-width:760px; }
 .document-detail-title { display:flex; align-items:center; gap:.75rem; min-width:0; }
 .document-detail-title > div:last-child { min-width:0; }
