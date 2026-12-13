@@ -146,3 +146,8 @@
 - [x] Make global search open the exact matching client, matter, document, task or communication record rather than only navigating to a generic directory.
 - [x] Automatically load additional record pages until the selected search result is found, then open the relevant profile, workspace or detail editor.
 - [ ] Add cross-record search by document content, correspondence body and advanced filters after indexing and privacy requirements are designed.
+
+
+## Search coverage
+- [x] Include logged communication body text in firm-wide search results, in addition to subject lines.
+- [ ] Add indexed document-content search and broader correspondence indexing with retention, privacy and performance controls.
