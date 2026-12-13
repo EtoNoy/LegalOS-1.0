@@ -43,6 +43,59 @@ export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([atta
 });
 
 
+export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const [mattersResult, membershipsResult] = await Promise.all([
+      context.supabase.from('matters')
+        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at', { count: 'exact' })
+        .eq('firm_id', data.firmId)
+        .order('created_at', { ascending: false }).order('id', { ascending: false })
+        .range(data.offset, data.offset + data.limit - 1),
+      context.supabase.from('firm_memberships')
+        .select('user_id,role')
+        .eq('firm_id', data.firmId).eq('status', 'active')
+        .order('created_at', { ascending: true }).limit(200),
+    ]);
+    fail(mattersResult.error);
+    fail(membershipsResult.error);
+
+    const matterRows = mattersResult.data ?? [];
+    const clientIds = [...new Set(matterRows.map(matter => matter.client_id))];
+    const memberIds = (membershipsResult.data ?? []).map(member => member.user_id);
+    const [clientsResult, profilesResult] = await Promise.all([
+      clientIds.length
+        ? context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
+        : Promise.resolve({ data: [], error: null }),
+      memberIds.length
+        ? context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    fail(clientsResult.error);
+    fail(profilesResult.error);
+
+    const profileById = new Map((profilesResult.data ?? []).map(profile => [profile.id, profile]));
+    const members = (membershipsResult.data ?? []).map(member => ({
+      user_id: member.user_id,
+      role: member.role,
+      full_name: profileById.get(member.user_id)?.full_name ?? null,
+      email: profileById.get(member.user_id)?.email ?? null,
+    }));
+    return {
+      matters: matterRows,
+      total: mattersResult.count ?? 0,
+      clients: clientsResult.data ?? [],
+      members,
+    };
+  });
+
+
 export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
