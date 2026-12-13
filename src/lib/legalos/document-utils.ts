@@ -83,3 +83,37 @@ export function formatDocumentDate(value: string, includeTime = false): string {
     ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
     : { day: '2-digit', month: 'short', year: 'numeric' });
 }
+
+
+export function paginateItems<T>(items: T[], requestedPage: number, pageSize: number) {
+  const safePageSize = Number.isFinite(pageSize) ? Math.max(1, Math.floor(pageSize)) : 25;
+  const pageCount = Math.max(1, Math.ceil(items.length / safePageSize));
+  const page = Math.min(pageCount, Math.max(1, Math.floor(requestedPage) || 1));
+  const start = (page - 1) * safePageSize;
+  return {
+    items: items.slice(start, start + safePageSize),
+    page,
+    pageCount,
+    start: items.length ? start + 1 : 0,
+    end: Math.min(start + safePageSize, items.length),
+  };
+}
+
+type DocumentDuplicateCandidate = { name: string; category?: string | null; matter_id: string | null };
+type ExistingDocumentRecord = DocumentDuplicateCandidate & { id: string };
+
+export function findPotentialDocumentDuplicates<T extends ExistingDocumentRecord>(
+  documents: T[],
+  candidate: DocumentDuplicateCandidate,
+): T[] {
+  const normalise = (value: string | null | undefined) =>
+    (value ?? '').trim().replaceAll('_', ' ').replace(/\\s+/g, ' ').toLocaleLowerCase();
+  const name = normalise(candidate.name);
+  if (!name) return [];
+  const category = normalise(candidate.category);
+  return documents.filter(document =>
+    normalise(document.name) === name &&
+    document.matter_id === candidate.matter_id &&
+    normalise(document.category) === category,
+  );
+}
