@@ -256,13 +256,13 @@ export function DocumentsWorkspace() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showUpload, selectedDoc]);
   return <div className="documents-centre">
-    <PageHeading title="Document centre" subtitle="A central filing library for your firm's documents.">
-      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> File a document</Button>
+    <PageHeading title="Document centre" subtitle="Review and organise document records across clients and matters. Secure file storage is not connected.">
+      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
     </PageHeading>
     <div className="stats-row">
       <div className="stat"><div className="stat-label"><FileText size={14}/> Records loaded</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Of {totalDocuments} firm records</span></div></div>
       <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Within loaded records</span></div></div>
-      <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
+      <div className="stat"><div className="stat-label"><Folder size={14}/> Category views</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Based on document metadata</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
@@ -302,10 +302,10 @@ export function DocumentsWorkspace() {
     {quickView === 'missing-client' && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
-        <div className="documents-side-title">LIBRARY</div>
+        <div className="documents-side-title">CATEGORY VIEWS</div>
         <button className={folder === 'All documents' ? 'document-folder active' : 'document-folder'} onClick={() => setFolder('All documents')}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
-        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Create folder…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
+        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Add category view…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
         <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('all'); setMatterFilter('all'); }}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search clients" placeholder="Find a client…" value={clientSearch} onChange={event => setClientSearch(event.target.value)}/><select className="select-field" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event => setClientStatusFilter(event.target.value)}><option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option></select></div>
@@ -401,7 +401,7 @@ export function DocumentsWorkspace() {
     <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen displays existing document records only. Upload, download, version history, persistent folders and storage security require a separately reviewed backend implementation. Do not store real client files here yet.</p></div></div>
     {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}>
       <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File documents" onClick={event => event.stopPropagation()}>
-        <div className="dialog-header"><h2>File documents</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
+        <div className="dialog-header"><h2>Prepare filing</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         <p className="sample-note">Prepare a filing batch and review its destination. This is a local preview only; no files or filing details are saved to storage.</p>
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
