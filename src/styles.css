@@ -786,3 +786,10 @@
 
 
 .communication-detail-body { padding:.8rem; border:1px solid hsl(var(--border)); border-radius:8px; background:hsl(var(--card)); color:hsl(var(--foreground)); font-size:.74rem; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+
+/* Firm membership directory */
+.staff-membership-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.staff-member-filters .directory-search { display:flex; align-items:center; gap:.55rem; flex:1 1 300px; min-width:220px; }
+.staff-member-filters .directory-search .field { width:100%; }
+@media(max-width:620px) { .staff-membership-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .staff-membership-stats .stat { padding:0 12px; } .staff-membership-stats .stat:nth-child(2n) { border-right:0; } .staff-membership-stats .stat:nth-child(2n+1) { padding-left:0; } .staff-member-filters { display:grid; grid-template-columns:1fr; } .staff-member-filters > * { width:100%; } }

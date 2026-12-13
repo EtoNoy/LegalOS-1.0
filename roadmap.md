@@ -151,3 +151,9 @@
 ## Search coverage
 - [x] Include logged communication body text in firm-wide search results, in addition to subject lines.
 - [ ] Add indexed document-content search and broader correspondence indexing with retention, privacy and performance controls.
+
+
+## Staff and permissions
+- [x] Replace exposed account IDs in the firm membership list with member names and email addresses from firm profiles.
+- [x] Add staff search, membership status filtering, and team/active/suspended counts.
+- [ ] Design a detailed permission matrix for client, matter, document, billing and administrative access before adding per-feature controls.
