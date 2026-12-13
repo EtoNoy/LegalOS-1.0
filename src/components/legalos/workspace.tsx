@@ -10,6 +10,7 @@ import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { getFirmDashboard, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
+import { GlobalSearchContext, type GlobalSearchRequest, type SearchDestination } from './global-search-context';
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { firm, firms, profile, switchFirm } = useFirm();
