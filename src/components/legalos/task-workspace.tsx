@@ -61,10 +61,23 @@ export function TaskWorkspace() {
   const createTask = useServerFn(createFirmTask);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
+  const taskCountWindow = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+    return {
+      now: now.toISOString(),
+      todayStart: todayStart.toISOString(),
+      tomorrowStart: tomorrowStart.toISOString(),
+      next7End: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+  }, [firmId]);
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'task-workspace'],
+    queryKey: ['firm', firmId, 'task-workspace', taskCountWindow.todayStart],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100 } }),
+    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100, ...taskCountWindow } }),
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
   });
@@ -193,7 +206,13 @@ export function TaskWorkspace() {
       searchContext: [matter?.title ?? '', matter?.reference ?? '', task.id].join(' '),
     }, userId, now);
   }), now);
-  const { open: openCount, overdue: overdueCount, dueSoon: dueSoonCount, dueToday: dueTodayCount, completed: completedCount } = getTaskCounts(tasks, now);
+  const loadedTaskCounts = getTaskCounts(tasks, now);
+  const firmTaskCounts = query.data?.pages[0]?.counts;
+  const openCount = firmTaskCounts?.open ?? loadedTaskCounts.open;
+  const overdueCount = firmTaskCounts?.overdue ?? loadedTaskCounts.overdue;
+  const dueTodayCount = firmTaskCounts?.dueToday ?? loadedTaskCounts.dueToday;
+  const dueSoonCount = firmTaskCounts?.dueSoon ?? loadedTaskCounts.dueSoon;
+  const completedCount = firmTaskCounts?.completed ?? loadedTaskCounts.completed;
   const exportTasks = () => {
     const rows = visible.map(task => {
       const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
