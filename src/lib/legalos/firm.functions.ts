@@ -227,3 +227,36 @@ export const updateFirmTask = createServerFn({ method: 'POST' })
     fail(result.error);
     return result.data;
   });
+
+
+export const updateFirmDocument = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    documentId: z.uuid(),
+    name: z.string().trim().min(1).max(255),
+    category: z.string().trim().max(100),
+    status: z.string().trim().min(1).max(40),
+    matterId: z.union([z.uuid(), z.literal('')]),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Choose a matter belonging to this firm.');
+    }
+
+    const result = await context.supabase.from('documents').update({
+      name: data.name,
+      category: data.category || null,
+      status: data.status,
+      matter_id: data.matterId || null,
+    }).eq('id', data.documentId).eq('firm_id', data.firmId)
+      .select('id,name,category,status,matter_id,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
