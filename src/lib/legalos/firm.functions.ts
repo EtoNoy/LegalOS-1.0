@@ -211,13 +211,13 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
 
 export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
+  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), now: z.iso.datetime(), todayStart: z.iso.datetime(), tomorrowStart: z.iso.datetime(), next7End: z.iso.datetime() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const [tasks, matters, memberships] = await Promise.all([
+    const [tasks, matters, memberships, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
       context.supabase.from('tasks')
         .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
@@ -226,10 +226,16 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
         .eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500),
       context.supabase.from('firm_memberships')
         .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).lt('due_at', data.now),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', data.todayStart).lt('due_at', data.tomorrowStart),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', data.now).lte('due_at', data.next7End),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', true),
     ]);
     fail(tasks.error);
     fail(matters.error);
     fail(memberships.error);
+    for (const result of [openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount]) fail(result.error);
     const memberIds = (memberships.data ?? []).map(member => member.user_id);
     const profiles = memberIds.length
       ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
@@ -242,7 +248,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
       full_name: profileById.get(member.user_id)?.full_name ?? null,
       email: profileById.get(member.user_id)?.email ?? null,
     }));
-    return { tasks: tasks.data ?? [], totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members };
+    return { tasks: tasks.data ?? [], totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
   });
 
 
