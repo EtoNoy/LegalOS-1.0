@@ -739,3 +739,8 @@
 .task-template-preview li > label input { flex:0 0 auto; margin-top:.1rem; }
 .task-template-preview li > label span { display:block; font-size:.72rem; }
 .task-template-preview li > label span::before { content:counter(template-step); display:inline-block; width:18px; color:hsl(var(--muted-foreground)); font-size:.65rem; }
+
+
+/* Live dashboard attention metrics */
+.stat-warning .stat-number { color:hsl(var(--destructive)); }
+.stat-warning .stat-label svg { color:hsl(var(--destructive)); }
