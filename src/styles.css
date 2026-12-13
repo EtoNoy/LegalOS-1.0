@@ -729,3 +729,13 @@
 .task-template-preview li > span::before { content:counter(template-step); flex:0 0 18px; color:hsl(var(--muted-foreground)); font-size:.65rem; }
 .task-template-preview li small { flex:0 0 auto; color:hsl(var(--muted-foreground)); font-size:.62rem; text-align:right; }
 @media(max-width:560px) { .task-template-preview li { display:grid; gap:.2rem; } .task-template-preview li small { padding-left:26px; text-align:left; } }
+
+
+.task-template-selection-tools { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.task-template-selection-tools > span { color:hsl(var(--muted-foreground)); font-size:.66rem; font-weight:650; }
+.task-template-selection-tools > div { display:flex; gap:.2rem; }
+.task-template-selection-tools button { min-height:28px; padding:.25rem .45rem; font-size:.62rem; }
+.task-template-preview li > label { display:flex; align-items:flex-start; gap:.55rem; min-width:0; cursor:pointer; }
+.task-template-preview li > label input { flex:0 0 auto; margin-top:.1rem; }
+.task-template-preview li > label span { display:block; font-size:.72rem; }
+.task-template-preview li > label span::before { content:counter(template-step); display:inline-block; width:18px; color:hsl(var(--muted-foreground)); font-size:.65rem; }
