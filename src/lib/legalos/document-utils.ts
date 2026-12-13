@@ -155,6 +155,17 @@ export function getDocumentFileExtension(filename: string): string {
 }
 
 
+export function countDocumentQueueValues(values: string[]): { value: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const rawValue of values) {
+    const value = rawValue.trim() || 'Unspecified';
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => a.value.localeCompare(b.value));
+}
+
 export function getNextDocumentOffset(offset: number, pageSize: number, total: number): number | null {
   if (!Number.isInteger(offset) || !Number.isInteger(pageSize) || !Number.isInteger(total)) return null;
   if (offset < 0 || pageSize < 1 || total < 0) return null;
