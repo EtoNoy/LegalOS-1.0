@@ -715,3 +715,17 @@
 
 
 .client-profile-single-column { grid-template-columns:minmax(0,1fr); }
+
+
+/* Task workflow checklist preview */
+.task-template-dialog { max-width:760px; }
+.task-template-preview { display:grid; gap:.8rem; padding:1rem; border:1px solid hsl(var(--border)); border-radius:9px; background:hsl(var(--card)); }
+.task-template-preview > div { display:grid; gap:.25rem; }
+.task-template-preview > div strong { font-size:.8rem; }
+.task-template-preview > div span, .task-template-preview > p { color:hsl(var(--muted-foreground)); font-size:.68rem; line-height:1.5; }
+.task-template-preview ol { display:grid; gap:.4rem; max-height:240px; overflow:auto; margin:0; padding:0; list-style:none; counter-reset:template-step; }
+.task-template-preview li { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; padding:.5rem 0; border-top:1px solid hsl(var(--border)); counter-increment:template-step; }
+.task-template-preview li > span { display:flex; gap:.5rem; font-size:.72rem; }
+.task-template-preview li > span::before { content:counter(template-step); flex:0 0 18px; color:hsl(var(--muted-foreground)); font-size:.65rem; }
+.task-template-preview li small { flex:0 0 auto; color:hsl(var(--muted-foreground)); font-size:.62rem; text-align:right; }
+@media(max-width:560px) { .task-template-preview li { display:grid; gap:.2rem; } .task-template-preview li small { padding-left:26px; text-align:left; } }
