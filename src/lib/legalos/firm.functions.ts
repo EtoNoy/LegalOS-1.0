@@ -105,7 +105,7 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const escaped = data.query.replace(/[\\%_]/g, '\\export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })');
+    const escaped = data.query.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
     const pattern = `%${escaped}%`;
     const [clientsByName, clientsByEmail, enquiriesByName, enquiriesByEmail, mattersByTitle, mattersByReference, documentsByName, tasksByTitle, activityBySubject] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
