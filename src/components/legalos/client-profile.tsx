@@ -122,7 +122,11 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div></section>
       </div>
 
-      {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/ >}
+      <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
+        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${matters.length})` : tab.id === 'documents' ? ` (${documents.length})` : tab.id === 'activity' ? ` (${activities.length})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
+      </div>
+
+      {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/>}
 
       {activeTab === 'documents' && <section className="profile-section client-documents-section">
         <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} document {documents.length === 1 ? 'record' : 'records'} linked to this client's matters</p></div></div>
@@ -139,11 +143,9 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         <p className="sample-note">This list reflects records currently linked through matters. Direct client-level filing and actual file storage are not connected yet.</p>
       </section>}
 
-      <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
-        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${matters.length})` : tab.id === 'documents' ? ` (${documents.length})` : tab.id === 'activity' ? ` (${activities.length})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
-      </div>
 
-      <div className="profile-columns">
+
+      <div className="profile-columns client-profile-single-column">
         {activeTab === 'activity' && <section className="profile-section">
           <div className="section-heading"><div><h2>Activity & notes</h2><p>{activities.length} recorded {activities.length === 1 ? 'activity' : 'activities'} · client communications and internal notes</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={exportActivities} disabled={!visibleActivities.length}><Download size={14}/> Export</Button><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div></div>
           {activities.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client activity" placeholder="Search activity, subject or details…" value={activitySearch} onChange={event => setActivitySearch(event.target.value)}/></div><select className="select-field" aria-label="Filter activity type" value={activityFilter} onChange={event => setActivityFilter(event.target.value as ClientActivityFilter)}><option value="all">All activity types</option><option value="internal_note">Internal notes</option><option value="email">Emails</option><option value="phone">Phone calls</option><option value="meeting">Meetings</option><option value="other">Other</option></select></div>}
