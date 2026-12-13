@@ -8,7 +8,7 @@ import { PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { addClientActivity } from '@/lib/legalos/crm.functions';
-import { getFirmRecords } from '@/lib/legalos/firm.functions';
+import { getFirmCommunicationPage, getFirmRecords } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 
 type Channel = 'internal_note' | 'email' | 'phone' | 'meeting' | 'other';
@@ -22,6 +22,9 @@ type CommunicationRecord = {
   body: string | null;
   occurred_at: string;
   created_at: string;
+  client_name: string | null;
+  matter_title: string | null;
+  matter_reference: string | null;
 };
 type ClientRow = { id: string; name: string; email: string | null; phone: string | null; status: string };
 type MatterRow = { id: string; client_id: string | null; title: string; reference: string | null; status: string };
@@ -33,9 +36,7 @@ const dateLabel = (value: string) => {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-function downloadCsv(rows: CommunicationRecord[], clients: ClientRow[], matters: MatterRow[]) {
-  const clientById = new Map(clients.map(client => [client.id, client]));
-  const matterById = new Map(matters.map(matter => [matter.id, matter]));
+function downloadCsv(rows: CommunicationRecord[]) {
   const csv = buildCrmCsv(
     ['Occurred at', 'Type', 'Direction', 'Subject', 'Details', 'Client', 'Matter'],
     rows.map(row => [
@@ -44,8 +45,8 @@ function downloadCsv(rows: CommunicationRecord[], clients: ClientRow[], matters:
       row.channel === 'internal_note' ? 'Internal' : row.direction,
       row.subject ?? '',
       row.body ?? '',
-      row.client_id ? clientById.get(row.client_id)?.name ?? 'Client record unavailable' : 'No client linked',
-      row.matter_id ? matterById.get(row.matter_id)?.title ?? 'Matter record unavailable' : 'General client activity',
+      row.client_name ?? 'No client linked',
+      row.matter_id ? `${row.matter_reference ? row.matter_reference + ' · ' : ''}${row.matter_title ?? 'Matter record unavailable'}` : 'General client activity',
     ]),
   );
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
@@ -61,6 +62,7 @@ export function CommunicationsWorkspace() {
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
   const getRecords = useServerFn(getFirmRecords);
+  const getCommunications = useServerFn(getFirmCommunicationPage);
   const addActivity = useServerFn(addClientActivity);
   const [search, setSearch] = useState('');
   const [channelFilter, setChannelFilter] = useState('all');
@@ -77,8 +79,8 @@ export function CommunicationsWorkspace() {
   const communicationsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'communications'],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getRecords({ data: { firmId, kind: 'communications', offset: pageParam, limit: PAGE_SIZE } }),
-    getNextPageParam: (lastPage, pages) => lastPage.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    queryFn: ({ pageParam }) => getCommunications({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: lastPage => lastPage.nextOffset ?? undefined,
     enabled: !!firmId,
   });
   const clientsQuery = useInfiniteQuery({
@@ -96,15 +98,12 @@ export function CommunicationsWorkspace() {
     enabled: !!firmId && showEditor,
   });
 
-  const communications = (communicationsQuery.data?.pages.flatMap(page => page) ?? []) as CommunicationRecord[];
+  const communications = communicationsQuery.data?.pages.flatMap(page => page.records) ?? [];
+  const totalCommunicationRecords = communicationsQuery.data?.pages[0]?.total ?? 0;
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as ClientRow[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as MatterRow[];
-  const clientById = new Map(clients.map(client => [client.id, client]));
-  const matterById = new Map(matters.map(matter => [matter.id, matter]));
   const visible = communications.filter(row => {
-    const client = row.client_id ? clientById.get(row.client_id) : undefined;
-    const matter = row.matter_id ? matterById.get(row.matter_id) : undefined;
-    const matchesSearch = [row.subject ?? '', row.body ?? '', row.channel, row.direction, client?.name ?? '', matter?.title ?? '', matter?.reference ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
+    const matchesSearch = [row.subject ?? '', row.body ?? '', row.channel, row.direction, row.client_name ?? '', row.matter_title ?? '', row.matter_reference ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
     const matchesChannel = channelFilter === 'all' || row.channel === channelFilter;
     const matchesDirection = directionFilter === 'all' || (directionFilter === 'internal' ? row.channel === 'internal_note' : row.direction === directionFilter && row.channel !== 'internal_note');
     return matchesSearch && matchesChannel && matchesDirection;
@@ -163,7 +162,7 @@ export function CommunicationsWorkspace() {
 
   return <>
     <PageHeading title="Communications" subtitle="A searchable firm-wide record of client correspondence, calls, meetings and internal notes.">
-      <Button size="sm" variant="outline" disabled={!visible.length} onClick={() => downloadCsv(visible, clients, matters)}><Download size={14}/> Export CSV</Button>
+      <Button size="sm" variant="outline" disabled={!visible.length} onClick={() => downloadCsv(visible)}><Download size={14}/> Export CSV</Button>
       <Button size="sm" onClick={openEditor}><Plus size={14}/> Log activity</Button>
     </PageHeading>
     <div className="notice-band">Activity register only · LegalOS does not yet send or receive email, make calls or synchronise calendars.</div>
@@ -185,8 +184,6 @@ export function CommunicationsWorkspace() {
     {communicationsQuery.isPending ? <p role="status">Loading communications…</p> : communicationsQuery.error ? <div className="notice-band" role="alert">{communicationsQuery.error.message}</div> : visible.length ? <>
       <div className="communication-record-list">
         {visible.map(row => {
-          const client = row.client_id ? clientById.get(row.client_id) : undefined;
-          const matter = row.matter_id ? matterById.get(row.matter_id) : undefined;
           const typeIcon = row.channel === 'internal_note' ? <FileText size={15}/> : row.channel === 'email' ? <Mail size={15}/> : row.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>;
           return <article className="communication-record" key={row.id}>
             <div className="communication-record-header"><div className="communication-record-type">{typeIcon}<strong>{channelLabel(row.channel)}</strong><Status value={row.channel === 'internal_note' ? 'Internal' : row.direction}/></div><time>{dateLabel(row.occurred_at)}</time></div>
@@ -196,7 +193,7 @@ export function CommunicationsWorkspace() {
           </article>;
         })}
       </div>
-      <div className="live-records-pagination" aria-live="polite"><span>Showing {visible.length} of {communications.length} loaded communication records{communicationsQuery.hasNextPage ? ' · more available' : ''}</span>{communicationsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={communicationsQuery.isFetchingNextPage} onClick={() => communicationsQuery.fetchNextPage()}>{communicationsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 records'}</Button>}</div>
+      <div className="live-records-pagination" aria-live="polite"><span>Showing {visible.length} of {communications.length} loaded records · {totalCommunicationRecords} total{communicationsQuery.hasNextPage ? ' · more available' : ''}</span>{communicationsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={communicationsQuery.isFetchingNextPage} onClick={() => communicationsQuery.fetchNextPage()}>{communicationsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 records'}</Button>}</div>
     </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2><p>{communications.length ? 'Try a different search term or activity filter.' : 'Log a call, email, meeting or internal note to start building the firm-wide communication history.'}</p>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
     {showEditor && <div className="overlay" onClick={() => !mutation.isPending && setShowEditor(false)}>
       <div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Log communication activity" onClick={event => event.stopPropagation()}>
