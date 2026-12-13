@@ -1,4 +1,6 @@
 # LegalOS foundation
+- [x] Replace the sample calendar with a live week/month/day/agenda view of firm task deadlines, staff filtering, completion visibility and deadline details.
+- [ ] Add first-class appointments, court dates, reminders and external calendar synchronisation after event and provider architecture is designed.
 - [x] Replace the raw communications record table with a searchable firm-wide activity register, client/matter context, CSV export and a role-scoped activity logging form using existing firm records.
 - [ ] Add real email inbox/sending integration, threaded correspondence and calendar-linked communication workflows after provider and permissions design.
 - [x] Extend the live firm overview with overdue-task metrics and role-gated partially-paid-invoice counts.
