@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
+import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { ClientProfile } from '@/components/legalos/client-profile';
 import {
   createCrmClient,
@@ -42,6 +43,7 @@ const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => 
 
 export function CrmWorkspace() {
   const { firm, role, userId } = useFirm();
+  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const queryClient = useQueryClient();
   const getWorkspace = useServerFn(getCrmWorkspace);
   const createClient = useServerFn(createCrmClient);
@@ -88,6 +90,35 @@ export function CrmWorkspace() {
   });
   const clients = (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[];
   const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as EnquiryRecord[];
+  useEffect(() => {
+    if (!searchRequest || searchRequest.destination !== 'clients' || query.isPending) return;
+    if (searchRequest.kind === 'Client') {
+      setTab('clients');
+      const match = clients.find(client => client.id === searchRequest.id);
+      if (match) {
+        setSelectedClientId(match.id);
+        setSearch('');
+        clearSearchRequest();
+        return;
+      }
+    } else if (searchRequest.kind === 'Enquiry') {
+      setTab('enquiries');
+      const match = enquiries.find(enquiry => enquiry.id === searchRequest.id);
+      if (match) {
+        setSearch(searchRequest.title);
+        clearSearchRequest();
+        return;
+      }
+    } else {
+      clearSearchRequest();
+      return;
+    }
+    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+    else if (!query.hasNextPage) {
+      setSearch(searchRequest.title);
+      clearSearchRequest();
+    }
+  }, [searchRequest?.id, searchRequest?.kind, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, clients, enquiries, query.fetchNextPage, clearSearchRequest]);
 
   const visibleClients = useMemo(() => clients.filter((row) => {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id].join(' ').toLowerCase().includes(search.toLowerCase());
