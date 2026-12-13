@@ -27,6 +27,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
+  const [activeTab, setActiveTab] = useState<'overview' | 'matters' | 'documents' | 'activity' | 'followups'>('overview');
   const [activityOpen, setActivityOpen] = useState(false);
   const [activityType, setActivityType] = useState('internal_note');
   const [activityDirection, setActivityDirection] = useState('outbound');
@@ -121,9 +122,13 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div></section>
       </div>
 
-      <ClientMatterWorkspace clientId={clientId}/>
+      <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
+        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${matters.length})` : tab.id === 'documents' ? ` (${documents.length})` : tab.id === 'activity' ? ` (${activities.length})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
+      </div>
 
-      <section className="profile-section client-documents-section">
+      {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/>}
+
+      {activeTab === 'documents' && <section className="profile-section client-documents-section">
         <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} document {documents.length === 1 ? 'record' : 'records'} linked to this client's matters</p></div></div>
         {documents.length ? <div className="client-document-list">{[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(document => {
           const matter = matters.find(item => item.id === document.matter_id);
@@ -136,28 +141,30 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           </article>;
         })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>Document records added to this client's matters will appear here.</p></div>}
         <p className="sample-note">This list reflects records currently linked through matters. Direct client-level filing and actual file storage are not connected yet.</p>
-      </section>
+      </section>}
 
-      <div className="profile-columns">
-        <section className="profile-section">
+
+
+      <div className="profile-columns client-profile-single-column">
+        {activeTab === 'activity' && <section className="profile-section">
           <div className="section-heading"><div><h2>Activity & notes</h2><p>{activities.length} recorded {activities.length === 1 ? 'activity' : 'activities'} · client communications and internal notes</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={exportActivities} disabled={!visibleActivities.length}><Download size={14}/> Export</Button><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div></div>
           {activities.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client activity" placeholder="Search activity, subject or details…" value={activitySearch} onChange={event => setActivitySearch(event.target.value)}/></div><select className="select-field" aria-label="Filter activity type" value={activityFilter} onChange={event => setActivityFilter(event.target.value as ClientActivityFilter)}><option value="all">All activity types</option><option value="internal_note">Internal notes</option><option value="email">Emails</option><option value="phone">Phone calls</option><option value="meeting">Meetings</option><option value="other">Other</option></select></div>}
           {visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
             <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
             <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Firm-internal note (visible to authorised firm members)' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
           </article>)}</div> : activities.length ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
-        </section>
+        </section>}
 
-        <div className="profile-side">
-          <section className="profile-section">
+        {(activeTab === 'overview' || activeTab === 'followups') && <div className="profile-side">
+          {activeTab === 'overview' && <section className="profile-section">
             <div className="section-heading"><div><h2>Matters</h2><p>Legal work linked to this client</p></div></div>
             {matters.length ? <div className="profile-list">{matters.map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
-          </section>
+          </section>}
           <section className="profile-section">
             <div className="section-heading"><div><h2>Follow-ups</h2><p>Tasks attached to this client’s matters</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0]?.id ?? ''); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
             {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
           </section>
-        </div>
+        </div>}
       </div>
 
       {activityOpen && <div className="overlay" onClick={() => setActivityOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Add client activity" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Record client activity</h2><Button size="icon" variant="ghost" onClick={() => setActivityOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitActivity}>

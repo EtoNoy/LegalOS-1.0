@@ -705,3 +705,13 @@
 .matter-workspace-tabs button.selected { background:hsl(var(--muted)); color:hsl(var(--foreground)); font-weight:650; }
 .matter-tab-hidden { display:none !important; }
 @media(max-width:560px) { .matter-workspace-tabs { margin-inline:-.25rem; } .matter-workspace-tabs button { padding:.4rem .6rem; font-size:.68rem; } }
+
+
+/* Client profile section navigation */
+.client-profile-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; padding:.45rem; margin:1rem 0 1.25rem; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); }
+.client-profile-tabs button { min-height:34px; border-radius:7px; font-size:.72rem; }
+.client-profile-tabs button[aria-pressed="true"] { font-weight:650; }
+@media(max-width:560px) { .client-profile-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .client-profile-tabs button { width:100%; } }
+
+
+.client-profile-single-column { grid-template-columns:minmax(0,1fr); }
