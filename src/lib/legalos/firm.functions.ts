@@ -27,8 +27,25 @@ export const saveFirm = createServerFn({ method: 'POST' }).middleware([attachFir
 });
 export const getMembers = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.parse(input)).handler(async ({ data, context }) => {
   setResponseHeader('Cache-Control', 'private, no-store');
-  const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] }); fail(permission.error); if (!permission.data) throw new Error('Only active firm owners can manage members.');
-  const result = await context.supabase.from('firm_memberships').select('*').eq('firm_id',data.firmId).order('created_at').limit(200); fail(result.error); return result.data ?? [];
+  const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+  fail(permission.error);
+  if (!permission.data) throw new Error('Only active firm owners can manage members.');
+  const result = await context.supabase.from('firm_memberships')
+    .select('id,user_id,role,status,created_at')
+    .eq('firm_id', data.firmId).order('created_at').limit(200);
+  fail(result.error);
+  const memberships = result.data ?? [];
+  const userIds = memberships.map(member => member.user_id);
+  const profiles = userIds.length
+    ? await context.supabase.from('profiles').select('id,full_name,email').in('id', userIds)
+    : { data: [], error: null };
+  fail(profiles.error);
+  const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+  return memberships.map(member => ({
+    ...member,
+    full_name: profileById.get(member.user_id)?.full_name ?? null,
+    email: profileById.get(member.user_id)?.email ?? null,
+  }));
 });
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
