@@ -12,7 +12,7 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, missingClient: 0 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, missingClient: 0, orphanedMatter: 0 });
   });
 
   it('treats whitespace and status casing consistently', () => {
@@ -31,6 +31,24 @@ describe('document quick views', () => {
     expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1', 'client-1')).toBe(false);
     expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1')).toBe(false);
     expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', null, null)).toBe(false);
+  });
+
+  it('distinguishes missing-client matters from orphaned matter references', () => {
+    expect(matchesDocumentQuickView('final', 'orphaned-matter', 'Evidence', 'matter-404', null, false)).toBe(true);
+    expect(matchesDocumentQuickView('final', 'orphaned-matter', 'Evidence', 'matter-1', null, true)).toBe(false);
+    expect(matchesDocumentQuickView('final', 'orphaned-matter', 'Evidence', 'matter-1', null)).toBe(false);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-404', null, false)).toBe(false);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1', null, true)).toBe(true);
+  });
+
+  it('counts orphaned matter references separately from matters without clients', () => {
+    const counts = getDocumentQuickViewCounts([
+      { status: 'final', category: 'Evidence', matter_id: 'missing-matter', matter_client_id: null, matter_exists: false },
+      { status: 'final', category: 'Evidence', matter_id: 'matter-without-client', matter_client_id: null, matter_exists: true },
+      { status: 'final', category: 'Evidence', matter_id: 'matter-with-client', matter_client_id: 'client-1', matter_exists: true },
+    ]);
+    expect(counts.missingClient).toBe(1);
+    expect(counts.orphanedMatter).toBe(1);
   });
 
   it('counts matter documents without a client relationship when that relationship is known', () => {
