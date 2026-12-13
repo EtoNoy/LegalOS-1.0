@@ -783,3 +783,6 @@
 .notification-item strong { font-size:.7rem; font-weight:650; }
 .notification-item small, .notification-item time, .notification-empty { color:hsl(var(--muted-foreground)); font-size:.63rem; line-height:1.5; }
 .notification-empty { padding:.35rem .1rem; }
+
+
+.communication-detail-body { padding:.8rem; border:1px solid hsl(var(--border)); border-radius:8px; background:hsl(var(--card)); color:hsl(var(--foreground)); font-size:.74rem; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }

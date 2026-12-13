@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
@@ -10,6 +10,7 @@ import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { getFirmDashboard, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
+import { GlobalSearchContext, type GlobalSearchRequest, type SearchDestination } from './global-search-context';
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { firm, firms, profile, switchFirm } = useFirm();
@@ -20,6 +21,8 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(false);
+  const [searchRequest, setSearchRequest] = useState<GlobalSearchRequest | null>(null);
+  const clearSearchRequest = useCallback(() => setSearchRequest(null), []);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
@@ -53,12 +56,13 @@ export function Workspace({ children }: { children: ReactNode }) {
   const newEnquiryNotifications = (dashboard?.enquiries ?? []).filter(enquiry => enquiry.status === 'new').slice(0, 5);
   const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + newEnquiryNotifications.length;
 
-  const openSearchDestination = (destination: 'clients' | 'matters' | 'documents' | 'tasks' | 'communications') => {
+  const openSearchDestination = (result: { id: string; kind: string; title: string; destination: SearchDestination }) => {
+    setSearchRequest(result);
     setSearch('');
-    if (destination === 'clients') void navigate({ to: '/clients' });
-    else if (destination === 'matters') void navigate({ to: '/matters' });
-    else if (destination === 'documents') void navigate({ to: '/documents' });
-    else if (destination === 'tasks') void navigate({ to: '/tasks' });
+    if (result.destination === 'clients') void navigate({ to: '/clients' });
+    else if (result.destination === 'matters') void navigate({ to: '/matters' });
+    else if (result.destination === 'documents') void navigate({ to: '/documents' });
+    else if (result.destination === 'tasks') void navigate({ to: '/tasks' });
     else void navigate({ to: '/communications' });
   };
   return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
@@ -77,9 +81,9 @@ export function Workspace({ children }: { children: ReactNode }) {
         {pathname === '/sample' ? <>
           {results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
-        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row.destination)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.destination} directory</span></button>) : <p>No firm records match “{search}”.</p>}
+        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
-      <main className="page-content">{children}<footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
+      <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
     </div>
     {notifications && <Modal title="Notifications & attention" onClose={() => setNotifications(false)}>
       <div className="notice-band">Live firm attention items · Email, push notifications and automated reminders are not connected.</div>

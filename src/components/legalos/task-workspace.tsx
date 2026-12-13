@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
@@ -9,6 +9,7 @@ import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
+import { useGlobalSearchRequest } from './global-search-context';
 import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
@@ -33,6 +34,7 @@ function dueLabel(value: string | null) {
 
 export function TaskWorkspace() {
   const { firm, userId } = useFirm();
+  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const client = useQueryClient();
   const getTasks = useServerFn(getFirmTaskWorkspace);
   const setCompleted = useServerFn(setClientFollowUpCompleted);
@@ -160,6 +162,24 @@ export function TaskWorkspace() {
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
   const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
+  useEffect(() => {
+    if (!searchRequest || searchRequest.destination !== 'tasks' || query.isPending) return;
+    const match = tasks.find(task => task.id === searchRequest.id);
+    if (match) {
+      setFilter('all');
+      setAssignmentFilter('everyone');
+      setDueFilter('all');
+      setSearch('');
+      openTaskEditor(match);
+      clearSearchRequest();
+      return;
+    }
+    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+    else if (!query.hasNextPage) {
+      setSearch(searchRequest.title);
+      clearSearchRequest();
+    }
+  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, tasks, query.fetchNextPage, clearSearchRequest]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = Date.now();

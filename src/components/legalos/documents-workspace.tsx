@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
+import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
@@ -19,6 +20,7 @@ const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModif
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
+  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
   const get = useServerFn(getFirmRecords);
   const [search, setSearch] = useState('');
@@ -115,6 +117,24 @@ export function DocumentsWorkspace() {
   const totalDocuments = docsQuery.data?.pages[0]?.total ?? 0;
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
+  useEffect(() => {
+    if (!searchRequest || searchRequest.destination !== 'documents' || docsQuery.isPending) return;
+    const match = docs.find(document => document.id === searchRequest.id);
+    if (match) {
+      setFolder('All documents');
+      setQuickView('all');
+      setSearch('');
+      setSelectedDocumentIds([]);
+      setSelectedDoc(match);
+      clearSearchRequest();
+      return;
+    }
+    if (docsQuery.hasNextPage && !docsQuery.isFetchingNextPage) void docsQuery.fetchNextPage();
+    else if (!docsQuery.hasNextPage) {
+      setSearch(searchRequest.title);
+      clearSearchRequest();
+    }
+  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, docsQuery.isPending, docsQuery.hasNextPage, docsQuery.isFetchingNextPage, docs, docsQuery.fetchNextPage, clearSearchRequest]);
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const allFolders = [...new Set([...folders, ...categoryFolders, ...customFolders])];
