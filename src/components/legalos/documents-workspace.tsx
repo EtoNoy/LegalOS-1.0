@@ -216,7 +216,6 @@ export function DocumentsWorkspace() {
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
       <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
-      <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} on this page</label>
       <div className="documents-bulk-controls">
         <select className="select-field" aria-label="Bulk filing category" value={bulkCategory} onChange={event => setBulkCategory(event.target.value)}>
           <option value="__unchanged__">Keep category</option><option value="">Remove category</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}
@@ -240,6 +239,10 @@ export function DocumentsWorkspace() {
       <button type="button" className={quickView === 'no-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'no-matter'} onClick={() => setQuickView('no-matter')}><span>No matter linked</span><strong>{quickViewCounts.noMatter}</strong></button>
       <button type="button" className={quickView === 'needs-filing' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'needs-filing'} onClick={() => setQuickView('needs-filing')}><span>Needs filing</span><strong>{quickViewCounts.needsFiling}</strong></button>
     </div>
+    {page.items.length > 0 && <div className="documents-selection-bar">
+      <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
+      {selectedDocumentIds.length > 0 && <span>{selectedDocumentIds.length} selected across loaded records</span>}
+    </div>}
     {(docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
