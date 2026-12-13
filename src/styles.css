@@ -608,3 +608,8 @@
 /* Progressive loading for the firm document library */
 .documents-load-more { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.85rem 0; color:hsl(var(--muted-foreground)); font-size:.72rem; }
 @media(max-width:560px) { .documents-load-more { align-items:stretch; flex-direction:column; } }
+
+
+/* Progressive loading for secondary firm record directories */
+.live-records-pagination { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.85rem 0; color:hsl(var(--muted-foreground)); font-size:.72rem; }
+@media(max-width:560px) { .live-records-pagination { align-items:stretch; flex-direction:column; } }

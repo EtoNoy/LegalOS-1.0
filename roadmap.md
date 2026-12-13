@@ -59,6 +59,7 @@
 - [ ] Add a durable enquiry owner field and full enquiry activity timeline after the database schema change is approved.
 - [x] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
 - [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
+- [x] Add progressive server-side pagination to secondary firm record directories (including matters), with stable ordering and explicit loaded-record counts.
 
 
 # Priority 3 — Client integrity and interaction quality
@@ -106,6 +107,7 @@
 - [x] Allow authorised active firm members to update document names, filing categories, statuses and matter associations through a server-validated, firm-scoped operation.
 - [x] Add server-side, firm-scoped document pagination with exact total counts and progressive loading beyond the first 100 records.
 - [x] Add progressive firm-scoped pagination for client and matter directories in the document centre, keeping filing and relationship filters usable beyond the first 100 records.
+- [x] Extend progressive pagination to the main CRM client/enquiry lists and secondary firm record directories, including the standalone matters page.
 - [ ] Add a full document integrity review for orphaned matter references, missing client relationships and incomplete filing metadata.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.

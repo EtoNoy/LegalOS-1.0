@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History } from 'lucide-react';
@@ -73,9 +73,11 @@ export function CrmWorkspace() {
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
 
   const firmId = firm?.id ?? '';
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['crm', firmId],
-    queryFn: () => getWorkspace({ data: { firmId } }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getWorkspace({ data: { firmId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: (lastPage, pages) => lastPage.clients.length === 100 || lastPage.enquiries.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
     staleTime: 0,
   });
@@ -84,8 +86,8 @@ export function CrmWorkspace() {
     queryFn: () => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id } }),
     enabled: !!firmId && !!historyEnquiry && role === 'owner',
   });
-  const clients = (query.data?.clients ?? []) as ClientRecord[];
-  const enquiries = (query.data?.enquiries ?? []) as EnquiryRecord[];
+  const clients = (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[];
+  const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as EnquiryRecord[];
 
   const visibleClients = useMemo(() => clients.filter((row) => {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id].join(' ').toLowerCase().includes(search.toLowerCase());
@@ -248,16 +250,17 @@ export function CrmWorkspace() {
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
           {visibleClients.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
-        </tbody></table><p className="sample-note">Showing up to 200 most recently added clients.</p></div>
+        </tbody></table><p className="sample-note">Showing loaded clients, newest first.</p></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><p>Add your first client to start building the firm’s client directory.</p><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
         <>
         <div className="notice-band" role="note">Marking an enquiry as converted is temporarily disabled until LegalOS can create and link the corresponding client record safely. Existing converted records remain visible.</div>
         <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
           {visibleEnquiries.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
-        </tbody></table><p className="sample-note">Showing up to 200 most recently received enquiries.</p></div>
+        </tbody></table><p className="sample-note">Showing loaded enquiries, newest first.</p></div>
         </>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><p>Record enquiries here so every prospective client has a clear next step.</p><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
+      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {clients.length} clients and {enquiries.length} enquiries. Search and filters include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients and enquiries'}</Button></div>}
 
       {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
         <p className="sample-note">This is the database audit trail for changes to this enquiry. It records when the record was created or updated; it is not a log of calls, emails or conversations unless those are separately recorded.</p>
