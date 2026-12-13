@@ -36,7 +36,8 @@ export function DocumentsWorkspace() {
   const [documentPage, setDocumentPage] = useState(1);
   const [documentPageSize, setDocumentPageSize] = useState(25);
   const [showUpload, setShowUpload] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
   const [uploadClient, setUploadClient] = useState('');
   const [uploadMatter, setUploadMatter] = useState('');
@@ -147,11 +148,11 @@ export function DocumentsWorkspace() {
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
   const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
   const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
-  const duplicateDocuments = selectedFile ? findPotentialDocumentDuplicates(docs, {
-    name: selectedFile.name,
+  const duplicateFiles = selectedFiles.map(file => ({ file, matches: findPotentialDocumentDuplicates(docs, {
+    name: file.name,
     category: uploadFolder,
-    matter_id: uploadMatter || null,
-  }) : [];
+    matter_id: uploadScope === 'matter' ? uploadMatter || null : null,
+  }) })).filter(item => item.matches.length > 0);
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   const quickViewCounts = getDocumentQuickViewCounts(docs);
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
@@ -163,7 +164,7 @@ export function DocumentsWorkspace() {
     setNewFolder('');
   };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
-  const openUpload = () => { setSelectedFile(null); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
@@ -321,7 +322,86 @@ export function DocumentsWorkspace() {
       </section>
     </div>
     <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen displays existing document records only. Upload, download, version history, persistent folders and storage security require a separately reviewed backend implementation. Do not store real client files here yet.</p></div></div>
-    {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}><div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File a document" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>File a document</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div><p className="sample-note">Set up the filing details before upload. This is a local preview only; nothing is saved or sent to storage.</p><label className="document-dropzone"><UploadCloud size={25}/><strong>{selectedFile?.name ?? 'Choose a document'}</strong><span>{selectedFile ? formatDocumentFileSize(selectedFile.size) + ' · ' + (selectedFile.type || 'File type not detected') : 'Select a file from your device'}</span><input type="file" onChange={event => { setSelectedFile(event.target.files?.[0] ?? null); event.currentTarget.value = ''; }}/></label>{selectedFile && <div className="document-selected-file"><div><strong>{getDocumentFileExtension(selectedFile.name)} file selected</strong><span>{formatDocumentFileSize(selectedFile.size)} · Last modified {(Number.isFinite(selectedFile.lastModified) ? formatDocumentDate(new Date(selectedFile.lastModified).toISOString()) : 'Date unavailable')}</span></div><Button size="sm" variant="outline" onClick={() => setSelectedFile(null)}><X size={13}/> Remove file</Button></div>}<div className="form-grid"><label className="field-label">File in folder<select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select></label><label className="field-label">Find client<input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/><select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}><option value="">No client — general firm filing</option>{uploadClients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}</select></label><label className="field-label">Matter (optional)<select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}><option value="">No matter selected</option>{matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label><label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this document…"/></label><label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label></div>{duplicateDocuments.length > 0 && <div className="notice-band document-duplicate-notice" role="status"><ShieldCheck size={15}/><div><strong>Possible duplicate</strong><p>{duplicateDocuments.length} existing record{duplicateDocuments.length === 1 ? '' : 's'} match this filename, category and filing location. Compare the records before proceeding. This metadata check does not compare file contents.</p><div className="document-duplicate-matches">{duplicateDocuments.map(document => <button type="button" key={document.id} onClick={() => { setSelectedDoc(document); setShowUpload(false); }}><span>{document.name}</span><small>{pretty(document.status)} · {formatDocumentDate(document.created_at)}</small><span className="document-duplicate-review">Review record</span></button>)}</div></div></div>}<div className="document-filing-summary"><strong>Filing summary</strong><span><Folder size={13}/>{uploadFolder}</span><span><UserRound size={13}/>{selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'General firm filing'}</span>{uploadMatter && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title}</span>}</div><div className="notice-band"><ShieldCheck size={15}/> Active and inactive clients can both be selected. Client and matter choices are a preview and are not persisted.</div><div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div></div></div>}
+    {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}>
+      <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File documents" onClick={event => event.stopPropagation()}>
+        <div className="dialog-header"><h2>File documents</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
+        <p className="sample-note">Prepare a filing batch and review its destination. This is a local preview only; no files or filing details are saved to storage.</p>
+        <label className="document-dropzone">
+          <UploadCloud size={25}/>
+          <strong>{selectedFiles.length ? `${selectedFiles.length} document${selectedFiles.length === 1 ? '' : 's'} selected` : 'Choose documents'}</strong>
+          <span>{selectedFiles.length ? 'Select more files to add them to this filing queue' : 'Select one or more files from your device'}</span>
+          <input type="file" multiple onChange={event => {
+            const incoming = Array.from(event.currentTarget.files ?? []);
+            setSelectedFiles(current => {
+              const seen = new Set(current.map(file => `${file.name}|${file.size}|${file.lastModified}`));
+              return [...current, ...incoming.filter(file => {
+                const key = `${file.name}|${file.size}|${file.lastModified}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              })];
+            });
+            event.currentTarget.value = '';
+          }}/>
+        </label>
+        {selectedFiles.length > 0 && <div className="document-selected-files">
+          {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
+            <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
+            <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
+          </div>)}
+        </div>}
+        <div className="document-filing-destination">
+          <label className="field-label">Filing destination</label>
+          <div className="document-scope-options" role="group" aria-label="Choose filing destination">
+            <button type="button" className={uploadScope === 'general' ? 'active' : ''} aria-pressed={uploadScope === 'general'} onClick={() => { setUploadScope('general'); setUploadClient(''); setUploadMatter(''); }}><Folder size={15}/> General filing</button>
+            <button type="button" className={uploadScope === 'client' ? 'active' : ''} aria-pressed={uploadScope === 'client'} onClick={() => { setUploadScope('client'); setUploadMatter(''); }}><UserRound size={15}/> Client</button>
+            <button type="button" className={uploadScope === 'matter' ? 'active' : ''} aria-pressed={uploadScope === 'matter'} onClick={() => setUploadScope('matter')}><BriefcaseBusiness size={15}/> Matter</button>
+          </div>
+        </div>
+        <div className="form-grid">
+          <label className="field-label">File in folder
+            <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
+          </label>
+          {uploadScope !== 'general' && <label className="field-label">Find client
+            <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
+            <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}>
+              <option value="">Choose a client</option>
+              {uploadClients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}
+            </select>
+          </label>}
+          {uploadScope === 'matter' && <label className="field-label">Choose matter
+            <select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}>
+              <option value="">Choose a matter</option>
+              {matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}
+            </select>
+          </label>}
+          <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
+          <label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
+        </div>
+        {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
+          <ShieldCheck size={15}/>
+          <div><strong>Possible duplicate files</strong><p>{duplicateFiles.length} selected file{duplicateFiles.length === 1 ? '' : 's'} match existing document metadata. Compare records before proceeding. File contents are not compared.</p>
+            <div className="document-duplicate-matches">
+              {duplicateFiles.map(({ file, matches }) => <div className="document-duplicate-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
+                <strong>{file.name}</strong>
+                {matches.map(document => <button type="button" key={document.id} onClick={() => { setSelectedDoc(document); setShowUpload(false); }}>
+                  <span>{document.name}</span><small>{pretty(document.status)} · {formatDocumentDate(document.created_at)}</small><span className="document-duplicate-review">Review record</span>
+                </button>)}
+              </div>)}
+            </div>
+          </div>
+        </div>}
+        <div className="document-filing-summary">
+          <strong>Filing summary</strong>
+          <span><Folder size={13}/>{uploadFolder}</span>
+          <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
+          {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
+          <span>{selectedFiles.length} file{selectedFiles.length === 1 ? '' : 's'} in queue</span>
+        </div>
+        <div className="notice-band"><ShieldCheck size={15}/> This screen only previews the filing plan. Real uploads, folder persistence and private storage are not connected; do not use it for real client files.</div>
+        <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
+      </div>
+    </div>}
     {selectedDoc && <div className="overlay" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2><p>Document record details</p></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => setEditDocumentMatter(event.target.value)}><option value="">No matter linked</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-grid"><div><span>Filing category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General / unassigned')}</strong></div><div><span>Matter</span><strong>{selectedDoc.matter_id ? selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'Matter record unavailable' : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{formatDocumentDate(selectedDoc.created_at, true)}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div><div className="document-detail-placeholder"><HardDrive size={18}/><div><strong>File preview and version history not available</strong><p>This record contains metadata only. The original file, secure preview, download controls and version history will appear after private document storage is implemented.</p></div></div><div className="heading-actions"><Button variant="outline" onClick={() => { setEditDocumentName(selectedDoc.name); setEditDocumentCategory(selectedDoc.category ?? ''); setEditDocumentStatus(selectedDoc.status); setEditDocumentMatter(selectedDoc.matter_id ?? ''); updateDocumentMutation.reset(); setEditingDocument(true); }}>Edit filing details</Button><Button variant="outline" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}>Close details</Button></div></>}</div></div>}
   </div>;
 }
