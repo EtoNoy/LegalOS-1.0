@@ -287,11 +287,41 @@ export function DocumentsWorkspace() {
     <PageHeading title="Document centre" subtitle="Review and organise document records across clients and matters. Secure file storage is not connected.">
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
     </PageHeading>
-    <div className="stats-row">
-      <div className="stat"><div className="stat-label"><FileText size={14}/> Records loaded</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Of {totalDocuments} firm records</span></div></div>
-      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Within loaded records</span></div></div>
-      <div className="stat"><div className="stat-label"><Folder size={14}/> Category views</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Based on document metadata</span></div></div>
-      <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
+    <section className="document-intake-hub" aria-labelledby="document-intake-title">
+      <div className="document-intake-copy">
+        <div className="document-intake-eyebrow"><ShieldCheck size={13}/> FIRM DOCUMENT LIBRARY</div>
+        <h2 id="document-intake-title">Keep every matter’s paperwork in order.</h2>
+        <p>Choose where a new document belongs before preparing its filing details. Each destination keeps the client and matter context clear.</p>
+        <div className="document-intake-meta"><span><Folder size={13}/> General records</span><span><UserRound size={13}/> Client files</span><span><BriefcaseBusiness size={13}/> Matter files</span></div>
+      </div>
+      <div className="document-intake-actions">
+        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('general'); }}>
+          <span className="document-intake-icon"><Folder size={18}/></span>
+          <span><strong>General filing</strong><small>Firm-wide policies and administration</small></span>
+          <Plus size={16}/>
+        </button>
+        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('client'); }}>
+          <span className="document-intake-icon"><UserRound size={18}/></span>
+          <span><strong>Client file</strong><small>Documents connected to a client</small></span>
+          <Plus size={16}/>
+        </button>
+        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('matter'); }}>
+          <span className="document-intake-icon"><BriefcaseBusiness size={18}/></span>
+          <span><strong>Matter file</strong><small>Documents for a specific legal matter</small></span>
+          <Plus size={16}/>
+        </button>
+      </div>
+    </section>
+    <div className="stats-row document-library-stats">
+      <div className="stat"><div className="stat-label"><FileText size={14}/> Firm document records</div><div className="stat-number">{totalDocuments}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
+      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Among {docs.length} loaded records</span></div></div>
+      <div className="stat"><div className="stat-label"><BriefcaseBusiness size={14}/> Matter-linked</div><div className="stat-number">{docs.filter(doc => !!doc.matter_id).length}</div><div className="stat-comparison"><span>Among loaded records</span></div></div>
+      <div className="stat"><div className="stat-label"><Archive size={14}/> Needs filing</div><div className="stat-number">{quickViewCounts.needsFiling}</div><div className="stat-comparison"><span>Uncategorised or unassigned</span></div></div>
+    </div>
+    <div className="document-storage-readiness" role="status">
+      <span className="document-storage-readiness-icon"><ShieldCheck size={16}/></span>
+      <span><strong>Document library structure</strong><small>Filing records and organisation tools are available. Secure file upload, private storage and persistent folders still need to be connected before real client documents are stored here.</small></span>
+      <span className="document-storage-readiness-status">Storage setup required</span>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
       <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
