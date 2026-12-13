@@ -651,3 +651,15 @@
 .document-duplicate-file { display:grid; gap:.35rem; margin-top:.6rem; }
 .document-duplicate-file > strong { color:hsl(var(--foreground)); font-size:.72rem; }
 @media(max-width:560px) { .document-scope-options { grid-template-columns:1fr; } .document-scope-options button { justify-content:flex-start; } }
+
+
+/* Switchable document register list and card layouts */
+.documents-view-toggle { display:flex; align-items:center; gap:3px; margin-left:auto; padding:3px; border:1px solid hsl(var(--border)); border-radius:8px; }
+.documents-view-toggle button { display:inline-flex; align-items:center; gap:5px; padding:.38rem .55rem; border:0; border-radius:5px; background:transparent; color:hsl(var(--muted-foreground)); font-size:.67rem; cursor:pointer; }
+.documents-view-toggle button.active { background:hsl(var(--secondary)); color:hsl(var(--foreground)); }
+.documents-list-view .data-table { min-width:900px; }
+.documents-list-view .data-table th:first-child, .documents-list-view .data-table td:first-child { width:36px; }
+.document-list-name { display:flex; align-items:center; gap:.5rem; min-width:180px; }
+.document-list-name svg { flex:0 0 auto; color:hsl(var(--muted-foreground)); }
+.document-list-name strong { overflow:hidden; max-width:260px; text-overflow:ellipsis; white-space:nowrap; font-size:.72rem; }
+@media(max-width:560px) { .documents-selection-bar { align-items:flex-start; } .documents-view-toggle { margin-left:0; } }
