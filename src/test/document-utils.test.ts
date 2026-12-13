@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension, getNextDocumentOffset } from '@/lib/legalos/document-utils';
 
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
@@ -153,5 +153,21 @@ describe('local document file metadata', () => {
     expect(getDocumentFileExtension('agreement')).toBe('Unknown file type');
     expect(getDocumentFileExtension('.hiddenfile')).toBe('Unknown file type');
     expect(getDocumentFileExtension('report.')).toBe('Unknown file type');
+  });
+});
+
+
+describe('Firm document page offsets', () => {
+  it('returns the next offset only while more records remain', () => {
+    expect(getNextDocumentOffset(0, 100, 250)).toBe(100);
+    expect(getNextDocumentOffset(100, 100, 250)).toBe(200);
+    expect(getNextDocumentOffset(200, 100, 250)).toBeNull();
+    expect(getNextDocumentOffset(0, 100, 0)).toBeNull();
+  });
+
+  it('rejects invalid pagination values', () => {
+    expect(getNextDocumentOffset(-1, 100, 250)).toBeNull();
+    expect(getNextDocumentOffset(0, 0, 250)).toBeNull();
+    expect(getNextDocumentOffset(0.5, 100, 250)).toBeNull();
   });
 });
