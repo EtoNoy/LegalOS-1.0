@@ -95,6 +95,7 @@
 - [x] Add at-a-glance document status views for all records, items needing review (draft/received), final records and archived records.
 - [x] Add an uncategorised-document quick view so records without a filing category can be reviewed separately.
 - [x] Add a no-matter-linked quick view and distinguish general filings from records whose matter/client relationship cannot be resolved.
+- [x] Add a combined needs-filing quick view for records missing either a matter link or a filing category, with a live count.
 - [x] Add client-side pagination and page-size controls for the currently loaded document results, with explicit matching-record ranges.
 - [x] Add rolling 7-, 30- and 90-day document date filters, with invalid/future timestamps excluded from bounded windows.
 - [x] Keep matter choices scoped to the selected client in the library filter and reset stale matter selections when switching client context.
