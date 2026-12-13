@@ -4,6 +4,8 @@
 - [x] Verify navigation, searching, filters, themes and mobile layout.
 - [x] Explain sample-data boundaries and external connection steps.
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
+- [x] Organise client profiles into Overview, Matters & work, Documents, Activity and Follow-ups sections while preserving existing live records and actions.
+- [ ] Verify the client profile sections, tab switching, modal behaviour and responsive layout in a connected runtime.
 - [x] Expand the firm matters page into a live, paginated matter directory with client and responsible-member context, status filters, CSV export and links into the client's operational workspace.
 - [x] Add a focused matter workspace entry from the firm matter directory, scoped to one matter with its client, status, responsibility, tasks, documents, activity and billing.
 - [x] Add dedicated Overview, Tasks, Documents, Activity and Billing sections to the focused matter workspace, with role-aware billing visibility.
