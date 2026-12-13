@@ -98,7 +98,7 @@ export function DocumentsWorkspace() {
     },
     onSuccess: async result => {
       setSelectedDocumentIds(ids => ids.filter(id => !result.succeededIds.includes(id)));
-      setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__');
+      if (!result.failedCount) { setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
       if (result.failedCount) toast.warning(`${result.succeededIds.length} updated; ${result.failedCount} could not be updated.`);
       else toast.success(`${result.succeededIds.length} document records updated.`);
