@@ -59,6 +59,7 @@
 - [ ] Add a durable enquiry owner field and full enquiry activity timeline after the database schema change is approved.
 - [x] Add automated tests for CSV escaping, task due-date filters and enquiry status transitions.
 - [ ] Run full typecheck, lint, build and runtime verification in a connected environment.
+- [x] Add progressive server-side pagination to secondary firm record directories (including matters), with stable ordering and explicit loaded-record counts.
 
 
 # Priority 3 — Client integrity and interaction quality
