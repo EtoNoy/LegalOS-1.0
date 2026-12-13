@@ -228,11 +228,12 @@ export function TaskWorkspace() {
           <form className="form-stack" onSubmit={event => { event.preventDefault(); applyTemplateMutation.mutate(); }}>
             <label>Checklist template<select className="select-field" value={templateId} onChange={event => setTemplateId(event.target.value)}>{taskWorkflowTemplates.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}</select></label>
             <label>Related matter<select required className="select-field" value={templateMatter} onChange={event => setTemplateMatter(event.target.value)}><option value="">Choose a matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+            {!matters.length && <p className="sample-note">Create a matter before applying a checklist. You can still create individual general tasks without a matter.</p>}
             <label>Assign all tasks to<select className="select-field" value={templateAssignee || userId || ''} onChange={event => setTemplateAssignee(event.target.value)}>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
             <label>Checklist start date<input required className="field" type="date" value={templateStartDate} onChange={event => setTemplateStartDate(event.target.value)}/></label>
             <div className="task-template-preview">
               <div><strong>{selectedTemplate?.title ?? 'Checklist preview'}</strong><span>{selectedTemplate?.description}</span></div>
-              <ol>{selectedTemplate?.tasks.map((item, index) => <li key={item.title}><span>{item.title}</span><small>{item.dueDays === 0 ? 'Due on start date' : `Due ${item.dueDays} ${item.dueDays === 1 ? 'day' : 'days'} after start`}</small></li>)}</ol>
+              <ol>{selectedTemplate?.tasks.map(item => <li key={item.title}><span>{item.title}</span><small>{item.dueDays === 0 ? 'Due on start date' : `Due ${item.dueDays} ${item.dueDays === 1 ? 'day' : 'days'} after start`}</small></li>)}</ol>
               <p>{selectedTemplate?.tasks.length ?? 0} tasks will be created and assigned to the selected matter.</p>
             </div>
             <div className="heading-actions"><Button type="button" variant="outline" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)}>Cancel</Button><Button type="submit" disabled={applyTemplateMutation.isPending || !matters.length || !selectedTemplate}>{applyTemplateMutation.isPending ? 'Creating tasks…' : `Create ${selectedTemplate?.tasks.length ?? 0} tasks`}</Button></div>
