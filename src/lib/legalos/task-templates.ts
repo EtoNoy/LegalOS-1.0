@@ -72,7 +72,11 @@ export function getTaskTemplateDueDate(startDate: string, dueDays: number): stri
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isInteger(dueDays) || dueDays < 0) {
     throw new Error('Choose a valid start date and non-negative due-day offset.');
   }
-  const [year, month, day] = startDate.split('-').map(Number);
+  const parts = startDate.split('-').map(Number);
+  const year = parts[0] ?? Number.NaN;
+  const month = parts[1] ?? Number.NaN;
+  const day = parts[2] ?? Number.NaN;
+  if (![year, month, day].every(Number.isInteger)) throw new Error('Choose a valid calendar date.');
   const dueDate = new Date(year, month - 1, day, 23, 59, 0, 0);
   if (dueDate.getFullYear() !== year || dueDate.getMonth() !== month - 1 || dueDate.getDate() !== day) {
     throw new Error('Choose a valid calendar date.');
