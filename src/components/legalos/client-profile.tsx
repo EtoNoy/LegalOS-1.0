@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, CalendarClock, CheckCircle2, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Users } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CheckCircle2, Download, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeading, Status } from '@/components/legalos/primitives';
@@ -9,6 +9,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
+import { buildCrmCsv, filterClientActivities, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -32,6 +33,8 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const [activitySubject, setActivitySubject] = useState('');
   const [activityBody, setActivityBody] = useState('');
   const [activityMatter, setActivityMatter] = useState('');
+  const [activitySearch, setActivitySearch] = useState('');
+  const [activityFilter, setActivityFilter] = useState<ClientActivityFilter>('all');
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [followUpTitle, setFollowUpTitle] = useState('');
   const [followUpMatter, setFollowUpMatter] = useState('');
@@ -45,6 +48,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const data = profile.data;
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
+  const visibleActivities = filterClientActivities(activities, activitySearch, activityFilter);
   const followUps = (data?.tasks ?? []) as FollowUp[];
   const documents = (data?.documents ?? []) as ClientDocument[];
   const refresh = async () => {
@@ -69,6 +73,15 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   });
 
   const submitActivity = (event: FormEvent) => { event.preventDefault(); activityMutation.mutate(); };
+  const exportActivities = () => {
+    const rows = visibleActivities.map(item => [item.occurred_at, item.channel, item.direction, item.subject, item.body, matterName(item.matter_id)]);
+    const csv = buildCrmCsv(['Occurred at', 'Type', 'Direction', 'Subject', 'Details', 'Matter'], rows);
+    const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'legalos-client-activity.csv'; link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${visibleActivities.length} activity records.`);
+  };
   const submitFollowUp = (event: FormEvent) => { event.preventDefault(); followUpMutation.mutate(); };
 
   if (profile.isPending) return <div role="status" className="notice-band">Loading client profile…</div>;
@@ -127,8 +140,9 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
       <div className="profile-columns">
         <section className="profile-section">
-          <div className="section-heading"><div><h2>Activity & notes</h2><p>Client communications and internal notes</p></div><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div>
-          {activities.length ? <div className="activity-timeline">{activities.map((item) => <article className="activity-item" key={item.id}>
+          <div className="section-heading"><div><h2>Activity & notes</h2><p>{activities.length} recorded {activities.length === 1 ? 'activity' : 'activities'} · client communications and internal notes</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={exportActivities} disabled={!visibleActivities.length}><Download size={14}/> Export</Button><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div></div>
+          {activities.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client activity" placeholder="Search activity, subject or details…" value={activitySearch} onChange={event => setActivitySearch(event.target.value)}/></div><select className="select-field" aria-label="Filter activity type" value={activityFilter} onChange={event => setActivityFilter(event.target.value as ClientActivityFilter)}><option value="all">All activity types</option><option value="internal_note">Internal notes</option><option value="email">Emails</option><option value="phone">Phone calls</option><option value="meeting">Meetings</option><option value="other">Other</option></select></div>}
+          {visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
             <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
             <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Firm-internal note (visible to authorised firm members)' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
           </article>)}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
