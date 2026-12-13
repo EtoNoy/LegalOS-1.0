@@ -9,7 +9,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
-import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
@@ -240,6 +240,8 @@ export function DocumentsWorkspace() {
     setFileStatuses(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? 'received'])) }));
   };
   const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
+  const queueCategorySummary = countDocumentQueueValues(selectedFiles.map(file => fileCategories[fileQueueKey(file)] ?? uploadFolder));
+  const queueStatusSummary = countDocumentQueueValues(selectedFiles.map(file => fileStatuses[fileQueueKey(file)] ?? 'received'));
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
@@ -500,10 +502,11 @@ export function DocumentsWorkspace() {
         </div>}
         <div className="document-filing-summary">
           <strong>Filing summary</strong>
-          <span><Folder size={13}/>{uploadFolder}</span>
           <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
           {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
-          <span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
+          <span><Folder size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
+          {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
+          <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         <div className="notice-band"><ShieldCheck size={15}/> This screen only previews the filing plan. Real uploads, folder persistence and private storage are not connected; do not use it for real client files.</div>
         <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
