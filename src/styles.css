@@ -1076,3 +1076,12 @@
   .firm-form { padding:16px; }
   .communication-record-context span { max-width:100%; overflow-wrap:anywhere; }
 }
+
+
+/* Task and filter controls at narrow widths */
+.filter-bar > .field { flex:1 1 220px; }
+@media(max-width:700px) {
+  .filter-bar > .field { flex:1 1 100%; width:100%; }
+  .filter-bar > .select-field { min-width:0; }
+  .task-list .task-item .status { white-space:nowrap; }
+}
