@@ -26,7 +26,6 @@ export function getDocumentQuickViewCounts<T extends DocumentStatusRecord & { ca
       if (matchesDocumentQuickView(document.status, 'needs-filing', document.category, document.matter_id)) counts.needsFiling += 1;
       if (Object.prototype.hasOwnProperty.call(document, 'matter_client_id') && matchesDocumentQuickView(document.status, 'missing-client', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.missingClient += 1;
       if (Object.prototype.hasOwnProperty.call(document, 'matter_exists') && matchesDocumentQuickView(document.status, 'orphaned-matter', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.orphanedMatter += 1;
-      if (Object.prototype.hasOwnProperty.call(document, 'matter_exists') && matchesDocumentQuickView(document.status, 'orphaned-matter', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.orphanedMatter += 1;
       return counts;
     },
     { all: 0, review: 0, final: 0, archived: 0, uncategorised: 0, noMatter: 0, needsFiling: 0, missingClient: 0, orphanedMatter: 0 },
