@@ -278,7 +278,7 @@ export function DocumentsWorkspace() {
                 const matter = getMatter(doc.matter_id);
                 return (
                   <article className="document-card" key={doc.id}>
-                    <div className="document-card-icon"><FileText size={22}/></div>
+                    <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/></div>
                     <div className="document-card-body">
                       <strong title={doc.name}>{doc.name}</strong>
                       <span>{getFolder(doc)}</span>
