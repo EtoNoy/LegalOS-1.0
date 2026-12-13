@@ -155,7 +155,7 @@ export function ClientMatterWorkspace({ clientId, matterId }: { clientId: string
         <BriefcaseBusiness size={22}/>
         <h2>{matterId ? 'Matter unavailable' : 'No matters yet'}</h2>
         <p>{matterId ? 'This matter could not be found in the selected client workspace. Return to the matter directory and refresh the record list.' : 'Create a matter to connect legal work, tasks and documents to this client.'}</p>
-        {canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}
+        {canManage && !matterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}
       </div>
     ) : (
       <>
