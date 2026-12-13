@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension, getNextDocumentOffset } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension, getNextDocumentOffset } from '@/lib/legalos/document-utils';
 
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
@@ -44,6 +44,20 @@ describe('document quick views', () => {
   it('deduplicates category labels and excludes standard folders case-insensitively', () => {
     expect(uniqueDocumentCategories(['costs agreement', 'Costs Agreement', 'court_documents', '  '], ['Court Documents']))
       .toEqual(['Costs Agreement']);
+  });
+});
+
+describe('document filing queue summary', () => {
+  it('groups each selected file by its chosen category or status', () => {
+    expect(countDocumentQueueValues(['Evidence', 'Correspondence', 'Evidence', '  '])).toEqual([
+      { value: 'Correspondence', count: 1 },
+      { value: 'Evidence', count: 2 },
+      { value: 'Unspecified', count: 1 },
+    ]);
+  });
+
+  it('returns an empty summary for an empty queue', () => {
+    expect(countDocumentQueueValues([])).toEqual([]);
   });
 });
 
