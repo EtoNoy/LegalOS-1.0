@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
 import { Search, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, Bell, CircleHelp, Moon, Sun, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +9,7 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import { searchFirmWorkspace } from '@/lib/legalos/firm.functions';
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { firm, firms, profile, switchFirm } = useFirm();
@@ -26,7 +29,22 @@ export function Workspace({ children }: { children: ReactNode }) {
   const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); };
   const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
+  const getSearchResults = useServerFn(searchFirmWorkspace);
+  const liveSearch = useQuery({
+    queryKey: ['firm', firm?.id, 'global-search', query],
+    queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: search.trim() } }),
+    enabled: pathname !== '/sample' && !!firm?.id && query.length >= 2,
+    staleTime: 15_000,
+  });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
+  const openSearchDestination = (destination: 'clients' | 'matters' | 'documents' | 'tasks' | 'communications') => {
+    setSearch('');
+    if (destination === 'clients') void navigate({ to: '/clients' });
+    else if (destination === 'matters') void navigate({ to: '/matters' });
+    else if (destination === 'documents') void navigate({ to: '/documents' });
+    else if (destination === 'tasks') void navigate({ to: '/tasks' });
+    else void navigate({ to: '/communications' });
+  };
   return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
     {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true"/>}
     <aside className="firm-sidebar" aria-label="Main navigation">
@@ -38,7 +56,13 @@ export function Workspace({ children }: { children: ReactNode }) {
       <div className="sidebar-bottom"><div className="sidebar-support"><Button variant="ghost" size="sm" className="px-0" onClick={() => setHelp(true)}><CircleHelp/>Help & resources</Button><ChevronRight size={12}/></div><div className="user-profile"><div className="avatar">SM</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
     <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" onClick={() => setNotifications(true)}><Bell size={16}/></Button></header>
-      {query && <div className="search-results"><div className="eyebrow">Sample workspace results</div>{results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}{results.length === 0 && <p>No clients or matters match “{search}”.</p>}</div>}
+      {query && <div className="search-results">
+        <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
+        {pathname === '/sample' ? <>
+          {results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}
+          {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
+        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row.destination)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.destination} directory</span></button>) : <p>No firm records match “{search}”.</p>}
+      </div>}
       <main className="page-content">{children}<footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
     </div>
     {notifications && <Modal title="Notifications" onClose={() => setNotifications(false)}><div className="notice-band">Sample notifications · Email and reminders are not connected.</div><div className="task-item"><div><h3>Property settlement deadline approaching</h3><p>MAT-2026-042 · 14 December 2026</p></div></div><div className="task-item"><div><h3>Invoice INV-2026-128 is overdue</h3><p>Olivia Bennett · $4,250.00</p></div></div><div className="task-item"><div><h3>New consultation on today’s schedule</h3><p>William Parker · 09:00</p></div></div></Modal>}
