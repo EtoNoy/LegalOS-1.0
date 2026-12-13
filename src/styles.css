@@ -766,3 +766,51 @@
 .communication-record-context span { padding:.22rem .45rem; border:1px solid hsl(var(--border)); border-radius:5px; color:hsl(var(--muted-foreground)); font-size:.62rem; }
 @media(max-width:760px) { .communication-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .communication-stats .stat:nth-child(2n) { border-right:0; } .communication-stats .stat { padding:0 12px; } .communication-stats .stat:nth-child(2n+1) { padding-left:0; } }
 @media(max-width:520px) { .communication-record { padding:.8rem; } .communication-record-header { align-items:flex-start; flex-direction:column; gap:.35rem; } .communication-filters { display:grid; grid-template-columns:1fr; } .communication-filters > * { width:100%; } }
+
+
+/* Live task deadline calendar */
+.firm-calendar-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.firm-calendar-toolbar { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin:1.1rem 0 .7rem; }
+.firm-calendar-navigation, .firm-calendar-controls { display:flex; align-items:center; gap:.4rem; min-width:0; }
+.firm-calendar-navigation strong { margin:0 .5rem; font-size:.78rem; white-space:nowrap; }
+.firm-calendar-controls select { min-width:150px; }
+.firm-calendar-view-switch { display:flex; gap:.1rem; padding:.2rem; border:1px solid hsl(var(--border)); border-radius:8px; }
+.firm-calendar-view-switch button { min-height:30px; padding:.3rem .55rem; font-size:.65rem; }
+.firm-calendar-completed { display:flex; align-items:center; gap:.5rem; margin:0 0 .9rem; color:hsl(var(--muted-foreground)); font-size:.68rem; }
+.firm-calendar-week-grid { display:grid; grid-template-columns:repeat(7,minmax(130px,1fr)); overflow-x:auto; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); }
+.firm-calendar-day { min-width:0; min-height:220px; border-right:1px solid hsl(var(--border)); }
+.firm-calendar-day:last-child { border-right:0; }
+.firm-calendar-day.today { background:hsl(var(--primary)/.035); }
+.firm-calendar-day-heading { display:flex; justify-content:space-between; align-items:center; width:100%; padding:.75rem; border-bottom:1px solid hsl(var(--border)); text-align:left; }
+.firm-calendar-day-heading span { color:hsl(var(--muted-foreground)); font-size:.67rem; }
+.firm-calendar-day-heading strong { display:grid; place-items:center; width:27px; height:27px; border-radius:50%; font-size:.75rem; }
+.firm-calendar-day.today .firm-calendar-day-heading strong { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.firm-calendar-day-tasks { display:grid; gap:.35rem; padding:.45rem; }
+.firm-calendar-empty { padding:.6rem .35rem; color:hsl(var(--muted-foreground)); font-size:.62rem; }
+.firm-calendar-task { display:grid; gap:.2rem; width:100%; min-width:0; padding:.55rem .65rem; border:1px solid hsl(var(--border)); border-left:3px solid hsl(var(--primary)); border-radius:6px; background:hsl(var(--background)); text-align:left; }
+.firm-calendar-task:hover { background:hsl(var(--muted)); }
+.firm-calendar-task.completed { border-left-color:hsl(var(--success)); opacity:.72; }
+.firm-calendar-task.overdue { border-left-color:hsl(var(--destructive)); }
+.firm-calendar-task-time { color:hsl(var(--muted-foreground)); font-size:.58rem; font-variant-numeric:tabular-nums; }
+.firm-calendar-task-title { overflow:hidden; font-size:.68rem; font-weight:650; text-overflow:ellipsis; }
+.firm-calendar-task-context { color:hsl(var(--muted-foreground)); font-size:.59rem; overflow-wrap:anywhere; }
+.firm-calendar-task-flag { color:hsl(var(--destructive)); font-size:.58rem; font-weight:650; }
+.firm-calendar-task.compact { padding:.38rem .42rem; }
+.firm-calendar-task.compact .firm-calendar-task-title { font-size:.61rem; line-height:1.35; }
+.firm-calendar-task.compact .firm-calendar-task-time { font-size:.55rem; }
+.firm-calendar-more { padding:.3rem; color:hsl(var(--primary)); font-size:.62rem; text-align:left; }
+.firm-calendar-month-grid { display:grid; grid-template-columns:repeat(7,minmax(105px,1fr)); overflow-x:auto; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); }
+.firm-calendar-weekday { padding:.6rem; border-bottom:1px solid hsl(var(--border)); color:hsl(var(--muted-foreground)); font-size:.63rem; font-weight:650; text-align:center; }
+.firm-calendar-month-day { min-height:125px; padding:.35rem; border-right:1px solid hsl(var(--border)); border-bottom:1px solid hsl(var(--border)); }
+.firm-calendar-month-day:nth-child(7n) { border-right:0; }
+.firm-calendar-month-day.outside { background:hsl(var(--muted)/.45); }
+.firm-calendar-month-day.today { background:hsl(var(--primary)/.045); }
+.firm-calendar-month-date { display:grid; place-items:center; width:25px; height:25px; margin:0 0 .25rem; border-radius:50%; font-size:.67rem; }
+.firm-calendar-month-day.today .firm-calendar-month-date { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.firm-calendar-month-day .firm-calendar-task { margin:.18rem 0; }
+.firm-calendar-agenda { padding:1rem; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); }
+.firm-calendar-agenda-list { display:grid; gap:.6rem; }
+.firm-calendar-agenda-item { display:grid; grid-template-columns:110px minmax(0,1fr); align-items:start; gap:.8rem; padding:.6rem 0; border-top:1px solid hsl(var(--border)); }
+.firm-calendar-agenda-item > time { padding-top:.6rem; color:hsl(var(--muted-foreground)); font-size:.67rem; }
+@media(max-width:900px) { .firm-calendar-toolbar { align-items:flex-start; flex-direction:column; } .firm-calendar-controls { width:100%; flex-wrap:wrap; } }
+@media(max-width:620px) { .firm-calendar-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .firm-calendar-stats .stat { padding:0 12px; } .firm-calendar-stats .stat:nth-child(2n) { border-right:0; } .firm-calendar-stats .stat:nth-child(2n+1) { padding-left:0; } .firm-calendar-agenda-item { grid-template-columns:1fr; gap:.25rem; } .firm-calendar-agenda-item > time { padding:0; } }
