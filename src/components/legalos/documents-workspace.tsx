@@ -436,6 +436,7 @@ export function DocumentsWorkspace() {
           </>}
           <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
           <label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
+        </div>
         <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
           <UploadCloud size={25}/>
           <strong>{selectedFiles.length ? `${selectedFiles.length} document${selectedFiles.length === 1 ? '' : 's'} selected` : 'Choose documents'}</strong>
@@ -449,7 +450,6 @@ export function DocumentsWorkspace() {
             <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
           </div>)}
         </div>}
-        </div>
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
           <ShieldCheck size={15}/>
           <div><strong>Possible duplicate files</strong><p>{duplicateFiles.length} selected file{duplicateFiles.length === 1 ? '' : 's'} match existing document metadata. Compare records before proceeding. File contents are not compared.</p>
