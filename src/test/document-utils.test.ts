@@ -5,20 +5,23 @@ import { buildDocumentCsv, getDocumentQuickViewCounts, matchesDocumentQuickView,
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
     const counts = getDocumentQuickViewCounts([
-      { status: 'draft' },
-      { status: 'RECEIVED' },
-      { status: 'final' },
-      { status: 'archived' },
-      { status: 'reviewed' },
+      { status: 'draft', category: 'Drafts' },
+      { status: 'RECEIVED', category: null },
+      { status: 'final', category: 'Client documents' },
+      { status: 'archived', category: '' },
+      { status: 'reviewed', category: 'Evidence' },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2 });
   });
 
   it('treats whitespace and status casing consistently', () => {
     expect(matchesDocumentQuickView(' Draft ', 'review')).toBe(true);
     expect(matchesDocumentQuickView('FINAL', 'final')).toBe(true);
     expect(matchesDocumentQuickView('reviewed', 'review')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'uncategorised', null)).toBe(true);
+    expect(matchesDocumentQuickView('draft', 'uncategorised', '   ')).toBe(true);
+    expect(matchesDocumentQuickView('draft', 'uncategorised', 'Court documents')).toBe(false);
   });
 
   it('deduplicates category labels and excludes standard folders case-insensitively', () => {
