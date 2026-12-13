@@ -403,19 +403,6 @@ export function DocumentsWorkspace() {
       <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File documents" onClick={event => event.stopPropagation()}>
         <div className="dialog-header"><h2>File documents</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         <p className="sample-note">Prepare a filing batch and review its destination. This is a local preview only; no files or filing details are saved to storage.</p>
-        <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
-          <UploadCloud size={25}/>
-          <strong>{selectedFiles.length ? `${selectedFiles.length} document${selectedFiles.length === 1 ? '' : 's'} selected` : 'Choose documents'}</strong>
-          <span>{selectedFiles.length ? 'Select more files to add them to this filing queue' : 'Select one or more files from your device'}</span>
-          <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
-        </label>
-        {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => setSelectedFiles([])}>Clear queue</Button></div>
-          {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
-            <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
-            <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
-          </div>)}
-        </div>}
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
           <div className="document-scope-options" role="group" aria-label="Choose filing destination">
@@ -449,6 +436,19 @@ export function DocumentsWorkspace() {
           </>}
           <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
           <label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
+        <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
+          <UploadCloud size={25}/>
+          <strong>{selectedFiles.length ? `${selectedFiles.length} document${selectedFiles.length === 1 ? '' : 's'} selected` : 'Choose documents'}</strong>
+          <span>{selectedFiles.length ? 'Select more files to add them to this filing queue' : 'Select one or more files from your device'}</span>
+          <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
+        </label>
+        {selectedFiles.length > 0 && <div className="document-selected-files">
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => setSelectedFiles([])}>Clear queue</Button></div>
+          {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
+            <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
+            <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
+          </div>)}
+        </div>}
         </div>
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
           <ShieldCheck size={15}/>
