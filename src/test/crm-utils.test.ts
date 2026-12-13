@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, filterClientActivities, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -130,5 +130,28 @@ describe('enquiry intake quality', () => {
       { id: 'converted', status: 'converted', created_at: '2026-12-12T10:00:00Z' },
     ];
     expect(sortEnquiriesByAttention(records).map(record => record.id)).toEqual(['old', 'new', 'converted', 'declined']);
+  });
+});
+
+describe('client activity history filters', () => {
+  const activities = [
+    { id: 'a1', channel: 'email', direction: 'outbound', subject: 'Retainer agreement', body: 'Sent the draft agreement', occurred_at: '2026-12-12T10:00:00Z', matter_id: 'matter-1' },
+    { id: 'a2', channel: 'internal_note', direction: 'internal', subject: 'Conflict check', body: 'Conflict check completed', occurred_at: '2026-12-11T10:00:00Z', matter_id: null },
+    { id: 'a3', channel: 'phone', direction: 'inbound', subject: null, body: 'Client called about next steps', occurred_at: '2026-12-10T10:00:00Z', matter_id: 'matter-2' },
+  ];
+
+  it('filters by activity type while preserving source order', () => {
+    expect(filterClientActivities(activities, '', 'email').map(item => item.id)).toEqual(['a1']);
+  });
+
+  it('searches subjects, details, direction and matter references case-insensitively', () => {
+    expect(filterClientActivities(activities, 'RETainer').map(item => item.id)).toEqual(['a1']);
+    expect(filterClientActivities(activities, 'inbound').map(item => item.id)).toEqual(['a3']);
+    expect(filterClientActivities(activities, 'matter-2').map(item => item.id)).toEqual(['a3']);
+  });
+
+  it('treats whitespace-only search as empty and returns no records for unmatched terms', () => {
+    expect(filterClientActivities(activities, '   ')).toHaveLength(3);
+    expect(filterClientActivities(activities, 'no match')).toEqual([]);
   });
 });
