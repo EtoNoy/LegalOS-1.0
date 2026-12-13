@@ -85,7 +85,9 @@
 - [x] Provide a central library view, suggested folder taxonomy, folder navigation and client-file navigation.
 - [x] Show existing document records with client and matter context when that relationship is available.
 - [x] Include active and inactive clients in the filing association selector.
-- [x] Design the filing flow to choose a general folder, a client, and optionally a matter.
+- [x] Design the filing flow with explicit General / Client / Matter destinations, client-scoped matter selection and folder choice.
+- [x] Add a multi-file local filing queue with per-file metadata review and duplicate warnings where the existing relationship fields allow a reliable comparison.
+- [x] Add bulk document selection and metadata filing updates for category, status and matter association using existing server actions.
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
 - [x] Add document status/category filters, sorting, and expanded search across document, client and matter details (frontend only).
 - [x] Add a document detail view with filing metadata and an explicit preview/version-history placeholder.
