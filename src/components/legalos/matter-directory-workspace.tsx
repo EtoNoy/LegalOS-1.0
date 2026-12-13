@@ -101,9 +101,9 @@ export function MatterDirectoryWorkspace() {
     </PageHeading>
     <div className="stats-row matter-directory-stats">
       <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div><div className="stat-comparison"><span>Firm-wide records</span></div></div>
-      <div className="stat"><div className="stat-label">Open matters loaded</div><div className="stat-number">{matters.filter(matter => matter.status !== 'closed').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
-      <div className="stat"><div className="stat-label">Awaiting client loaded</div><div className="stat-number">{matters.filter(matter => matter.status === 'awaiting_client').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
-      <div className="stat"><div className="stat-label">In review loaded</div><div className="stat-number">{matters.filter(matter => matter.status === 'in_review').length}</div><div className="stat-comparison"><span>Loaded records</span></div></div>
+      <div className="stat"><div className="stat-label">Open matters</div><div className="stat-number">{pages[0]?.counts?.open ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
+      <div className="stat"><div className="stat-label">Awaiting client</div><div className="stat-number">{pages[0]?.counts?.awaitingClient ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
+      <div className="stat"><div className="stat-label">In review</div><div className="stat-number">{pages[0]?.counts?.inReview ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
     </div>
     <div className="filter-bar matter-directory-filters">
       <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search matters" placeholder="Search matter, reference, client or solicitor…" value={search} onChange={event => setSearch(event.target.value)}/></div>
