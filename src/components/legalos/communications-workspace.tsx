@@ -16,7 +16,7 @@ type CommunicationRecord = {
   id: string;
   client_id: string | null;
   matter_id: string | null;
-  channel: Channel;
+  channel: string;
   direction: string;
   subject: string | null;
   body: string | null;
@@ -189,7 +189,7 @@ export function CommunicationsWorkspace() {
             <div className="communication-record-header"><div className="communication-record-type">{typeIcon}<strong>{channelLabel(row.channel)}</strong><Status value={row.channel === 'internal_note' ? 'Internal' : row.direction}/></div><time>{dateLabel(row.occurred_at)}</time></div>
             <h3>{row.subject || (row.channel === 'internal_note' ? 'Internal note' : channelLabel(row.channel))}</h3>
             <p>{row.body || 'No details recorded.'}</p>
-            <div className="communication-record-context"><span>{client?.name ?? (row.client_id ? 'Client record unavailable' : 'No client linked')}</span><span>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General client activity'}</span></div>
+            <div className="communication-record-context"><span>{row.client_name ?? (row.client_id ? 'Client record unavailable' : 'No client linked')}</span><span>{row.matter_id ? `${row.matter_reference ? row.matter_reference + ' · ' : ''}${row.matter_title ?? 'Matter record unavailable'}` : 'General client activity'}</span></div>
           </article>;
         })}
       </div>
