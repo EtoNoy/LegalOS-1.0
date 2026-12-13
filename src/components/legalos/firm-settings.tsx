@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '@/components/ui/button';
 import { Search } from 'lucide-react';
-import { PageHeading, SectionHeading, Status } from './primitives';
+import { PageHeading, SectionHeading } from './primitives';
 import { useFirm } from './firm-context';
 import { addMember, changeMember, createFirm, getMembers, saveFirm } from '@/lib/legalos/firm.functions';
 type MemberRole = 'owner' | 'solicitor' | 'staff';
