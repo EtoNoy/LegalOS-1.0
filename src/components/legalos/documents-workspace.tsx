@@ -27,6 +27,7 @@ export function DocumentsWorkspace() {
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [clientSearch, setClientSearch] = useState('');
+  const [matterSearch, setMatterSearch] = useState('');
   const [clientStatusFilter, setClientStatusFilter] = useState('all');
   const [uploadClientSearch, setUploadClientSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -126,6 +127,7 @@ export function DocumentsWorkspace() {
     ? matters.filter(matter => matter.client_id === clientFilter)
     : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
+  const sidebarMatters = matters.filter(matter => [matter.title, matter.reference ?? '', clients.find(client => client.id === matter.client_id)?.name ?? ''].join(' ').toLowerCase().includes(matterSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const relationshipReviewComplete = !mattersQuery.isPending && !docsQuery.isPending && !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const visible = useMemo(() => {
@@ -315,7 +317,13 @@ export function DocumentsWorkspace() {
         {sidebarClients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter(client.id); setMatterFilter('all'); }}><UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
         {clientsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={clientsQuery.isFetchingNextPage} onClick={() => clientsQuery.fetchNextPage()}>{clientsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients'}</Button>}
         {!sidebarClients.length && <p className="documents-client-empty">No clients match this view.</p>}
-        <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('unassigned'); setMatterFilter('all'); }}><Archive size={15}/> General / unassigned</button>
+        <div className="documents-side-title client-folder-title">MATTER FILES</div>
+        <button className={matterFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('all'); setMatterFilter('all'); }}><BriefcaseBusiness size={15}/> All matters <span>{matters.length}</span></button>
+        <div className="documents-client-controls"><input className="field" aria-label="Search matters" placeholder="Find a matter or client…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div>
+        {sidebarMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-folder active' : 'document-folder'} aria-pressed={matterFilter === matter.id} onClick={() => { setFolder('All documents'); setClientFilter(matter.client_id ?? 'unassigned'); setMatterFilter(matter.id); }}><BriefcaseBusiness size={15}/><span className="document-client-name"><span>{matter.title}</span><small>{matter.reference || clients.find(client => client.id === matter.client_id)?.name || 'No client linked'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span></button>)}
+        {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
+        {!sidebarMatters.length && <p className="documents-client-empty">No matters match this search.</p>}
+        <button className={clientFilter === 'unassigned' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('unassigned'); setMatterFilter('all'); }}><Archive size={15}/> General / unassigned</button>
       </aside>
       <section className="documents-main">
         <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search loaded records by name, client or matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
