@@ -36,10 +36,10 @@ export const addMember = createServerFn({ method: 'POST' }).middleware([attachFi
 export const changeMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.from('firm_memberships').update({ role: data.role, status: data.status }).eq('id',data.id).eq('firm_id',data.firmId).select('id').single(); fail(result.error); return result.data;
 });
-export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ kind: z.enum(['clients','matters','enquiries','documents','invoices','payments','communications','tasks','audit_events']) }).parse(input)).handler(async ({ data, context }) => {
+export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ kind: z.enum(['clients','matters','enquiries','documents','invoices','payments','communications','tasks','audit_events']), offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input)).handler(async ({ data, context }) => {
   setResponseHeader('Cache-Control', 'private, no-store');
   const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId }); fail(access.error); if (!access.data) throw new Error('Your firm membership is no longer active.');
-  const result = await context.supabase.from(data.kind).select('*').eq('firm_id',data.firmId).order('created_at', { ascending: false }).limit(100); fail(result.error); return result.data ?? [];
+  const result = await context.supabase.from(data.kind).select('*').eq('firm_id',data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1); fail(result.error); return result.data ?? [];
 });
 
 
