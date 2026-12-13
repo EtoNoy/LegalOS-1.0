@@ -88,6 +88,7 @@
 - [x] Design the filing flow with explicit General / Client / Matter destinations, client-scoped matter selection and folder choice.
 - [x] Add a multi-file local filing queue with per-file metadata review and duplicate warnings where the existing relationship fields allow a reliable comparison.
 - [x] Add bulk document selection and metadata filing updates for category, status and matter association using existing server actions.
+- [x] Add switchable dense list and visual card layouts to the document register, preserving selection and page actions in both views.
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
 - [x] Add document status/category filters, sorting, and expanded search across document, client and matter details (frontend only).
 - [x] Add a document detail view with filing metadata and an explicit preview/version-history placeholder.
