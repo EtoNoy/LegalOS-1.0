@@ -140,3 +140,9 @@
 - [x] Replace sample notification content with live overdue-task, overdue partially-paid-invoice and recent new-enquiry attention items.
 - [x] Add a notification count badge based on live firm records and refresh the attention summary periodically.
 - [ ] Add persistent notification read/unread state, assignment notifications, email/push delivery and reminder scheduling after notification event design.
+
+
+## Global search and navigation
+- [x] Make global search open the exact matching client, matter, document, task or communication record rather than only navigating to a generic directory.
+- [x] Automatically load additional record pages until the selected search result is found, then open the relevant profile, workspace or detail editor.
+- [ ] Add cross-record search by document content, correspondence body and advanced filters after indexing and privacy requirements are designed.
