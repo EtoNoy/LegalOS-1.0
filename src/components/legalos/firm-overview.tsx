@@ -41,7 +41,7 @@ export function FirmOverview() {
     <PageHeading title={firm.name} subtitle={`Welcome, ${profile?.full_name || 'colleague'}. Here is your firm's current workload.`} />
     <div className="notice-band">{role === 'owner' ? 'Firm Owner' : role === 'solicitor' ? 'Solicitor' : 'Staff'} · Active membership · Live firm data</div>
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
-      <div className="stats-row">
+      <div className="stats-row firm-overview-stats">
         {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
           <div className="stat-label">{label}<Icon /></div>
           <div className="stat-number">{value}</div>
