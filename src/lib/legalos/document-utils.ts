@@ -90,7 +90,8 @@ export function formatDocumentDate(value: string, includeTime = false): string {
 
 
 export function paginateItems<T>(items: T[], requestedPage: number, pageSize: number) {
-  const safePageSize = Number.isFinite(pageSize) ? Math.max(1, Math.floor(pageSize)) : 25;
+  const requestedPageSize = Number.isFinite(pageSize) ? Math.floor(pageSize) : 25;
+  const safePageSize = requestedPageSize > 0 ? requestedPageSize : 25;
   const pageCount = Math.max(1, Math.ceil(items.length / safePageSize));
   const page = Math.min(pageCount, Math.max(1, Math.floor(requestedPage) || 1));
   const start = (page - 1) * safePageSize;
