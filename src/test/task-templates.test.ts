@@ -12,12 +12,13 @@ describe('task workflow templates', () => {
     }
   });
 
-  it('calculates due dates from a local start date at 9am', () => {
+  it('calculates due dates at the end of the selected local calendar day', () => {
     const due = new Date(getTaskTemplateDueDate('2026-12-13', 2));
     expect(due.getFullYear()).toBe(2026);
     expect(due.getMonth()).toBe(11);
     expect(due.getDate()).toBe(15);
-    expect(due.getHours()).toBe(9);
+    expect(due.getHours()).toBe(23);
+    expect(due.getMinutes()).toBe(59);
   });
 
   it('rejects invalid dates and negative or fractional offsets', () => {
