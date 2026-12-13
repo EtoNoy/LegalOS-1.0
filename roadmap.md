@@ -90,6 +90,7 @@
 
 # Priority 5 — Document centre experience (frontend first)
 - [x] Replace the generic document records table with a dedicated firm document-centre layout.
+- [x] Document the frontend-first document-centre information architecture, separating filing scope, folder location, category, status and immutable version history in `DOCUMENT-CENTRE-DESIGN.md`.
 - [x] Provide a central library view, suggested folder taxonomy, folder navigation and client-file navigation.
 - [x] Show existing document records with client and matter context when that relationship is available.
 - [x] Include active and inactive clients in the filing association selector.
