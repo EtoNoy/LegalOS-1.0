@@ -90,7 +90,10 @@ export function Workspace({ children }: { children: ReactNode }) {
       {pathname === '/sample' ? <p className="notification-empty">Live attention items are available in a connected firm workspace.</p> : dashboardQuery.isPending ? <p role="status">Loading firm attention items…</p> : dashboardQuery.error ? <div className="notice-band" role="alert">{dashboardQuery.error.message}</div> : dashboard && <div className="notification-centre">
         <section>
           <div className="notification-section-heading"><h3>Overdue tasks <span>{dashboard.counts.overdueTasks}</span></h3><Link to="/tasks" onClick={() => setNotifications(false)}>View task queue</Link></div>
-          {overdueNotificationTasks.length ? overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id} onClick={() => setNotifications(false)}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) : ''}</time></Link>) : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
+          {overdueNotificationTasks.length ? <>
+            {overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id} onClick={() => setNotifications(false)}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) : ''}</time></Link>)}
+            {dashboard.counts.overdueTasks > overdueNotificationTasks.length && <p className="notification-empty">Showing {overdueNotificationTasks.length} recent items of {dashboard.counts.overdueTasks} overdue tasks. Open the task queue to review the full list.</p>}
+          </> : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
         </section>
         {dashboard.counts.canViewBilling && <section>
           <div className="notification-section-heading"><h3>Partially paid invoices past due <span>{dashboard.counts.overdueInvoices}</span></h3><Link to="/payments" onClick={() => setNotifications(false)}>View payments</Link></div>
@@ -98,7 +101,10 @@ export function Workspace({ children }: { children: ReactNode }) {
         </section>}
         <section>
           <div className="notification-section-heading"><h3>New enquiries <span>{newEnquiryNotifications.length}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>View clients & enquiries</Link></div>
-          {newEnquiryNotifications.length ? newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id} onClick={() => setNotifications(false)}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</small></div></Link>) : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
+          {newEnquiryNotifications.length ? <>
+            {newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id} onClick={() => setNotifications(false)}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</small></div></Link>)}
+            {dashboard.counts.newEnquiries > newEnquiryNotifications.length && <p className="notification-empty">Showing the latest {newEnquiryNotifications.length} of {dashboard.counts.newEnquiries} new enquiries.</p>}
+          </> : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
         </section>
         {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue partially paid invoices or recent new enquiries requiring attention.</p></div>}
       </div>}
