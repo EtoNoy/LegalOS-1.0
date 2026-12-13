@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Plus, Receipt, Wallet } from 'lucide-react';
+import { BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Plus, Receipt, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
+import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
@@ -37,6 +38,8 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const completeTask = useServerFn(setClientFollowUpCompleted);
   const createInvoice = useServerFn(createMatterInvoice);
   const addPayment = useServerFn(recordInvoicePayment);
+  const [matterSearch, setMatterSearch] = useState('');
+  const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
@@ -70,6 +73,7 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
     enabled: !!firmId && !!clientId,
   });
   const matters = (profile.data?.matters ?? []) as Matter[];
+  const visibleMatters = filterClientMatters(matters, matterSearch, matterStatusFilter);
   const tasks = (profile.data?.tasks ?? []) as Task[];
   const documents = ((profile.data as { documents?: DocumentRecord[] } | undefined)?.documents ?? []) as DocumentRecord[];
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
@@ -134,8 +138,9 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
 
   return <section className="profile-section client-matter-workspace">
-    <div className="section-heading"><div><h2>Matters & work</h2><p>Open legal matters, assign responsibility and manage related work.</p></div>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div>
-    {matters.length ? <div className="profile-list">{matters.map(matter => <article className="matter-management-card" key={matter.id}>
+    <div className="section-heading"><div><h2>Matters & work</h2><p>{matters.length} matter {matters.length === 1 ? "record" : "records"} · manage legal work and responsibility.</p></div>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div>
+    {matters.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search matter title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
+    {matters.length ? visibleMatters.length ? <div className="profile-list">{visibleMatters.map(matter => <article className="matter-management-card" key={matter.id}>
       <div className="matter-management-heading"><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span>{matter.responsible_user_id && <span>Responsible: {memberLabel(matter.responsible_user_id)}</span>}</div>{canManage ? <div className="matter-controls"><select className="select-field matter-inline-status" aria-label={'Status for ' + matter.title} value={matter.status} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, status: event.target.value as (typeof statuses)[number] })}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select><select className="select-field matter-inline-status" aria-label={'Responsible solicitor for ' + matter.title} value={matter.responsible_user_id ?? ''} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, responsible_user_id: event.target.value || null, status: matter.status as (typeof statuses)[number] })}><option value="">Unassigned</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}</option>)}</select></div> : <span className="status-text">{matter.status.replaceAll('_', ' ')}</span>}</div>
       <div className="matter-management-content">
         <div><h3>Tasks <small>({tasks.filter(task => task.matter_id === matter.id && !task.completed).length} open · {tasks.filter(task => task.matter_id === matter.id && isTaskOverdue(task)).length} overdue)</small></h3>{tasks.filter(task => task.matter_id === matter.id).length ? sortTasksByPriority(tasks.filter(task => task.matter_id === matter.id)).map(task => {
@@ -144,7 +149,7 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
         }) : <p className="muted-copy">No tasks for this matter.</p>}</div>
         <div><h3>Documents</h3>{documents.filter(document => document.matter_id === matter.id).length ? documents.filter(document => document.matter_id === matter.id).map(document => <div className="matter-document-row" key={document.id}><FileText size={15}/><span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span></div>) : <p className="muted-copy">No document records for this matter.</p>}</div>
       </div>
-    </article>)}</div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}</div>}
+    </article>)}</div> : <div className="empty-state compact"><Search size={20}/><p>No matters match the current search or status filter.</p><Button size="sm" variant="outline" onClick={() => { setMatterSearch(""); setMatterStatusFilter("all"); }}>Clear filters</Button></div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button></div>}
     {matters.length > 0 && <section className="profile-section matter-activity-section">
       <div className="section-heading"><div><h2>Recent matter activity</h2><p>Communications, tasks, document records and billing events across this client’s matters.</p></div></div>
       {matterActivity.length ? <div className="activity-timeline">{matterActivity.map(item => <article className="activity-item" key={item.id}>

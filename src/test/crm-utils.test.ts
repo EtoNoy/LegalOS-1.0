@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, filterClientActivities, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, filterClientActivities, filterClientMatters, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -153,5 +153,30 @@ describe('client activity history filters', () => {
   it('treats whitespace-only search as empty and returns no records for unmatched terms', () => {
     expect(filterClientActivities(activities, '   ')).toHaveLength(3);
     expect(filterClientActivities(activities, 'no match')).toEqual([]);
+  });
+});
+
+
+describe('client matter search and status filters', () => {
+  const matters = [
+    { id: 'm1', title: 'Purchase of property', reference: 'PROP-001', practice_area: 'Conveyancing', status: 'in_progress' },
+    { id: 'm2', title: 'Estate planning', reference: null, practice_area: 'Wills & estates', status: 'awaiting_client' },
+    { id: 'm3', title: 'Commercial lease', reference: 'COMM-009', practice_area: 'Commercial', status: 'closed' },
+    { id: 'm4', title: 'Family property dispute', reference: 'FAM-003', practice_area: 'Family law', status: 'in_review' },
+  ];
+  it('searches matter title, reference and practice area without case sensitivity', () => {
+    expect(filterClientMatters(matters, 'PROP-001').map(item => item.id)).toEqual(['m1']);
+    expect(filterClientMatters(matters, 'WILLS').map(item => item.id)).toEqual(['m2']);
+    expect(filterClientMatters(matters, 'family').map(item => item.id)).toEqual(['m4']);
+  });
+  it('filters open matters separately from each exact status', () => {
+    expect(filterClientMatters(matters, '', 'open').map(item => item.id)).toEqual(['m1', 'm2', 'm4']);
+    expect(filterClientMatters(matters, '', 'awaiting_client').map(item => item.id)).toEqual(['m2']);
+    expect(filterClientMatters(matters, '', 'closed').map(item => item.id)).toEqual(['m3']);
+  });
+  it('combines search and status filters and handles whitespace', () => {
+    expect(filterClientMatters(matters, 'property', 'open').map(item => item.id)).toEqual(['m1']);
+    expect(filterClientMatters(matters, '   ')).toHaveLength(4);
+    expect(filterClientMatters(matters, 'missing')).toEqual([]);
   });
 });
