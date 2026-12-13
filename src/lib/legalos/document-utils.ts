@@ -63,3 +63,23 @@ export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
   ]);
   return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\r\n');
 }
+
+
+export function compareDocumentDates(a: string, b: string, direction: 'asc' | 'desc' = 'desc'): number {
+  const aTime = Date.parse(a);
+  const bTime = Date.parse(b);
+  const aValid = Number.isFinite(aTime);
+  const bValid = Number.isFinite(bTime);
+  if (!aValid && !bValid) return 0;
+  if (!aValid) return 1;
+  if (!bValid) return -1;
+  return direction === 'asc' ? aTime - bTime : bTime - aTime;
+}
+
+export function formatDocumentDate(value: string, includeTime = false): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Date unavailable';
+  return date.toLocaleString('en-AU', includeTime
+    ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+    : { day: '2-digit', month: 'short', year: 'numeric' });
+}
