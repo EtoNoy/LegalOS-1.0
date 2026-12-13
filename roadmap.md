@@ -86,6 +86,7 @@
 - [x] Add document status/category filters, sorting, and expanded search across document, client and matter details (frontend only).
 - [x] Add a document detail view with filing metadata and an explicit preview/version-history placeholder.
 - [x] Expand the filing preview with description, tags, file metadata and a live filing summary without persisting anything.
+- [x] Improve local file-selection review with readable file sizes, extension identification, last-modified date and a clear-file action; metadata remains browser-only.
 - [x] Add a dedicated client-profile document list, sorted newest first and showing each record's matter, category and status.
 - [x] Add searchable active/inactive client navigation and client search in the filing preview.
 - [x] Group the folder navigation into collapsible Client work, Legal work and Administration sections.

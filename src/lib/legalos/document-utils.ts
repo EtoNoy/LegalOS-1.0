@@ -129,3 +129,20 @@ export function matchesDocumentDateRange(value: string, range: DocumentDateRange
   const days = Number(range);
   return age >= 0 && age <= days * 24 * 60 * 60 * 1000;
 }
+
+
+export function formatDocumentFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return 'Size unavailable';
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / (1024 ** unitIndex);
+  return `${value.toFixed(unitIndex === 0 ? 0 : 2)} ${units[unitIndex]}`;
+}
+
+export function getDocumentFileExtension(filename: string): string {
+  const cleanName = filename.trim();
+  const dot = cleanName.lastIndexOf('.');
+  if (dot <= 0 || dot === cleanName.length - 1) return 'Unknown file type';
+  return cleanName.slice(dot + 1).toLocaleUpperCase();
+}

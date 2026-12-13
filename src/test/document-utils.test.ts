@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension } from '@/lib/legalos/document-utils';
 
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
@@ -131,5 +131,23 @@ describe('document date range filters', () => {
     expect(matchesDocumentDateRange('2026-12-14T12:00:00Z', '30', now)).toBe(false);
     expect(matchesDocumentDateRange('not-a-date', '30', now)).toBe(false);
     expect(matchesDocumentDateRange('not-a-date', 'all', now)).toBe(true);
+  });
+});
+
+
+describe('local document file metadata', () => {
+  it('formats file sizes across common units and handles invalid values', () => {
+    expect(formatDocumentFileSize(0)).toBe('0 B');
+    expect(formatDocumentFileSize(1024)).toBe('1.00 KB');
+    expect(formatDocumentFileSize(1536 * 1024)).toBe('1.50 MB');
+    expect(formatDocumentFileSize(-1)).toBe('Size unavailable');
+    expect(formatDocumentFileSize(Number.NaN)).toBe('Size unavailable');
+  });
+
+  it('extracts a file extension without misclassifying hidden or extensionless names', () => {
+    expect(getDocumentFileExtension('brief.final.PDF')).toBe('PDF');
+    expect(getDocumentFileExtension('agreement')).toBe('Unknown file type');
+    expect(getDocumentFileExtension('.hiddenfile')).toBe('Unknown file type');
+    expect(getDocumentFileExtension('report.')).toBe('Unknown file type');
   });
 });
