@@ -16,7 +16,7 @@ type CommunicationRecord = {
   id: string;
   client_id: string | null;
   matter_id: string | null;
-  channel: Channel;
+  channel: string;
   direction: string;
   subject: string | null;
   body: string | null;
@@ -201,9 +201,11 @@ export function CommunicationsWorkspace() {
         <p className="sample-note">This creates a firm activity record. It does not send email or connect to a phone system.</p>
         <form className="form-stack" onSubmit={event => { event.preventDefault(); mutation.mutate(); }}>
           <label>Find client<input className="field" value={clientSearch} onChange={event => setClientSearch(event.target.value)} placeholder="Search client name…"/></label>
-          <label>Client<select required className="select-field" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }}><option value="">Choose a client</option>{filteredClients.map(client => <option key={client.id} value={client.id}>{client.name} · {client.status}</option>)}</select></label>
+          {clientsQuery.isPending ? <p role="status">Loading client records…</p> : clientsQuery.error ? <p role="alert">{clientsQuery.error.message}</p> : null}
+          <label>Client<select required disabled={clientsQuery.isPending || !!clientsQuery.error} className="select-field" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }}><option value="">Choose a client</option>{filteredClients.map(client => <option key={client.id} value={client.id}>{client.name} · {client.status}</option>)}</select></label>
           {clientsQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={clientsQuery.isFetchingNextPage} onClick={() => clientsQuery.fetchNextPage()}>{clientsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients'}</Button>}
-          <label>Related matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)} disabled={!clientId}><option value="">General client activity</option>{clientMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+          {mattersQuery.isPending ? <p role="status">Loading matter records…</p> : mattersQuery.error ? <p role="alert">{mattersQuery.error.message}</p> : null}
+          <label>Related matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)} disabled={!clientId || mattersQuery.isPending || !!mattersQuery.error}><option value="">General client activity</option>{clientMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
           {mattersQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
           <label>Activity type<select className="select-field" value={channel} onChange={event => setChannel(event.target.value as Channel)}><option value="internal_note">Internal note</option><option value="email">Email record</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
           {channel !== 'internal_note' && <label>Direction<select className="select-field" value={direction} onChange={event => setDirection(event.target.value as 'inbound' | 'outbound')}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}

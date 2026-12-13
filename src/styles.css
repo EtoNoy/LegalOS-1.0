@@ -748,3 +748,21 @@
 
 .firm-overview-stats { grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); }
 @media(max-width:640px) { .firm-overview-stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:1.2rem; } .firm-overview-stats .stat { padding:0 12px; } .firm-overview-stats .stat:nth-child(2n) { border-right:0; } .firm-overview-stats .stat:nth-child(2n+1) { padding-left:0; } }
+
+
+/* Firm-wide communications register */
+.communication-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.communication-filters .directory-search { display:flex; align-items:center; gap:.55rem; flex:1 1 320px; min-width:220px; }
+.communication-filters .directory-search .field { width:100%; }
+.communication-record-list { display:grid; gap:.7rem; }
+.communication-record { min-width:0; padding:1rem 1.1rem; border:1px solid hsl(var(--border)); border-radius:10px; background:hsl(var(--card)); }
+.communication-record-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.communication-record-header time { color:hsl(var(--muted-foreground)); font-size:.66rem; white-space:nowrap; }
+.communication-record-type { display:flex; align-items:center; gap:.45rem; color:hsl(var(--muted-foreground)); font-size:.68rem; }
+.communication-record-type strong { color:hsl(var(--foreground)); font-size:.72rem; font-weight:650; }
+.communication-record > h3 { margin:.7rem 0 .35rem; font-size:.86rem; font-weight:650; }
+.communication-record > p { margin:0; color:hsl(var(--muted-foreground)); font-size:.73rem; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.communication-record-context { display:flex; flex-wrap:wrap; gap:.4rem .6rem; margin-top:.8rem; }
+.communication-record-context span { padding:.22rem .45rem; border:1px solid hsl(var(--border)); border-radius:5px; color:hsl(var(--muted-foreground)); font-size:.62rem; }
+@media(max-width:760px) { .communication-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .communication-stats .stat:nth-child(2n) { border-right:0; } .communication-stats .stat { padding:0 12px; } .communication-stats .stat:nth-child(2n+1) { padding-left:0; } }
+@media(max-width:520px) { .communication-record { padding:.8rem; } .communication-record-header { align-items:flex-start; flex-direction:column; gap:.35rem; } .communication-filters { display:grid; grid-template-columns:1fr; } .communication-filters > * { width:100%; } }
