@@ -125,3 +125,29 @@ export function filterClientActivities<T extends ClientActivityRecord>(
       .join(' ').toLocaleLowerCase().includes(term);
   });
 }
+
+
+export type ClientMatterStatusFilter = 'all' | 'open' | 'new' | 'in_progress' | 'awaiting_client' | 'in_review' | 'closed';
+
+type ClientMatterRecord = {
+  title: string;
+  reference: string | null;
+  practice_area: string | null;
+  status: string;
+};
+
+export function filterClientMatters<T extends ClientMatterRecord>(
+  matters: T[],
+  search: string,
+  statusFilter: ClientMatterStatusFilter = 'all',
+): T[] {
+  const term = search.trim().toLocaleLowerCase();
+  return matters.filter(matter => {
+    const status = matter.status.trim().toLowerCase();
+    if (statusFilter === 'open' && status === 'closed') return false;
+    if (statusFilter !== 'all' && statusFilter !== 'open' && status !== statusFilter) return false;
+    if (!term) return true;
+    return [matter.title, matter.reference ?? '', matter.practice_area ?? '', matter.status]
+      .join(' ').toLocaleLowerCase().includes(term);
+  });
+}
