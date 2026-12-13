@@ -175,12 +175,16 @@ export function DocumentsWorkspace() {
   };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
   const loadAllRelationshipRecords = async () => {
-    if (mattersQuery.hasNextPage) {
+    const matterState = mattersQuery.isError ? await mattersQuery.refetch() : null;
+    if (matterState?.isError) return;
+    if (matterState?.hasNextPage ?? mattersQuery.hasNextPage) {
       let result = await mattersQuery.fetchNextPage();
       while (result.hasNextPage && !result.isError) result = await mattersQuery.fetchNextPage();
       if (result.isError) return;
     }
-    if (docsQuery.hasNextPage) {
+    const documentState = docsQuery.isError ? await docsQuery.refetch() : null;
+    if (documentState?.isError) return;
+    if (documentState?.hasNextPage ?? docsQuery.hasNextPage) {
       let result = await docsQuery.fetchNextPage();
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
@@ -260,7 +264,7 @@ export function DocumentsWorkspace() {
       <button type="button" className={quickView === 'uncategorised' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'uncategorised'} onClick={() => setQuickView('uncategorised')}><span>Uncategorised</span><strong>{quickViewCounts.uncategorised}</strong></button>
       <button type="button" className={quickView === 'no-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'no-matter'} onClick={() => setQuickView('no-matter')}><span>No matter linked</span><strong>{quickViewCounts.noMatter}</strong></button>
       <button type="button" className={quickView === 'needs-filing' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'needs-filing'} onClick={() => setQuickView('needs-filing')}><span>Needs filing</span><strong>{quickViewCounts.needsFiling}</strong></button>
-      <button type="button" className={quickView === 'missing-client' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'missing-client'} disabled={mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage || mattersQuery.isError || docsQuery.isError} onClick={() => { setQuickView('missing-client'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Matter missing client</span><strong>{relationshipReviewComplete ? quickViewCounts.missingClient : '—'}</strong></button>
+      <button type="button" className={quickView === 'missing-client' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'missing-client'} disabled={mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('missing-client'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Matter missing client</span><strong>{relationshipReviewComplete ? quickViewCounts.missingClient : '—'}</strong></button>
     </div>
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
