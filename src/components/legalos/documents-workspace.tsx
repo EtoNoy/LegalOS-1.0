@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
@@ -35,6 +35,7 @@ export function DocumentsWorkspace() {
   const [dateRange, setDateRange] = useState<DocumentDateRange>('all');
   const [documentPage, setDocumentPage] = useState(1);
   const [documentPageSize, setDocumentPageSize] = useState(25);
+  const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
@@ -247,6 +248,10 @@ export function DocumentsWorkspace() {
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
       {selectedDocumentIds.length > 0 && <span>{selectedDocumentIds.length} selected across loaded records</span>}
+      <div className="documents-view-toggle" role="group" aria-label="Document view">
+        <button type="button" aria-pressed={documentViewMode === 'list'} className={documentViewMode === 'list' ? 'active' : ''} onClick={() => setDocumentViewMode('list')}><List size={14}/> List</button>
+        <button type="button" aria-pressed={documentViewMode === 'grid'} className={documentViewMode === 'grid' ? 'active' : ''} onClick={() => setDocumentViewMode('grid')}><LayoutGrid size={14}/> Cards</button>
+      </div>
     </div>}
     {(docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
@@ -280,30 +285,52 @@ export function DocumentsWorkspace() {
           <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div>
         ) : visible.length ? (
           <>
-            <div className="documents-grid">
-              {page.items.map(doc => {
-                const client = getClient(doc);
-                const matter = getMatter(doc.matter_id);
-                return (
-                  <article className="document-card" key={doc.id}>
-                    <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/></div>
-                    <div className="document-card-body">
-                      <strong title={doc.name}>{doc.name}</strong>
-                      <span>{getFolder(doc)}</span>
-                      <div className="document-card-meta">
-                        {client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>{matter ? 'Client record unavailable' : 'General filing'}</span>}
-                        {matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}
+            {documentViewMode === 'list' ? (
+              <div className="table-wrap documents-list-view">
+                <table className="data-table">
+                  <thead><tr><th aria-label="Selection"/><th>Document</th><th>Client</th><th>Matter</th><th>Category</th><th>Status</th><th>Date added</th><th/></tr></thead>
+                  <tbody>{page.items.map(doc => {
+                    const client = getClient(doc);
+                    const matter = getMatter(doc.matter_id);
+                    return <tr key={doc.id}>
+                      <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
+                      <td><div className="document-list-name"><FileText size={15}/><strong title={doc.name}>{doc.name}</strong></div></td>
+                      <td>{client?.name ?? (matter ? 'Client record unavailable' : 'General filing')}</td>
+                      <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>
+                      <td>{getFolder(doc)}</td>
+                      <td><span className="status status-neutral">{pretty(doc.status)}</span></td>
+                      <td className="mono">{formatDocumentDate(doc.created_at)}</td>
+                      <td><Button size="sm" variant="ghost" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View</Button></td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="documents-grid">
+                {page.items.map(doc => {
+                  const client = getClient(doc);
+                  const matter = getMatter(doc.matter_id);
+                  return (
+                    <article className="document-card" key={doc.id}>
+                      <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/></div>
+                      <div className="document-card-body">
+                        <strong title={doc.name}>{doc.name}</strong>
+                        <span>{getFolder(doc)}</span>
+                        <div className="document-card-meta">
+                          {client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>{matter ? 'Client record unavailable' : 'General filing'}</span>}
+                          {matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}
+                        </div>
+                        <div className="document-card-footer">
+                          <span className="status status-neutral">{pretty(doc.status)}</span>
+                          <time>{formatDocumentDate(doc.created_at)}</time>
+                        </div>
+                        <button className="document-open-button" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View details</button>
                       </div>
-                      <div className="document-card-footer">
-                        <span className="status status-neutral">{pretty(doc.status)}</span>
-                        <time>{formatDocumentDate(doc.created_at)}</time>
-                      </div>
-                      <button className="document-open-button" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View details</button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
             <div className="documents-pagination" aria-label="Document pages">
               <label>Rows per page<select className="select-field" value={documentPageSize} onChange={event => setDocumentPageSize(Number(event.target.value))}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
               <span>Page {page.page} of {page.pageCount}</span>
