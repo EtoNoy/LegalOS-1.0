@@ -175,16 +175,26 @@ export function DocumentsWorkspace() {
   };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
   const loadAllRelationshipRecords = async () => {
-    const matterState = mattersQuery.isError ? await mattersQuery.refetch() : null;
-    if (matterState?.isError) return;
-    if (matterState?.hasNextPage ?? mattersQuery.hasNextPage) {
+    let hasMoreMatters = mattersQuery.hasNextPage;
+    if (mattersQuery.isError) {
+      const refreshed = await mattersQuery.refetch();
+      if (refreshed.isError) return;
+      const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
+      hasMoreMatters = !!lastPage && lastPage.length === 100;
+    }
+    if (hasMoreMatters) {
       let result = await mattersQuery.fetchNextPage();
       while (result.hasNextPage && !result.isError) result = await mattersQuery.fetchNextPage();
       if (result.isError) return;
     }
-    const documentState = docsQuery.isError ? await docsQuery.refetch() : null;
-    if (documentState?.isError) return;
-    if (documentState?.hasNextPage ?? docsQuery.hasNextPage) {
+    let hasMoreDocuments = docsQuery.hasNextPage;
+    if (docsQuery.isError) {
+      const refreshed = await docsQuery.refetch();
+      if (refreshed.isError) return;
+      const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
+      hasMoreDocuments = !!lastPage?.nextOffset;
+    }
+    if (hasMoreDocuments) {
       let result = await docsQuery.fetchNextPage();
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
