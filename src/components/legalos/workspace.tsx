@@ -9,7 +9,7 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { searchFirmWorkspace } from '@/lib/legalos/firm.functions';
+import { getFirmDashboard, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { firm, firms, profile, switchFirm } = useFirm();
@@ -33,6 +33,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const query = search.trim().toLowerCase();
   const settledQuery = debouncedSearch.toLowerCase();
   const getSearchResults = useServerFn(searchFirmWorkspace);
+  const getDashboard = useServerFn(getFirmDashboard);
   const liveSearch = useQuery({
     queryKey: ['firm', firm?.id, 'global-search', settledQuery],
     queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: debouncedSearch } }),
@@ -40,6 +41,18 @@ export function Workspace({ children }: { children: ReactNode }) {
     staleTime: 15_000,
   });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
+  const dashboardQuery = useQuery({
+    queryKey: ['firm', firm?.id, 'dashboard'],
+    queryFn: () => getDashboard({ data: { firmId: firm?.id ?? '' } }),
+    enabled: pathname !== '/sample' && !!firm?.id,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const dashboard = dashboardQuery.data;
+  const overdueNotificationTasks = (dashboard?.tasks ?? []).filter(task => !task.completed && !!task.due_at && new Date(task.due_at).getTime() < Date.now()).slice(0, 5);
+  const newEnquiryNotifications = (dashboard?.enquiries ?? []).filter(enquiry => enquiry.status === 'new').slice(0, 5);
+  const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + newEnquiryNotifications.length;
+
   const openSearchDestination = (destination: 'clients' | 'matters' | 'documents' | 'tasks' | 'communications') => {
     setSearch('');
     if (destination === 'clients') void navigate({ to: '/clients' });
@@ -58,7 +71,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.slice(11).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="sidebar-bottom"><div className="sidebar-support"><Button variant="ghost" size="sm" className="px-0" onClick={() => setHelp(true)}><CircleHelp/>Help & resources</Button><ChevronRight size={12}/></div><div className="user-profile"><div className="avatar">SM</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
-    <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" onClick={() => setNotifications(true)}><Bell size={16}/></Button></header>
+    <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
         <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
         {pathname === '/sample' ? <>
@@ -68,7 +81,24 @@ export function Workspace({ children }: { children: ReactNode }) {
       </div>}
       <main className="page-content">{children}<footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
     </div>
-    {notifications && <Modal title="Notifications" onClose={() => setNotifications(false)}><div className="notice-band">Sample notifications · Email and reminders are not connected.</div><div className="task-item"><div><h3>Property settlement deadline approaching</h3><p>MAT-2026-042 · 14 December 2026</p></div></div><div className="task-item"><div><h3>Invoice INV-2026-128 is overdue</h3><p>Olivia Bennett · $4,250.00</p></div></div><div className="task-item"><div><h3>New consultation on today’s schedule</h3><p>William Parker · 09:00</p></div></div></Modal>}
+    {notifications && <Modal title="Notifications & attention" onClose={() => setNotifications(false)}>
+      <div className="notice-band">Live firm attention items · Email, push notifications and automated reminders are not connected.</div>
+      {dashboardQuery.isPending ? <p role="status">Loading firm attention items…</p> : dashboardQuery.error ? <div className="notice-band" role="alert">{dashboardQuery.error.message}</div> : dashboard && <div className="notification-centre">
+        <section>
+          <div className="notification-section-heading"><h3>Overdue tasks <span>{dashboard.counts.overdueTasks}</span></h3><Link to="/tasks">View task queue</Link></div>
+          {overdueNotificationTasks.length ? overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) : ''}</time></Link>) : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
+        </section>
+        {dashboard.counts.canViewBilling && <section>
+          <div className="notification-section-heading"><h3>Partially paid invoices past due <span>{dashboard.counts.overdueInvoices}</span></h3><Link to="/payments">View payments</Link></div>
+          <p className="notification-empty">{dashboard.counts.overdueInvoices ? dashboard.counts.overdueInvoices + ' partially paid invoice records are past their due date.' : 'No partially paid invoices are past due.'}</p>
+        </section>}
+        <section>
+          <div className="notification-section-heading"><h3>New enquiries <span>{newEnquiryNotifications.length}</span></h3><Link to="/clients">View clients & enquiries</Link></div>
+          {newEnquiryNotifications.length ? newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</small></div></Link>) : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
+        </section>
+        {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue partially paid invoices or recent new enquiries requiring attention.</p></div>}
+      </div>}
+    </Modal>}
     {help && <Modal title="Help & resources" onClose={() => setHelp(false)}><p className="sample-note">LegalOS foundation for Frontline Lawyers. All names, matters and financial figures are synthetic. Department pages are available for review; External services are not connected. Firm accounts use Supabase sign-in.</p><p className="sample-note">Your external Supabase project is connected. Source code can be connected to GitHub through the project’s GitHub settings.</p></Modal>}
   </div>;
 }
