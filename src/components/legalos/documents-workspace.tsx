@@ -64,6 +64,17 @@ export function DocumentsWorkspace() {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
     },
   });
+  const getDocumentPage = useServerFn(getFirmDocumentPage);
+  const docsQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'documents-library'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    enabled: !!firmId,
+  });
+  const clientsQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-clients'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'clients', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
+  const mattersQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-matters'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'matters', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
+  const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
   const bulkUpdateMutation = useMutation({
     mutationFn: async () => {
       const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
@@ -77,7 +88,7 @@ export function DocumentsWorkspace() {
         matterId: bulkMatter === '__unchanged__' ? document.matter_id ?? '' : bulkMatter,
       } })));
       return {
-        succeededIds: outcomes.flatMap((outcome, index) => outcome.status === 'fulfilled' ? [selected[index].id] : []),
+        succeededIds: outcomes.flatMap((outcome, index) => { const document = selected[index]; return outcome.status === 'fulfilled' && document ? [document.id] : []; }),
         failedCount: outcomes.filter(outcome => outcome.status === 'rejected').length,
       };
     },
@@ -90,17 +101,6 @@ export function DocumentsWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
-  const getDocumentPage = useServerFn(getFirmDocumentPage);
-  const docsQuery = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'documents-library'],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, offset: pageParam, limit: 100 } }),
-    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
-    enabled: !!firmId,
-  });
-  const clientsQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-clients'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'clients', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
-  const mattersQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-matters'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'matters', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
-  const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
   const totalDocuments = docsQuery.data?.pages[0]?.total ?? 0;
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
