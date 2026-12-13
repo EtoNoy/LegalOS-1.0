@@ -38,6 +38,7 @@ export function DocumentsWorkspace() {
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isDropActive, setIsDropActive] = useState(false);
   const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
   const [uploadClient, setUploadClient] = useState('');
@@ -199,7 +200,21 @@ export function DocumentsWorkspace() {
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
   };
-  const openUpload = () => { setSelectedFiles([]); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const addFilesToQueue = (files: FileList | File[]) => {
+    const incoming = Array.from(files);
+    setSelectedFiles(current => {
+      const seen = new Set(current.map(file => `${file.name}|${file.size}|${file.lastModified}`));
+      const additions = incoming.filter(file => {
+        const key = `${file.name}|${file.size}|${file.lastModified}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return [...current, ...additions];
+    });
+  };
+  const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
@@ -388,25 +403,14 @@ export function DocumentsWorkspace() {
       <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File documents" onClick={event => event.stopPropagation()}>
         <div className="dialog-header"><h2>File documents</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         <p className="sample-note">Prepare a filing batch and review its destination. This is a local preview only; no files or filing details are saved to storage.</p>
-        <label className="document-dropzone">
+        <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
           <UploadCloud size={25}/>
           <strong>{selectedFiles.length ? `${selectedFiles.length} document${selectedFiles.length === 1 ? '' : 's'} selected` : 'Choose documents'}</strong>
           <span>{selectedFiles.length ? 'Select more files to add them to this filing queue' : 'Select one or more files from your device'}</span>
-          <input type="file" multiple onChange={event => {
-            const incoming = Array.from(event.currentTarget.files ?? []);
-            setSelectedFiles(current => {
-              const seen = new Set(current.map(file => `${file.name}|${file.size}|${file.lastModified}`));
-              return [...current, ...incoming.filter(file => {
-                const key = `${file.name}|${file.size}|${file.lastModified}`;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-              })];
-            });
-            event.currentTarget.value = '';
-          }}/>
+          <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => setSelectedFiles([])}>Clear queue</Button></div>
           {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
             <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
             <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
@@ -464,7 +468,7 @@ export function DocumentsWorkspace() {
           <span><Folder size={13}/>{uploadFolder}</span>
           <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
           {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
-          <span>{selectedFiles.length} file{selectedFiles.length === 1 ? '' : 's'} in queue</span>
+          <span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         <div className="notice-band"><ShieldCheck size={15}/> This screen only previews the filing plan. Real uploads, folder persistence and private storage are not connected; do not use it for real client files.</div>
         <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>

@@ -663,3 +663,9 @@
 .document-list-name svg { flex:0 0 auto; color:hsl(var(--muted-foreground)); }
 .document-list-name strong { overflow:hidden; max-width:260px; text-overflow:ellipsis; white-space:nowrap; font-size:.72rem; }
 @media(max-width:560px) { .documents-selection-bar { align-items:flex-start; } .documents-view-toggle { margin-left:0; } }
+
+.document-dropzone.drag-active { border-color:hsl(var(--primary)); background:hsl(var(--primary)/.06); }
+.document-selected-files-header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 8px; border-bottom:1px solid hsl(var(--border)); }
+.document-selected-files-header strong { font-size:.72rem; }
+.document-selected-files-header span { margin-left:auto; color:hsl(var(--muted-foreground)); font-size:.65rem; }
+@media(max-width:560px) { .document-selected-files-header { align-items:flex-start; flex-wrap:wrap; } .document-selected-files-header span { margin-left:0; } }

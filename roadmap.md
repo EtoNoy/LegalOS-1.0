@@ -86,7 +86,7 @@
 - [x] Show existing document records with client and matter context when that relationship is available.
 - [x] Include active and inactive clients in the filing association selector.
 - [x] Design the filing flow with explicit General / Client / Matter destinations, client-scoped matter selection and folder choice.
-- [x] Add a multi-file local filing queue with per-file metadata review and duplicate warnings where the existing relationship fields allow a reliable comparison.
+- [x] Add a multi-file local filing queue with per-file metadata review, duplicate warnings where supported, drag-and-drop, total-size summary and clear/remove controls.
 - [x] Add bulk document selection and metadata filing updates for category, status and matter association using existing server actions.
 - [x] Add switchable dense list and visual card layouts to the document register, preserving selection and page actions in both views.
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
