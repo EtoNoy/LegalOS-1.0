@@ -1,4 +1,6 @@
 # LegalOS foundation
+- [x] Extend the live firm overview with overdue-task metrics and role-gated partially-paid-invoice counts.
+- [ ] Add matter health, recent correspondence and a richer next-actions view to the firm dashboard.
 - [x] Establish editorial design system and shared, collapsible workspace.
 - [x] Build Overview and initial structures for all eleven other departments.
 - [x] Verify navigation, searching, filters, themes and mobile layout.
