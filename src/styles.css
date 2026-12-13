@@ -590,3 +590,11 @@
 .document-duplicate-matches button > span:first-child { min-width:0; overflow-wrap:anywhere; color:hsl(var(--foreground)); font-size:.72rem; font-weight:600; }
 .document-duplicate-matches small { color:hsl(var(--muted-foreground)); font-size:.65rem; }
 .document-duplicate-matches .document-duplicate-review { grid-column:2; grid-row:1 / span 2; align-self:center; color:hsl(var(--primary)); font-size:.67rem; white-space:nowrap; }
+
+
+/* Local file-selection metadata preview */
+.document-selected-file { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.7rem .8rem; margin-top:-.35rem; border:1px solid hsl(var(--border)); border-radius:8px; background:hsl(var(--muted) / .35); }
+.document-selected-file > div { display:grid; gap:.2rem; min-width:0; }
+.document-selected-file strong { font-size:.72rem; }
+.document-selected-file span { color:hsl(var(--muted-foreground)); font-size:.67rem; }
+@media(max-width:480px) { .document-selected-file { align-items:flex-start; flex-direction:column; } }
