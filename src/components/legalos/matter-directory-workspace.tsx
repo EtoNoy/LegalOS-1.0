@@ -31,7 +31,7 @@ export function MatterDirectoryWorkspace() {
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
   const firmId = firm?.id ?? '';
   const query = useInfiniteQuery({
     queryKey: ['firm', firmId, 'matter-directory'],
@@ -70,10 +70,14 @@ export function MatterDirectoryWorkspace() {
   };
 
   if (!firm) return <FirmOnboarding/>;
-  if (selectedClientId) return <div className="matter-directory-detail">
-    <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedClientId(null)}>← Back to all matters</Button></div>
-    <ClientMatterWorkspace clientId={selectedClientId}/>
-  </div>;
+  if (selectedMatterId) {
+    const selectedMatter = matters.find(matter => matter.id === selectedMatterId);
+    if (selectedMatter?.client_id) return <div className="matter-directory-detail">
+      <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>
+      <ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id}/>
+    </div>;
+    return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div><div className="notice-band">This matter has no linked client record. A dedicated workspace requires a client relationship first.</div></div>;
+  }
 
   return <>
     <PageHeading title="Matters" subtitle={firm.name}>
@@ -103,7 +107,7 @@ export function MatterDirectoryWorkspace() {
             <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
             <td><Status value={titleCase(matter.status)}/></td>
             <td className="mono">{dateLabel(matter.opened_on)}</td>
-            <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(matter.client_id!)}><Eye size={14}/> Open client workspace</Button>}</td>
+            <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(matter.id)}><Eye size={14}/> Open matter</Button>}</td>
           </tr>)}</tbody>
         </table>
       </div>
