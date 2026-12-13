@@ -100,3 +100,28 @@ export function sortEnquiriesByAttention<T extends { status: string; created_at:
     return aClosed ? bDate - aDate : aDate - bDate;
   });
 }
+
+export type ClientActivityFilter = 'all' | 'internal_note' | 'email' | 'phone' | 'meeting' | 'other';
+
+type ClientActivityRecord = {
+  channel: string;
+  direction: string;
+  subject: string | null;
+  body: string | null;
+  occurred_at: string;
+  matter_id: string | null;
+};
+
+export function filterClientActivities<T extends ClientActivityRecord>(
+  activities: T[],
+  search: string,
+  filter: ClientActivityFilter = 'all',
+): T[] {
+  const term = search.trim().toLocaleLowerCase();
+  return activities.filter(activity => {
+    if (filter !== 'all' && activity.channel !== filter) return false;
+    if (!term) return true;
+    return [activity.subject ?? '', activity.body ?? '', activity.channel, activity.direction, activity.matter_id ?? '']
+      .join(' ').toLocaleLowerCase().includes(term);
+  });
+}
