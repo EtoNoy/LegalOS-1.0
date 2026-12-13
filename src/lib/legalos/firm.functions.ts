@@ -119,7 +119,7 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const [mattersResult, membershipsResult] = await Promise.all([
+    const [mattersResult, membershipsResult, openCount, awaitingClientCount, inReviewCount] = await Promise.all([
       context.supabase.from('matters')
         .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId)
@@ -129,9 +129,15 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
         .select('user_id,role')
         .eq('firm_id', data.firmId).eq('status', 'active')
         .order('created_at', { ascending: true }).limit(200),
+      context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).neq('status', 'closed'),
+      context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'awaiting_client'),
+      context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'in_review'),
     ]);
     fail(mattersResult.error);
     fail(membershipsResult.error);
+    fail(openCount.error);
+    fail(awaitingClientCount.error);
+    fail(inReviewCount.error);
 
     const matterRows = mattersResult.data ?? [];
     const clientIds = [...new Set(matterRows.map(matter => matter.client_id).filter((id): id is string => !!id))];
@@ -157,6 +163,7 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
     return {
       matters: matterRows,
       total: mattersResult.count ?? 0,
+      counts: { open: openCount.count ?? 0, awaitingClient: awaitingClientCount.count ?? 0, inReview: inReviewCount.count ?? 0 },
       clients: clientsResult.data ?? [],
       members,
     };
