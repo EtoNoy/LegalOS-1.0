@@ -5,7 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, ArrowRight, CalendarDays, Clock3, ListTodo, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
-import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, type CalendarView } from '@/lib/legalos/calendar-utils';
+import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { toast } from 'sonner';
 import { useFirm } from './firm-context';
@@ -138,10 +138,7 @@ export function FirmCalendar() {
   if (!firm) return <FirmOnboarding />;
 
   const shiftCursor = (direction: -1 | 1) => {
-    const next = new Date(cursor);
-    if (view === 'month' || view === 'agenda') next.setMonth(next.getMonth() + direction);
-    else if (view === 'day') next.setDate(next.getDate() + direction);
-    else next.setDate(next.getDate() + direction * 7);
+    const next = shiftCalendarDate(cursor, view, direction);
     setCursor(next);
     setSelectedDate(calendarDateKey(next));
   };
