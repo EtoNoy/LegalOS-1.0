@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -105,6 +105,15 @@ describe('enquiry intake quality', () => {
     expect(findPossibleDuplicateClients(clients, '', '+61 412 345 678')).toEqual([clients[0]]);
     expect(findPossibleDuplicateClients(clients, '', '0412 345 678', 'client-1')).toEqual([]);
     expect(findPossibleDuplicateClients(clients, '', '123')).toEqual([]);
+  });
+
+  it('uses the same contact matcher to identify duplicate enquiries without including the current record', () => {
+    const enquiries = [
+      { id: 'enquiry-1', name: 'Alex Smith', email: 'alex@example.com', phone: '0412 345 678', status: 'contacted', created_at: '2026-12-12T10:00:00Z' },
+      { id: 'enquiry-2', name: 'Morgan Jones', email: 'morgan@example.com', phone: null, status: 'declined', created_at: '2026-12-11T10:00:00Z' },
+    ];
+    expect(findPossibleDuplicateContacts(enquiries, 'alex@example.com', '', 'enquiry-1')).toEqual([]);
+    expect(findPossibleDuplicateContacts(enquiries, '', '+61 412 345 678')).toEqual([enquiries[0]]);
   });
 
   it('reports malformed enquiry timestamps without displaying NaN ages', () => {
