@@ -739,3 +739,12 @@
 .task-template-preview li > label input { flex:0 0 auto; margin-top:.1rem; }
 .task-template-preview li > label span { display:block; font-size:.72rem; }
 .task-template-preview li > label span::before { content:counter(template-step); display:inline-block; width:18px; color:hsl(var(--muted-foreground)); font-size:.65rem; }
+
+
+/* Live dashboard attention metrics */
+.stat-warning .stat-number { color:hsl(var(--destructive)); }
+.stat-warning .stat-label svg { color:hsl(var(--destructive)); }
+
+
+.firm-overview-stats { grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); }
+@media(max-width:640px) { .firm-overview-stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:1.2rem; } .firm-overview-stats .stat { padding:0 12px; } .firm-overview-stats .stat:nth-child(2n) { border-right:0; } .firm-overview-stats .stat:nth-child(2n+1) { padding-left:0; } }

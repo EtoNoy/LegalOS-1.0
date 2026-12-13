@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, BriefcaseBusiness, CircleAlert, ListTodo, Users, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Users, UserRoundPlus } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
@@ -29,20 +29,23 @@ export function FirmOverview() {
 
   const counts = dashboard.data?.counts;
   const stats = [
-    { label: 'Clients', value: counts?.clients ?? '—', icon: Users, to: '/clients' as const },
-    { label: 'Matters', value: counts?.matters ?? '—', icon: BriefcaseBusiness, to: '/matters' as const },
-    { label: 'Open enquiries', value: counts?.enquiries ?? '—', icon: UserRoundPlus, to: '/clients' as const },
-    { label: 'Open tasks', value: counts?.openTasks ?? '—', icon: ListTodo, to: '/tasks' as const },
+    { label: 'Clients', value: counts?.clients ?? '—', note: 'Firm records', icon: Users, to: '/clients' as const, warning: false },
+    { label: 'Matters', value: counts?.matters ?? '—', note: 'Firm records', icon: BriefcaseBusiness, to: '/matters' as const, warning: false },
+    { label: 'Open enquiries', value: counts?.enquiries ?? '—', note: 'Awaiting next step', icon: UserRoundPlus, to: '/clients' as const, warning: false },
+    { label: 'Open tasks', value: counts?.openTasks ?? '—', note: 'Across the firm', icon: ListTodo, to: '/tasks' as const, warning: false },
+    { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: counts?.overdueTasks ? 'Require attention' : 'No overdue tasks', icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
+    ...(counts?.canViewBilling ? [{ label: 'Partially paid invoices', value: counts.outstandingInvoices, note: counts.overdueInvoices ? `${counts.overdueInvoices} past due` : 'Awaiting full payment', icon: CreditCard, to: '/payments' as const, warning: counts.overdueInvoices > 0 }] : []),
   ];
 
   return <>
     <PageHeading title={firm.name} subtitle={`Welcome, ${profile?.full_name || 'colleague'}. Here is your firm's current workload.`} />
     <div className="notice-band">{role === 'owner' ? 'Firm Owner' : role === 'solicitor' ? 'Solicitor' : 'Staff'} · Active membership · Live firm data</div>
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
-      <div className="stats-row">
-        {stats.map(({ label, value, icon: Icon, to }) => <Link className="stat" to={to} key={label}>
+      <div className="stats-row firm-overview-stats">
+        {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
           <div className="stat-label">{label}<Icon /></div>
           <div className="stat-number">{value}</div>
+          <div className="stat-comparison"><span>{note}</span></div>
         </Link>)}
       </div>
       <div className="dashboard-secondary">
@@ -78,13 +81,7 @@ export function FirmOverview() {
           <Link className="inline-flex items-center gap-2 mt-4 text-sm" to="/clients">Open clients & CRM <ArrowRight size={14}/></Link>
         </section>
       </div>
-      {counts?.canViewBilling && <section className="profile-section mt-6">
-        <div className="flex items-center justify-between gap-4">
-          <div><h2>Outstanding invoices</h2><p className="muted-copy mt-1">{counts.outstandingInvoices} partially paid invoices · {counts.overdueInvoices} past their due date</p></div>
-          {counts.overdueInvoices > 0 && <CircleAlert className="text-destructive" size={20}/>}
-          <Link to="/payments" className="text-sm">View payments <ArrowRight className="inline" size={14}/></Link>
-        </div>
-      </section>}
+
     </>}
     <SectionHeading title="Practice workspace" />
     <div className="firm-links"><Link to="/clients">Clients & CRM</Link><Link to="/matters">Matters</Link><Link to="/tasks">Tasks & follow-ups</Link><Link to="/documents">Documents</Link><Link to="/settings">Firm settings</Link><Link to="/sample">Sample workspace</Link></div>
