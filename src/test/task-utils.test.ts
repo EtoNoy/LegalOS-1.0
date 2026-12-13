@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
+import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 
 const now = new Date(2026, 11, 13, 12, 0, 0).getTime();
 const base = {
@@ -57,5 +57,16 @@ describe('task counts and priority sorting', () => {
       { ...base, id: 'overdue', due_at: '2026-12-12T13:00:00.000Z' },
     ];
     expect(sortTasksByPriority(tasks, now).map(task => task.id)).toEqual(['overdue', 'later', 'undated', 'completed']);
+  });
+});
+
+describe('task editor date formatting', () => {
+  it('converts valid ISO timestamps to local datetime input values', () => {
+    expect(toLocalDateTimeInput('2026-12-13T12:34:00.000Z')).toMatch(/^2026-12-13T/);
+  });
+
+  it('returns an empty value for missing or invalid dates', () => {
+    expect(toLocalDateTimeInput(null)).toBe('');
+    expect(toLocalDateTimeInput('not-a-date')).toBe('');
   });
 });

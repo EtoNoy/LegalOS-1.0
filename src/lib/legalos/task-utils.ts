@@ -89,3 +89,11 @@ export function sortTasksByPriority<T extends TaskFilterRecord>(tasks: T[], now 
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 }
+
+export function toLocalDateTimeInput(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}

@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Circle, ListTodo, Plus, Download } from 'lucide-react';
+import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { createFirmTask, getFirmTaskWorkspace } from '@/lib/legalos/firm.functions';
+import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
-import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
+import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 
 type TaskRow = {
@@ -39,7 +39,13 @@ export function TaskWorkspace() {
   const [taskMatter, setTaskMatter] = useState('');
   const [taskDue, setTaskDue] = useState('');
   const [taskAssignee, setTaskAssignee] = useState('');
+  const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editMatter, setEditMatter] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editAssignee, setEditAssignee] = useState('');
   const createTask = useServerFn(createFirmTask);
+  const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
   const query = useQuery({
     queryKey: ['firm', firmId, 'task-workspace'],
@@ -69,6 +75,33 @@ export function TaskWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const editMutation = useMutation({
+    mutationFn: () => {
+      if (!editingTask) throw new Error('Choose a task to edit.');
+      return saveTask({ data: {
+        firmId, taskId: editingTask.id, title: editTitle, matterId: editMatter,
+        dueAt: editDue ? new Date(editDue).toISOString() : '', assigneeId: editAssignee,
+      } });
+    },
+    onSuccess: async () => {
+      setEditingTask(null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      toast.success('Task updated.');
+    },
+    onError: error => toast.error(error.message),
+  });
+  const openTaskEditor = (task: TaskRow) => {
+    setEditingTask(task);
+    setEditTitle(task.title);
+    setEditMatter(task.matter_id ?? '');
+    setEditDue(toLocalDateTimeInput(task.due_at));
+    setEditAssignee(task.assignee_id ?? '');
+    setAdding(false);
+  };
   const tasks = (query.data?.tasks ?? []) as TaskRow[];
   const matters = (query.data?.matters ?? []) as MatterRow[];
   const members = (query.data?.members ?? []) as MemberRow[];
@@ -115,7 +148,7 @@ export function TaskWorkspace() {
     <section className="mt-8">
       <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
         <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
-        <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> New task</Button>
+        <Button size="sm" onClick={() => { setEditingTask(null); setAdding(value => !value); }}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
         <label>Task description<input className="field" required maxLength={200} autoFocus placeholder="e.g. Call client to confirm instructions" value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
@@ -126,6 +159,14 @@ export function TaskWorkspace() {
         <label>Due date and time (optional)<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
         <p className="sample-note">Tasks can be assigned to any active member of this firm. Matter-specific tasks can also be created from a client profile.</p>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
+      </form>}
+      {editingTask && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); editMutation.mutate(); }}>
+        <h3>Edit task</h3>
+        <label>Task description<input className="field" required maxLength={200} value={editTitle} onChange={event => setEditTitle(event.target.value)}/></label>
+        <label>Related matter (optional)<select className="select-field" value={editMatter} onChange={event => setEditMatter(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+        <label>Assign to<select className="select-field" value={editAssignee} onChange={event => setEditAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
+        <label>Due date and time (optional)<input className="field" type="datetime-local" value={editDue} onChange={event => setEditDue(event.target.value)}/></label>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditingTask(null)}>Cancel</Button><Button type="submit" disabled={editMutation.isPending}>{editMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form>}
       <div className="filter-bar">
         <input className="field" aria-label="Search tasks" placeholder="Search tasks or matters…" value={search} onChange={event => setSearch(event.target.value)} />
@@ -152,6 +193,7 @@ export function TaskWorkspace() {
               <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
               <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{dueLabel(task.due_at)}</small>
             </div>
+            <Button variant="ghost" size="icon" aria-label={`Edit task: ${task.title}`} onClick={() => openTaskEditor(task)}><Pencil size={16}/></Button>
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>
           </article>;
         })}
