@@ -6,7 +6,8 @@
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
 - [x] Expand the firm matters page into a live, paginated matter directory with client and responsible-member context, status filters, CSV export and links into the client's operational workspace.
 - [x] Add a focused matter workspace entry from the firm matter directory, scoped to one matter with its client, status, responsibility, tasks, documents, activity and billing.
-- [ ] Expand the focused matter workspace into a dedicated tabbed layout with matter-specific key dates, correspondence and richer document details.
+- [x] Add dedicated Overview, Tasks, Documents, Activity and Billing sections to the focused matter workspace, with role-aware billing visibility.
+- [ ] Add matter-specific key-date management, correspondence details and richer document preview/version history.
 - [ ] Verify the focused matter workspace, preview-only boundaries and mobile layout in a connected runtime.
 
 # Priority 1 — Secure firm foundation
