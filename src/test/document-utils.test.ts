@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDocumentCsv, compareDocumentDates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, uniqueDocumentCategories } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories } from '@/lib/legalos/document-utils';
 
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
@@ -77,5 +77,42 @@ describe('document date handling', () => {
   it('shows a clear fallback for malformed dates', () => {
     expect(formatDocumentDate('not-a-date')).toBe('Date unavailable');
     expect(formatDocumentDate('2026-12-12T10:30:00Z')).not.toBe('Date unavailable');
+  });
+});
+
+
+describe('document library pagination', () => {
+  it('returns the requested page and correct visible range', async () => {
+    expect(paginateItems([1, 2, 3, 4, 5], 2, 2)).toEqual({
+      items: [3, 4], page: 2, pageCount: 3, start: 3, end: 4,
+    });
+  });
+
+  it('clamps invalid pages and page sizes safely', async () => {
+    const { paginateItems } = await import('@/lib/legalos/document-utils');
+    expect(paginateItems([1, 2, 3], 99, 2)).toMatchObject({ items: [3], page: 2, pageCount: 2, start: 3, end: 3 });
+    expect(paginateItems([1, 2], 0, 0)).toMatchObject({ items: [1, 2], page: 1, pageCount: 1 });
+    expect(paginateItems([], 1, 25)).toMatchObject({ items: [], page: 1, pageCount: 1, start: 0, end: 0 });
+  });
+});
+
+describe('potential duplicate document review', () => {
+  it('matches filename, matter and category without crossing filing locations', async () => {
+    const docs = [
+      { id: '1', name: 'Signed_Agreement.PDF', category: 'Client_documents', matter_id: 'matter-1' },
+      { id: '2', name: 'Signed_Agreement.PDF', category: 'Client_documents', matter_id: 'matter-2' },
+      { id: '3', name: 'Signed_Agreement.PDF', category: 'Evidence', matter_id: 'matter-1' },
+      { id: '4', name: 'Other.pdf', category: 'Client_documents', matter_id: 'matter-1' },
+    ];
+    expect(findPotentialDocumentDuplicates(docs, {
+      name: ' signed_agreement.pdf ', category: 'Client documents', matter_id: 'matter-1',
+    }).map(doc => doc.id)).toEqual(['1']);
+  });
+
+  it('does not report blank filenames as duplicates', async () => {
+    const { findPotentialDocumentDuplicates } = await import('@/lib/legalos/document-utils');
+    expect(findPotentialDocumentDuplicates([{ id: '1', name: '', category: null, matter_id: null }], {
+      name: '  ', category: null, matter_id: null,
+    })).toEqual([]);
   });
 });
