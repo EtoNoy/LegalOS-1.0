@@ -268,7 +268,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
       {invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).length ? <div className="profile-list">{invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);
-        const displayStatus = invoice.status !== 'draft' && balance > 0 && invoice.due_on && invoice.due_on < new Date().toISOString().slice(0, 10) ? 'overdue' : invoice.status;
+        const displayStatus = invoice.status !== 'draft' && balance > 0 && invoice.due_on && invoice.due_on < localDateInput() ? 'overdue' : invoice.status;
         return <article className="matter-invoice-card" key={invoice.id}>
           <div className="matter-invoice-heading"><div><strong>{invoice.number}</strong><span>{workspaceMatters.find(matter => matter.id === invoice.matter_id)?.title ?? 'Matter'} · Due {dateLabel(invoice.due_on)}</span></div><span className={'invoice-status ' + displayStatus}>{displayStatus.replaceAll('_',' ')}</span></div>
           <div className="invoice-amount-grid"><div><small>Invoice total</small><strong>{aud(Number(invoice.amount_cents), invoice.currency)}</strong></div><div><small>Paid</small><strong>{aud(paid, invoice.currency)}</strong></div><div><small>Outstanding</small><strong>{aud(balance, invoice.currency)}</strong></div></div>
