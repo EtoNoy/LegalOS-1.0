@@ -96,6 +96,42 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
   });
 
 
+export const searchFirmWorkspace = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ query: z.string().trim().min(2).max(100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const escaped = data.query.replace(/[\\%_]/g, '\\export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })');
+    const pattern = `%${escaped}%`;
+    const [clientsByName, clientsByEmail, enquiriesByName, enquiriesByEmail, mattersByTitle, mattersByReference, documentsByName, tasksByTitle, activityBySubject] = await Promise.all([
+      context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('email', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('enquiries').select('id,name,email,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('enquiries').select('id,name,email,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('email', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('matters').select('id,title,reference,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('title', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('matters').select('id,title,reference,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('reference', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('documents').select('id,name,category,matter_id,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('tasks').select('id,title,matter_id,completed,due_at,created_at').eq('firm_id', data.firmId).ilike('title', pattern).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('communications').select('id,subject,channel,occurred_at,matter_id').eq('firm_id', data.firmId).ilike('subject', pattern).order('occurred_at', { ascending: false }).limit(4),
+    ]);
+    for (const result of [clientsByName, clientsByEmail, enquiriesByName, enquiriesByEmail, mattersByTitle, mattersByReference, documentsByName, tasksByTitle, activityBySubject]) fail(result.error);
+
+    const uniqueById = <T extends { id: string }>(items: T[]) => [...new Map(items.map(item => [item.id, item] as const)).values()];
+    return [
+      ...uniqueById([...(clientsByName.data ?? []), ...(clientsByEmail.data ?? [])]).map(item => ({ id: item.id, kind: 'Client' as const, title: item.name, detail: item.email || 'Client record', destination: 'clients' as const })),
+      ...uniqueById([...(enquiriesByName.data ?? []), ...(enquiriesByEmail.data ?? [])]).map(item => ({ id: item.id, kind: 'Enquiry' as const, title: item.name, detail: item.practice_area || item.status.replaceAll('_', ' '), destination: 'clients' as const })),
+      ...uniqueById([...(mattersByTitle.data ?? []), ...(mattersByReference.data ?? [])]).map(item => ({ id: item.id, kind: 'Matter' as const, title: item.title, detail: [item.reference, item.practice_area, item.status.replaceAll('_', ' ')].filter(Boolean).join(' · '), destination: 'matters' as const })),
+      ...(documentsByName.data ?? []).map(item => ({ id: item.id, kind: 'Document' as const, title: item.name, detail: item.category || 'Uncategorised document', destination: 'documents' as const })),
+      ...(tasksByTitle.data ?? []).map(item => ({ id: item.id, kind: 'Task' as const, title: item.title, detail: item.completed ? 'Completed task' : item.due_at ? `Open task · Due ${item.due_at.slice(0, 10)}` : 'Open task', destination: 'tasks' as const })),
+      ...(activityBySubject.data ?? []).map(item => ({ id: item.id, kind: 'Activity' as const, title: item.subject || item.channel.replaceAll('_', ' '), detail: `Client activity · ${item.occurred_at.slice(0, 10)}`, destination: 'communications' as const })),
+    ].slice(0, 24);
+  });
+
+
 export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
