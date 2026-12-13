@@ -150,3 +150,11 @@ export function getDocumentFileExtension(filename: string): string {
   if (dot <= 0 || dot === cleanName.length - 1) return 'Unknown file type';
   return cleanName.slice(dot + 1).toLocaleUpperCase();
 }
+
+
+export function getNextDocumentOffset(offset: number, pageSize: number, total: number): number | null {
+  if (!Number.isInteger(offset) || !Number.isInteger(pageSize) || !Number.isInteger(total)) return null;
+  if (offset < 0 || pageSize < 1 || total < 0) return null;
+  const nextOffset = offset + pageSize;
+  return nextOffset < total ? nextOffset : null;
+}
