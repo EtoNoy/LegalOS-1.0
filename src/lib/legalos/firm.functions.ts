@@ -162,3 +162,46 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       enquiries: recentEnquiries.data ?? [],
     };
   });
+
+
+export const updateFirmTask = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    taskId: z.uuid(),
+    title: z.string().trim().min(1).max(200),
+    matterId: z.union([z.uuid(), z.literal('')]).optional(),
+    dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
+    assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const existing = await context.supabase.from('tasks').select('id')
+      .eq('id', data.taskId).eq('firm_id', data.firmId).maybeSingle();
+    fail(existing.error);
+    if (!existing.data) throw new Error('Task not found in this firm.');
+
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Matter not found in this firm.');
+    }
+    if (data.assigneeId) {
+      const membership = await context.supabase.from('firm_memberships').select('user_id')
+        .eq('firm_id', data.firmId).eq('user_id', data.assigneeId).eq('status', 'active').maybeSingle();
+      fail(membership.error);
+      if (!membership.data) throw new Error('Choose an active member of this firm as the assignee.');
+    }
+    const result = await context.supabase.from('tasks').update({
+      title: data.title,
+      matter_id: data.matterId || null,
+      due_at: data.dueAt || null,
+      assignee_id: data.assigneeId || null,
+    }).eq('id', data.taskId).eq('firm_id', data.firmId)
+      .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
