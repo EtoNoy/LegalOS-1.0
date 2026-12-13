@@ -13,7 +13,7 @@ type Matter = { id: string; title: string; reference: string | null; practice_ar
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
-type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
+type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
@@ -131,8 +131,8 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const submitMatter = (event: FormEvent) => { event.preventDefault(); matterMutation.mutate(); };
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
   const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
-  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) return toast.error('Enter a valid invoice amount.'); invoiceMutation.mutate(); };
-  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) return toast.error('Enter a valid payment amount.'); paymentMutation.mutate(); };
+  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) { toast.error('Enter a valid invoice amount.'); return; } invoiceMutation.mutate(); };
+  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) { toast.error('Enter a valid payment amount.'); return; } paymentMutation.mutate(); };
 
   if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
@@ -140,27 +140,93 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   return <section className="profile-section client-matter-workspace">
     <div className="section-heading"><div><h2>Matters & work</h2><p>{matters.length} matter {matters.length === 1 ? "record" : "records"} · manage legal work and responsibility.</p></div>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div>
     {matters.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search matter title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
-    {matters.length ? visibleMatters.length ? <div className="profile-list">{visibleMatters.map(matter => <article className="matter-management-card" key={matter.id}>
-      <div className="matter-management-heading"><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span>{matter.responsible_user_id && <span>Responsible: {memberLabel(matter.responsible_user_id)}</span>}</div>{canManage ? <div className="matter-controls"><select className="select-field matter-inline-status" aria-label={'Status for ' + matter.title} value={matter.status} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, status: event.target.value as (typeof statuses)[number] })}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select><select className="select-field matter-inline-status" aria-label={'Responsible solicitor for ' + matter.title} value={matter.responsible_user_id ?? ''} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, responsible_user_id: event.target.value || null, status: matter.status as (typeof statuses)[number] })}><option value="">Unassigned</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}</option>)}</select></div> : <span className="status-text">{matter.status.replaceAll('_', ' ')}</span>}</div>
-      <div className="matter-management-content">
-        <div><h3>Tasks <small>({tasks.filter(task => task.matter_id === matter.id && !task.completed).length} open · {tasks.filter(task => task.matter_id === matter.id && isTaskOverdue(task)).length} overdue)</small></h3>{tasks.filter(task => task.matter_id === matter.id).length ? sortTasksByPriority(tasks.filter(task => task.matter_id === matter.id)).map(task => {
-          const overdue = isTaskOverdue(task);
-          return <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}><input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/><span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span></label>;
-        }) : <p className="muted-copy">No tasks for this matter.</p>}</div>
-        <div><h3>Documents</h3>{documents.filter(document => document.matter_id === matter.id).length ? documents.filter(document => document.matter_id === matter.id).map(document => <div className="matter-document-row" key={document.id}><FileText size={15}/><span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span></div>) : <p className="muted-copy">No document records for this matter.</p>}</div>
+    {matters.length === 0 ? (
+      <div className="empty-state compact">
+        <BriefcaseBusiness size={22}/>
+        <h2>No matters yet</h2>
+        <p>Create a matter to connect legal work, tasks and documents to this client.</p>
+        {canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}
       </div>
-    </article>)}</div> : <div className="empty-state compact"><Search size={20}/><p>No matters match the current search or status filter.</p><Button size="sm" variant="outline" onClick={() => { setMatterSearch(""); setMatterStatusFilter("all"); }}>Clear filters</Button></div> : <div className="empty-state compact"><BriefcaseBusiness size={22}/><h2>No matters yet</h2><p>Create a matter to connect legal work, tasks and documents to this client.</p>{canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button></div>}
-    {matters.length > 0 && <section className="profile-section matter-activity-section">
-      <div className="section-heading"><div><h2>Recent matter activity</h2><p>Communications, tasks, document records and billing events across this client’s matters.</p></div></div>
-      {matterActivity.length ? <div className="activity-timeline">{matterActivity.map(item => <article className="activity-item" key={item.id}>
-        <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : <FileText size={15}/>}</div>
-        <div className="activity-content"><div className="activity-meta"><strong>{item.title}</strong><time>{dateLabel(item.at)}</time></div><p>{item.detail}</p></div>
-      </article>)}</div> : <p className="muted-copy">Matter activity will appear here as work is recorded.</p>}
-    </section>}
-    {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0].id); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0].id); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
+    ) : (
+      <>
+        {visibleMatters.length > 0 ? (
+          <div className="profile-list">
+            {visibleMatters.map(matter => {
+              const matterTasks = tasks.filter(task => task.matter_id === matter.id);
+              const matterDocuments = documents.filter(document => document.matter_id === matter.id);
+              return (
+                <article className="matter-management-card" key={matter.id}>
+                  <div className="matter-management-heading">
+                    <div>
+                      <strong>{matter.title}</strong>
+                      <span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span>
+                      {matter.responsible_user_id && <span>Responsible: {memberLabel(matter.responsible_user_id)}</span>}
+                    </div>
+                    {canManage ? (
+                      <div className="matter-controls">
+                        <select className="select-field matter-inline-status" aria-label={'Status for ' + matter.title} value={matter.status} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, status: event.target.value as (typeof statuses)[number] })}>
+                          {statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+                        </select>
+                        <select className="select-field matter-inline-status" aria-label={'Responsible solicitor for ' + matter.title} value={matter.responsible_user_id ?? ''} disabled={statusMutation.isPending} onChange={event => statusMutation.mutate({ ...matter, responsible_user_id: event.target.value || null, status: matter.status as (typeof statuses)[number] })}>
+                          <option value="">Unassigned</option>
+                          {members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}</option>)}
+                        </select>
+                      </div>
+                    ) : <span className="status-text">{matter.status.replaceAll('_', ' ')}</span>}
+                  </div>
+                  <div className="matter-management-content">
+                    <div>
+                      <h3>Tasks <small>({matterTasks.filter(task => !task.completed).length} open · {matterTasks.filter(task => isTaskOverdue(task)).length} overdue)</small></h3>
+                      {matterTasks.length ? sortTasksByPriority(matterTasks).map(task => {
+                        const overdue = isTaskOverdue(task);
+                        return <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}>
+                          <input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/>
+                          <span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span>
+                        </label>;
+                      }) : <p className="muted-copy">No tasks for this matter.</p>}
+                    </div>
+                    <div>
+                      <h3>Documents</h3>
+                      {matterDocuments.length ? matterDocuments.map(document => (
+                        <div className="matter-document-row" key={document.id}>
+                          <FileText size={15}/>
+                          <span><strong>{document.name}</strong><small>{document.category || 'Uncategorised'} · {document.status}</small></span>
+                        </div>
+                      )) : <p className="muted-copy">No document records for this matter.</p>}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-state compact">
+            <Search size={20}/>
+            <p>No matters match the current search or status filter.</p>
+            <Button size="sm" variant="outline" onClick={() => { setMatterSearch(''); setMatterStatusFilter('all'); }}>Clear filters</Button>
+          </div>
+        )}
+        <section className="profile-section matter-activity-section">
+          <div className="section-heading">
+            <div><h2>Recent matter activity</h2><p>Communications, tasks, document records and billing events across this client’s matters.</p></div>
+          </div>
+          {matterActivity.length ? (
+            <div className="activity-timeline">
+              {matterActivity.map(item => (
+                <article className="activity-item" key={item.id}>
+                  <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : <FileText size={15}/>}</div>
+                  <div className="activity-content"><div className="activity-meta"><strong>{item.title}</strong><time>{dateLabel(item.at)}</time></div><p>{item.detail}</p></div>
+                </article>
+              ))}
+            </div>
+          ) : <p className="muted-copy">Matter activity will appear here as work is recorded.</p>}
+        </section>
+      </>
+    )}
+    {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0]?.id ?? ''); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0]?.id ?? ''); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
     <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
     {canManage && <section className="profile-section matter-billing-section">
-      <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setInvoiceMatter(matters[0].id); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
+      <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setInvoiceMatter(matters[0]?.id ?? ''); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {invoices.length ? <div className="profile-list">{invoices.map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);

@@ -31,8 +31,8 @@ jobs:
       - name: Run automated tests
         run: bun run test
 
-      - name: Type-check TypeScript
-        run: bun x tsc --noEmit
-
       - name: Build production application
         run: bun run build
+
+      - name: Type-check TypeScript
+        run: bun x tsc --noEmit

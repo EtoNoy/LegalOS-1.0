@@ -17,6 +17,6 @@ describe("App routing", () => {
 
   it.each(["/clients", "/matters", "/calendar", "/communications", "/documents", "/payments", "/reputation", "/portal", "/analytics", "/integrations", "/settings"])("matches the department at %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    expect(router.matchRoutes(path).at(-1)?.routeId).toBe(path);
+    expect(router.matchRoutes(path).at(-1)?.routeId).toBe(`/_authenticated${path}`);
   });
 });

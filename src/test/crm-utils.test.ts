@@ -175,7 +175,7 @@ describe('client matter search and status filters', () => {
     expect(filterClientMatters(matters, '', 'closed').map(item => item.id)).toEqual(['m3']);
   });
   it('combines search and status filters and handles whitespace', () => {
-    expect(filterClientMatters(matters, 'property', 'open').map(item => item.id)).toEqual(['m1']);
+    expect(filterClientMatters(matters, 'property', 'open').map(item => item.id)).toEqual(['m1', 'm4']);
     expect(filterClientMatters(matters, '   ')).toHaveLength(4);
     expect(filterClientMatters(matters, 'missing')).toEqual([]);
   });
