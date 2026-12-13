@@ -712,3 +712,6 @@
 .client-profile-tabs button { min-height:34px; border-radius:7px; font-size:.72rem; }
 .client-profile-tabs button[aria-pressed="true"] { font-weight:650; }
 @media(max-width:560px) { .client-profile-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .client-profile-tabs button { width:100%; } }
+
+
+.client-profile-single-column { grid-template-columns:minmax(0,1fr); }
