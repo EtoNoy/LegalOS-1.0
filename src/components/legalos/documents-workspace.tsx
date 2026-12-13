@@ -156,12 +156,13 @@ export function DocumentsWorkspace() {
       const matter = getMatter(doc.matter_id);
       const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
       const matchesFolder = folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase();
-      const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !client : client?.id === clientFilter);
+      const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.matter_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
       const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
-      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId);
+      const matterExists = relationshipReviewComplete ? !!matter : undefined;
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate;
     });
@@ -189,7 +190,7 @@ export function DocumentsWorkspace() {
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
-    return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__' };
+    return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: relationshipReviewComplete ? !!matter : undefined };
   }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
   if (!firm) return <FirmOnboarding />;
@@ -317,6 +318,7 @@ export function DocumentsWorkspace() {
       <button type="button" className={quickView === 'no-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'no-matter'} onClick={() => setQuickView('no-matter')}><span>No matter linked</span><strong>{quickViewCounts.noMatter}</strong></button>
       <button type="button" className={quickView === 'needs-filing' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'needs-filing'} onClick={() => setQuickView('needs-filing')}><span>Needs filing</span><strong>{quickViewCounts.needsFiling}</strong></button>
       <button type="button" className={quickView === 'missing-client' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'missing-client'} disabled={mattersQuery.isPending || docsQuery.isPending || mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('missing-client'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Matter missing client</span><strong>{relationshipReviewComplete ? quickViewCounts.missingClient : '—'}</strong></button>
+      <button type="button" className={quickView === 'orphaned-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'orphaned-matter'} disabled={mattersQuery.isPending || docsQuery.isPending || mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('orphaned-matter'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Orphaned matter link</span><strong>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '—'}</strong></button>
     </div>
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
