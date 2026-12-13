@@ -680,3 +680,14 @@
 .matter-focus-summary .matter-focus-status { text-transform:capitalize; }
 @media(max-width:720px) { .matter-focus-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:420px) { .matter-focus-summary { grid-template-columns:1fr; } }
+
+
+/* Per-file filing review */
+.document-selected-file { display:grid; grid-template-columns:minmax(180px,1.2fr) minmax(220px,1.5fr) auto; align-items:center; gap:.75rem; }
+.document-selected-file-info { display:grid; gap:.2rem; min-width:0; }
+.document-selected-file-info strong { overflow-wrap:anywhere; }
+.document-selected-file-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+.document-selected-file-fields label { display:grid; gap:.2rem; color:hsl(var(--muted-foreground)); font-size:.62rem; }
+.document-selected-file-fields .select-field { width:100%; min-width:0; height:32px; font-size:.67rem; }
+@media(max-width:760px) { .document-selected-file { grid-template-columns:minmax(0,1fr) auto; } .document-selected-file-fields { grid-column:1/-1; grid-row:2; } }
+@media(max-width:480px) { .document-selected-file { grid-template-columns:1fr; } .document-selected-file-fields { grid-template-columns:1fr 1fr; } .document-selected-file > button { justify-self:start; } }
