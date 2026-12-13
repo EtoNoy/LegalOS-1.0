@@ -116,3 +116,21 @@ describe('potential duplicate document review', () => {
     })).toEqual([]);
   });
 });
+
+
+describe('document date range filters', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z');
+
+  it('includes records inside the selected rolling window', () => {
+    expect(matchesDocumentDateRange('2026-12-10T12:00:00Z', '7', now)).toBe(true);
+    expect(matchesDocumentDateRange('2026-11-20T12:00:00Z', '30', now)).toBe(true);
+    expect(matchesDocumentDateRange('2026-09-20T12:00:00Z', '90', now)).toBe(true);
+  });
+
+  it('excludes old, future and invalid dates from bounded windows', () => {
+    expect(matchesDocumentDateRange('2026-12-01T12:00:00Z', '7', now)).toBe(false);
+    expect(matchesDocumentDateRange('2026-12-14T12:00:00Z', '30', now)).toBe(false);
+    expect(matchesDocumentDateRange('not-a-date', '30', now)).toBe(false);
+    expect(matchesDocumentDateRange('not-a-date', 'all', now)).toBe(true);
+  });
+});
