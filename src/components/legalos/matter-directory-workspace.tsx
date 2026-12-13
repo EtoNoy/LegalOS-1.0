@@ -12,7 +12,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 
 const PAGE_SIZE = 100;
 type MatterRecord = {
-  id: string; client_id: string; reference: string | null; title: string;
+  id: string; client_id: string | null; reference: string | null; title: string;
   practice_area: string | null; status: string; responsible_user_id: string | null;
   opened_on: string | null; created_at: string;
 };
@@ -47,7 +47,7 @@ export function MatterDirectoryWorkspace() {
   const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name] as const)), [pages]);
   const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role] as const)), [pages]);
   const visible = matters.filter(matter => {
-    const clientName = clients.get(matter.client_id) ?? '';
+    const clientName = matter.client_id ? clients.get(matter.client_id) ?? '' : 'No client linked';
     const responsible = matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? '' : '';
     const matchesSearch = [matter.title, matter.reference ?? '', matter.practice_area ?? '', clientName, responsible, matter.id]
       .join(' ').toLowerCase().includes(search.trim().toLowerCase());
@@ -58,7 +58,7 @@ export function MatterDirectoryWorkspace() {
     const csv = buildCrmCsv(
       ['Matter', 'Reference', 'Client', 'Practice area', 'Status', 'Responsible', 'Opened'],
       visible.map(matter => [
-        matter.title, matter.reference, clients.get(matter.client_id) ?? 'Client unavailable',
+        matter.title, matter.reference, matter.client_id ? clients.get(matter.client_id) ?? 'Client unavailable' : 'No client linked',
         matter.practice_area, matter.status, matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned',
         matter.opened_on,
       ]),
@@ -98,12 +98,12 @@ export function MatterDirectoryWorkspace() {
           <thead><tr><th>Matter</th><th>Client</th><th>Practice area</th><th>Responsible</th><th>Status</th><th>Opened</th><th/></tr></thead>
           <tbody>{visible.map(matter => <tr key={matter.id}>
             <td><div className="table-name">{matter.title}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
-            <td>{clients.get(matter.client_id) ?? 'Client unavailable'}</td>
+            <td>{matter.client_id ? clients.get(matter.client_id) ?? 'Client unavailable' : 'No client linked'}</td>
             <td>{matter.practice_area || '—'}</td>
             <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
             <td><Status value={titleCase(matter.status)}/></td>
             <td className="mono">{dateLabel(matter.opened_on)}</td>
-            <td>{clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(matter.client_id)}><Eye size={14}/> Open client workspace</Button>}</td>
+            <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(matter.client_id!)}><Eye size={14}/> Open client workspace</Button>}</td>
           </tr>)}</tbody>
         </table>
       </div>
