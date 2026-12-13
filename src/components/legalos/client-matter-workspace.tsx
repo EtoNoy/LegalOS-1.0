@@ -82,6 +82,13 @@ export function ClientMatterWorkspace({ clientId, matterId }: { clientId: string
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
+  const focusedTasks = matterId ? tasks.filter(task => task.matter_id === matterId) : [];
+  const focusedDocuments = matterId ? documents.filter(document => document.matter_id === matterId) : [];
+  const focusedInvoices = matterId ? invoices.filter(invoice => invoice.matter_id === matterId) : [];
+  const focusedOutstandingCents = focusedInvoices.reduce((total, invoice) => {
+    const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
+    return total + Math.max(0, Number(invoice.amount_cents) - paid);
+  }, 0);
   const matterActivity = [
     ...communications.filter(item => item.matter_id && (!matterId || item.matter_id === matterId)).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
     ...tasks.filter(item => item.matter_id && (!matterId || item.matter_id === matterId)).map(item => ({ id: `task-${item.id}`, at: item.created_at, title: `Task: ${item.title}`, detail: `${item.completed ? 'Completed' : 'Open'} · ${item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date'}`, kind: 'task' })),
@@ -141,13 +148,13 @@ export function ClientMatterWorkspace({ clientId, matterId }: { clientId: string
 
   return <section className="profile-section client-matter-workspace">
     <div className="section-heading"><div><h2>{matterId ? 'Matter workspace' : 'Matters & work'}</h2><p>{matterId ? 'A focused workspace for this matter’s legal work, documents, deadlines and billing.' : `${matters.length} matter ${matters.length === 1 ? 'record' : 'records'} · manage legal work and responsibility.`}</p></div>{canManage && !matterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div>
-    {matterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div></div>
+    {matterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>DOCUMENT RECORDS</span><strong>{focusedDocuments.length}</strong></div><div><span>OUTSTANDING INVOICES</span><strong>{aud(focusedOutstandingCents)}</strong></div></div>
     {workspaceMatters.length > 0 && !matterId && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search matter title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
     {workspaceMatters.length === 0 ? (
       <div className="empty-state compact">
         <BriefcaseBusiness size={22}/>
-        <h2>No matters yet</h2>
-        <p>Create a matter to connect legal work, tasks and documents to this client.</p>
+        <h2>{matterId ? 'Matter unavailable' : 'No matters yet'}</h2>
+        <p>{matterId ? 'This matter could not be found in the selected client workspace. Return to the matter directory and refresh the record list.' : 'Create a matter to connect legal work, tasks and documents to this client.'}</p>
         {canManage && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}
       </div>
     ) : (
@@ -211,7 +218,7 @@ export function ClientMatterWorkspace({ clientId, matterId }: { clientId: string
         )}
         <section className="profile-section matter-activity-section">
           <div className="section-heading">
-            <div><h2>Recent matter activity</h2><p>Communications, tasks, document records and billing events across this client’s matters.</p></div>
+            <div><h2>{matterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{matterId ? 'A chronological record of activity associated with this matter.' : 'Communications, tasks, document records and billing events across this client’s matters.'}</p></div>
           </div>
           {matterActivity.length ? (
             <div className="activity-timeline">
@@ -229,7 +236,7 @@ export function ClientMatterWorkspace({ clientId, matterId }: { clientId: string
     {workspaceMatters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(workspaceMatters[0]?.id ?? ''); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(workspaceMatters[0]?.id ?? ''); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
     <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
     {canManage && <section className="profile-section matter-billing-section">
-      <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(workspaceMatters[0]?.id ?? ''); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
+      <div className="section-heading"><div><h2>{matterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{matterId ? 'Invoices and payments associated with this matter.' : 'Billing records attached to this client’s matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(workspaceMatters[0]?.id ?? ''); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {invoices.filter(invoice => !matterId || invoice.matter_id === matterId).length ? <div className="profile-list">{invoices.filter(invoice => !matterId || invoice.matter_id === matterId).map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);
