@@ -270,8 +270,8 @@ export function CrmWorkspace() {
             const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
             const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status'] as const;
             const changed = before && after ? fields.filter(field => before[field] !== after[field]) : [];
-            const oldStatus = before?.status;
-            const newStatus = after?.status;
+            const oldStatus = before?.['status'];
+            const newStatus = after?.['status'];
             return <li key={event.id} className="border-b pb-4">
               <div className="flex items-center justify-between gap-3"><strong className="capitalize">{event.action === 'insert' ? 'Enquiry created' : event.action === 'update' ? 'Enquiry updated' : 'Enquiry deleted'}</strong><time className="muted-copy">{new Date(event.created_at).toLocaleString('en-AU')}</time></div>
               <p className="muted-copy mt-1">{event.actor_id === userId ? 'You' : event.actor_id ? 'Firm member' : 'System / unknown'} · {event.action === 'update' ? (changed.length ? `Changed: ${changed.join(', ').replaceAll('_', ' ')}` : 'Record saved without detectable field changes') : event.action === 'insert' ? 'Initial record saved' : 'Record removed'}</p>
