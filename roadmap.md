@@ -52,6 +52,7 @@
 - [x] Show due-within-seven-days task count in the task workspace.
 - [x] Add click-to-email and click-to-call links to client profile contact details.
 - [x] Search and filter client activity history by type and text, with a spreadsheet-safe CSV export of the visible records.
+- [x] Search and filter client matters by title, reference, practice area and matter status, including a dedicated open-matters view.
 - [ ] Add a safe, atomic enquiry-to-client conversion workflow with duplicate prevention and a durable relationship between the enquiry and created client.
 - [x] Prevent manual enquiry status changes from claiming conversion until a durable client relationship and atomic conversion workflow exist; preserve already-converted records.
 - [x] Add an owner-only enquiry audit-history viewer using existing database audit events (record changes, not calls or correspondence).
