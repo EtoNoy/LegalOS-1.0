@@ -90,6 +90,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
+  const selectedPaymentInvoice = invoices.find(invoice => invoice.id === paymentInvoice);
+  const selectedPaymentBalanceCents = selectedPaymentInvoice
+    ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - payments.filter(payment => payment.invoice_id === selectedPaymentInvoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0))
+    : 0;
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
@@ -160,7 +164,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
   const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
   const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) { toast.error('Enter a valid invoice amount.'); return; } invoiceMutation.mutate(); };
-  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) { toast.error('Enter a valid payment amount.'); return; } paymentMutation.mutate(); };
+  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) { toast.error('Enter a valid payment amount.'); return; } if (Math.round(Number(paymentAmount) * 100) > selectedPaymentBalanceCents) { toast.error('Payment cannot exceed the outstanding invoice balance.'); return; } paymentMutation.mutate(); };
 
   if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
@@ -263,7 +267,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
       {invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).length ? <div className="profile-list">{invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);
-        const displayStatus = balance > 0 && invoice.due_on && invoice.due_on < new Date().toISOString().slice(0, 10) ? 'overdue' : invoice.status;
+        const displayStatus = invoice.status !== 'draft' && balance > 0 && invoice.due_on && invoice.due_on < new Date().toISOString().slice(0, 10) ? 'overdue' : invoice.status;
         return <article className="matter-invoice-card" key={invoice.id}>
           <div className="matter-invoice-heading"><div><strong>{invoice.number}</strong><span>{workspaceMatters.find(matter => matter.id === invoice.matter_id)?.title ?? 'Matter'} · Due {dateLabel(invoice.due_on)}</span></div><span className={'invoice-status ' + displayStatus}>{displayStatus.replaceAll('_',' ')}</span></div>
           <div className="invoice-amount-grid"><div><small>Invoice total</small><strong>{aud(Number(invoice.amount_cents), invoice.currency)}</strong></div><div><small>Paid</small><strong>{aud(paid, invoice.currency)}</strong></div><div><small>Outstanding</small><strong>{aud(balance, invoice.currency)}</strong></div></div>
@@ -296,7 +300,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setInvoiceOpen(false)}>Cancel</Button><Button type="submit" disabled={invoiceMutation.isPending || !invoiceMatter}>{invoiceMutation.isPending ? 'Saving…' : 'Create draft invoice'}</Button></div>
     </form></div></div>}
     {paymentOpen && <div className="overlay" onClick={() => setPaymentOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Record invoice payment" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Record payment</h2><Button size="icon" variant="ghost" onClick={() => setPaymentOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitPayment}>
-      <label>Amount received (AUD)<input className="field" required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)}/></label>
+      <label>Amount received (AUD)<input className="field" required type="number" min="0.01" max={selectedPaymentBalanceCents > 0 ? (selectedPaymentBalanceCents / 100).toFixed(2) : undefined} step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)}/></label>
       <label>Payment method<select className="select-field" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
       <label>Date received<input className="field" type="date" required value={paymentDate} onChange={event => setPaymentDate(event.target.value)}/></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>Cancel</Button><Button type="submit" disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Saving…' : 'Record payment'}</Button></div>
