@@ -123,6 +123,7 @@ export function DocumentsWorkspace() {
     : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
+  const relationshipReviewComplete = !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
       const client = getClient(doc);
@@ -144,7 +145,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
+  }, [docs, clients, matters, relationshipReviewComplete, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -160,7 +161,6 @@ export function DocumentsWorkspace() {
     return matches.length ? [{ file, matches }] : [];
   });
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
-  const relationshipReviewComplete = !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
     return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__' };
