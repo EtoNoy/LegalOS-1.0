@@ -44,8 +44,8 @@ export function MatterDirectoryWorkspace() {
   const pages = query.data?.pages ?? [];
   const matters = pages.flatMap(page => page.matters) as MatterRecord[];
   const total = pages[0]?.total ?? 0;
-  const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name])), [pages]);
-  const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role])), [pages]);
+  const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name] as const)), [pages]);
+  const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role] as const)), [pages]);
   const visible = matters.filter(matter => {
     const clientName = clients.get(matter.client_id) ?? '';
     const responsible = matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? '' : '';
