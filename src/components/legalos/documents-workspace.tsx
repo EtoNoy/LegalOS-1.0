@@ -79,14 +79,18 @@ export function DocumentsWorkspace() {
     mutationFn: async () => {
       const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
       if (!selected.length) throw new Error('Select at least one document record.');
-      const outcomes = await Promise.allSettled(selected.map(document => updateDocument({ data: {
-        firmId,
-        documentId: document.id,
-        name: document.name,
-        category: bulkCategory === '__unchanged__' ? document.category ?? '' : bulkCategory,
-        status: bulkStatus === '__unchanged__' ? document.status : bulkStatus,
-        matterId: bulkMatter === '__unchanged__' ? document.matter_id ?? '' : bulkMatter,
-      } })));
+      const outcomes: PromiseSettledResult<unknown>[] = [];
+      for (let index = 0; index < selected.length; index += 5) {
+        const batch = selected.slice(index, index + 5);
+        outcomes.push(...await Promise.allSettled(batch.map(document => updateDocument({ data: {
+          firmId,
+          documentId: document.id,
+          name: document.name,
+          category: bulkCategory === '__unchanged__' ? document.category ?? '' : bulkCategory,
+          status: bulkStatus === '__unchanged__' ? document.status : bulkStatus,
+          matterId: bulkMatter === '__unchanged__' ? document.matter_id ?? '' : bulkMatter,
+        } }))));
+      }
       return {
         succeededIds: outcomes.flatMap((outcome, index) => { const document = selected[index]; return outcome.status === 'fulfilled' && document ? [document.id] : []; }),
         failedCount: outcomes.filter(outcome => outcome.status === 'rejected').length,
@@ -139,6 +143,10 @@ export function DocumentsWorkspace() {
     });
   }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
   const page = paginateItems(visible, documentPage, documentPageSize);
+  const pageDocumentIds = page.items.map(document => document.id);
+  const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
+  const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
+  const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
   const duplicateDocuments = selectedFile ? findPotentialDocumentDuplicates(docs, {
     name: selectedFile.name,
     category: uploadFolder,
@@ -206,6 +214,23 @@ export function DocumentsWorkspace() {
       <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
+    {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
+      <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
+      <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} on this page</label>
+      <div className="documents-bulk-controls">
+        <select className="select-field" aria-label="Bulk filing category" value={bulkCategory} onChange={event => setBulkCategory(event.target.value)}>
+          <option value="__unchanged__">Keep category</option><option value="">Remove category</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}
+        </select>
+        <select className="select-field" aria-label="Bulk document status" value={bulkStatus} onChange={event => setBulkStatus(event.target.value)}>
+          <option value="__unchanged__">Keep status</option>{['draft','received','reviewed','final','archived'].map(status => <option key={status} value={status}>{pretty(status)}</option>)}
+        </select>
+        <select className="select-field" aria-label="Bulk matter association" value={bulkMatter} onChange={event => setBulkMatter(event.target.value)}>
+          <option value="__unchanged__">Keep matter</option><option value="">Unlink matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference || matter.title}</option>)}
+        </select>
+        <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
+        <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => setSelectedDocumentIds([])}>Clear selection</Button>
+      </div>
+    </div>}
     <div className="document-quick-views" aria-label="Document status views for loaded records">
       <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{quickViewCounts.all}</strong></button>
       <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{quickViewCounts.review}</strong></button>
