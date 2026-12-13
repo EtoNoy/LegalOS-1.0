@@ -2,6 +2,8 @@
 
 Status: design only. No file upload, download or storage access is implemented by this document.
 
+See `DOCUMENT-CENTRE-DESIGN.md` for the product information architecture and the proposed separation of filing scope, persistent folders, document categories, statuses and immutable versions. This storage specification should be read alongside that design.
+
 ## Current state
 
 - The `documents` table stores document metadata, including `firm_id`, `matter_id`, `name`, `category`, `status` and nullable `storage_path`.
