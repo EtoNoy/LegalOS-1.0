@@ -52,6 +52,7 @@ export function TaskWorkspace() {
   const [editAssignee, setEditAssignee] = useState('');
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateId, setTemplateId] = useState(taskWorkflowTemplates[0]?.id ?? '');
+  const [selectedTemplateTaskTitles, setSelectedTemplateTaskTitles] = useState<string[]>(() => taskWorkflowTemplates[0]?.tasks.map(task => task.title) ?? []);
   const [templateMatter, setTemplateMatter] = useState('');
   const [templateAssignee, setTemplateAssignee] = useState('');
   const [templateStartDate, setTemplateStartDate] = useState(() => localDateInput());
@@ -113,9 +114,11 @@ export function TaskWorkspace() {
       if (!template) throw new Error('Choose a checklist template.');
       if (!templateMatter) throw new Error('Choose the matter for this checklist.');
       if (!templateStartDate) throw new Error('Choose a start date.');
+      const tasksToCreate = template.tasks.filter(item => selectedTemplateTaskTitles.includes(item.title));
+      if (!tasksToCreate.length) throw new Error('Select at least one checklist task.');
       let created = 0;
       const failures: string[] = [];
-      for (const item of template.tasks) {
+      for (const item of tasksToCreate) {
         try {
           await createTask({ data: {
             firmId,
@@ -226,17 +229,18 @@ export function TaskWorkspace() {
           <div className="dialog-header"><h2>Start from a checklist</h2><Button size="icon" variant="ghost" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)} aria-label="Close">×</Button></div>
           <p className="sample-note">These are administrative starter checklists, not legal advice or complete matter procedures. Review and adapt each checklist to your firm's process before applying it.</p>
           <form className="form-stack" onSubmit={event => { event.preventDefault(); applyTemplateMutation.mutate(); }}>
-            <label>Checklist template<select className="select-field" value={templateId} onChange={event => setTemplateId(event.target.value)}>{taskWorkflowTemplates.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}</select></label>
+            <label>Checklist template<select className="select-field" value={templateId} onChange={event => { const nextId = event.target.value; setTemplateId(nextId); setSelectedTemplateTaskTitles(taskWorkflowTemplates.find(template => template.id === nextId)?.tasks.map(task => task.title) ?? []); }}>{taskWorkflowTemplates.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}</select></label>
             <label>Related matter<select required className="select-field" value={templateMatter} onChange={event => setTemplateMatter(event.target.value)}><option value="">Choose a matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
             {!matters.length && <p className="sample-note">Create a matter before applying a checklist. You can still create individual general tasks without a matter.</p>}
             <label>Assign all tasks to<select className="select-field" value={templateAssignee || userId || ''} onChange={event => setTemplateAssignee(event.target.value)}>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
             <label>Checklist start date<input required className="field" type="date" value={templateStartDate} onChange={event => setTemplateStartDate(event.target.value)}/></label>
             <div className="task-template-preview">
               <div><strong>{selectedTemplate?.title ?? 'Checklist preview'}</strong><span>{selectedTemplate?.description}</span></div>
-              <ol>{selectedTemplate?.tasks.map(item => <li key={item.title}><span>{item.title}</span><small>{item.dueDays === 0 ? 'Due on start date' : `Due ${item.dueDays} ${item.dueDays === 1 ? 'day' : 'days'} after start`}</small></li>)}</ol>
-              <p>{selectedTemplate?.tasks.length ?? 0} tasks will be created and assigned to the selected matter.</p>
+              <div className="task-template-selection-tools"><span>Choose which tasks to include</span><div><Button type="button" size="sm" variant="ghost" onClick={() => setSelectedTemplateTaskTitles(selectedTemplate?.tasks.map(item => item.title) ?? [])}>Select all</Button><Button type="button" size="sm" variant="ghost" onClick={() => setSelectedTemplateTaskTitles([])}>Clear</Button></div></div>
+              <ol>{selectedTemplate?.tasks.map(item => <li key={item.title}><label><input type="checkbox" checked={selectedTemplateTaskTitles.includes(item.title)} onChange={event => setSelectedTemplateTaskTitles(current => event.target.checked ? [...current, item.title] : current.filter(title => title !== item.title))}/><span>{item.title}</span></label><small>{item.dueDays === 0 ? 'Due on start date' : `Due ${item.dueDays} ${item.dueDays === 1 ? 'day' : 'days'} after start`}</small></li>)}</ol>
+              <p>{selectedTemplateTaskTitles.length} of {selectedTemplate?.tasks.length ?? 0} tasks selected. Selected tasks will be assigned to the chosen matter and firm member.</p>
             </div>
-            <div className="heading-actions"><Button type="button" variant="outline" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)}>Cancel</Button><Button type="submit" disabled={applyTemplateMutation.isPending || !matters.length || !selectedTemplate}>{applyTemplateMutation.isPending ? 'Creating tasks…' : `Create ${selectedTemplate?.tasks.length ?? 0} tasks`}</Button></div>
+            <div className="heading-actions"><Button type="button" variant="outline" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)}>Cancel</Button><Button type="submit" disabled={applyTemplateMutation.isPending || !matters.length || !selectedTemplate || selectedTemplateTaskTitles.length === 0}>{applyTemplateMutation.isPending ? 'Creating tasks…' : `Create ${selectedTemplateTaskTitles.length} tasks`}</Button></div>
           </form>
         </div>
       </div>}
