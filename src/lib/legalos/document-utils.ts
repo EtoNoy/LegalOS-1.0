@@ -1,14 +1,14 @@
-export type DocumentQuickView = 'all' | 'review' | 'final' | 'archived' | 'uncategorised' | 'no-matter' | 'needs-filing' | 'missing-client';
+export type DocumentQuickView = 'all' | 'review' | 'final' | 'archived' | 'uncategorised' | 'no-matter' | 'needs-filing' | 'missing-client' | 'orphaned-matter';
 
-type DocumentStatusRecord = { status: string; matter_id?: string | null; matter_client_id?: string | null };
+type DocumentStatusRecord = { status: string; matter_id?: string | null; matter_client_id?: string | null; matter_exists?: boolean };
 
-export function matchesDocumentQuickView(status: string, view: DocumentQuickView, category?: string | null, matterId?: string | null, matterClientId?: string | null): boolean {
+export function matchesDocumentQuickView(status: string, view: DocumentQuickView, category?: string | null, matterId?: string | null, matterClientId?: string | null, matterExists?: boolean): boolean {
   const normalized = status.trim().toLowerCase();
   if (view === 'all') return true;
   if (view === 'uncategorised') return !category?.trim();
   if (view === 'no-matter') return !matterId?.trim();
   if (view === 'needs-filing') return !matterId?.trim() || !category?.trim();
-  if (view === 'missing-client') return !!matterId?.trim() && matterClientId !== undefined && !matterClientId?.trim();
+  if (view === 'orphaned-matter') return !!matterId?.trim() && matterExists === false;\n  if (view === 'missing-client') return !!matterId?.trim() && matterExists !== false && matterClientId !== undefined && !matterClientId?.trim();
   if (view === 'review') return normalized === 'draft' || normalized === 'received';
   return normalized === view;
 }
@@ -26,7 +26,7 @@ export function getDocumentQuickViewCounts<T extends DocumentStatusRecord & { ca
       if (Object.prototype.hasOwnProperty.call(document, 'matter_client_id') && matchesDocumentQuickView(document.status, 'missing-client', document.category, document.matter_id, document.matter_client_id)) counts.missingClient += 1;
       return counts;
     },
-    { all: 0, review: 0, final: 0, archived: 0, uncategorised: 0, noMatter: 0, needsFiling: 0, missingClient: 0 },
+    { all: 0, review: 0, final: 0, archived: 0, uncategorised: 0, noMatter: 0, needsFiling: 0, missingClient: 0, orphanedMatter: 0 },
   );
 }
 
