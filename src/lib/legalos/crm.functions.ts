@@ -458,3 +458,26 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
     fail(update.error);
     return { payment: payment.data, status: nextStatus, outstandingCents: Number(invoice.data.amount_cents) - totalPaid };
   });
+
+
+export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners can view enquiry audit history.');
+
+    const result = await context.supabase.from('audit_events')
+      .select('id,actor_id,action,old_data,new_data,created_at')
+      .eq('firm_id', data.firmId)
+      .eq('table_name', 'enquiries')
+      .eq('record_id', data.enquiryId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    fail(result.error);
+    return result.data ?? [];
+  });
