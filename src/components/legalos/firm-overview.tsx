@@ -70,7 +70,7 @@ export function FirmOverview() {
               <div className="min-w-0 flex-1">
                 <h3>{enquiry.name}</h3>
                 <p>{enquiry.practice_area || 'Practice area not specified'} · {new Date(enquiry.created_at).toLocaleDateString('en-AU')}</p>
-                <small className="flex flex-wrap gap-3 mt-2 text-muted-foreground">{enquiry.email && <a className="hover:underline" href={`mailto:${enquiry.email}`}>{enquiry.email}</a>}{enquiry.phone && <a className="hover:underline" href={`tel:${enquiry.phone.replace(/[^+\\d]/g, '')}`}>{enquiry.phone}</a>}</small>
+                <small className="flex flex-wrap gap-3 mt-2 text-muted-foreground">{enquiry.email && <a className="hover:underline" href={`mailto:${enquiry.email}`}>{enquiry.email}</a>}{enquiry.phone && <a className="hover:underline" href={`tel:${enquiry.phone.replace(/[^+\d]/g, '')}`}>{enquiry.phone}</a>}</small>
               </div>
               <Status value={enquiry.status.replaceAll('_', ' ')} />
             </article>)}
