@@ -148,11 +148,15 @@ export function DocumentsWorkspace() {
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
   const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
   const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
-  const duplicateFiles = selectedFiles.map(file => ({ file, matches: findPotentialDocumentDuplicates(docs, {
-    name: file.name,
-    category: uploadFolder,
-    matter_id: uploadScope === 'matter' ? uploadMatter || null : null,
-  }) })).filter(item => item.matches.length > 0);
+  const duplicateFiles = selectedFiles.flatMap(file => {
+    if (uploadScope === 'client' || (uploadScope === 'matter' && !uploadMatter)) return [];
+    const matches = findPotentialDocumentDuplicates(docs, {
+      name: file.name,
+      category: uploadFolder,
+      matter_id: uploadScope === 'matter' ? uploadMatter : null,
+    });
+    return matches.length ? [{ file, matches }] : [];
+  });
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   const quickViewCounts = getDocumentQuickViewCounts(docs);
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
