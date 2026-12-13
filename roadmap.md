@@ -5,8 +5,9 @@
 - [x] Explain sample-data boundaries and external connection steps.
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
 - [x] Expand the firm matters page into a live, paginated matter directory with client and responsible-member context, status filters, CSV export and links into the client's operational workspace.
-- [ ] Expand individual matter records into a dedicated tabbed workspace with matter-specific key dates, activity, tasks, documents and billing.
-- [ ] Verify the matter workspace, preview-only changes and mobile layout.
+- [x] Add a focused matter workspace entry from the firm matter directory, scoped to one matter with its client, status, responsibility, tasks, documents, activity and billing.
+- [ ] Expand the focused matter workspace into a dedicated tabbed layout with matter-specific key dates, correspondence and richer document details.
+- [ ] Verify the focused matter workspace, preview-only boundaries and mobile layout in a connected runtime.
 
 # Priority 1 — Secure firm foundation
 - [ ] Database: firms, profiles, memberships, roles, core legal tables, audit events, with firm-level RLS.
