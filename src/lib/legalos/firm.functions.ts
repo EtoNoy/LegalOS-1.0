@@ -129,11 +129,33 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")'),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).lt('due_at', new Date().toISOString()),
-      context.supabase.from('tasks').select('id,title,due_at,completed,matter_id').eq('firm_id', data.firmId).eq('completed', false).order('due_at', { ascending: true, nullsFirst: false }).limit(6),
-      context.supabase.from('enquiries').select('id,name,practice_area,status,created_at').eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")').order('created_at', { ascending: false }).limit(5),
+      context.supabase.from('tasks').select('id,title,due_at,completed,matter_id,assignee_id').eq('firm_id', data.firmId).eq('completed', false).order('due_at', { ascending: true, nullsFirst: false }).limit(6),
+      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at').eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")').order('created_at', { ascending: false }).limit(5),
       context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] }),
     ]);
     for (const result of [clients, matters, enquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling]) fail(result.error);
+
+    const recentTaskRows = recentTasks.data ?? [];
+    const recentMatterIds = [...new Set(recentTaskRows.map(task => task.matter_id).filter((id): id is string => !!id))];
+    const recentAssigneeIds = [...new Set(recentTaskRows.map(task => task.assignee_id).filter((id): id is string => !!id))];
+    const [taskMatters, taskProfiles] = await Promise.all([
+      recentMatterIds.length
+        ? context.supabase.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', recentMatterIds)
+        : Promise.resolve({ data: [], error: null }),
+      recentAssigneeIds.length
+        ? context.supabase.from('profiles').select('id,full_name,email').in('id', recentAssigneeIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    fail(taskMatters.error);
+    fail(taskProfiles.error);
+    const matterById = new Map((taskMatters.data ?? []).map(matter => [matter.id, matter]));
+    const profileById = new Map((taskProfiles.data ?? []).map(profile => [profile.id, profile]));
+    const dashboardTasks = recentTaskRows.map(task => ({
+      ...task,
+      matter_title: task.matter_id ? matterById.get(task.matter_id)?.title ?? null : null,
+      matter_reference: task.matter_id ? matterById.get(task.matter_id)?.reference ?? null : null,
+      assignee_name: task.assignee_id ? profileById.get(task.assignee_id)?.full_name || profileById.get(task.assignee_id)?.email || null : null,
+    }));
 
     let outstandingInvoices = 0;
     let overdueInvoices = 0;
@@ -158,7 +180,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         overdueInvoices,
         canViewBilling: !!canViewBilling.data,
       },
-      tasks: recentTasks.data ?? [],
+      tasks: dashboardTasks,
       enquiries: recentEnquiries.data ?? [],
     };
   });

@@ -54,7 +54,8 @@ export function FirmOverview() {
               return <article className="task-item" key={task.id}>
                 <div className="min-w-0 flex-1">
                   <h3>{task.title}</h3>
-                  <p>{task.due_at ? dueLabel(task.due_at) : 'No due date'}{overdue ? ' · Overdue' : ''}</p>
+                  <p>{task.matter_reference ? `${task.matter_reference} · ` : ''}{task.matter_title || 'General firm task'} · {task.assignee_name || (task.assignee_id ? 'Assigned member' : 'Unassigned')}</p>
+                  <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.due_at ? dueLabel(task.due_at) : 'No due date'}{overdue ? ' · Overdue' : ''}</small>
                 </div>
                 <Status value={overdue ? 'Overdue' : 'Open'} />
               </article>;
@@ -69,6 +70,7 @@ export function FirmOverview() {
               <div className="min-w-0 flex-1">
                 <h3>{enquiry.name}</h3>
                 <p>{enquiry.practice_area || 'Practice area not specified'} · {new Date(enquiry.created_at).toLocaleDateString('en-AU')}</p>
+                <small className="flex flex-wrap gap-3 mt-2 text-muted-foreground">{enquiry.email && <a className="hover:underline" href={`mailto:${enquiry.email}`}>{enquiry.email}</a>}{enquiry.phone && <a className="hover:underline" href={`tel:${enquiry.phone.replace(/[^+\d]/g, '')}`}>{enquiry.phone}</a>}</small>
               </div>
               <Status value={enquiry.status.replaceAll('_', ' ')} />
             </article>)}
