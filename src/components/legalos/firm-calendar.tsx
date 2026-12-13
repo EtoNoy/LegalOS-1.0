@@ -67,11 +67,13 @@ export function FirmCalendar() {
     mutationFn: () => {
       if (!newTitle.trim()) throw new Error('Enter a task title.');
       if (!newDueAt) throw new Error('Choose a deadline date and time.');
+      const dueDate = new Date(newDueAt);
+      if (Number.isNaN(dueDate.getTime())) throw new Error('Choose a valid deadline date and time.');
       return createTask({ data: {
         firmId,
         title: newTitle.trim(),
         matterId: newMatterId,
-        dueAt: new Date(newDueAt).toISOString(),
+        dueAt: dueDate.toISOString(),
         assigneeId: newAssigneeId || userId || '',
       } });
     },
@@ -141,7 +143,7 @@ export function FirmCalendar() {
     else if (view === 'day') next.setDate(next.getDate() + direction);
     else next.setDate(next.getDate() + direction * 7);
     setCursor(next);
-    if (view === 'day') setSelectedDate(calendarDateKey(next));
+    setSelectedDate(calendarDateKey(next));
   };
   const goToday = () => {
     const now = new Date();
@@ -169,7 +171,7 @@ export function FirmCalendar() {
   return <>
     <PageHeading title="Calendar" subtitle="A live view of firm task deadlines and scheduled work.">
       <Button size="sm" variant="outline" asChild><Link to="/tasks"><ListTodo size={14}/> Task manager</Link></Button>
-      <Button size="sm" onClick={openCreate}><Plus size={14}/> Add deadline</Button>
+      <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
     <div className="notice-band"><CalendarDays size={15}/> Live task deadlines only · Appointment booking, court events, reminders and external calendar sync are not connected yet.</div>
     <div className="stats-row firm-calendar-stats">
