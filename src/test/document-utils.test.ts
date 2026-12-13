@@ -5,14 +5,14 @@ import { buildDocumentCsv, compareDocumentDates, findPotentialDocumentDuplicates
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
     const counts = getDocumentQuickViewCounts([
-      { status: 'draft', category: 'Drafts' },
-      { status: 'RECEIVED', category: null },
-      { status: 'final', category: 'Client documents' },
-      { status: 'archived', category: '' },
-      { status: 'reviewed', category: 'Evidence' },
+      { status: 'draft', category: 'Drafts', matter_id: 'matter-1' },
+      { status: 'RECEIVED', category: null, matter_id: 'matter-2' },
+      { status: 'final', category: 'Client documents', matter_id: null },
+      { status: 'archived', category: '', matter_id: null },
+      { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 5 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3 });
   });
 
   it('treats whitespace and status casing consistently', () => {
