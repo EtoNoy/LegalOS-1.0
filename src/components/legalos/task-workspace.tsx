@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil } from 'lucide-react';
+import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
@@ -11,6 +11,7 @@ import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
 
 type TaskRow = {
   id: string; matter_id: string | null; title: string; due_at: string | null;
@@ -18,6 +19,11 @@ type TaskRow = {
 };
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
 type MemberRow = { user_id: string; role: string; full_name: string | null; email: string | null };
+
+function localDateInput(date = new Date()) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 function dueLabel(value: string | null) {
   if (!value) return 'No due date';
@@ -44,6 +50,11 @@ export function TaskWorkspace() {
   const [editMatter, setEditMatter] = useState('');
   const [editDue, setEditDue] = useState('');
   const [editAssignee, setEditAssignee] = useState('');
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateId, setTemplateId] = useState(taskWorkflowTemplates[0]?.id ?? '');
+  const [templateMatter, setTemplateMatter] = useState('');
+  const [templateAssignee, setTemplateAssignee] = useState('');
+  const [templateStartDate, setTemplateStartDate] = useState(() => localDateInput());
   const createTask = useServerFn(createFirmTask);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
@@ -96,6 +107,43 @@ export function TaskWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const applyTemplateMutation = useMutation({
+    mutationFn: async () => {
+      const template = taskWorkflowTemplates.find(item => item.id === templateId);
+      if (!template) throw new Error('Choose a checklist template.');
+      if (!templateMatter) throw new Error('Choose the matter for this checklist.');
+      if (!templateStartDate) throw new Error('Choose a start date.');
+      let created = 0;
+      const failures: string[] = [];
+      for (const item of template.tasks) {
+        try {
+          await createTask({ data: {
+            firmId,
+            title: item.title,
+            matterId: templateMatter,
+            dueAt: getTaskTemplateDueDate(templateStartDate, item.dueDays),
+            assigneeId: templateAssignee || userId || '',
+          } });
+          created += 1;
+        } catch (error) {
+          failures.push(`${item.title}: ${error instanceof Error ? error.message : 'Could not create task.'}`);
+        }
+      }
+      return { created, failures, templateTitle: template.title };
+    },
+    onSuccess: async result => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      setTemplateOpen(false);
+      if (result.created > 0) toast.success(`Created ${result.created} tasks from ${result.templateTitle}.`);
+      if (result.failures.length > 0) toast.warning(`${result.failures.length} tasks could not be created. ${result.failures[0]}`);
+      if (result.created === 0) toast.error('No checklist tasks were created. Review the errors and try again.');
+    },
+    onError: error => toast.error(error.message),
+  });
   const openTaskEditor = (task: TaskRow) => {
     setEditingTask(task);
     setEditTitle(task.title);
@@ -107,6 +155,7 @@ export function TaskWorkspace() {
   const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
+  const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
   const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
@@ -151,6 +200,7 @@ export function TaskWorkspace() {
     <section className="mt-8">
       <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
         <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
+        <Button size="sm" variant="outline" onClick={() => { setTemplateMatter(matters[0]?.id ?? ''); setTemplateAssignee(userId ?? ''); setTemplateStartDate(localDateInput()); setTemplateOpen(true); }}><ClipboardList size={14}/> Use checklist</Button>
         <Button size="sm" onClick={() => { setEditingTask(null); setAdding(value => !value); }}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
@@ -171,6 +221,25 @@ export function TaskWorkspace() {
         <label>Due date and time (optional)<input className="field" type="datetime-local" value={editDue} onChange={event => setEditDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditingTask(null)}>Cancel</Button><Button type="submit" disabled={editMutation.isPending}>{editMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form>}
+      {templateOpen && <div className="overlay" onClick={() => !applyTemplateMutation.isPending && setTemplateOpen(false)}>
+        <div className="dialog-panel dialog-wide task-template-dialog" role="dialog" aria-modal="true" aria-label="Apply a task checklist" onClick={event => event.stopPropagation()}>
+          <div className="dialog-header"><h2>Start from a checklist</h2><Button size="icon" variant="ghost" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)} aria-label="Close">×</Button></div>
+          <p className="sample-note">These are administrative starter checklists, not legal advice or complete matter procedures. Review and adapt each checklist to your firm's process before applying it.</p>
+          <form className="form-stack" onSubmit={event => { event.preventDefault(); applyTemplateMutation.mutate(); }}>
+            <label>Checklist template<select className="select-field" value={templateId} onChange={event => setTemplateId(event.target.value)}>{taskWorkflowTemplates.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}</select></label>
+            <label>Related matter<select required className="select-field" value={templateMatter} onChange={event => setTemplateMatter(event.target.value)}><option value="">Choose a matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+            {!matters.length && <p className="sample-note">Create a matter before applying a checklist. You can still create individual general tasks without a matter.</p>}
+            <label>Assign all tasks to<select className="select-field" value={templateAssignee || userId || ''} onChange={event => setTemplateAssignee(event.target.value)}>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
+            <label>Checklist start date<input required className="field" type="date" value={templateStartDate} onChange={event => setTemplateStartDate(event.target.value)}/></label>
+            <div className="task-template-preview">
+              <div><strong>{selectedTemplate?.title ?? 'Checklist preview'}</strong><span>{selectedTemplate?.description}</span></div>
+              <ol>{selectedTemplate?.tasks.map(item => <li key={item.title}><span>{item.title}</span><small>{item.dueDays === 0 ? 'Due on start date' : `Due ${item.dueDays} ${item.dueDays === 1 ? 'day' : 'days'} after start`}</small></li>)}</ol>
+              <p>{selectedTemplate?.tasks.length ?? 0} tasks will be created and assigned to the selected matter.</p>
+            </div>
+            <div className="heading-actions"><Button type="button" variant="outline" disabled={applyTemplateMutation.isPending} onClick={() => setTemplateOpen(false)}>Cancel</Button><Button type="submit" disabled={applyTemplateMutation.isPending || !matters.length || !selectedTemplate}>{applyTemplateMutation.isPending ? 'Creating tasks…' : `Create ${selectedTemplate?.tasks.length ?? 0} tasks`}</Button></div>
+          </form>
+        </div>
+      </div>}
       <div className="filter-bar">
         <input className="field" aria-label="Search tasks" placeholder="Search tasks or matters…" value={search} onChange={event => setSearch(event.target.value)} />
         <select className="select-field" aria-label="Task status" value={filter} onChange={event => setFilter(event.target.value as typeof filter)}>
