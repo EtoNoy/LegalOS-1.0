@@ -117,3 +117,15 @@ export function findPotentialDocumentDuplicates<T extends ExistingDocumentRecord
     normalise(document.category) === category,
   );
 }
+
+
+export type DocumentDateRange = 'all' | '7' | '30' | '90';
+
+export function matchesDocumentDateRange(value: string, range: DocumentDateRange, now = Date.now()): boolean {
+  if (range === 'all') return true;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return false;
+  const age = now - timestamp;
+  const days = Number(range);
+  return age >= 0 && age <= days * 24 * 60 * 60 * 1000;
+}
