@@ -12,7 +12,7 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence' },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 5 });
   });
 
   it('treats whitespace and status casing consistently', () => {
@@ -22,6 +22,8 @@ describe('document quick views', () => {
     expect(matchesDocumentQuickView('final', 'uncategorised', null)).toBe(true);
     expect(matchesDocumentQuickView('draft', 'uncategorised', '   ')).toBe(true);
     expect(matchesDocumentQuickView('draft', 'uncategorised', 'Court documents')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'no-matter', 'Client documents', null)).toBe(true);
+    expect(matchesDocumentQuickView('final', 'no-matter', 'Client documents', 'matter-1')).toBe(false);
   });
 
   it('deduplicates category labels and excludes standard folders case-insensitively', () => {
@@ -89,7 +91,6 @@ describe('document library pagination', () => {
   });
 
   it('clamps invalid pages and page sizes safely', () => {
-    const { paginateItems } = await import('@/lib/legalos/document-utils');
     expect(paginateItems([1, 2, 3], 99, 2)).toMatchObject({ items: [3], page: 2, pageCount: 2, start: 3, end: 3 });
     expect(paginateItems([1, 2], 0, 0)).toMatchObject({ items: [1, 2], page: 1, pageCount: 1 });
     expect(paginateItems([], 1, 25)).toMatchObject({ items: [], page: 1, pageCount: 1, start: 0, end: 0 });
