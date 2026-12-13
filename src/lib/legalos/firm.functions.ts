@@ -67,7 +67,7 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
     fail(membershipsResult.error);
 
     const matterRows = mattersResult.data ?? [];
-    const clientIds = [...new Set(matterRows.map(matter => matter.client_id))];
+    const clientIds = [...new Set(matterRows.map(matter => matter.client_id).filter((id): id is string => !!id))];
     const memberIds = (membershipsResult.data ?? []).map(member => member.user_id);
     const [clientsResult, profilesResult] = await Promise.all([
       clientIds.length
