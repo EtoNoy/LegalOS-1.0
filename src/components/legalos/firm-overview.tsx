@@ -34,7 +34,7 @@ export function FirmOverview() {
     { label: 'Open enquiries', value: counts?.enquiries ?? '—', note: 'Awaiting next step', icon: UserRoundPlus, to: '/clients' as const, warning: false },
     { label: 'Open tasks', value: counts?.openTasks ?? '—', note: 'Across the firm', icon: ListTodo, to: '/tasks' as const, warning: false },
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: counts?.overdueTasks ? 'Require attention' : 'No overdue tasks', icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
-    ...(counts?.canViewBilling ? [{ label: 'Outstanding invoices', value: counts.outstandingInvoices, note: counts.overdueInvoices ? `${counts.overdueInvoices} overdue` : 'Partially paid invoices', icon: CreditCard, to: '/payments' as const, warning: counts.overdueInvoices > 0 }] : []),
+    ...(counts?.canViewBilling ? [{ label: 'Partially paid invoices', value: counts.outstandingInvoices, note: counts.overdueInvoices ? `${counts.overdueInvoices} past due` : 'Awaiting full payment', icon: CreditCard, to: '/payments' as const, warning: counts.overdueInvoices > 0 }] : []),
   ];
 
   return <>
