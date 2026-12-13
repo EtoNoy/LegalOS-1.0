@@ -45,7 +45,7 @@ export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([atta
 
 export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -53,11 +53,11 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const [tasks, matters, memberships] = await Promise.all([
       context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at')
-        .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).limit(500),
+        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at', { count: 'exact' })
+        .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
-        .eq('firm_id', data.firmId).limit(500),
+        .eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500),
       context.supabase.from('firm_memberships')
         .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200),
     ]);
@@ -76,7 +76,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
       full_name: profileById.get(member.user_id)?.full_name ?? null,
       email: profileById.get(member.user_id)?.email ?? null,
     }));
-    return { tasks: tasks.data ?? [], matters: matters.data ?? [], members };
+    return { tasks: tasks.data ?? [], totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members };
   });
 
 
