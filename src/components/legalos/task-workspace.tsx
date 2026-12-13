@@ -9,7 +9,7 @@ import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
-import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
+import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 
 type TaskRow = {
@@ -98,7 +98,7 @@ export function TaskWorkspace() {
     setEditingTask(task);
     setEditTitle(task.title);
     setEditMatter(task.matter_id ?? '');
-    setEditDue(task.due_at ? (() => { const date = new Date(task.due_at!); const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 16); })() : '');
+    setEditDue(toLocalDateTimeInput(task.due_at));
     setEditAssignee(task.assignee_id ?? '');
     setAdding(false);
   };
@@ -148,7 +148,7 @@ export function TaskWorkspace() {
     <section className="mt-8">
       <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
         <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
-        <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> New task</Button>
+        <Button size="sm" onClick={() => { setEditingTask(null); setAdding(value => !value); }}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
         <label>Task description<input className="field" required maxLength={200} autoFocus placeholder="e.g. Call client to confirm instructions" value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
