@@ -12,7 +12,7 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, missingClient: 0 });
   });
 
   it('treats whitespace and status casing consistently', () => {
@@ -27,6 +27,18 @@ describe('document quick views', () => {
     expect(matchesDocumentQuickView('final', 'needs-filing', null, 'matter-1')).toBe(true);
     expect(matchesDocumentQuickView('final', 'needs-filing', 'Client documents', 'matter-1')).toBe(false);
     expect(matchesDocumentQuickView('final', 'needs-filing', 'Client documents', null)).toBe(true);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1', null)).toBe(true);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1', 'client-1')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', 'matter-1')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'missing-client', 'Evidence', null, null)).toBe(false);
+  });
+
+  it('counts matter documents without a client relationship when that relationship is known', () => {
+    const counts = getDocumentQuickViewCounts([
+      { status: 'final', category: 'Evidence', matter_id: 'matter-1', matter_client_id: null },
+      { status: 'final', category: 'Evidence', matter_id: 'matter-2', matter_client_id: 'client-1' },
+    ]);
+    expect(counts.missingClient).toBe(1);
   });
 
   it('deduplicates category labels and excludes standard folders case-insensitively', () => {

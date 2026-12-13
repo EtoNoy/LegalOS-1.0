@@ -123,6 +123,7 @@ export function DocumentsWorkspace() {
     : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
+  const relationshipReviewComplete = !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
       const client = getClient(doc);
@@ -133,7 +134,8 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id);
+      const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate;
     });
@@ -143,7 +145,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
+  }, [docs, clients, matters, relationshipReviewComplete, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -159,7 +161,10 @@ export function DocumentsWorkspace() {
     return matches.length ? [{ file, matches }] : [];
   });
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
-  const quickViewCounts = getDocumentQuickViewCounts(docs);
+  const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
+    const matter = getMatter(doc.matter_id);
+    return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__' };
+  }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
@@ -169,6 +174,31 @@ export function DocumentsWorkspace() {
     setNewFolder('');
   };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
+  const loadAllRelationshipRecords = async () => {
+    let hasMoreMatters = mattersQuery.hasNextPage;
+    if (mattersQuery.isError) {
+      const refreshed = await mattersQuery.refetch();
+      if (refreshed.isError) return;
+      const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
+      hasMoreMatters = !!lastPage && lastPage.length === 100;
+    }
+    if (hasMoreMatters) {
+      let result = await mattersQuery.fetchNextPage();
+      while (result.hasNextPage && !result.isError) result = await mattersQuery.fetchNextPage();
+      if (result.isError) return;
+    }
+    let hasMoreDocuments = docsQuery.hasNextPage;
+    if (docsQuery.isError) {
+      const refreshed = await docsQuery.refetch();
+      if (refreshed.isError) return;
+      const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
+      hasMoreDocuments = !!lastPage?.nextOffset;
+    }
+    if (hasMoreDocuments) {
+      let result = await docsQuery.fetchNextPage();
+      while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
+    }
+  };
   const openUpload = () => { setSelectedFiles([]); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
@@ -244,6 +274,7 @@ export function DocumentsWorkspace() {
       <button type="button" className={quickView === 'uncategorised' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'uncategorised'} onClick={() => setQuickView('uncategorised')}><span>Uncategorised</span><strong>{quickViewCounts.uncategorised}</strong></button>
       <button type="button" className={quickView === 'no-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'no-matter'} onClick={() => setQuickView('no-matter')}><span>No matter linked</span><strong>{quickViewCounts.noMatter}</strong></button>
       <button type="button" className={quickView === 'needs-filing' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'needs-filing'} onClick={() => setQuickView('needs-filing')}><span>Needs filing</span><strong>{quickViewCounts.needsFiling}</strong></button>
+      <button type="button" className={quickView === 'missing-client' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'missing-client'} disabled={mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('missing-client'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Matter missing client</span><strong>{relationshipReviewComplete ? quickViewCounts.missingClient : '—'}</strong></button>
     </div>
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
@@ -253,7 +284,7 @@ export function DocumentsWorkspace() {
         <button type="button" aria-pressed={documentViewMode === 'grid'} className={documentViewMode === 'grid' ? 'active' : ''} onClick={() => setDocumentViewMode('grid')}><LayoutGrid size={14}/> Cards</button>
       </div>
     </div>}
-    {(docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
+    {quickView === 'missing-client' && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
