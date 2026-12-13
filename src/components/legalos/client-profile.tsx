@@ -76,7 +76,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const exportActivities = () => {
     const rows = visibleActivities.map(item => [item.occurred_at, item.channel, item.direction, item.subject, item.body, matterName(item.matter_id)]);
     const csv = buildCrmCsv(['Occurred at', 'Type', 'Direction', 'Subject', 'Details', 'Matter'], rows);
-    const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = 'legalos-client-activity.csv'; link.click();
     URL.revokeObjectURL(url);
@@ -145,7 +145,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           {visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
             <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
             <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Firm-internal note (visible to authorised firm members)' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
-          </article>)}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
+          </article>)}</div> : activities.length ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
         </section>
 
         <div className="profile-side">
