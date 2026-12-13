@@ -789,7 +789,7 @@
 .firm-calendar-empty { padding:.6rem .35rem; color:hsl(var(--muted-foreground)); font-size:.62rem; }
 .firm-calendar-task { display:grid; gap:.2rem; width:100%; min-width:0; padding:.55rem .65rem; border:1px solid hsl(var(--border)); border-left:3px solid hsl(var(--primary)); border-radius:6px; background:hsl(var(--background)); text-align:left; }
 .firm-calendar-task:hover { background:hsl(var(--muted)); }
-.firm-calendar-task.completed { border-left-color:hsl(var(--success)); opacity:.72; }
+.firm-calendar-task.completed { border-left-color:var(--success); opacity:.72; }
 .firm-calendar-task.overdue { border-left-color:hsl(var(--destructive)); }
 .firm-calendar-task-time { color:hsl(var(--muted-foreground)); font-size:.58rem; font-variant-numeric:tabular-nums; }
 .firm-calendar-task-title { overflow:hidden; font-size:.68rem; font-weight:650; text-overflow:ellipsis; }
