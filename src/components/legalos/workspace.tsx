@@ -21,19 +21,22 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
   const [help, setHelp] = useState(false);
   useEffect(() => { setDark(localStorage.getItem('legalos-theme') === 'dark'); }, []);
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
   useEffect(() => { setMobileOpen(false); setSearch(''); }, [pathname]);
+  useEffect(() => { const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250); return () => window.clearTimeout(timeout); }, [search]);
   const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); };
   const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
+  const settledQuery = debouncedSearch.toLowerCase();
   const getSearchResults = useServerFn(searchFirmWorkspace);
   const liveSearch = useQuery({
-    queryKey: ['firm', firm?.id, 'global-search', query],
-    queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: search.trim() } }),
-    enabled: pathname !== '/sample' && !!firm?.id && query.length >= 2,
+    queryKey: ['firm', firm?.id, 'global-search', settledQuery],
+    queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: debouncedSearch } }),
+    enabled: pathname !== '/sample' && !!firm?.id && settledQuery.length >= 2,
     staleTime: 15_000,
   });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
@@ -61,7 +64,7 @@ export function Workspace({ children }: { children: ReactNode }) {
         {pathname === '/sample' ? <>
           {results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
-        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row.destination)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.destination} directory</span></button>) : <p>No firm records match “{search}”.</p>}
+        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row.destination)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.destination} directory</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
       <main className="page-content">{children}<footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
     </div>
