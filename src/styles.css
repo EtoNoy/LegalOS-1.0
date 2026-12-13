@@ -249,6 +249,12 @@
 .search-results a { display: block; padding: 12px 6px; border-bottom: 1px solid var(--border); }
 .search-results a:hover { background: var(--secondary); }
 .search-results p { margin: 6px; color: var(--muted-foreground); font-size: 11px; }
+.search-results .search-result { display: block; width: 100%; padding: 12px 6px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
+.search-results .search-result:hover { background: var(--secondary); }
+.search-results .search-result strong, .search-results .search-result small, .search-results .search-result span { display: block; }
+.search-results .search-result strong { font-size: 12px; font-weight: 600; }
+.search-results .search-result small { margin-top: 3px; color: var(--muted-foreground); font-size: 10px; }
+.search-results .search-result span { margin-top: 5px; color: var(--primary); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
 .workspace.collapsed .firm-sidebar { width: 65px; }
 .workspace.collapsed .main-workspace { margin-left: 65px; }
 .workspace.collapsed .brand-copy, .workspace.collapsed .firm-switch, .workspace.collapsed .nav-caption, .workspace.collapsed .nav-title, .workspace.collapsed .nav-count, .workspace.collapsed .profile-copy, .workspace.collapsed .sidebar-support { display: none; }
