@@ -1110,7 +1110,7 @@
 .document-cap-notice { align-items:flex-start; border-radius:6px; padding:11px 13px; }
 .document-cap-notice > svg { flex:0 0 auto; margin-top:2px; }
 .document-cap-notice > span { min-width:0; line-height:1.55; }
-.document-dialog { width:min(940px,100%); }
+.dialog-panel.dialog-wide.document-dialog { width:min(940px,100%); }
 .document-dialog .dialog-header { margin-bottom:14px; }
 .document-dialog > .sample-note { margin:0 0 16px; padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--secondary); }
 .field-label { display:flex; flex-direction:column; gap:7px; min-width:0; color:var(--foreground); font-size:11px; line-height:1.45; }
