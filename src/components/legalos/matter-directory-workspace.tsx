@@ -30,7 +30,6 @@ const dateLabel = (value: string | null) => {
 export function MatterDirectoryWorkspace() {
   const { firm } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
-  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -63,21 +62,6 @@ export function MatterDirectoryWorkspace() {
   const total = pages[0]?.total ?? 0;
   const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name] as const)), [pages]);
   const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role] as const)), [pages]);
-  useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'matters' || query.isPending) return;
-    const match = matters.find(matter => matter.id === searchRequest.id);
-    if (match) {
-      setSelectedMatterId(match.id);
-      clearSearchRequest();
-      return;
-    }
-    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
-    else if (!query.hasNextPage) {
-      setSearch(searchRequest.title);
-      clearSearchRequest();
-    }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, matters, query.fetchNextPage, clearSearchRequest]);
-
   const visible = matters.filter(matter => {
     const clientName = matter.client_id ? clients.get(matter.client_id) ?? '' : 'No client linked';
     const responsible = matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? '' : '';
