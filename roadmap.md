@@ -126,3 +126,11 @@
 - [ ] Complete the broader document integrity review for orphaned matter references and all incomplete filing metadata.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
+
+
+## Calendar and scheduling
+- [x] Replace the authenticated sample calendar with live firm task deadlines in Week, Month, Day and Agenda views.
+- [x] Add staff filtering, completed-task visibility, overdue indicators and progressive loading.
+- [x] Create task deadlines directly from the selected calendar date.
+- [x] Add tested date-range and safe month-navigation helpers.
+- [ ] Add first-class appointments, court events, reminders and external calendar integrations after event and provider architecture is designed.

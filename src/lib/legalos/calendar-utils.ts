@@ -44,3 +44,19 @@ export function getCalendarDateRange(date: Date, view: CalendarView): { start: D
   const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
   return { start, end };
 }
+
+export function shiftCalendarDate(date: Date, view: CalendarView, direction: -1 | 1): Date {
+  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  if (view === 'month' || view === 'agenda') {
+    const originalDay = next.getDate();
+    next.setDate(1);
+    next.setMonth(next.getMonth() + direction);
+    const finalDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(originalDay, finalDay));
+  } else if (view === 'day') {
+    next.setDate(next.getDate() + direction);
+  } else {
+    next.setDate(next.getDate() + direction * 7);
+  }
+  return next;
+}
