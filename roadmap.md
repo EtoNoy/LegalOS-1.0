@@ -104,7 +104,8 @@
 - [x] Normalize duplicate display folder names when existing free-text categories differ only by case or formatting.
 - [x] Export the currently filtered, loaded document records to CSV with spreadsheet-formula injection protection.
 - [x] Allow authorised active firm members to update document names, filing categories, statuses and matter associations through a server-validated, firm-scoped operation.
-- [ ] Add paginated firm-wide document, client and matter retrieval; current shared records query is capped at 100 rows per data type.
+- [x] Add server-side, firm-scoped document pagination with exact total counts and progressive loading beyond the first 100 records.
+- [ ] Add paginated firm-wide client and matter retrieval; their shared records query is still capped at 100 rows per data type.
 - [ ] Add a full document integrity review for orphaned matter references, missing client relationships and incomplete filing metadata.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
