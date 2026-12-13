@@ -1165,3 +1165,59 @@
   .documents-view-toggle { width:100%; }
   .documents-view-toggle button { flex:1; justify-content:center; }
 }
+
+
+/* Document centre — prominent filing destinations and library overview */
+.document-intake-hub {
+  display:grid; grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);
+  gap:clamp(20px,3vw,42px); align-items:center;
+  padding:clamp(20px,2.8vw,34px); margin:18px 0 16px;
+  border:1px solid hsl(var(--border)); border-radius:14px;
+  background:linear-gradient(115deg,hsl(var(--secondary)/.82),hsl(var(--card)) 72%);
+}
+.document-intake-copy { min-width:0; }
+.document-intake-eyebrow { display:flex; align-items:center; gap:7px; color:hsl(var(--primary)); font:600 9px var(--font-mono); letter-spacing:.13em; }
+.document-intake-copy h2 { max-width:480px; margin:13px 0 8px; font:400 clamp(25px,3vw,36px)/1.12 var(--font-serif); letter-spacing:-.025em; }
+.document-intake-copy p { max-width:52ch; margin:0; color:hsl(var(--muted-foreground)); font-size:12px; line-height:1.7; }
+.document-intake-meta { display:flex; flex-wrap:wrap; gap:9px 16px; margin-top:20px; }
+.document-intake-meta span { display:inline-flex; align-items:center; gap:6px; color:hsl(var(--muted-foreground)); font-size:10px; }
+.document-intake-meta svg { color:hsl(var(--primary)); }
+.document-intake-actions { display:grid; gap:8px; min-width:0; }
+.document-intake-action {
+  display:grid; grid-template-columns:38px minmax(0,1fr) 18px; align-items:center; gap:11px;
+  width:100%; min-width:0; padding:11px 13px; border:1px solid hsl(var(--border));
+  border-radius:9px; background:hsl(var(--card)); color:hsl(var(--foreground));
+  text-align:left; cursor:pointer; transition:border-color .15s ease,transform .15s ease,background .15s ease;
+}
+.document-intake-action:hover { border-color:hsl(var(--primary)/.5); background:hsl(var(--background)); transform:translateX(2px); }
+.document-intake-action > span:nth-child(2) { display:grid; gap:3px; min-width:0; }
+.document-intake-action strong { font-size:11px; font-weight:650; }
+.document-intake-action small { color:hsl(var(--muted-foreground)); font-size:9px; line-height:1.45; }
+.document-intake-action > svg:last-child { color:hsl(var(--primary)); }
+.document-intake-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:8px; background:hsl(var(--secondary)); color:hsl(var(--primary)); }
+.document-library-stats { margin-top:8px; }
+.document-storage-readiness {
+  display:flex; align-items:center; gap:11px; padding:12px 14px; margin:14px 0 18px;
+  border:1px solid hsl(var(--border)); border-radius:9px; background:hsl(var(--card));
+}
+.document-storage-readiness-icon { display:grid; place-items:center; flex:0 0 32px; height:32px; border-radius:8px; background:hsl(var(--secondary)); color:hsl(var(--primary)); }
+.document-storage-readiness > span:nth-child(2) { display:grid; gap:3px; min-width:0; flex:1; }
+.document-storage-readiness strong { font-size:10px; font-weight:650; }
+.document-storage-readiness small { color:hsl(var(--muted-foreground)); font-size:9px; line-height:1.55; }
+.document-storage-readiness-status { flex:0 0 auto; padding:5px 8px; border:1px solid hsl(var(--border)); border-radius:5px; color:hsl(var(--muted-foreground)); font:9px var(--font-mono); }
+@media(max-width:850px) {
+  .document-intake-hub { grid-template-columns:1fr; gap:20px; }
+  .document-intake-actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .document-intake-action { grid-template-columns:32px minmax(0,1fr); align-items:start; gap:8px; padding:10px; }
+  .document-intake-action > svg:last-child { display:none; }
+  .document-intake-icon { width:31px; height:31px; }
+}
+@media(max-width:600px) {
+  .document-intake-hub { padding:17px; }
+  .document-intake-actions { grid-template-columns:1fr; }
+  .document-intake-action { grid-template-columns:36px minmax(0,1fr) 18px; align-items:center; padding:10px 12px; }
+  .document-intake-action > svg:last-child { display:block; }
+  .document-intake-icon { width:34px; height:34px; }
+  .document-storage-readiness { align-items:flex-start; flex-wrap:wrap; }
+  .document-storage-readiness-status { margin-left:43px; }
+}
