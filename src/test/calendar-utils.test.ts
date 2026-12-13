@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates } from '@/lib/legalos/calendar-utils';
+
+describe('calendar date helpers', () => {
+  it('uses local calendar dates without shifting across time zones', () => {
+    expect(calendarDateKey(new Date(2026, 11, 13, 23, 30))).toBe('2026-12-13');
+  });
+
+  it('builds Monday-to-Sunday week ranges', () => {
+    const dates = getCalendarWeekDates(new Date(2026, 11, 13));
+    expect(dates).toHaveLength(7);
+    expect(dates.map(calendarDateKey)).toEqual([
+      '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13',
+    ]);
+  });
+
+  it('builds a 42-day month grid that includes every day in the selected month', () => {
+    const dates = getCalendarMonthGrid(new Date(2026, 11, 13));
+    expect(dates).toHaveLength(42);
+    expect(dates.some(date => calendarDateKey(date) === '2026-12-01')).toBe(true);
+    expect(dates.some(date => calendarDateKey(date) === '2026-12-31')).toBe(true);
+  });
+
+  it('returns correct day, week and month agenda ranges', () => {
+    const date = new Date(2026, 11, 13);
+    expect(calendarDateKey(getCalendarDateRange(date, 'day').start)).toBe('2026-12-13');
+    expect(calendarDateKey(getCalendarDateRange(date, 'week').start)).toBe('2026-12-07');
+    expect(calendarDateKey(getCalendarDateRange(date, 'month').start)).toBe('2026-12-01');
+    expect(calendarDateKey(getCalendarDateRange(date, 'month').end)).toBe('2027-01-01');
+  });
+});
