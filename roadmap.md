@@ -27,6 +27,8 @@
 - [x] Filter the task queue by everyone, tasks assigned to the current member, or unassigned tasks.
 - [x] Refresh the live dashboard whenever tasks are created, completed or reopened.
 - [x] Show matter context and assignee names beside upcoming dashboard task deadlines.
+- [x] Show firm-member names and email fallbacks in client matter responsibility labels instead of truncated account IDs.
+- [x] Add stable, server-side pagination and exact total counts to the firm task queue; show loaded-versus-total context while filters operate on loaded tasks.
 - [x] Add direct email and click-to-call links to dashboard enquiry follow-up entries.
 - [x] Refresh client-profile CRM queries when tasks are completed from the firm-wide queue.
 - [x] Assign new general tasks to any active firm member and display the assignee’s name.
