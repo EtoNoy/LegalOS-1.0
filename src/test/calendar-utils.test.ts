@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates } from '@/lib/legalos/calendar-utils';
+import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate } from '@/lib/legalos/calendar-utils';
 
 describe('calendar date helpers', () => {
   it('uses local calendar dates without shifting across time zones', () => {
@@ -19,6 +19,12 @@ describe('calendar date helpers', () => {
     expect(dates).toHaveLength(42);
     expect(dates.some(date => calendarDateKey(date) === '2026-12-01')).toBe(true);
     expect(dates.some(date => calendarDateKey(date) === '2026-12-31')).toBe(true);
+  });
+
+  it('clamps month navigation to the last valid day of shorter months', () => {
+    expect(calendarDateKey(shiftCalendarDate(new Date(2026, 0, 31), 'month', 1))).toBe('2026-02-28');
+    expect(calendarDateKey(shiftCalendarDate(new Date(2028, 0, 31), 'month', 1))).toBe('2028-02-29');
+    expect(calendarDateKey(shiftCalendarDate(new Date(2026, 2, 31), 'month', -1))).toBe('2026-02-28');
   });
 
   it('returns correct day, week and month agenda ranges', () => {
