@@ -94,6 +94,8 @@
 - [x] Add at-a-glance document status views for all records, items needing review (draft/received), final records and archived records.
 - [x] Add an uncategorised-document quick view so records without a filing category can be reviewed separately.
 - [x] Add client-side pagination and page-size controls for the currently loaded document results, with explicit matching-record ranges.
+- [x] Add rolling 7-, 30- and 90-day document date filters, with invalid/future timestamps excluded from bounded windows.
+- [x] Keep matter choices scoped to the selected client in the library filter and reset stale matter selections when switching client context.
 - [x] Warn about likely duplicate document metadata within the same matter and category in the local filing preview; file contents are not compared.
 - [x] Add Escape-key dismissal for document filing and detail dialogs.
 - [x] Normalize duplicate display folder names when existing free-text categories differ only by case or formatting.
