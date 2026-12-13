@@ -12,7 +12,7 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4 });
   });
 
   it('treats whitespace and status casing consistently', () => {
@@ -24,6 +24,9 @@ describe('document quick views', () => {
     expect(matchesDocumentQuickView('draft', 'uncategorised', 'Court documents')).toBe(false);
     expect(matchesDocumentQuickView('final', 'no-matter', 'Client documents', null)).toBe(true);
     expect(matchesDocumentQuickView('final', 'no-matter', 'Client documents', 'matter-1')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'needs-filing', null, 'matter-1')).toBe(true);
+    expect(matchesDocumentQuickView('final', 'needs-filing', 'Client documents', 'matter-1')).toBe(false);
+    expect(matchesDocumentQuickView('final', 'needs-filing', 'Client documents', null)).toBe(true);
   });
 
   it('deduplicates category labels and excludes standard folders case-insensitively', () => {
