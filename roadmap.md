@@ -37,6 +37,9 @@
 - [x] Centralize CRM CSV serialization and harden formula-injection protection for values prefixed with whitespace or control characters.
 - [x] Highlight open enquiries that have been sitting for 48 hours or longer.
 - [x] Add enquiry quick views for all records, open enquiries needing follow-up after 48 hours, consultations booked and closed enquiries.
+- [x] Sort active enquiries by oldest received first and keep closed enquiries after active work.
+- [x] Flag likely existing client matches from enquiry email or phone before creating a separate client record.
+- [x] Handle malformed enquiry timestamps without displaying invalid age values.
 - [x] Change enquiry pipeline status directly from the enquiry list.
 - [x] Filter the firm task queue by overdue, due today, due within seven days, or no due date.
 - [x] Prioritise open tasks by nearest deadline and keep completed work below active work.
