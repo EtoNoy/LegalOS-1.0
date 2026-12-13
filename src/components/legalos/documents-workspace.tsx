@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useServerFn } from '@tanstack/react-start';
 import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, Search, ShieldCheck, Tag, UploadCloud, UserRound, Plus, X, Eye, Filter, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -44,6 +45,10 @@ export function DocumentsWorkspace() {
   const [customFolders, setCustomFolders] = useState<string[]>([]);
   const [newFolder, setNewFolder] = useState('');
   const [selectedDoc, setSelectedDoc] = useState<Doc | null>(null);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const [bulkCategory, setBulkCategory] = useState('__unchanged__');
+  const [bulkStatus, setBulkStatus] = useState('__unchanged__');
+  const [bulkMatter, setBulkMatter] = useState('__unchanged__');
   const [editingDocument, setEditingDocument] = useState(false);
   const [editDocumentName, setEditDocumentName] = useState('');
   const [editDocumentCategory, setEditDocumentCategory] = useState('');
@@ -58,6 +63,32 @@ export function DocumentsWorkspace() {
       setEditingDocument(false);
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
     },
+  });
+  const bulkUpdateMutation = useMutation({
+    mutationFn: async () => {
+      const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
+      if (!selected.length) throw new Error('Select at least one document record.');
+      const outcomes = await Promise.allSettled(selected.map(document => updateDocument({ data: {
+        firmId,
+        documentId: document.id,
+        name: document.name,
+        category: bulkCategory === '__unchanged__' ? document.category ?? '' : bulkCategory,
+        status: bulkStatus === '__unchanged__' ? document.status : bulkStatus,
+        matterId: bulkMatter === '__unchanged__' ? document.matter_id ?? '' : bulkMatter,
+      } })));
+      return {
+        succeededIds: outcomes.flatMap((outcome, index) => outcome.status === 'fulfilled' ? [selected[index].id] : []),
+        failedCount: outcomes.filter(outcome => outcome.status === 'rejected').length,
+      };
+    },
+    onSuccess: async result => {
+      setSelectedDocumentIds(ids => ids.filter(id => !result.succeededIds.includes(id)));
+      setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__');
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      if (result.failedCount) toast.warning(`${result.succeededIds.length} updated; ${result.failedCount} could not be updated.`);
+      else toast.success(`${result.succeededIds.length} document records updated.`);
+    },
+    onError: error => toast.error(error.message),
   });
   const getDocumentPage = useServerFn(getFirmDocumentPage);
   const docsQuery = useInfiniteQuery({
@@ -115,7 +146,7 @@ export function DocumentsWorkspace() {
   }) : [];
   const linkedCount = docs.filter(doc => !!getClient(doc)).length;
   const quickViewCounts = getDocumentQuickViewCounts(docs);
-  useEffect(() => { setDocumentPage(1); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
+  useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const addFolder = () => {
