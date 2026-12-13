@@ -1,10 +1,10 @@
 export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
 
-export function findPossibleDuplicateClients<T extends DuplicateContactRecord>(clients: T[], email: string | null | undefined, phone: string | null | undefined, excludeId?: string): T[] {
+export function findPossibleDuplicateContacts<T extends DuplicateContactRecord>(records: T[], email: string | null | undefined, phone: string | null | undefined, excludeId?: string): T[] {
   const normalizedEmail = (email ?? '').trim().toLowerCase();
   const normalizedPhone = normalizePhoneForDuplicateCheck(phone);
   if (!normalizedEmail && normalizedPhone.length < 6) return [];
-  return clients.filter(client => {
+  return records.filter(client => {
     if (client.id === excludeId) return false;
     const sameEmail = !!normalizedEmail && (client.email ?? '').trim().toLowerCase() === normalizedEmail;
     const existingPhone = normalizePhoneForDuplicateCheck(client.phone);
@@ -12,6 +12,11 @@ export function findPossibleDuplicateClients<T extends DuplicateContactRecord>(c
     return sameEmail || samePhone;
   }).slice(0, 3);
 }
+
+export function findPossibleDuplicateClients<T extends DuplicateContactRecord>(clients: T[], email: string | null | undefined, phone: string | null | undefined, excludeId?: string): T[] {
+  return findPossibleDuplicateContacts(clients, email, phone, excludeId);
+}
+
 export function normalizePhoneForDuplicateCheck(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '');
   if (/^0061\d{9}$/.test(digits)) return digits.slice(2);
