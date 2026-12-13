@@ -15,6 +15,7 @@ type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
 const pretty = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -26,6 +27,7 @@ export function DocumentsWorkspace() {
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [clientSearch, setClientSearch] = useState('');
+  const [matterSearch, setMatterSearch] = useState('');
   const [clientStatusFilter, setClientStatusFilter] = useState('all');
   const [uploadClientSearch, setUploadClientSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -38,6 +40,8 @@ export function DocumentsWorkspace() {
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
+  const [fileStatuses, setFileStatuses] = useState<Record<string, string>>({});
   const [isDropActive, setIsDropActive] = useState(false);
   const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
@@ -123,6 +127,7 @@ export function DocumentsWorkspace() {
     ? matters.filter(matter => matter.client_id === clientFilter)
     : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
+  const sidebarMatters = matters.filter(matter => [matter.title, matter.reference ?? '', clients.find(client => client.id === matter.client_id)?.name ?? ''].join(' ').toLowerCase().includes(matterSearch.trim().toLowerCase()));
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const relationshipReviewComplete = !mattersQuery.isPending && !docsQuery.isPending && !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const visible = useMemo(() => {
@@ -156,7 +161,7 @@ export function DocumentsWorkspace() {
     if (uploadScope === 'client' || (uploadScope === 'matter' && !uploadMatter)) return [];
     const matches = findPotentialDocumentDuplicates(docs, {
       name: file.name,
-      category: uploadFolder,
+      category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
       matter_id: uploadScope === 'matter' ? uploadMatter : null,
     });
     return matches.length ? [{ file, matches }] : [];
@@ -200,19 +205,19 @@ export function DocumentsWorkspace() {
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
   };
-  const openUpload = () => { setSelectedFiles([]); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
-    const incoming = Array.from(files);
-    setSelectedFiles(current => {
-      const seen = new Set(current.map(file => `${file.name}|${file.size}|${file.lastModified}`));
-      const additions = incoming.filter(file => {
-        const key = `${file.name}|${file.size}|${file.lastModified}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      return [...current, ...additions];
+    const seen = new Set(selectedFiles.map(fileQueueKey));
+    const additions = Array.from(files).filter(file => {
+      const key = fileQueueKey(file);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
+    if (!additions.length) return;
+    setSelectedFiles(current => [...current, ...additions.filter(file => !current.some(existing => fileQueueKey(existing) === fileQueueKey(file)))]);
+    setFileCategories(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? uploadFolder])) }));
+    setFileStatuses(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? 'received'])) }));
   };
   const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
@@ -256,13 +261,13 @@ export function DocumentsWorkspace() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showUpload, selectedDoc]);
   return <div className="documents-centre">
-    <PageHeading title="Document centre" subtitle="A central filing library for your firm's documents.">
-      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> File a document</Button>
+    <PageHeading title="Document centre" subtitle="Review and organise document records across clients and matters. Secure file storage is not connected.">
+      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
     </PageHeading>
     <div className="stats-row">
       <div className="stat"><div className="stat-label"><FileText size={14}/> Records loaded</div><div className="stat-number">{docs.length}</div><div className="stat-comparison"><span>Of {totalDocuments} firm records</span></div></div>
       <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Within loaded records</span></div></div>
-      <div className="stat"><div className="stat-label"><Folder size={14}/> Filing folders</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Suggested filing structure</span></div></div>
+      <div className="stat"><div className="stat-label"><Folder size={14}/> Category views</div><div className="stat-number">{allFolders.length}</div><div className="stat-comparison"><span>Based on document metadata</span></div></div>
       <div className="stat"><div className="stat-label"><ShieldCheck size={14}/> Storage status</div><div className="stat-number">Setup</div><div className="stat-comparison"><span>Private storage not connected</span></div></div>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
@@ -302,17 +307,23 @@ export function DocumentsWorkspace() {
     {quickView === 'missing-client' && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
-        <div className="documents-side-title">LIBRARY</div>
+        <div className="documents-side-title">CATEGORY VIEWS</div>
         <button className={folder === 'All documents' ? 'document-folder active' : 'document-folder'} onClick={() => setFolder('All documents')}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => setFolder(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
-        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Create folder…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add folder"><Plus size={14}/></Button></div>
+        <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Add category view…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add category view"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
         <button className={clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('all'); setMatterFilter('all'); }}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search clients" placeholder="Find a client…" value={clientSearch} onChange={event => setClientSearch(event.target.value)}/><select className="select-field" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event => setClientStatusFilter(event.target.value)}><option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option></select></div>
         {sidebarClients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter(client.id); setMatterFilter('all'); }}><UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
         {clientsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={clientsQuery.isFetchingNextPage} onClick={() => clientsQuery.fetchNextPage()}>{clientsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients'}</Button>}
         {!sidebarClients.length && <p className="documents-client-empty">No clients match this view.</p>}
-        <button className={clientFilter === 'unassigned' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('unassigned'); setMatterFilter('all'); }}><Archive size={15}/> General / unassigned</button>
+        <div className="documents-side-title client-folder-title">MATTER FILES</div>
+        <button className={matterFilter === 'all' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('all'); setMatterFilter('all'); }}><BriefcaseBusiness size={15}/> All matters <span>{matters.length}</span></button>
+        <div className="documents-client-controls"><input className="field" aria-label="Search matters" placeholder="Find a matter or client…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div>
+        {sidebarMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-folder active' : 'document-folder'} aria-pressed={matterFilter === matter.id} onClick={() => { setFolder('All documents'); setClientFilter(matter.client_id ?? 'unassigned'); setMatterFilter(matter.id); }}><BriefcaseBusiness size={15}/><span className="document-client-name"><span>{matter.title}</span><small>{matter.reference || clients.find(client => client.id === matter.client_id)?.name || 'No client linked'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span></button>)}
+        {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
+        {!sidebarMatters.length && <p className="documents-client-empty">No matters match this search.</p>}
+        <button className={clientFilter === 'unassigned' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={() => { setClientFilter('unassigned'); setMatterFilter('all'); }}><Archive size={15}/> General / unassigned</button>
       </aside>
       <section className="documents-main">
         <div className="documents-toolbar"><div><h2>{clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'General / unassigned' : folder}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search loaded records by name, client or matter…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
@@ -392,7 +403,7 @@ export function DocumentsWorkspace() {
             <FolderOpen size={28}/>
             <h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2>
             <p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>
-            {docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}
+            {docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> Prepare filing</Button>}
             {docsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load older records'}</Button>}
           </div>
         )}
@@ -400,8 +411,8 @@ export function DocumentsWorkspace() {
     </div>
     <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen displays existing document records only. Upload, download, version history, persistent folders and storage security require a separately reviewed backend implementation. Do not store real client files here yet.</p></div></div>
     {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}>
-      <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="File documents" onClick={event => event.stopPropagation()}>
-        <div className="dialog-header"><h2>File documents</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
+      <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="Prepare filing" onClick={event => event.stopPropagation()}>
+        <div className="dialog-header"><h2>Prepare filing</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         <p className="sample-note">Prepare a filing batch and review its destination. This is a local preview only; no files or filing details are saved to storage.</p>
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
@@ -444,10 +455,14 @@ export function DocumentsWorkspace() {
           <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => setSelectedFiles([])}>Clear queue</Button></div>
-          {selectedFiles.map(file => <div className="document-selected-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
-            <div><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
-            <Button size="sm" variant="outline" onClick={() => setSelectedFiles(current => current.filter(item => item !== file))}><X size={13}/> Remove</Button>
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); }}>Clear queue</Button></div>
+          {selectedFiles.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
+            <div className="document-selected-file-info"><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
+            <div className="document-selected-file-fields">
+              <label>Category<select className="select-field" value={fileCategories[fileQueueKey(file)] ?? uploadFolder} onChange={event => setFileCategories(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{allFolders.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+              <label>Status<select className="select-field" value={fileStatuses[fileQueueKey(file)] ?? 'received'} onChange={event => setFileStatuses(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{['draft','received','reviewed','final','archived'].map(value => <option key={value} value={value}>{pretty(value)}</option>)}</select></label>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
           </div>)}
         </div>}
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">

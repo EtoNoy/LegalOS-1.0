@@ -5,8 +5,9 @@
 - [x] Explain sample-data boundaries and external connection steps.
 - [x] Apply Frontline Lawyers as the firm name throughout the interface.
 - [x] Expand the firm matters page into a live, paginated matter directory with client and responsible-member context, status filters, CSV export and links into the client's operational workspace.
-- [ ] Expand individual matter records into a dedicated tabbed workspace with matter-specific key dates, activity, tasks, documents and billing.
-- [ ] Verify the matter workspace, preview-only changes and mobile layout.
+- [x] Add a focused matter workspace entry from the firm matter directory, scoped to one matter with its client, status, responsibility, tasks, documents, activity and billing.
+- [ ] Expand the focused matter workspace into a dedicated tabbed layout with matter-specific key dates, correspondence and richer document details.
+- [ ] Verify the focused matter workspace, preview-only boundaries and mobile layout in a connected runtime.
 
 # Priority 1 — Secure firm foundation
 - [ ] Database: firms, profiles, memberships, roles, core legal tables, audit events, with firm-level RLS.
@@ -86,7 +87,7 @@
 - [x] Show existing document records with client and matter context when that relationship is available.
 - [x] Include active and inactive clients in the filing association selector.
 - [x] Design the filing flow with explicit General / Client / Matter destinations, client-scoped matter selection and folder choice.
-- [x] Add a multi-file local filing queue with per-file metadata review, duplicate warnings where supported, drag-and-drop, total-size summary and clear/remove controls.
+- [x] Add a multi-file local filing queue with per-file category and status review, duplicate warnings where supported, drag-and-drop, total-size summary and clear/remove controls; metadata remains preview-only.
 - [x] Add bulk document selection and metadata filing updates for category, status and matter association using existing server actions.
 - [x] Add switchable dense list and visual card layouts to the document register, preserving selection and page actions in both views.
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
