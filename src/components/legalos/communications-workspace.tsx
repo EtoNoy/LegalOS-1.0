@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Download, FileText, Mail, MessageSquare, Phone, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { PageHeading, Status } from '@/components/legalos/primitives';
+import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
+import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { addClientActivity } from '@/lib/legalos/crm.functions';
 import { getFirmCommunicationPage, getFirmRecords } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
@@ -59,6 +60,7 @@ function downloadCsv(rows: CommunicationRecord[]) {
 
 export function CommunicationsWorkspace() {
   const { firm } = useFirm();
+  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
   const getRecords = useServerFn(getFirmRecords);
@@ -68,6 +70,7 @@ export function CommunicationsWorkspace() {
   const [channelFilter, setChannelFilter] = useState('all');
   const [directionFilter, setDirectionFilter] = useState('all');
   const [showEditor, setShowEditor] = useState(false);
+  const [selectedCommunication, setSelectedCommunication] = useState<CommunicationRecord | null>(null);
   const [clientSearch, setClientSearch] = useState('');
   const [clientId, setClientId] = useState('');
   const [matterId, setMatterId] = useState('');
@@ -100,6 +103,23 @@ export function CommunicationsWorkspace() {
 
   const communications = communicationsQuery.data?.pages.flatMap(page => page.records) ?? [];
   const totalCommunicationRecords = communicationsQuery.data?.pages[0]?.total ?? 0;
+  useEffect(() => {
+    if (!searchRequest || searchRequest.destination !== 'communications' || communicationsQuery.isPending) return;
+    const match = communications.find(record => record.id === searchRequest.id);
+    if (match) {
+      setSearch('');
+      setChannelFilter('all');
+      setDirectionFilter('all');
+      setSelectedCommunication(match);
+      clearSearchRequest();
+      return;
+    }
+    if (communicationsQuery.hasNextPage && !communicationsQuery.isFetchingNextPage) void communicationsQuery.fetchNextPage();
+    else if (!communicationsQuery.hasNextPage) {
+      setSearch(searchRequest.title);
+      clearSearchRequest();
+    }
+  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, communicationsQuery.isPending, communicationsQuery.hasNextPage, communicationsQuery.isFetchingNextPage, communications, communicationsQuery.fetchNextPage, clearSearchRequest]);
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as ClientRow[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as MatterRow[];
   const visible = communications.filter(row => {
@@ -195,6 +215,16 @@ export function CommunicationsWorkspace() {
       </div>
       <div className="live-records-pagination" aria-live="polite"><span>Showing {visible.length} of {communications.length} loaded records · {totalCommunicationRecords} total{communicationsQuery.hasNextPage ? ' · more available' : ''}</span>{communicationsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={communicationsQuery.isFetchingNextPage} onClick={() => communicationsQuery.fetchNextPage()}>{communicationsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 records'}</Button>}</div>
     </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2><p>{communications.length ? 'Try a different search term or activity filter.' : 'Log a call, email, meeting or internal note to start building the firm-wide communication history.'}</p>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
+    {selectedCommunication && <Modal title={selectedCommunication.subject || channelLabel(selectedCommunication.channel)} onClose={() => setSelectedCommunication(null)}>
+      <dl className="detail-list">
+        <div><dt>Type</dt><dd>{channelLabel(selectedCommunication.channel)}</dd></div>
+        <div><dt>Direction</dt><dd>{selectedCommunication.channel === 'internal_note' ? 'Internal' : channelLabel(selectedCommunication.direction)}</dd></div>
+        <div><dt>Date</dt><dd>{dateLabel(selectedCommunication.occurred_at)}</dd></div>
+        <div><dt>Client</dt><dd>{selectedCommunication.client_name ?? 'No client linked'}</dd></div>
+        <div><dt>Matter</dt><dd>{selectedCommunication.matter_id ? (selectedCommunication.matter_reference ? selectedCommunication.matter_reference + ' · ' : '') + (selectedCommunication.matter_title ?? 'Matter record unavailable') : 'General client activity'}</dd></div>
+      </dl>
+      <div className="communication-detail-body">{selectedCommunication.body || 'No details recorded.'}</div>
+    </Modal>}
     {showEditor && <div className="overlay" onClick={() => !mutation.isPending && setShowEditor(false)}>
       <div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Log communication activity" onClick={event => event.stopPropagation()}>
         <div className="dialog-header"><h2>Log communication activity</h2><Button size="icon" variant="ghost" disabled={mutation.isPending} onClick={() => setShowEditor(false)} aria-label="Close"><X/></Button></div>
