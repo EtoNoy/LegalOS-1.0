@@ -28,6 +28,7 @@
 - [x] Refresh the live dashboard whenever tasks are created, completed or reopened.
 - [x] Refresh client-profile CRM queries when tasks are completed from the firm-wide queue.
 - [x] Assign new general tasks to any active firm member and display the assignee’s name.
+- [x] Edit existing task descriptions, matter links, assignees and due dates with firm-scoped validation.
 - [x] Add direct email and click-to-call links to client and enquiry contact details.
 - [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
 
