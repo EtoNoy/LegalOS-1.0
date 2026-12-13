@@ -107,7 +107,7 @@ export function findPotentialDocumentDuplicates<T extends ExistingDocumentRecord
   candidate: DocumentDuplicateCandidate,
 ): T[] {
   const normalise = (value: string | null | undefined) =>
-    (value ?? '').trim().replaceAll('_', ' ').replace(/\\s+/g, ' ').toLocaleLowerCase();
+    (value ?? '').trim().replaceAll('_', ' ').replace(/\s+/g, ' ').toLocaleLowerCase();
   const name = normalise(candidate.name);
   if (!name) return [];
   const category = normalise(candidate.category);
