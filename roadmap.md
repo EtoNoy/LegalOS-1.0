@@ -94,6 +94,7 @@
 - [x] Surface existing document categories as navigable folders so custom legal categories are not hidden outside the main library.
 - [x] Add at-a-glance document status views for all records, items needing review (draft/received), final records and archived records.
 - [x] Add an uncategorised-document quick view so records without a filing category can be reviewed separately.
+- [x] Add a no-matter-linked quick view and distinguish general filings from records whose matter/client relationship cannot be resolved.
 - [x] Add client-side pagination and page-size controls for the currently loaded document results, with explicit matching-record ranges.
 - [x] Add rolling 7-, 30- and 90-day document date filters, with invalid/future timestamps excluded from bounded windows.
 - [x] Keep matter choices scoped to the selected client in the library filter and reset stale matter selections when switching client context.
@@ -102,5 +103,6 @@
 - [x] Normalize duplicate display folder names when existing free-text categories differ only by case or formatting.
 - [x] Export the currently filtered, loaded document records to CSV with spreadsheet-formula injection protection.
 - [ ] Add paginated firm-wide document, client and matter retrieval; current shared records query is capped at 100 rows per data type.
+- [ ] Add a full document integrity review for orphaned matter references, missing client relationships and incomplete filing metadata.
 - [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
