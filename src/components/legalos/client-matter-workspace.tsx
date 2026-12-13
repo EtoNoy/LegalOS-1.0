@@ -13,7 +13,7 @@ type Matter = { id: string; title: string; reference: string | null; practice_ar
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
-type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
+type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
@@ -131,8 +131,8 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
   const submitMatter = (event: FormEvent) => { event.preventDefault(); matterMutation.mutate(); };
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
   const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
-  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) return toast.error('Enter a valid invoice amount.'); invoiceMutation.mutate(); };
-  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) return toast.error('Enter a valid payment amount.'); paymentMutation.mutate(); };
+  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) { toast.error('Enter a valid invoice amount.'); return; } invoiceMutation.mutate(); };
+  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) { toast.error('Enter a valid payment amount.'); return; } paymentMutation.mutate(); };
 
   if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
@@ -223,10 +223,10 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
         </section>
       </>
     )}
-    {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0].id); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0].id); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
+    {matters.length > 0 && <div className="heading-actions matter-work-actions"><Button size="sm" variant="outline" onClick={() => { setTaskMatter(matters[0]?.id ?? ''); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button><Button size="sm" variant="outline" onClick={() => { setDocumentMatter(matters[0]?.id ?? ''); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button></div>}
     <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>
     {canManage && <section className="profile-section matter-billing-section">
-      <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setInvoiceMatter(matters[0].id); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
+      <div className="section-heading"><div><h2>Invoices & payments</h2><p>Billing records attached to this client’s matters.</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setInvoiceMatter(matters[0]?.id ?? ''); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {invoices.length ? <div className="profile-list">{invoices.map(invoice => {
         const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);
