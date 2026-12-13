@@ -210,7 +210,55 @@ export function DocumentsWorkspace() {
           {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         {mattersQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {matters.length} matters</span><Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button></div>}
-        {busy ? <div className="notice-band">Loading firm document records…</div> : docsQuery.error || clientsQuery.error || mattersQuery.error ? <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div> : visible.length ? <div className="documents-grid">{page.items.map(doc => { const client = getClient(doc); const matter = getMatter(doc.matter_id); return <article className="document-card" key={doc.id}><div className="document-card-icon"><FileText size={22}/></div><div className="document-card-body"><strong title={doc.name}>{doc.name}</strong><span>{getFolder(doc)}</span><div className="document-card-meta">{client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>{matter ? 'Client record unavailable' : 'General filing'}</span>}{matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}</div><div className="document-card-footer"><span className="status status-neutral">{pretty(doc.status)}</span><time>{formatDocumentDate(doc.created_at)}</time></div><button className="document-open-button" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View details</button></div></article>; })}</div>{visible.length > 0 && <div className="documents-pagination" aria-label="Document pages"><label>Rows per page<select className="select-field" value={documentPageSize} onChange={event => setDocumentPageSize(Number(event.target.value))}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><span>Page {page.page} of {page.pageCount}</span><div><Button size="sm" variant="outline" disabled={page.page <= 1} onClick={() => setDocumentPage(current => Math.max(1, current - 1))}>Previous</Button><Button size="sm" variant="outline" disabled={page.page >= page.pageCount} onClick={() => setDocumentPage(current => Math.min(page.pageCount, current + 1))}>Next</Button></div></div>}{docsQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {docs.length} of {totalDocuments} document records</span><Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 documents'}</Button></div>} : <div className="empty-state"><FolderOpen size={28}/><h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2><p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>{docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}{docsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load older records'}</Button>}</div>}
+        {busy ? (
+          <div className="notice-band">Loading firm document records…</div>
+        ) : docsQuery.error || clientsQuery.error || mattersQuery.error ? (
+          <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div>
+        ) : visible.length ? (
+          <>
+            <div className="documents-grid">
+              {page.items.map(doc => {
+                const client = getClient(doc);
+                const matter = getMatter(doc.matter_id);
+                return (
+                  <article className="document-card" key={doc.id}>
+                    <div className="document-card-icon"><FileText size={22}/></div>
+                    <div className="document-card-body">
+                      <strong title={doc.name}>{doc.name}</strong>
+                      <span>{getFolder(doc)}</span>
+                      <div className="document-card-meta">
+                        {client ? <span><UserRound size={12}/>{client.name}</span> : <span><Folder size={12}/>{matter ? 'Client record unavailable' : 'General filing'}</span>}
+                        {matter && <span><BriefcaseBusiness size={12}/>{matter.reference || matter.title}</span>}
+                      </div>
+                      <div className="document-card-footer">
+                        <span className="status status-neutral">{pretty(doc.status)}</span>
+                        <time>{formatDocumentDate(doc.created_at)}</time>
+                      </div>
+                      <button className="document-open-button" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View details</button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="documents-pagination" aria-label="Document pages">
+              <label>Rows per page<select className="select-field" value={documentPageSize} onChange={event => setDocumentPageSize(Number(event.target.value))}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+              <span>Page {page.page} of {page.pageCount}</span>
+              <div>
+                <Button size="sm" variant="outline" disabled={page.page <= 1} onClick={() => setDocumentPage(current => Math.max(1, current - 1))}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={page.page >= page.pageCount} onClick={() => setDocumentPage(current => Math.min(page.pageCount, current + 1))}>Next</Button>
+              </div>
+            </div>
+            {docsQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {docs.length} of {totalDocuments} document records</span><Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 documents'}</Button></div>}
+          </>
+        ) : (
+          <div className="empty-state">
+            <FolderOpen size={28}/>
+            <h2>{docs.length ? 'No matching documents' : 'No documents in this view'}</h2>
+            <p>{docs.length ? 'Try changing your search or filters.' : 'File a document to start building the firm’s organised library.'}</p>
+            {docs.length ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> File a document</Button>}
+            {docsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load older records'}</Button>}
+          </div>
+        )}
       </section>
     </div>
     <div className="documents-security-note"><ShieldCheck size={17}/><div><strong>Private legal document storage is a core requirement.</strong><p>This screen displays existing document records only. Upload, download, version history, persistent folders and storage security require a separately reviewed backend implementation. Do not store real client files here yet.</p></div></div>
