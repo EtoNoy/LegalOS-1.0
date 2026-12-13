@@ -8,7 +8,8 @@ export function matchesDocumentQuickView(status: string, view: DocumentQuickView
   if (view === 'uncategorised') return !category?.trim();
   if (view === 'no-matter') return !matterId?.trim();
   if (view === 'needs-filing') return !matterId?.trim() || !category?.trim();
-  if (view === 'orphaned-matter') return !!matterId?.trim() && matterExists === false;\n  if (view === 'missing-client') return !!matterId?.trim() && matterExists !== false && matterClientId !== undefined && !matterClientId?.trim();
+  if (view === 'orphaned-matter') return !!matterId?.trim() && matterExists === false;
+  if (view === 'missing-client') return !!matterId?.trim() && matterExists !== false && matterClientId !== undefined && !matterClientId?.trim();
   if (view === 'review') return normalized === 'draft' || normalized === 'received';
   return normalized === view;
 }
@@ -23,7 +24,8 @@ export function getDocumentQuickViewCounts<T extends DocumentStatusRecord & { ca
       if (matchesDocumentQuickView(document.status, 'uncategorised', document.category)) counts.uncategorised += 1;
       if (matchesDocumentQuickView(document.status, 'no-matter', document.category, document.matter_id)) counts.noMatter += 1;
       if (matchesDocumentQuickView(document.status, 'needs-filing', document.category, document.matter_id)) counts.needsFiling += 1;
-      if (Object.prototype.hasOwnProperty.call(document, 'matter_client_id') && matchesDocumentQuickView(document.status, 'missing-client', document.category, document.matter_id, document.matter_client_id)) counts.missingClient += 1;
+      if (Object.prototype.hasOwnProperty.call(document, 'matter_client_id') && matchesDocumentQuickView(document.status, 'missing-client', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.missingClient += 1;
+      if (Object.prototype.hasOwnProperty.call(document, 'matter_exists') && matchesDocumentQuickView(document.status, 'orphaned-matter', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.orphanedMatter += 1;
       if (Object.prototype.hasOwnProperty.call(document, 'matter_exists') && matchesDocumentQuickView(document.status, 'orphaned-matter', document.category, document.matter_id, document.matter_client_id, document.matter_exists)) counts.orphanedMatter += 1;
       return counts;
     },
