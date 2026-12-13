@@ -3,6 +3,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
+import { getNextDocumentOffset } from '@/lib/legalos/document-utils';
 const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
 const status = z.enum(['active', 'suspended', 'revoked']);
@@ -259,4 +260,32 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
       .select('id,name,category,status,matter_id,created_at').single();
     fail(result.error);
     return result.data;
+  });
+
+
+export const getFirmDocumentPage = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    offset: z.number().int().min(0).max(10000000).default(0),
+    limit: z.number().int().min(1).max(100).default(100),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const result = await context.supabase.from('documents')
+      .select('id,name,category,status,matter_id,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
+    fail(result.error);
+    const total = result.count ?? 0;
+    return {
+      records: result.data ?? [],
+      total,
+      nextOffset: getNextDocumentOffset(data.offset, data.limit, total),
+    };
   });
