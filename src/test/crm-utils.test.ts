@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, canManuallySetEnquiryStatus, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -90,5 +90,36 @@ describe('CRM CSV export', () => {
 
   it('preserves ordinary values and renders nullish cells as empty strings', () => {
     expect(buildCrmCsv(['Name', 'Phone'], [['Alex', null]])).toBe('"Name","Phone"\r\n"Alex",""');
+  });
+});
+
+describe('enquiry intake quality', () => {
+  const clients = [
+    { id: 'client-1', name: 'Alex Smith', email: 'alex@example.com', phone: '0412 345 678' },
+    { id: 'client-2', name: 'Morgan Jones', email: 'morgan@example.com', phone: '02 1234 5678' },
+    { id: 'client-3', name: 'Taylor Reed', email: null, phone: null },
+  ];
+
+  it('finds possible existing clients by normalised email or Australian phone', () => {
+    expect(findPossibleDuplicateClients(clients, ' ALEX@example.com ', '')).toEqual([clients[0]]);
+    expect(findPossibleDuplicateClients(clients, '', '+61 412 345 678')).toEqual([clients[0]]);
+    expect(findPossibleDuplicateClients(clients, '', '0412 345 678', 'client-1')).toEqual([]);
+    expect(findPossibleDuplicateClients(clients, '', '123')).toEqual([]);
+  });
+
+  it('reports malformed enquiry timestamps without displaying NaN ages', () => {
+    expect(getEnquiryAge('not-a-date', Date.parse('2026-12-13T12:00:00Z'))).toEqual({
+      label: 'Date unavailable', stale: false, hours: null,
+    });
+  });
+
+  it('sorts open enquiries oldest-first and keeps closed records after active work', () => {
+    const records = [
+      { id: 'new', status: 'new', created_at: '2026-12-13T10:00:00Z' },
+      { id: 'declined', status: 'declined', created_at: '2026-12-01T10:00:00Z' },
+      { id: 'old', status: 'contacted', created_at: '2026-12-10T10:00:00Z' },
+      { id: 'converted', status: 'converted', created_at: '2026-12-12T10:00:00Z' },
+    ];
+    expect(sortEnquiriesByAttention(records).map(record => record.id)).toEqual(['old', 'new', 'converted', 'declined']);
   });
 });
