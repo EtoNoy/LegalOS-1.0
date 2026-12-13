@@ -634,3 +634,7 @@
 .document-card-select input { width:14px; height:14px; }
 @media(max-width:900px) { .documents-bulk-controls { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:560px) { .documents-bulk-controls { grid-template-columns:1fr; } .documents-bulk-controls button { width:100%; } }
+
+.documents-selection-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 2px; color:var(--muted-foreground); font-size:10px; }
+.documents-bulk-toolbar { margin-top:4px; }
+@media(max-width:560px) { .documents-selection-bar { align-items:flex-start; flex-direction:column; } }
