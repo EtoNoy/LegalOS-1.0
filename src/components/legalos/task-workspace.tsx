@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
@@ -47,9 +47,11 @@ export function TaskWorkspace() {
   const createTask = useServerFn(createFirmTask);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['firm', firmId, 'task-workspace'],
-    queryFn: () => getTasks({ data: { firmId } }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: (lastPage, pages) => lastPage.tasks.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
   });
   const createMutation = useMutation({
@@ -102,9 +104,10 @@ export function TaskWorkspace() {
     setEditAssignee(task.assignee_id ?? '');
     setAdding(false);
   };
-  const tasks = (query.data?.tasks ?? []) as TaskRow[];
-  const matters = (query.data?.matters ?? []) as MatterRow[];
-  const members = (query.data?.members ?? []) as MemberRow[];
+  const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
+  const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
+  const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = Date.now();
@@ -198,6 +201,7 @@ export function TaskWorkspace() {
           </article>;
         })}
       </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2><p>Create a general task here or add a matter-specific follow-up from a client profile.</p></div>}
+      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} tasks. Filters and metrics include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button></div>}
     </section>
     <p className="sample-note mt-6">Completing a task updates the firm’s live task record. Create and assign new tasks from the relevant client matter.</p>
   </>;

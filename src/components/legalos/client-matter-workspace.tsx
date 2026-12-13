@@ -12,7 +12,7 @@ import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalo
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
-type Member = { user_id: string; role: string };
+type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
@@ -91,7 +91,7 @@ export function ClientMatterWorkspace({ clientId }: { clientId: string }) {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
   };
-  const memberLabel = (id: string) => id === userId ? 'You' : (members.find(member => member.user_id === id)?.role ?? 'Member') + ' · ' + id.slice(0, 8);
+  const memberLabel = (id: string) => { const member = members.find(item => item.user_id === id); return id === userId ? 'You' : member?.full_name || member?.email || member?.role || 'Firm member'; };
 
   const matterMutation = useMutation({
     mutationFn: () => createMatter({ data: { firmId, clientId, title: matterTitle, reference, practiceArea, status, responsibleUserId: assignee } }),

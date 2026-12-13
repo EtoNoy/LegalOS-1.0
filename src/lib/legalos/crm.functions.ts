@@ -151,6 +151,18 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     fail(mattersResult.error);
     fail(communicationsResult.error);
     fail(membersResult.error);
+    const memberIds = (membersResult.data ?? []).map(member => member.user_id);
+    const profilesResult = memberIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
+      : { data: [], error: null };
+    fail(profilesResult.error);
+    const profileById = new Map((profilesResult.data ?? []).map(profile => [profile.id, profile]));
+    const members = (membersResult.data ?? []).map(member => ({
+      user_id: member.user_id,
+      role: member.role,
+      full_name: profileById.get(member.user_id)?.full_name ?? null,
+      email: profileById.get(member.user_id)?.email ?? null,
+    }));
     const matters = mattersResult.data ?? [];
     const matterIds = matters.map((matter) => matter.id);
     let documents: Array<{id:string;firm_id:string;matter_id:string|null;name:string;category:string|null;status:string;storage_path:string|null;created_at:string}> = [];
@@ -192,7 +204,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         payments = paymentResult.data ?? [];
       }
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members: membersResult.data ?? [], invoices, payments };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members, invoices, payments };
   });
 
 const activityInput = firmIdSchema.extend({
