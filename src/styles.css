@@ -697,3 +697,11 @@
 .documents-sidebar .document-folder .document-client-name { flex:1; }
 .documents-sidebar .document-folder[aria-pressed="true"] { background:hsl(var(--primary)/.07); color:hsl(var(--foreground)); font-weight:650; }
 .documents-sidebar .documents-side-title { margin-top:1.2rem; }
+
+
+/* Focused matter section navigation */
+.matter-workspace-tabs { display:flex; align-items:center; gap:.25rem; overflow-x:auto; margin:1rem 0 1.2rem; padding:.25rem; border:1px solid hsl(var(--border)); border-radius:9px; background:hsl(var(--card)); }
+.matter-workspace-tabs button { flex:0 0 auto; min-height:36px; padding:.45rem .75rem; border-radius:6px; color:hsl(var(--muted-foreground)); font-size:.72rem; white-space:nowrap; }
+.matter-workspace-tabs button.selected { background:hsl(var(--muted)); color:hsl(var(--foreground)); font-weight:650; }
+.matter-tab-hidden { display:none !important; }
+@media(max-width:560px) { .matter-workspace-tabs { margin-inline:-.25rem; } .matter-workspace-tabs button { padding:.4rem .6rem; font-size:.68rem; } }
