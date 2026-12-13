@@ -766,3 +766,20 @@
 .communication-record-context span { padding:.22rem .45rem; border:1px solid hsl(var(--border)); border-radius:5px; color:hsl(var(--muted-foreground)); font-size:.62rem; }
 @media(max-width:760px) { .communication-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .communication-stats .stat:nth-child(2n) { border-right:0; } .communication-stats .stat { padding:0 12px; } .communication-stats .stat:nth-child(2n+1) { padding-left:0; } }
 @media(max-width:520px) { .communication-record { padding:.8rem; } .communication-record-header { align-items:flex-start; flex-direction:column; gap:.35rem; } .communication-filters { display:grid; grid-template-columns:1fr; } .communication-filters > * { width:100%; } }
+
+
+/* Live notifications and attention centre */
+.notification-trigger { position:relative; }
+.notification-badge { position:absolute; top:1px; right:0; display:grid; place-items:center; min-width:16px; height:16px; padding:0 3px; border:2px solid hsl(var(--background)); border-radius:999px; background:hsl(var(--destructive)); color:white; font-size:.52rem; font-weight:700; line-height:1; }
+.notification-centre { display:grid; gap:1.1rem; }
+.notification-centre > section { display:grid; gap:.45rem; }
+.notification-section-heading { display:flex; justify-content:space-between; align-items:center; gap:.7rem; }
+.notification-section-heading h3 { display:flex; align-items:center; gap:.45rem; font-size:.78rem; font-weight:650; }
+.notification-section-heading h3 span { display:grid; place-items:center; min-width:20px; height:20px; padding:0 .3rem; border-radius:999px; background:hsl(var(--muted)); color:hsl(var(--foreground)); font-size:.62rem; }
+.notification-section-heading a { color:hsl(var(--primary)); font-size:.65rem; white-space:nowrap; }
+.notification-item { display:flex; justify-content:space-between; align-items:flex-start; gap:.8rem; padding:.65rem .7rem; border:1px solid hsl(var(--border)); border-radius:7px; }
+.notification-item:hover { background:hsl(var(--muted)/.55); }
+.notification-item > div { display:grid; gap:.2rem; min-width:0; }
+.notification-item strong { font-size:.7rem; font-weight:650; }
+.notification-item small, .notification-item time, .notification-empty { color:hsl(var(--muted-foreground)); font-size:.63rem; line-height:1.5; }
+.notification-empty { padding:.35rem .1rem; }
