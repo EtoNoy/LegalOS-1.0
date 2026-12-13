@@ -1085,3 +1085,46 @@
   .filter-bar > .select-field { min-width:0; }
   .task-list .task-item .status { white-space:nowrap; }
 }
+
+
+/* Matter directory page layout */
+.matter-directory-detail { min-width:0; }
+.matter-directory-detail > .profile-back { margin-bottom:16px; }
+.matter-directory-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.matter-directory-filters { align-items:center; }
+.matter-directory-filters .directory-search { flex:1 1 340px; min-width:220px; }
+.matter-directory-filters > .select-field { min-width:170px; }
+@media(max-width:950px) {
+  .matter-directory-stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:16px; }
+  .matter-directory-stats .stat { padding:0 14px; }
+  .matter-directory-stats .stat:nth-child(2n) { border-right:0; }
+  .matter-directory-stats .stat:nth-child(2n + 1) { padding-left:0; }
+}
+@media(max-width:700px) {
+  .matter-directory-filters { display:grid; grid-template-columns:1fr; }
+  .matter-directory-filters > * { width:100%; min-width:0; }
+}
+
+/* Document centre upload and filing dialog */
+.documents-centre { min-width:0; }
+.document-cap-notice { align-items:flex-start; border-radius:6px; padding:11px 13px; }
+.document-cap-notice > svg { flex:0 0 auto; margin-top:2px; }
+.document-cap-notice > span { min-width:0; line-height:1.55; }
+.document-dialog { width:min(940px,100%); }
+.document-dialog .dialog-header { margin-bottom:14px; }
+.document-dialog > .sample-note { margin:0 0 16px; padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--secondary); }
+.field-label { display:flex; flex-direction:column; gap:7px; min-width:0; color:var(--foreground); font-size:11px; line-height:1.45; }
+.field-label > .field, .field-label > .select-field { width:100%; }
+.form-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px;
+  align-items:start; margin:0;
+}
+.form-grid > * { min-width:0; }
+.form-grid > .sample-note, .form-grid > .notice-band, .form-grid > .document-selected-files,
+.form-grid > .document-filing-summary, .form-grid > .document-dropzone { grid-column:1/-1; }
+@media(max-width:700px) {
+  .document-dialog { padding:20px 16px; }
+  .form-grid { grid-template-columns:1fr; gap:12px; }
+  .form-grid > * { grid-column:1/-1; }
+  .document-dialog .document-scope-options { grid-template-columns:1fr; }
+}
