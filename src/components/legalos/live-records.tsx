@@ -35,7 +35,7 @@ export function LiveRecords({ kind, title }: { kind: Kind; title: string }) {
   const visible = rows.filter(row => `${row.name} ${row.id} ${row.status}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   return <>
-    <PageHeading title={title} subtitle={firm.name}/>
+    <PageHeading title={title}/>
     {!permitted ? <p>This area is restricted to {kind === 'audit_events' ? 'firm owners' : 'firm owners and solicitors'}.</p> : <>
       <div className="filter-bar">
         <input className="field" aria-label={`Search ${kind}`} placeholder={`Search ${title.toLowerCase()}…`} value={search} onChange={event => setSearch(event.target.value)}/>
