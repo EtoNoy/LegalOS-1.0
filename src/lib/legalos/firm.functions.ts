@@ -613,7 +613,7 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
     }
     const result = await context.supabase.from('document_folders').insert({
       firm_id: data.firmId, name: data.name, scope: data.scope,
-      client_id: clientId || null, matter_id: data.scope === 'matter' ? data.matterId : null,
+      client_id: clientId || null, matter_id: data.scope === 'matter' ? data.matterId || null : null,
       parent_id: data.parentId || null,
     }).select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
     fail(result.error); return result.data;
