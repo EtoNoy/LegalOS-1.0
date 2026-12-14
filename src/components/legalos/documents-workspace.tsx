@@ -96,6 +96,7 @@ export function DocumentsWorkspace() {
   const [bulkStatus, setBulkStatus] = useState('__unchanged__');
   const [bulkMatter, setBulkMatter] = useState('__unchanged__');
   const [bulkClient, setBulkClient] = useState('__unchanged__');
+  const [bulkFolder, setBulkFolder] = useState('__unchanged__');
   const [editingDocument, setEditingDocument] = useState(false);
   const [editDocumentName, setEditDocumentName] = useState('');
   const [editDocumentCategory, setEditDocumentCategory] = useState('');
@@ -199,6 +200,7 @@ export function DocumentsWorkspace() {
           status: bulkStatus === '__unchanged__' ? document.status : bulkStatus,
           matterId: bulkMatter === '__unchanged__' ? (bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '') ? '' : document.matter_id ?? '') : bulkMatter,
           clientId: bulkClient !== '__unchanged__' ? bulkClient : bulkMatter !== '__unchanged__' && bulkMatter ? (matters.find(matter => matter.id === bulkMatter)?.client_id ?? '') : document.client_id ?? '',
+          folderId: bulkFolder !== '__unchanged__' ? bulkFolder : ((bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '')) || (bulkMatter !== '__unchanged__' && bulkMatter !== (document.matter_id ?? '')) ? '' : document.folder_id ?? ''),
         } }))));
       }
       return {
@@ -208,7 +210,7 @@ export function DocumentsWorkspace() {
     },
     onSuccess: async result => {
       setSelectedDocumentIds(ids => ids.filter(id => !result.succeededIds.includes(id)));
-      if (!result.failedCount) { setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); }
+      if (!result.failedCount) { setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
       if (result.failedCount) toast.warning(`${result.succeededIds.length} updated; ${result.failedCount} could not be updated.`);
       else toast.success(`${result.succeededIds.length} document records updated.`);
@@ -537,11 +539,12 @@ export function DocumentsWorkspace() {
         <select className="select-field" aria-label="Bulk client association" disabled={bulkUpdateMutation.isPending} value={bulkClient} onChange={event => { setBulkClient(event.target.value); setBulkMatter('__unchanged__'); }}>
           <option value="__unchanged__">Keep client</option><option value="">Unlink client</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
         </select>
+        <select className="select-field" aria-label="Bulk filing folder" disabled={bulkUpdateMutation.isPending} value={bulkFolder} onChange={event => setBulkFolder(event.target.value)}><option value="__unchanged__">Keep folder</option><option value="">Remove folder</option>{documentFolders.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <select className="select-field" aria-label="Bulk matter association" disabled={bulkUpdateMutation.isPending} value={bulkMatter} onChange={event => setBulkMatter(event.target.value)}>
           <option value="__unchanged__">Keep matter</option><option value="">Unlink matter</option>{matters.filter(matter => bulkClient === '__unchanged__' || matter.client_id === bulkClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference || matter.title}</option>)}
         </select>
-        <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__' && bulkClient === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
-        <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); setBulkClient("__unchanged__"); }}>Clear selection</Button>
+        <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__' && bulkClient === '__unchanged__' && bulkFolder === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
+        <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); setBulkClient("__unchanged__"); setBulkFolder("__unchanged__"); }}>Clear selection</Button>
       </div>
     </div>}
     {page.items.length > 0 && <div className="documents-selection-bar">
