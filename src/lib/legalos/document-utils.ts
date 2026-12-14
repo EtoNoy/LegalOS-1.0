@@ -84,7 +84,7 @@ export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]
     row.description,
     row.tags,
   ]);
-  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\\r\\n');
+  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\r\n');
 }
 
 export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
