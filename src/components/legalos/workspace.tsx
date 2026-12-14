@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
-import { Search, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, Bell, CircleHelp, Moon, Sun, X } from 'lucide-react';
+import { Search, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, Bell, Moon, Sun, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clients, matters, navigation } from '@/lib/legalos/data';
 import { Modal } from './primitives';
@@ -26,7 +26,6 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
-  const [help, setHelp] = useState(false);
   useEffect(() => { setDark(localStorage.getItem('legalos-theme') === 'dark'); }, []);
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
   useEffect(() => { setMobileOpen(false); setSearch(''); setNotifications(false); }, [pathname]);
@@ -68,12 +67,12 @@ export function Workspace({ children }: { children: ReactNode }) {
   return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
     {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true"/>}
     <aside className="firm-sidebar" aria-label="Main navigation">
-      <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div><div className="brand-subtitle">THE PRACTICE, REFINED.</div></div></Link>
+      <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
       <div className="firm-switch"><select className="select-field" aria-label="Current firm" value={firm?.id ?? ""} onChange={e => switchFirm(e.target.value)}>{!firms.length && <option value="">No firm selected</option>}{firms.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
       <div className="nav-caption">WORKSPACE</div>
       <nav className="sidebar-nav">{navigation.slice(0, 11).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.slice(11).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-support"><Button variant="ghost" size="sm" className="px-0" onClick={() => setHelp(true)}><CircleHelp/>Help & resources</Button><ChevronRight size={12}/></div><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
+      <div className="sidebar-bottom"><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
     <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
@@ -83,7 +82,7 @@ export function Workspace({ children }: { children: ReactNode }) {
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
         </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
-      <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS · Secure firm workspace"}</span></footer></main>
+      <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS"}</span></footer></main>
     </div>
     {notifications && <Modal title="Notifications & attention" onClose={() => setNotifications(false)}>
       <div className="notice-band">Live firm attention items · Email, push notifications and automated reminders are not connected.</div>
@@ -109,6 +108,5 @@ export function Workspace({ children }: { children: ReactNode }) {
         {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue partially paid invoices or recent new enquiries requiring attention.</p></div>}
       </div>}
     </Modal>}
-    {help && <Modal title="Help & resources" onClose={() => setHelp(false)}><p className="sample-note">Use the workspace navigation to manage clients, matters, documents, tasks, communications and firm settings. Each area displays the records and actions currently available to your firm.</p><p className="sample-note">Some capabilities are still being developed. Document file storage, automated reminders, email delivery and external service integrations are not yet available from this workspace.</p></Modal>}
   </div>;
 }
