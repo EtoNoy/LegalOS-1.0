@@ -1247,3 +1247,15 @@
   .document-collection-options { grid-template-columns:1fr; }
   .document-collection-option { grid-template-columns:34px minmax(0,1fr) auto; }
 }
+
+
+/* Document type markers and direct-open names */
+.document-list-name { gap:9px; }
+.document-list-file-icon { display:grid; place-items:center; flex:0 0 30px; width:30px; height:32px; border:1px solid hsl(var(--border)); border-radius:6px; background:hsl(var(--secondary)/.65); color:hsl(var(--primary)); }
+.document-list-file-copy { display:grid; justify-items:start; gap:3px; min-width:0; }
+.document-list-open { display:block; max-width:280px; padding:0; border:0; background:transparent; color:hsl(var(--foreground)); font-size:11px; font-weight:650; text-align:left; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; cursor:pointer; }
+.document-list-open:hover { color:hsl(var(--primary)); text-decoration:underline; text-underline-offset:3px; }
+.document-list-open:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:3px; border-radius:2px; }
+.document-list-type { color:hsl(var(--muted-foreground)); font:8px var(--font-mono); letter-spacing:.06em; }
+.document-card-icon { position:relative; }
+.document-card-file-type { position:absolute; right:-10px; bottom:-7px; padding:2px 4px; border:1px solid hsl(var(--border)); border-radius:4px; background:hsl(var(--card)); color:hsl(var(--muted-foreground)); font:7px var(--font-mono); letter-spacing:.04em; }
