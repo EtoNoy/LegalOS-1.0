@@ -98,6 +98,18 @@ The document detail view should make the current version unmistakable and provid
 
 The current queue is a local preview only. Its per-file choices must be described as unsaved until a real upload workflow exists.
 
+
+
+## Persistent folder hierarchy — implementation update
+
+A new `document_folders` table now models real filing folders independently of document categories. Each folder belongs to a firm and has a filing scope: firm, client or matter. Folders can be nested under a parent folder only when the parent has the same filing scope and destination. Sibling names are unique within a filing destination, case-insensitively.
+
+Documents now have an optional `folder_id`, protected by a firm-scoped foreign key and a database trigger that prevents placing a client or matter document in another destination's folder. Existing general firm documents are assigned to an initial firm folder based on their previous category; categories remain separate metadata. New firms receive the initial firm-level folder set through a firm creation trigger.
+
+The Document Centre now loads persistent folders, shows them separately from categories, supports nested folder creation and renaming, filters the library by a selected folder and its descendants, and allows a document's folder to be changed independently of its category. Bulk filing supports folder assignment only where the selected documents share a compatible destination. Filing manifests and document-register exports now include folder and category as separate fields.
+
+The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder deletion, moving existing folders between parents, real uploads, private object storage, preview/download, immutable versions and document-level permissions remain future work. The UI continues to disclose that storage is not connected.
+
 ## Proposed data model (partially implemented)
 
 ### documents
