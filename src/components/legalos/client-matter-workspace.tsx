@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
@@ -288,8 +289,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     {activeMatterId && activeMatterTab === 'billing' && !canManage && <div className="notice-band">Billing records are restricted to firm owners and solicitors.</div>}
 
 
-    {editMatterOpen && focusedMatter && <div className="overlay" onClick={() => setEditMatterOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Edit matter details" onClick={event => event.stopPropagation()}>
-      <div className="dialog-header"><h2>Edit matter details</h2><Button size="icon" variant="ghost" onClick={() => setEditMatterOpen(false)}>×</Button></div>
+    {editMatterOpen && focusedMatter && <Modal title="Edit matter details" onClose={() => setEditMatterOpen(false)} wide>
       <form className="form-stack" onSubmit={submitEditMatter}>
         <label>Matter name<input className="field" required maxLength={200} value={editMatterTitle} onChange={event => setEditMatterTitle(event.target.value)}/></label>
         <label>Reference<input className="field" maxLength={80} value={editMatterReference} onChange={event => setEditMatterReference(event.target.value)} placeholder="Matter reference"/></label>
@@ -297,44 +297,43 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
         <label>Status<select className="select-field" value={editMatterStatus} onChange={event => setEditMatterStatus(event.target.value as (typeof statuses)[number])}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
         <label>Responsible solicitor<select className="select-field" value={editMatterAssignee} onChange={event => setEditMatterAssignee(event.target.value)}><option value="">Unassigned</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)}</option>)}</select></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={editMatterMutation.isPending}>{editMatterMutation.isPending ? 'Saving…' : 'Save matter'}</Button></div>
-      </form>
-    </div></div>}
-    {invoiceOpen && <div className="overlay" onClick={() => setInvoiceOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Create invoice" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Create invoice</h2><Button size="icon" variant="ghost" onClick={() => setInvoiceOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitInvoice}>
+      </form></Modal>}
+    {invoiceOpen && <Modal title="Create invoice" onClose={() => setInvoiceOpen(false)}><form className="form-stack" onSubmit={submitInvoice}>
       <label>Matter<select required className="select-field" value={invoiceMatter} onChange={event => setInvoiceMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
       <label>Invoice number<input className="field" required maxLength={80} value={invoiceNumber} onChange={event => setInvoiceNumber(event.target.value)} placeholder="e.g. INV-2026-001"/></label>
       <label>Amount (AUD)<input className="field" required type="number" min="0.01" step="0.01" value={invoiceAmount} onChange={event => setInvoiceAmount(event.target.value)} placeholder="1500.00"/></label>
       <label>Due date<input className="field" type="date" value={invoiceDue} onChange={event => setInvoiceDue(event.target.value)}/></label>
       <p className="sample-note">The invoice will be saved as a draft. No email or payment request is sent.</p>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setInvoiceOpen(false)}>Cancel</Button><Button type="submit" disabled={invoiceMutation.isPending || !invoiceMatter}>{invoiceMutation.isPending ? 'Saving…' : 'Create draft invoice'}</Button></div>
-    </form></div></div>}
-    {paymentOpen && <div className="overlay" onClick={() => setPaymentOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Record invoice payment" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Record payment</h2><Button size="icon" variant="ghost" onClick={() => setPaymentOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitPayment}>
+    </form></Modal>}
+    {paymentOpen && <Modal title="Record payment" onClose={() => setPaymentOpen(false)}><form className="form-stack" onSubmit={submitPayment}>
       <label>Amount received (AUD)<input className="field" required type="number" min="0.01" max={selectedPaymentBalanceCents > 0 ? (selectedPaymentBalanceCents / 100).toFixed(2) : undefined} step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)}/></label>
       <label>Payment method<select className="select-field" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
       <label>Date received<input className="field" type="date" required value={paymentDate} onChange={event => setPaymentDate(event.target.value)}/></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>Cancel</Button><Button type="submit" disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Saving…' : 'Record payment'}</Button></div>
-    </form></div></div>}
-    {matterOpen && <div className="overlay" onClick={() => setMatterOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Open matter" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Open matter for {profile.data.client.name}</h2><Button size="icon" variant="ghost" onClick={() => setMatterOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitMatter}>
+    </form></Modal>}
+    {matterOpen && <Modal title={`Open matter for ${profile.data.client.name}`} onClose={() => setMatterOpen(false)} wide><form className="form-stack" onSubmit={submitMatter}>
       <label>Matter name<input className="field" required maxLength={200} value={matterTitle} onChange={event => setMatterTitle(event.target.value)} placeholder="e.g. Sale of residential property"/></label>
       <label>Matter number<input className="field" maxLength={80} value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. 2026-001"/></label>
       <label>Practice area<input className="field" maxLength={120} value={practiceArea} onChange={event => setPracticeArea(event.target.value)} placeholder="e.g. Property, commercial, wills & estates"/></label>
       <label>Responsible solicitor<select className="select-field" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Assign to me</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <label>Initial status<select className="select-field" value={status} onChange={event => setStatus(event.target.value as (typeof statuses)[number])}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={matterMutation.isPending}>{matterMutation.isPending ? 'Opening…' : 'Open matter'}</Button></div>
-    </form></div></div>}
-    {taskOpen && <div className="overlay" onClick={() => setTaskOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Add matter task" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Add matter task</h2><Button size="icon" variant="ghost" onClick={() => setTaskOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitTask}>
+    </form></Modal>}
+    {taskOpen && <Modal title="Add matter task" onClose={() => setTaskOpen(false)}><form className="form-stack" onSubmit={submitTask}>
       <label>Matter<select required className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
       <label>Task<input className="field" required maxLength={200} value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="e.g. Prepare and send draft contract"/></label>
       <label>Due date and time<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
       <label>Assign to<select className="select-field" value={taskAssignee} onChange={event => setTaskAssignee(event.target.value)}><option value="">Me</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTaskOpen(false)}>Cancel</Button><Button type="submit" disabled={taskMutation.isPending || !taskMatter}>{taskMutation.isPending ? 'Saving…' : 'Create task'}</Button></div>
-    </form></div></div>}
-    {documentOpen && <div className="overlay" onClick={() => setDocumentOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Add document record" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Add document record</h2><Button size="icon" variant="ghost" onClick={() => setDocumentOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitDocument}>
+    </form></Modal>}
+    {documentOpen && <Modal title="Add document record" onClose={() => setDocumentOpen(false)}><form className="form-stack" onSubmit={submitDocument}>
       <label>Matter<select required className="select-field" value={documentMatter} onChange={event => setDocumentMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
       <label>Document name<input className="field" required maxLength={240} value={documentName} onChange={event => setDocumentName(event.target.value)} placeholder="e.g. Signed costs agreement"/></label>
       <label>Category<input className="field" maxLength={120} value={documentCategory} onChange={event => setDocumentCategory(event.target.value)} placeholder="e.g. Costs agreement, correspondence"/></label>
       <label>Status<select className="select-field" value={documentStatus} onChange={event => setDocumentStatus(event.target.value)}><option value="draft">Draft</option><option value="received">Received</option><option value="reviewed">Reviewed</option><option value="final">Final</option><option value="archived">Archived</option></select></label>
       <p className="sample-note">This creates a document register entry only; it does not upload or store the file.</p>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setDocumentOpen(false)}>Cancel</Button><Button type="submit" disabled={documentMutation.isPending || !documentMatter}>{documentMutation.isPending ? 'Saving…' : 'Add record'}</Button></div>
-    </form></div></div>}
+    </form></Modal>}
   </section>;
 }

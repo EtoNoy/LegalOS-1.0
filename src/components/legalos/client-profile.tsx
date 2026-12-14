@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, CalendarClock, CheckCircle2, Download, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { PageHeading, Status } from '@/components/legalos/primitives';
+import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
@@ -182,21 +182,21 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         </div>}
       </div>
 
-      {activityOpen && <div className="overlay" onClick={() => setActivityOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Add client activity" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Record client activity</h2><Button size="icon" variant="ghost" onClick={() => setActivityOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitActivity}>
+      {activityOpen && <Modal title="Record client activity" onClose={() => setActivityOpen(false)} wide><form className="form-stack" onSubmit={submitActivity}>
         <label>Activity type<select className="select-field" value={activityType} onChange={(event) => setActivityType(event.target.value)}><option value="internal_note">Internal note (visible to authorised firm members)</option><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
         {activityType !== 'internal_note' && <label>Direction<select className="select-field" value={activityDirection} onChange={(event) => setActivityDirection(event.target.value)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}
         <label>Related matter (optional)<select className="select-field" value={activityMatter} onChange={(event) => setActivityMatter(event.target.value)}><option value="">General client activity</option>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' — ' : ''}{matter.title}</option>)}</select></label>
         <label>Subject (optional)<input className="field" maxLength={200} value={activitySubject} onChange={(event) => setActivitySubject(event.target.value)}/></label>
         <label>Details<textarea className="field" rows={5} required maxLength={10000} value={activityBody} onChange={(event) => setActivityBody(event.target.value)} placeholder="Record what happened, what was discussed and any agreed next steps…"/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setActivityOpen(false)}>Cancel</Button><Button type="submit" disabled={activityMutation.isPending}>{activityMutation.isPending ? 'Saving…' : 'Save activity'}</Button></div>
-      </form></div></div>}
+      </form></Modal>}
 
-      {followUpOpen && <div className="overlay" onClick={() => setFollowUpOpen(false)}><div className="dialog-panel" role="dialog" aria-modal="true" aria-label="Create follow-up" onClick={(event) => event.stopPropagation()}><div className="dialog-header"><h2>Schedule follow-up</h2><Button size="icon" variant="ghost" onClick={() => setFollowUpOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitFollowUp}>
+      {followUpOpen && <Modal title="Schedule follow-up" onClose={() => setFollowUpOpen(false)}><form className="form-stack" onSubmit={submitFollowUp}>
         <label>Related matter<select required className="select-field" value={followUpMatter} onChange={(event) => setFollowUpMatter(event.target.value)}>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
         <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
         <label>Due date and time<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? 'Saving…' : 'Schedule follow-up'}</Button></div>
-      </form></div></div>}
+      </form></Modal>}
     </div>
   );
 }
