@@ -23,6 +23,11 @@ const enquiryFields = {
   practice_area: z.string().trim().max(120).optional(),
   message: z.string().trim().max(5000).optional(),
   status: z.enum(['new', 'contacted', 'consultation_booked', 'converted', 'declined']),
+  lead_source: z.enum(['website', 'phone', 'email', 'referral', 'repeat_client', 'walk_in', 'other']).default('other'),
+  referral_details: z.string().trim().max(500).optional(),
+  urgency: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
+  conflict_check_status: z.enum(['not_started', 'in_progress', 'clear', 'potential_conflict', 'conflict']).default('not_started'),
+  consultation_at: z.union([z.literal(''), z.iso.datetime()]).optional(),
 };
 
 function fail(error: { message: string } | null) {
@@ -45,7 +50,7 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
     const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search ?? '');
     let clientQuery = context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId);
     if (clientFilter) clientQuery = clientQuery.or(clientFilter);
-    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').eq('firm_id', data.firmId);
+    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,created_at,updated_at').eq('firm_id', data.firmId);
     if (enquiryFilter) enquiryQuery = enquiryQuery.or(enquiryFilter);
     const [clients, enquiries] = await Promise.all([
       clientQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
@@ -85,6 +90,11 @@ export const updateCrmClient = createServerFn({ method: 'POST' })
       phone: data.phone || null,
       client_type: data.client_type,
       status: data.status,
+      lead_source: data.lead_source,
+      referral_details: data.referral_details || null,
+      urgency: data.urgency,
+      conflict_check_status: data.conflict_check_status,
+      consultation_at: data.consultation_at || null,
     }).eq('id', data.id).eq('firm_id', data.firmId)
       .select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').maybeSingle();
     fail(result.error);
@@ -105,6 +115,11 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       practice_area: data.practice_area || null,
       message: data.message || null,
       status: data.status,
+      lead_source: data.lead_source,
+      referral_details: data.referral_details || null,
+      urgency: data.urgency,
+      conflict_check_status: data.conflict_check_status,
+      consultation_at: data.consultation_at || null,
     }).select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').single();
     fail(result.error);
     return result.data;
