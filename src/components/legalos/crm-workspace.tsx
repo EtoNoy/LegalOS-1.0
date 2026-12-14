@@ -20,6 +20,8 @@ import {
   findContactMatches,
   convertEnquiryToClient,
   getCrmPipelines,
+  moveEnquiryToPipelineStage,
+  getCrmPipelines,
   saveCrmPipeline,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
@@ -34,6 +36,7 @@ type EnquiryRecord = {
   practice_area: string | null; message: string | null; status: string; created_at: string;
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
+  pipeline_id: string; pipeline_stage_id: string;
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
 
@@ -244,6 +247,8 @@ export function CrmWorkspace() {
   const [enquiryUrgency, setEnquiryUrgency] = useState('normal');
   const [enquiryConflictStatus, setEnquiryConflictStatus] = useState('not_started');
   const [enquiryConsultationAt, setEnquiryConsultationAt] = useState('');
+  const [enquiryPipelineId, setEnquiryPipelineId] = useState('');
+  const [selectedPipelineId, setSelectedPipelineId] = useState('');
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
@@ -268,6 +273,21 @@ export function CrmWorkspace() {
     staleTime: 0,
     placeholderData: previous => previous,
   });
+  const getPipelines = useServerFn(getCrmPipelines);
+  const pipelinesQuery = useQuery({
+    queryKey: ['crm', firmId, 'pipelines'],
+    queryFn: () => getPipelines({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
+  const activePipelines = pipelines.filter(pipeline => pipeline.is_active);
+  const selectedPipeline = activePipelines.find(pipeline => pipeline.id === selectedPipelineId)
+    ?? activePipelines.find(pipeline => pipeline.is_default)
+    ?? activePipelines[0]
+    ?? null;
+  useEffect(() => {
+    if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) setSelectedPipelineId(selectedPipeline.id);
+  }, [selectedPipeline?.id, selectedPipelineId]);
   const historyQuery = useQuery({
     queryKey: ['crm', firmId, 'enquiry-history', historyEnquiry?.id],
     queryFn: () => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id } }),
@@ -378,6 +398,11 @@ export function CrmWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const moveStageMutation = useMutation({
+    mutationFn: ({ row, stageId }: { row: EnquiryRecord; stageId: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId } }),
+    onSuccess: async () => { await refresh(); toast.success('Enquiry moved to the selected stage.'); },
+    onError: error => toast.error(error.message),
+  });
   const clientMutation = useMutation({
     mutationFn: async () => {
       const fields = { firmId, name: clientName, email: clientEmail, phone: clientPhone, client_type: clientType as 'individual' | 'business', status: clientStatus as 'active' | 'inactive' };
@@ -416,7 +441,7 @@ export function CrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '' };
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_stage_id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -462,10 +487,10 @@ export function CrmWorkspace() {
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
-    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryEditor(null);
+    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(selectedPipeline?.id ?? ''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
-    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryEditor(row);
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryEditor(row);
   };
 
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
