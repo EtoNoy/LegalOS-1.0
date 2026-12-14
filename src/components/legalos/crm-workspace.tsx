@@ -378,6 +378,8 @@ export function CrmWorkspace() {
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
+                  <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
+                  {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU')}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
                   <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
                   <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New enquiry</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted</option><option value="declined">Closed / declined</option></select></label>
@@ -453,6 +455,26 @@ export function CrmWorkspace() {
           <label>Enquirer name<input className="field" required maxLength={200} value={enquiryName} onChange={(event) => setEnquiryName(event.target.value)}/></label>
           <label>Email address<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={(event) => setEnquiryEmail(event.target.value)}/></label>
           <label>Phone number<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={(event) => setEnquiryPhone(event.target.value)}/></label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label>How did they contact the firm?
+              <select className="select-field mt-1" value={enquiryLeadSource} onChange={event => setEnquiryLeadSource(event.target.value)}>
+                <option value="website">Website</option><option value="phone">Phone call</option><option value="email">Email</option><option value="referral">Referral</option><option value="repeat_client">Existing client / repeat contact</option><option value="walk_in">Walk-in</option><option value="other">Other / unknown</option>
+              </select>
+            </label>
+            <label>Priority
+              <select className="select-field mt-1" value={enquiryUrgency} onChange={event => setEnquiryUrgency(event.target.value)}>
+                <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
+              </select>
+            </label>
+          </div>
+          {enquiryLeadSource === 'referral' && <label>Who referred them?<input className="field" maxLength={500} placeholder="Person, organisation or firm" value={enquiryReferralDetails} onChange={event => setEnquiryReferralDetails(event.target.value)}/></label>}
+          <label>Conflict check
+            <select className="select-field mt-1" value={enquiryConflictStatus} onChange={event => setEnquiryConflictStatus(event.target.value)}>
+              <option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="clear">Clear</option><option value="potential_conflict">Potential conflict — review required</option><option value="conflict">Conflict identified</option>
+            </select>
+            <span className="muted-copy">Record the firm's check outcome here. This does not run an automated legal conflict search.</span>
+          </label>
+          <label>Consultation date and time (if booked)<input className="field" type="datetime-local" value={enquiryConsultationAt} onChange={event => setEnquiryConsultationAt(event.target.value)}/></label>
           {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Check for an existing client before converting</strong><p>This enquiry shares an email address or phone number with these client records. Review them before creating a new client.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ` · ${client.email}` : ''}{client.phone ? ` · ${client.phone}` : ''}</li>)}</ul></div>}
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
