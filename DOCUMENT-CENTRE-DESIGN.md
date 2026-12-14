@@ -306,3 +306,10 @@ The second pass also adds:
 ### Category and location separation in document details
 
 The detail panel now labels its breadcrumb-like line as **Document relationships**. It shows the firm library, the client relationship when it can be inferred, and the matter relationship. It no longer places the category at the end of a path and therefore no longer implies that a category is a persistent folder. The category remains a separate metadata field. A true folder location must wait for a persistent folder model.
+
+
+### Register preferences and category language
+
+- The list view now has a column chooser for client, matter, category, status and date added. The document name and selection control remain fixed.
+- Column preferences are stored locally in the current browser/device only. They do not sync between staff members or devices and are not firm-wide settings.
+- The filing preview labels its default classification as **Default category**, not a folder destination.
