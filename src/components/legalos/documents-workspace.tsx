@@ -48,7 +48,7 @@ export function DocumentsWorkspace() {
   const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
   const [fileStatuses, setFileStatuses] = useState<Record<string, string>>({});
   const [isDropActive, setIsDropActive] = useState(false);
-  const [uploadScope, setUploadScope] = useState<'unlinked' | 'client' | 'matter'>('unlinked');
+  const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
   const [uploadClient, setUploadClient] = useState('');
   const [uploadMatter, setUploadMatter] = useState('');
@@ -223,7 +223,7 @@ export function DocumentsWorkspace() {
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
   };
-  const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('unlinked'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {
@@ -356,7 +356,7 @@ export function DocumentsWorkspace() {
     {activeMatter && <><span className="documents-context-separator" aria-hidden="true">›</span><div className="documents-context-node"><span>MATTER</span><strong>{activeMatter.reference ? activeMatter.reference + ' · ' : ''}{activeMatter.title}</strong></div></>}
   </div>
   <div className="documents-context-summary">
-    <span>{activeContextDocumentCount} linked document records</span>
+    <span>{activeContextDocumentCount} loaded document records</span>
     {activeClientContext && <span>{activeClientMatterCount} matters</span>}
     <button type="button" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setFilingScope('all'); if (activeMatter && activeClientContext) setMatterFilter('all'); else { setClientFilter('all'); setMatterFilter('all'); } }}>{activeMatter && activeClientContext ? 'All client records' : 'All clients'}</button>
   </div>
@@ -450,7 +450,7 @@ export function DocumentsWorkspace() {
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
           <div className="document-scope-options" role="group" aria-label="Choose filing destination">
-            <button type="button" className={uploadScope === 'unlinked' ? 'active' : ''} aria-pressed={uploadScope === 'unlinked'} onClick={() => { setUploadScope('unlinked'); setUploadClient(''); setUploadMatter(''); }}><Folder size={15}/> General filing</button>
+            <button type="button" className={uploadScope === 'general' ? 'active' : ''} aria-pressed={uploadScope === 'general'} onClick={() => { setUploadScope('general'); setUploadClient(''); setUploadMatter(''); }}><Folder size={15}/> General filing</button>
             <button type="button" className={uploadScope === 'client' ? 'active' : ''} aria-pressed={uploadScope === 'client'} onClick={() => { setUploadScope('client'); setUploadMatter(''); }}><UserRound size={15}/> Client</button>
             <button type="button" className={uploadScope === 'matter' ? 'active' : ''} aria-pressed={uploadScope === 'matter'} onClick={() => setUploadScope('matter')}><BriefcaseBusiness size={15}/> Matter</button>
           </div>
@@ -459,7 +459,7 @@ export function DocumentsWorkspace() {
           <label className="field-label">File in folder
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
           </label>
-          {uploadScope !== 'unlinked' && <>
+          {uploadScope !== 'general' && <>
             <label className="field-label">Find client
               <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
               <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}>
@@ -513,7 +513,7 @@ export function DocumentsWorkspace() {
         </div>}
         <div className="document-filing-summary">
           <strong>Filing summary</strong>
-          <span><UserRound size={13}/>{uploadScope === 'unlinked' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
+          <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
           {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
           <span><Folder size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
