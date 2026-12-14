@@ -260,3 +260,31 @@ Do not add navigation destinations for these unavailable functions as if they wo
 - [MATTEROOM — Choosing Legal Document Management Software](https://www.matteroom.com/resources/how-to-choose-legal-document-management-software): matter-centric filing, versioning, search, ethical walls, retention and migration criteria.
 
 These references inform interaction design. They do not replace jurisdiction-specific legal, privacy, retention or security review.
+
+
+## Frontend refinement pass 2 — 14 December 2026
+
+The second pass concentrates on navigation context and predictable filtering. It remains frontend-only.
+
+### Implemented
+
+- Client navigation can expand to show the client's matters as a nested tree. A matter is reachable either from its client or from the global matter index.
+- Selecting a matter expands its parent client in the tree when the relationship is known.
+- A selected client/matter context strip identifies the current client and matter, and shows counts for the currently loaded records. Client context explicitly notes that the current records are associated through matters.
+- Selecting a new library view, client, matter or category clears unrelated filters so a stale search or status filter cannot silently make the destination look empty.
+- Active search, category view, status, category and date filters can be removed individually.
+- The document register supports sorting by name, client, matter, category, status and date.
+- Records without a matter are labelled **No matter linked**, not **General filing**. The current record model cannot reliably distinguish client-only documents from general firm documents, so the UI must not pretend that it can.
+- Matters without a client relationship remain reachable from the global matter list. Selecting one no longer applies an unrelated “unassigned document” filter.
+
+### Still constrained by current records
+
+The client tree is a client-to-matter relationship navigator, not a persistent folder hierarchy. The client document count represents documents whose matter resolves to that client. It cannot include client-only documents because the current document shape has no independent client_id. The counts in navigation/context are based on records currently loaded by the frontend; they are not a claim that every older record has been loaded.
+
+### Next frontend work
+
+- Provide a clear "matter not found in loaded records" state when a selected matter is beyond the loaded page range.
+- Improve client/matter sidebar search so it can surface matching matter nodes without requiring a separate global index.
+- Add a controlled column chooser and keep the chosen density/columns as user preferences once a preference persistence strategy is agreed.
+- Add explicit folder-location breadcrumb only after a real folder model exists. Category views must remain clearly identified as categories.
+- Improve keyboard focus and screen-reader announcements for the side panel, client tree and selection actions.
