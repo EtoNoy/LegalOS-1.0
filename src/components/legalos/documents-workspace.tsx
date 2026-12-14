@@ -547,7 +547,7 @@ export function DocumentsWorkspace() {
           </div>
         </div>
         <div className="form-grid">
-          <label className="field-label">File in folder
+          <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
           </label>
           {uploadScope !== 'general' && <>
