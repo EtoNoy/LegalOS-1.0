@@ -55,7 +55,7 @@ export function CrmWorkspace() {
   const updateEnquiry = useServerFn(updateCrmEnquiry);
   const loadEnquiryHistory = useServerFn(getEnquiryAuditHistory);
   const createTask = useServerFn(createFirmTask);
-  const [tab, setTab] = useState<Tab>('clients');
+  const [tab, setTab] = useState<Tab>('enquiries');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
