@@ -623,14 +623,22 @@ export function CrmWorkspace() {
           {historyQuery.data.map(event => {
             const before = event.old_data && typeof event.old_data === 'object' && !Array.isArray(event.old_data) ? event.old_data as Record<string, unknown> : null;
             const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
-            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at'] as const;
+            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at', 'pipeline_id', 'pipeline_stage_id'] as const;
             const changed = before && after ? fields.filter(field => before[field] !== after[field]) : [];
+            const changedLabels = changed.map(field => field === 'pipeline_id' ? 'pipeline' : field === 'pipeline_stage_id' ? 'pipeline stage' : field.replaceAll('_', ' '));
             const oldStatus = before?.['status'];
             const newStatus = after?.['status'];
+            const resolveStage = (pipelineId: unknown, stageId: unknown) => {
+              const pipeline = pipelines.find(item => item.id === pipelineId);
+              const stage = pipeline?.crm_pipeline_stages.find(item => item.id === stageId);
+              return stage ? pipeline!.name + ' · ' + stage.name : 'Previous stage';
+            };
+            const stageChanged = before?.['pipeline_stage_id'] !== after?.['pipeline_stage_id'] || before?.['pipeline_id'] !== after?.['pipeline_id'];
             return <li key={event.id} className="border-b pb-4">
               <div className="flex items-center justify-between gap-3"><strong className="capitalize">{event.action === 'insert' ? 'Enquiry created' : event.action === 'update' ? 'Enquiry updated' : 'Enquiry deleted'}</strong><time className="muted-copy">{new Date(event.created_at).toLocaleString('en-AU')}</time></div>
-              <p className="muted-copy mt-1">{event.actor_id === userId ? 'You' : event.actor_id ? 'Firm member' : 'System / unknown'} · {event.action === 'update' ? (changed.length ? `Changed: ${changed.join(', ').replaceAll('_', ' ')}` : 'Record saved without detectable field changes') : event.action === 'insert' ? 'Initial record saved' : 'Record removed'}</p>
-              {oldStatus !== undefined && newStatus !== undefined && oldStatus !== newStatus && <p className="mt-2 text-sm">Status: {titleCase(String(oldStatus))} → {titleCase(String(newStatus))}</p>}
+              <p className="muted-copy mt-1">{event.actor_id === userId ? 'You' : event.actor_id ? 'Firm member' : 'System / unknown'} · {event.action === 'update' ? (changedLabels.length ? `Changed: ${changedLabels.join(', ')}` : 'Record saved without detectable field changes') : event.action === 'insert' ? 'Initial record saved' : 'Record removed'}</p>
+              {stageChanged && before && after && <p className="mt-2 text-sm">Pipeline stage: {resolveStage(before['pipeline_id'], before['pipeline_stage_id'])} → {resolveStage(after['pipeline_id'], after['pipeline_stage_id'])}</p>}
+              {oldStatus !== undefined && newStatus !== undefined && oldStatus !== newStatus && <p className="mt-1 text-sm">Status: {titleCase(String(oldStatus))} → {titleCase(String(newStatus))}</p>}
             </li>;
           })}
         </ol> : <p className="muted-copy">No audit events were found for this enquiry.</p>}
