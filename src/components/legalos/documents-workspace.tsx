@@ -64,7 +64,7 @@ export function DocumentsWorkspace() {
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [visibleDocumentColumns, setVisibleDocumentColumns] = useState<Record<DocumentColumnKey, boolean>>(defaultDocumentColumns);
-  const [columnPreferencesReady, setColumnPreferencesReady] = useState(false);
+  const [displayPreferencesLoadedFirmId, setDisplayPreferencesLoadedFirmId] = useState('');
   const [savedDocumentViews, setSavedDocumentViews] = useState<SavedDocumentView[]>([]);
   const [savedViewsLoadedFirmId, setSavedViewsLoadedFirmId] = useState('');
   const [activeSavedViewId, setActiveSavedViewId] = useState('');
@@ -102,24 +102,35 @@ export function DocumentsWorkspace() {
     },
   });
   useEffect(() => {
+    if (!firmId) return;
     try {
-      const saved = window.localStorage.getItem('legalos:document-columns:v1');
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<Record<DocumentColumnKey, boolean>>;
-        setVisibleDocumentColumns(Object.fromEntries(documentColumnOptions.map(option => [
-          option.key,
-          typeof parsed[option.key] === 'boolean' ? parsed[option.key] : defaultDocumentColumns[option.key],
-        ])) as Record<DocumentColumnKey, boolean>);
-      }
+      const saved = window.localStorage.getItem(`legalos:document-display:v1:${firmId}`);
+      const parsed = saved ? JSON.parse(saved) : {};
+      const legacyColumns = !saved ? window.localStorage.getItem('legalos:document-columns:v1') : null;
+      const columns = parsed.columns ?? (legacyColumns ? JSON.parse(legacyColumns) : {});
+      setVisibleDocumentColumns(Object.fromEntries(documentColumnOptions.map(option => [
+        option.key,
+        typeof columns[option.key] === 'boolean' ? columns[option.key] : defaultDocumentColumns[option.key],
+      ])) as Record<DocumentColumnKey, boolean>);
+      if (parsed.viewMode === 'list' || parsed.viewMode === 'grid') setDocumentViewMode(parsed.viewMode);
+      else setDocumentViewMode('list');
+      if (parsed.density === 'comfortable' || parsed.density === 'compact') setDocumentDensity(parsed.density);
+      else setDocumentDensity('comfortable');
     } catch {
       setVisibleDocumentColumns(defaultDocumentColumns);
+      setDocumentViewMode('list');
+      setDocumentDensity('comfortable');
     }
-    setColumnPreferencesReady(true);
-  }, []);
+    setDisplayPreferencesLoadedFirmId(firmId);
+  }, [firmId]);
   useEffect(() => {
-    if (!columnPreferencesReady) return;
-    try { window.localStorage.setItem('legalos:document-columns:v1', JSON.stringify(visibleDocumentColumns)); } catch { /* Local preferences are optional. */ }
-  }, [visibleDocumentColumns, columnPreferencesReady]);
+    if (!firmId || displayPreferencesLoadedFirmId !== firmId) return;
+    try {
+      window.localStorage.setItem(`legalos:document-display:v1:${firmId}`, JSON.stringify({
+        columns: visibleDocumentColumns, viewMode: documentViewMode, density: documentDensity,
+      }));
+    } catch { /* Display preferences are optional local settings. */ }
+  }, [firmId, displayPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity]);
 
   useEffect(() => {
     if (!firmId) return;
