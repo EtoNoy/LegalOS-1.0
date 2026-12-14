@@ -56,6 +56,8 @@ export function CrmWorkspace() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [clientTypeFilter, setClientTypeFilter] = useState('all');
+  const [clientSort, setClientSort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc'>('recent');
   const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
@@ -121,9 +123,17 @@ export function CrmWorkspace() {
   }, [searchRequest?.id, searchRequest?.kind, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, clients, enquiries, query.fetchNextPage, clearSearchRequest]);
 
   const visibleClients = useMemo(() => clients.filter((row) => {
-    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id].join(' ').toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
-  }), [clients, search, statusFilter]);
+    const term = search.trim().toLocaleLowerCase();
+    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id, row.client_type].join(' ').toLocaleLowerCase().includes(term);
+    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
+      && (clientTypeFilter === 'all' || row.client_type === clientTypeFilter);
+  }).sort((a, b) => {
+    if (clientSort === 'name_asc') return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    if (clientSort === 'name_desc') return b.name.localeCompare(a.name, 'en', { sensitivity: 'base' });
+    const aDate = new Date(a.created_at).getTime();
+    const bDate = new Date(b.created_at).getTime();
+    return clientSort === 'oldest' ? aDate - bDate : bDate - aDate;
+  }), [clients, search, statusFilter, clientTypeFilter, clientSort]);
   const enquiryNow = Date.now();
   const enquiryQuickViewCounts = getEnquiryQuickViewCounts(enquiries, enquiryNow);
   const visibleEnquiries = useMemo(() => sortEnquiriesByAttention(enquiries.filter((row) => {
@@ -256,7 +266,7 @@ export function CrmWorkspace() {
         <div className="stat"><div className="stat-label"><Inbox size={14}/> Open enquiries</div><div className="stat-number">{enquiries.filter((item) => !['converted','declined'].includes(item.status)).length}</div><div className="stat-comparison"><span>Awaiting next step</span></div></div>
         <div className="stat"><div className="stat-label">Active clients</div><div className="stat-number">{clients.filter((item) => item.status === 'active').length}</div><div className="stat-comparison"><span>Currently active</span></div></div>
         <div className="stat"><div className="stat-label">Consultations booked</div><div className="stat-number">{enquiries.filter((item) => item.status === 'consultation_booked').length}</div><div className="stat-comparison"><span>Enquiry pipeline</span></div></div>
-        <div className="stat"><div className="stat-label">Follow-up overdue</div><div className="stat-number">{enquiries.filter(item => !['converted','declined'].includes(item.status) && enquiryAge(item.created_at).stale).length}</div><div className="stat-comparison"><span>Open 48+ hours</span></div></div>
+        <div className="stat"><div className="stat-label">Open enquiries 48h+</div><div className="stat-number">{enquiries.filter(item => !['converted','declined'].includes(item.status) && enquiryAge(item.created_at).stale).length}</div><div className="stat-comparison"><span>Received at least 48 hours ago</span></div></div>
       </div>
 
       <div className="filter-bar">
@@ -265,6 +275,14 @@ export function CrmWorkspace() {
           <option value="all">All statuses</option>
           {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
         </select>
+        {tab === 'clients' && <>
+          <select className="select-field" aria-label="Filter by client type" value={clientTypeFilter} onChange={event => setClientTypeFilter(event.target.value)}>
+            <option value="all">All client types</option><option value="individual">Individuals</option><option value="business">Businesses</option>
+          </select>
+          <select className="select-field" aria-label="Sort clients" value={clientSort} onChange={event => setClientSort(event.target.value as typeof clientSort)}>
+            <option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option>
+          </select>
+        </>}
         <div className="heading-actions">
           <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
           <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
@@ -278,6 +296,10 @@ export function CrmWorkspace() {
         <Button size="sm" variant={enquiryView === 'closed' ? 'default' : 'outline'} aria-pressed={enquiryView === 'closed'} onClick={() => setEnquiryView('closed')}>Closed <span className="crm-quick-count">{enquiryQuickViewCounts.closed}</span></Button>
       </div>}
 
+      {tab === 'clients' && !query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
+        <span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>
+        {(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}
+      </div>}
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
           {visibleClients.map((row) => <tr key={row.id}><td><div className="table-name">{row.name}</div><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
