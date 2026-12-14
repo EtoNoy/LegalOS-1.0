@@ -54,6 +54,7 @@ as $$
 declare
   parent_folder public.document_folders%rowtype;
   matter_client_id uuid;
+  has_cycle boolean := false;
 begin
   if new.scope = 'matter' then
     select client_id into matter_client_id from public.matters
@@ -63,6 +64,19 @@ begin
       raise exception 'The matter folder client must match the matter client.';
     end if;
     new.client_id := matter_client_id;
+  end if;
+  if new.parent_id is not null and new.id is not null then
+    with recursive folder_ancestors(id, parent_id) as (
+      select id, parent_id from public.document_folders
+      where id = new.parent_id and firm_id = new.firm_id
+      union all
+      select folder.id, folder.parent_id
+      from public.document_folders folder
+      join folder_ancestors ancestor on folder.id = ancestor.parent_id
+      where folder.firm_id = new.firm_id
+    )
+    select exists(select 1 from folder_ancestors where id = new.id) into has_cycle;
+    if has_cycle then raise exception 'A folder cannot be nested inside itself or one of its descendants.'; end if;
   end if;
   if new.parent_id is not null then
     select * into parent_folder from public.document_folders
