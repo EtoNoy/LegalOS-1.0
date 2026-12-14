@@ -25,6 +25,7 @@ function dateLabel(value: string | null) {
 }
 function statusLabel(invoice: Invoice, paid: number) {
   if (invoice.status === 'void') return 'Void';
+  if (invoice.status === 'paid') return 'Paid';
   if (invoice.status === 'draft') return 'Draft';
   if (paid >= invoice.amount_cents && invoice.amount_cents > 0) return 'Paid';
   if (paid > 0 || invoice.status === 'partially_paid') return 'Partially paid';
@@ -82,8 +83,8 @@ export function BillingWorkspace() {
     payments.forEach(payment => totals.set(payment.invoice_id, (totals.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents || 0)));
     return totals;
   }, [payments]);
-  const getPaid = (invoice: Invoice) => Math.min(invoice.amount_cents, paidByInvoice.get(invoice.id) ?? 0);
-  const getBalance = (invoice: Invoice) => Math.max(0, invoice.amount_cents - getPaid(invoice));
+  const getPaid = (invoice: Invoice) => invoice.status === 'paid' ? invoice.amount_cents : Math.min(invoice.amount_cents, paidByInvoice.get(invoice.id) ?? 0);
+  const getBalance = (invoice: Invoice) => invoice.status === 'paid' ? 0 : Math.max(0, invoice.amount_cents - getPaid(invoice));
   const getClientName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
     return matter?.client_id ? clientById.get(matter.client_id)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No matter linked';
@@ -96,6 +97,10 @@ export function BillingWorkspace() {
   const visibleInvoices = invoices.filter(invoice => {
     const text = [invoice.number, getClientName(invoice), getMatterName(invoice), invoiceStatus(invoice)].join(' ').toLowerCase();
     return text.includes(search.trim().toLowerCase()) && (statusFilter === 'all' || invoiceStatus(invoice).toLowerCase().replaceAll(' ', '_') === statusFilter);
+  }).sort((a, b) => {
+    const aOverdue = a.due_on && a.due_on < today && getBalance(a) > 0 ? 0 : 1;
+    const bOverdue = b.due_on && b.due_on < today && getBalance(b) > 0 ? 0 : 1;
+    return aOverdue - bOverdue || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31');
   });
   const today = new Date().toISOString().slice(0, 10);
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
