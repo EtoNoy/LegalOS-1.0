@@ -138,7 +138,7 @@ export function paginateItems<T>(items: T[], requestedPage: number, pageSize: nu
   };
 }
 
-type DocumentDuplicateCandidate = { name: string; category?: string | null; matter_id: string | null };
+type DocumentDuplicateCandidate = { name: string; category?: string | null; client_id?: string | null; matter_id: string | null };
 type ExistingDocumentRecord = DocumentDuplicateCandidate & { id: string };
 
 export function findPotentialDocumentDuplicates<T extends ExistingDocumentRecord>(
@@ -153,6 +153,9 @@ export function findPotentialDocumentDuplicates<T extends ExistingDocumentRecord
   return documents.filter(document =>
     normalise(document.name) === name &&
     document.matter_id === candidate.matter_id &&
+    (candidate.matter_id
+      ? document.client_id === candidate.client_id || candidate.client_id === undefined
+      : (document.client_id ?? null) === (candidate.client_id ?? null)) &&
     normalise(document.category) === category,
   );
 }
