@@ -197,3 +197,66 @@ This is a product and technical design checklist, not a claim of legal or regula
 - Every storage operation is authorized server-side and isolated by firm.
 - Cross-firm security tests, failed-upload handling and real non-production upload/download checks pass.
 - The interface accurately reports whether the file is pending, available, failed, archived or unavailable.
+
+
+## Research-informed interface decisions — 14 December 2026
+
+This section records the product research used for the first frontend redesign. The references are established legal DMS and enterprise document-library products, not a claim that LegalOS already implements their capabilities.
+
+### Patterns adopted in the frontend
+
+- **One working library, not a dashboard of cards.** The main experience is a persistent navigation rail beside a document register. The register owns search, filters, sorting, selection and list presentation.
+- **Matter-first navigation.** Client and matter destinations remain available in the left navigation. Selecting a matter changes the central workspace to that matter's records. A future matter workspace should bring its documents, email, versions and activity together.
+- **Task-oriented saved views.** Recently added, needs filing, needs review, final and archived are navigation destinations. These are filtered views over the same document records, not separate copies or duplicate folders.
+- **A contextual details panel.** Selecting a document opens a right-side panel, preserving the register and its current context. The panel is designed to become the home for preview, metadata, versions and activity.
+- **Adjustable list density.** Users can switch between comfortable and compact row spacing, because a lawyer reviewing a handful of files and a staff member processing hundreds need different information density.
+- **Visible operational limits.** Storage availability is stated once near the library. The details panel also identifies when a preview cannot be loaded. Unavailable functions are not represented as working controls.
+- **Search and filters remain explicit.** Search currently covers loaded document names, client names, matter names/references, categories, status and record IDs. Full-text and OCR search are future capabilities and must not be implied by the current search field.
+
+### Current frontend scope and limitations
+
+The 14 December 2026 frontend pass:
+
+- Removes the large intake hero, summary metric cards and duplicated filing-destination tiles.
+- Reorganises the left navigation around library tasks, categories, clients and matters.
+- Adds a recently-added view based on the document record's creation date (last 30 days); it is not a last-opened activity view.
+- Adds a compact/comfortable density control to the list.
+- Removes the redundant per-row View action; the document name opens the contextual details panel.
+- Changes document details from a centred modal to a right-side panel and introduces an explicitly unavailable preview stage.
+- Consolidates the storage warning and retains clear warnings in the filing flow.
+
+The following remain intentionally unavailable until the relevant backend capability exists:
+
+- Actual file upload, private object storage, preview, download and version history.
+- Persistent folder creation and hierarchical folder movement. Current category navigation is not a true folder tree.
+- Client-level document ownership independent of matter association. The existing record shape infers a client through its matter.
+- Per-user favourites, recently opened history, private documents, trash/restore and saved custom views.
+- Full-text search, OCR, search-result excerpts/highlighting, email filing, document activity timeline, locking and access-control editing.
+
+Do not add navigation destinations for these unavailable functions as if they work. Do not substitute browser-only state for persistent firm data without clearly labelling it.
+
+### Further interface work recommended
+
+1. **True matter and client workspaces:** a dedicated context header, folder tree, document register and contextual details panel. The selected client/matter should remain visible while navigating its folders.
+2. **Document preview:** a first-class preview canvas with page navigation, zoom, text search, rotate and download controls when the file service supports them. Preview failure needs a useful recovery state rather than a blank panel.
+3. **Metadata profile:** distinguish filing location, document type/category, lifecycle status, author, received date, version, size, tags and responsible lawyer. Support firm-configurable visible columns and inline metadata editing.
+4. **Version and activity panels:** show a compact version list with version number, uploader, timestamp and note; provide a chronological activity list with actor, action, time and outcome.
+5. **Advanced search:** combine full-text/OCR matches with structured filters. Search results should show a short matching excerpt and highlight the matched term. Results must be security-trimmed before display; even exposing the title of an inaccessible matter document can disclose confidential information.
+6. **Filing queue:** retain per-file review, but add a clear folder destination, client/matter inheritance, metadata validation, duplicate review and per-file success/failure once uploads exist.
+7. **Bulk operations:** move, copy, categorise, status update, archive and export, with explicit confirmation for destructive or cross-scope actions.
+8. **Saved views and personal shortcuts:** add favourites and recent documents only when the user-specific state and activity history are persistent and permission-aware.
+9. **Responsive and accessible behaviour:** keyboard-operable navigation, table selection, focus management in the details panel, clear loading/error states, and a mobile layout that does not turn the sidebar into an unbounded wall of records.
+
+### Research references
+
+- [Clio — Get Started with Documents](https://help.clio.com/hc/en-au/articles/55085715266587-Get-Started-with-Documents): navigation across recent, starred, private, firm, contact and matter documents; list/tree views; configurable columns.
+- [Clio — Manage Documents](https://help.clio.com/hc/en-au/articles/14983923587867-Manage-Documents-in-Clio): editing document profiles, moving files, bulk operations, locking and private document areas.
+- [Microsoft — UX Updates in SharePoint Document Libraries](https://techcommunity.microsoft.com/blog/spblog/ux-updates-ai-actions--forms-in-document-libraries/4466700): breadcrumb navigation, prominent saved views, removable active-filter chips and view configuration.
+- [Microsoft — Modern Lists and Libraries](https://learn.microsoft.com/en-us/sharepoint/dev/solution-guidance/modern-experience-customizations-customize-lists-and-libraries): metadata editing in context, column grouping, sorting, filtering and preview/details.
+- [iManage — Work Interface Foundations](https://registration.imanage.com/pages/imanage-work-interface-foundations): side navigation, recent/my/checked-out documents, favourites and contextual item actions.
+- [iManage — What's New in Work](https://docs.imanage.com/cloud/work-web-help/en-US/What%27s_new_in_iManage_Work.html): compact version panels, multiselect, activity timeline and search improvements.
+- [NetDocuments — New NetDocuments Experience](https://www.netdocuments.com/en-au/blog/the-new-netdocuments-experience-is-now-available-to-every-customer/): matter-centric workspace, document preview, versions, history, recent/favourite views, adjustable list density and multi-document actions.
+- [NetDocuments — Folders, Filters and Saved Searches](https://support.netdocuments.com/s/article/4409697998619): distinctions between physical folder structures, metadata-driven filters and saved searches.
+- [MATTEROOM — Choosing Legal Document Management Software](https://www.matteroom.com/resources/how-to-choose-legal-document-management-software): matter-centric filing, versioning, search, ethical walls, retention and migration criteria.
+
+These references inform interaction design. They do not replace jurisdiction-specific legal, privacy, retention or security review.
