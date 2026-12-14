@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CircleDollarSign, CreditCard, FileText, Search, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CircleDollarSign, CreditCard, Download, FileText, Search, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -13,6 +13,16 @@ type Payment = { id: string; invoice_id: string; amount_cents: number; method: s
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string };
 const PAGE_SIZE = 100;
+
+function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+  const csv = [headers, ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\\n');
+  const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 function money(cents: number, currency = 'AUD') {
   try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100); }
@@ -109,12 +119,22 @@ export function BillingWorkspace() {
   const outstandingValue = outstanding.reduce((sum, invoice) => sum + getBalance(invoice), 0);
   const overdueValue = overdue.reduce((sum, invoice) => sum + getBalance(invoice), 0);
   const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
+  const visiblePayments = recentPayments.filter(payment => {
+    const invoice = invoices.find(item => item.id === payment.invoice_id);
+    return [invoice?.number ?? '', invoice ? getClientName(invoice) : '', payment.method ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
+  });
   const selectedPayments = selected ? payments.filter(payment => payment.invoice_id === selected.id).sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime()) : [];
 
   if (!firm) return <FirmOnboarding/>;
 
   return <>
-    <PageHeading title="Billing" subtitle="A clear view of invoices, incoming payments and balances across the firm."/>
+    <PageHeading title="Billing" subtitle="A clear view of invoices, incoming payments and balances across the firm.">
+      <Button size="sm" variant="outline" disabled={view === 'invoices' ? !visibleInvoices.length : !visiblePayments.length} onClick={() => view === 'invoices'
+        ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
+        : exportCsv('legalos-payments.csv', ['Invoice', 'Client', 'Paid on', 'Method', 'Amount'], visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', money(payment.amount_cents, invoice?.currency ?? 'AUD')]; }))}>
+        <Download size={14}/>Export CSV
+      </Button>
+    </PageHeading>
     {!permitted ? <div className="notice-band">Billing information is restricted to firm owners and solicitors.</div> : <>
       <div className="billing-intro">
         <div><span className="eyebrow">FINANCIAL OVERVIEW</span><h2>Know what has been billed, collected and remains outstanding.</h2><p>Figures reflect the invoice and payment records currently loaded from your firm.</p></div>
@@ -138,7 +158,7 @@ export function BillingWorkspace() {
           <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => setSelected(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(invoice); } }}><td><strong>{invoice.number}</strong><small>Created {dateLabel(invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
           <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
         </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2><p>{invoices.length ? 'Try another search or status filter.' : 'Invoices created for the firm will appear here, with their due dates and outstanding balances.'}</p>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}</div> : paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : recentPayments.length ? <>
-          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th></tr></thead><tbody>{recentPayments.filter(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : '', payment.method ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()); }).map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{payment.method || 'Not specified'}</td><td className="numeric mono">{money(payment.amount_cents, invoice?.currency ?? 'AUD')}</td></tr>; })}</tbody></table></div>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th></tr></thead><tbody>{visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{payment.method || 'Not specified'}</td><td className="numeric mono">{money(payment.amount_cents, invoice?.currency ?? 'AUD')}</td></tr>; })}</tbody></table></div>
           <div className="live-records-pagination"><span>{payments.length} payment records loaded{paymentsQuery.hasNextPage ? ' · more available' : ''}</span>{paymentsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={paymentsQuery.isFetchingNextPage} onClick={() => paymentsQuery.fetchNextPage()}>{paymentsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 payments'}</Button>}</div>
         </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2><p>When payments are recorded against invoices, they will be listed here.</p></div>}
       </div>
