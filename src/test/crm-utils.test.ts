@@ -180,3 +180,13 @@ describe('client matter search and status filters', () => {
     expect(filterClientMatters(matters, 'missing')).toEqual([]);
   });
 });
+
+import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
+describe('buildSearchOrFilter', () => {
+  it('returns null for terms that are too short', () => {
+    expect(buildSearchOrFilter(['name'], ' a ')).toBeNull();
+  });
+  it('matches every column and strips filter-breaking characters', () => {
+    expect(buildSearchOrFilter(['name', 'email'], 'Smith,(x)%')).toBe('name.ilike.*Smith x*,email.ilike.*Smith x*');
+  });
+});

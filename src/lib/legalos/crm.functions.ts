@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
+import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
 
 const firmIdSchema = z.object({ firmId: z.uuid() });
 const optionalEmail = z.union([z.literal(''), z.email()]).optional();
@@ -36,13 +37,19 @@ async function requireActiveFirm(context: { supabase: SupabaseClient<Database> }
 
 export const getCrmWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
+  .inputValidator((input) => firmIdSchema.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
+    const clientFilter = buildSearchOrFilter(['name', 'email', 'phone'], data.search ?? '');
+    const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search ?? '');
+    let clientQuery = context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId);
+    if (clientFilter) clientQuery = clientQuery.or(clientFilter);
+    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').eq('firm_id', data.firmId);
+    if (enquiryFilter) enquiryQuery = enquiryQuery.or(enquiryFilter);
     const [clients, enquiries] = await Promise.all([
-      context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
-      context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
+      clientQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
+      enquiryQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
     ]);
     fail(clients.error);
     fail(enquiries.error);
@@ -492,4 +499,67 @@ export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
       .limit(50);
     fail(result.error);
     return result.data ?? [];
+  });
+
+const searchTermSchema = z.string().trim().min(2, 'Enter at least two characters').max(100);
+
+export const runConflictSearch = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({ term: searchTermSchema }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const people = buildSearchOrFilter(['name', 'email', 'phone'], data.term);
+    const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'message'], data.term);
+    const matterFilter = buildSearchOrFilter(['title', 'reference'], data.term);
+    const commFilter = buildSearchOrFilter(['subject', 'body'], data.term);
+    if (!people || !enquiryFilter || !matterFilter || !commFilter) throw new Error('Enter at least two letters or digits.');
+    const [clients, enquiries, matters, communications] = await Promise.all([
+      context.supabase.from('clients').select('id,name,email,phone,client_type,status').eq('firm_id', data.firmId).or(people).order('name').limit(25),
+      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at').eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status').eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at').eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).limit(25),
+    ]);
+    fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error);
+    const linkedIds = Array.from(new Set([
+      ...(matters.data ?? []).map(row => row.client_id),
+      ...(communications.data ?? []).map(row => row.client_id),
+    ].filter((id): id is string => !!id)));
+    const linked = linkedIds.length
+      ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', linkedIds)
+      : { data: [] as Array<{ id: string; name: string }>, error: null };
+    fail(linked.error);
+    const clientNames = Object.fromEntries((linked.data ?? []).map(row => [row.id, row.name]));
+    return {
+      term: data.term,
+      searchedAt: new Date().toISOString(),
+      clients: clients.data ?? [],
+      enquiries: enquiries.data ?? [],
+      matters: (matters.data ?? []).map(row => ({ ...row, client_name: row.client_id ? clientNames[row.client_id] ?? null : null })),
+      communications: (communications.data ?? []).map(row => ({
+        id: row.id, client_id: row.client_id, matter_id: row.matter_id, channel: row.channel, subject: row.subject,
+        occurred_at: row.occurred_at, client_name: row.client_id ? clientNames[row.client_id] ?? null : null,
+        excerpt: (row.body ?? '').slice(0, 160),
+      })),
+    };
+  });
+
+export const findContactMatches = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.extend({ email: z.string().trim().max(254).optional(), phone: z.string().trim().max(50).optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const email = (data.email ?? '').toLowerCase();
+    const digits = (data.phone ?? '').replace(/\D/g, '').replace(/^(61|0)/, '');
+    const clauses: string[] = [];
+    if (email.includes('@') && !/[,()"\\*%]/.test(email)) clauses.push(`email.ilike.${email}`);
+    if (digits.length >= 8) clauses.push(`phone.ilike.*${digits.slice(-8).split('').join('*')}*`);
+    if (!clauses.length) return { clients: [], enquiries: [] };
+    const filter = clauses.join(',');
+    const [clients, enquiries] = await Promise.all([
+      context.supabase.from('clients').select('id,name,email,phone,status').eq('firm_id', data.firmId).or(filter).limit(10),
+      context.supabase.from('enquiries').select('id,name,email,phone,status,created_at').eq('firm_id', data.firmId).or(filter).limit(10),
+    ]);
+    fail(clients.error); fail(enquiries.error);
+    return { clients: clients.data ?? [], enquiries: enquiries.data ?? [] };
   });

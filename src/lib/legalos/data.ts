@@ -1,19 +1,19 @@
 import { LayoutDashboard, Users, BriefcaseBusiness, ListTodo, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
 
 export const navigation = [
-  { title: 'Overview', path: '/', icon: LayoutDashboard },
-  { title: 'Clients & CRM', path: '/clients', icon: Users },
-  { title: 'Matters', path: '/matters', icon: BriefcaseBusiness },
-  { title: 'Tasks & Follow-ups', path: '/tasks', icon: ListTodo },
-  { title: 'Calendar', path: '/calendar', icon: CalendarDays },
-  { title: 'Communications', path: '/communications', icon: MessagesSquare },
-  { title: 'Documents', path: '/documents', icon: Files },
-  { title: 'Payments', path: '/payments', icon: CreditCard },
-  { title: 'Reputation & Reviews', path: '/reputation', icon: Star },
-  { title: 'Client Portal', path: '/portal', icon: PanelsTopLeft },
-  { title: 'Analytics', path: '/analytics', icon: ChartNoAxesCombined },
-  { title: 'Integrations', path: '/integrations', icon: Plug },
-  { title: 'Settings', path: '/settings', icon: Settings },
+  { title: 'Overview', path: '/', icon: LayoutDashboard, group: 'main' },
+  { title: 'Clients & CRM', path: '/clients', icon: Users, group: 'main' },
+  { title: 'Matters', path: '/matters', icon: BriefcaseBusiness, group: 'main' },
+  { title: 'Tasks & Follow-ups', path: '/tasks', icon: ListTodo, group: 'main' },
+  { title: 'Calendar', path: '/calendar', icon: CalendarDays, group: 'main' },
+  { title: 'Communications', path: '/communications', icon: MessagesSquare, group: 'main' },
+  { title: 'Documents', path: '/documents', icon: Files, group: 'main' },
+  { title: 'Payments', path: '/payments', icon: CreditCard, group: 'main' },
+  { title: 'Settings', path: '/settings', icon: Settings, group: 'management' },
+  { title: 'Integrations', path: '/integrations', icon: Plug, group: 'management' },
+  { title: 'Reputation & Reviews', path: '/reputation', icon: Star, group: 'preview' },
+  { title: 'Client Portal', path: '/portal', icon: PanelsTopLeft, group: 'preview' },
+  { title: 'Analytics', path: '/analytics', icon: ChartNoAxesCombined, group: 'preview' },
 ] as const;
 export type Department = Exclude<(typeof navigation)[number]['path'], '/'>;
 export type DirectoryRow = { id: string; name: string; secondary: string; category: string; status: string; owner: string; date: string; amount?: string };

@@ -151,3 +151,10 @@ export function filterClientMatters<T extends ClientMatterRecord>(
       .join(' ').toLocaleLowerCase().includes(term);
   });
 }
+
+/** Build a PostgREST `or` filter matching any column against a free-text term. Characters that would alter filter syntax are removed. */
+export function buildSearchOrFilter(columns: string[], term: string): string | null {
+  const safe = term.replace(/[,()"'\\%*_:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (safe.length < 2) return null;
+  return columns.map(column => `${column}.ilike.*${safe}*`).join(',');
+}

@@ -2029,3 +2029,6 @@
   .document-related-record-list time { display:none; }
   .document-related-records { padding:11px; }
 }
+
+.crm-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.conflict-heading { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }

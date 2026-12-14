@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { CalendarPage } from '@/components/legalos/departments';
+import { FirmCalendar } from '@/components/legalos/firm-calendar';
 import { pageHead } from '@/lib/legalos/data';
 
 export const Route = createFileRoute('/_authenticated/calendar')({
-  head: () => pageHead('Calendar', 'Your practice appointments, consultations and schedule.'),
-  component: CalendarPage,
+  head: () => pageHead('Calendar', 'Task deadlines and follow-ups across the firm.'),
+  component: FirmCalendar,
 });

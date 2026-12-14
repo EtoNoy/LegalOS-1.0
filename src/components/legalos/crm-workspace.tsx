@@ -9,6 +9,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { ClientProfile } from '@/components/legalos/client-profile';
+import { ConflictCheck } from '@/components/legalos/conflict-check';
 import {
   createCrmClient,
   createCrmEnquiry,
@@ -16,6 +17,7 @@ import {
   updateCrmClient,
   updateCrmEnquiry,
   getEnquiryAuditHistory,
+  findContactMatches,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, sortEnquiriesByAttention, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
@@ -28,7 +30,7 @@ type EnquiryRecord = {
   id: string; name: string; email: string | null; phone: string | null;
   practice_area: string | null; message: string | null; status: string; created_at: string;
 };
-type Tab = 'clients' | 'enquiries';
+type Tab = 'clients' | 'enquiries' | 'conflicts';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -78,13 +80,16 @@ export function CrmWorkspace() {
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
 
   const firmId = firm?.id ?? '';
+  const [serverSearch, setServerSearch] = useState('');
+  useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
   const query = useInfiniteQuery({
-    queryKey: ['crm', firmId],
+    queryKey: ['crm', firmId, 'register', serverSearch],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getWorkspace({ data: { firmId, offset: pageParam, limit: 100 } }),
+    queryFn: ({ pageParam }) => getWorkspace({ data: { firmId, offset: pageParam, limit: 100, search: serverSearch } }),
     getNextPageParam: (lastPage, pages) => lastPage.clients.length === 100 || lastPage.enquiries.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
     staleTime: 0,
+    placeholderData: previous => previous,
   });
   const historyQuery = useQuery({
     queryKey: ['crm', firmId, 'enquiry-history', historyEnquiry?.id],
@@ -144,18 +149,23 @@ export function CrmWorkspace() {
       && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
   })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter]);
 
-  const possibleDuplicateClients = useMemo(
-    () => findPossibleDuplicateClients(clients, clientEmail, clientPhone, clientEditor?.id),
-    [clients, clientEmail, clientPhone, clientEditor],
-  );
-  const possibleExistingClientsForEnquiry = useMemo(
-    () => findPossibleDuplicateClients(clients, enquiryEmail, enquiryPhone),
-    [clients, enquiryEmail, enquiryPhone],
-  );
-  const possibleExistingEnquiries = useMemo(
-    () => findPossibleDuplicateContacts(enquiries.filter(row => !['converted', 'declined'].includes(row.status)), enquiryEmail, enquiryPhone, enquiryEditor?.id),
-    [enquiries, enquiryEmail, enquiryPhone, enquiryEditor],
-  );
+  const [matchInput, setMatchInput] = useState({ email: '', phone: '' });
+  const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined;
+  const watchedEmail = clientEditor !== undefined ? clientEmail : enquiryEmail;
+  const watchedPhone = clientEditor !== undefined ? clientPhone : enquiryPhone;
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setMatchInput({ email: watchedEmail.trim(), phone: watchedPhone.trim() }), 400);
+    return () => window.clearTimeout(timeout);
+  }, [watchedEmail, watchedPhone]);
+  const loadMatches = useServerFn(findContactMatches);
+  const contactMatches = useQuery({
+    queryKey: ['crm', firmId, 'contact-matches', matchInput.email, matchInput.phone],
+    queryFn: () => loadMatches({ data: { firmId, email: matchInput.email, phone: matchInput.phone } }),
+    enabled: !!firmId && modalOpen && (!!matchInput.email || !!matchInput.phone),
+  });
+  const possibleDuplicateClients = (contactMatches.data?.clients ?? []).filter(row => row.id !== clientEditor?.id);
+  const possibleExistingClientsForEnquiry = contactMatches.data?.clients ?? [];
+  const possibleExistingEnquiries = (contactMatches.data?.enquiries ?? []).filter(row => !['converted', 'declined'].includes(row.status) && row.id !== enquiryEditor?.id);
 
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId] }); };
   const exportCurrentRecords = () => {
@@ -258,19 +268,16 @@ export function CrmWorkspace() {
   return (
     <>
       <PageHeading title="Clients & CRM">
-        {tab === 'clients'
-          ? <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>
-          : <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}
+        {tab === 'clients' && <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>}
+        {tab === 'enquiries' && <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}
       </PageHeading>
 
-      <div className="stats-row">
-        <div className="stat"><div className="stat-label"><Users size={14}/> Clients</div><div className="stat-number">{clients.length}</div><div className="stat-comparison"><span>Firm records</span></div></div>
-        <div className="stat"><div className="stat-label"><Inbox size={14}/> Open enquiries</div><div className="stat-number">{enquiries.filter((item) => !['converted','declined'].includes(item.status)).length}</div><div className="stat-comparison"><span>Awaiting next step</span></div></div>
-        <div className="stat"><div className="stat-label">Active clients</div><div className="stat-number">{clients.filter((item) => item.status === 'active').length}</div><div className="stat-comparison"><span>Currently active</span></div></div>
-        <div className="stat"><div className="stat-label">Consultations booked</div><div className="stat-number">{enquiries.filter((item) => item.status === 'consultation_booked').length}</div><div className="stat-comparison"><span>Enquiry pipeline</span></div></div>
-        <div className="stat"><div className="stat-label">Open enquiries 48h+</div><div className="stat-number">{enquiries.filter(item => !['converted','declined'].includes(item.status) && enquiryAge(item.created_at).stale).length}</div><div className="stat-comparison"><span>Received at least 48 hours ago</span></div></div>
+      <div className="crm-tabs" role="group" aria-label="CRM sections">
+        <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
+        <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
+        <Button size="sm" variant={tab === 'conflicts' ? 'default' : 'outline'} aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Conflict check</Button>
       </div>
-
+      {tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
       <div className="filter-bar">
         <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
         <select className="select-field" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
@@ -290,8 +297,6 @@ export function CrmWorkspace() {
         </>}
         <div className="heading-actions">
           <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
-          <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
-          <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
         </div>
       </div>
       {tab === 'enquiries' && <div className="crm-enquiry-quick-views" aria-label="Enquiry quick views">
@@ -307,17 +312,19 @@ export function CrmWorkspace() {
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
           {visibleClients.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => setSelectedClientId(row.id)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
-        </tbody></table><p className="sample-note">Sorted by {clientSort === 'recent' ? 'newest' : clientSort === 'oldest' ? 'oldest' : clientSort === 'name_asc' ? 'name A–Z' : 'name Z–A'} · {visibleClients.length} visible</p></div>
+        </tbody></table></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
         <>
-        <div className="notice-band" role="note">Marking an enquiry as converted is temporarily disabled until LegalOS can create and link the corresponding client record safely. Existing converted records remain visible.</div>
+        <div className="notice-band" role="note">Conversion to a client is not yet available.</div>
         <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
           {visibleEnquiries.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
-        </tbody></table><p className="sample-note">Showing loaded enquiries, newest first.</p></div>
+        </tbody></table></div>
         </>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || enquiryView !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
-      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {clients.length} clients and {enquiries.length} enquiries. Search and filters include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients and enquiries'}</Button></div>}
+      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>{clients.length} clients and {enquiries.length} enquiries loaded</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients and enquiries'}</Button></div>}
+
+      </>}
 
       {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
         
@@ -352,7 +359,6 @@ export function CrmWorkspace() {
 
       {followUpEnquiry && <Modal title={"Create follow-up for " + followUpEnquiry.name} onClose={() => setFollowUpEnquiry(null)}>
         <form className="form-stack" onSubmit={event => { event.preventDefault(); followUpMutation.mutate(); }}>
-          <p className="sample-note">Creates a general firm task titled with this enquirer’s name and assigns it to your account. The task is searchable in Tasks & Follow-ups; it is not a separate enquiry activity record.</p>
           <label>Due date and time (optional)<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
         </form>
@@ -367,7 +373,6 @@ export function CrmWorkspace() {
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
           <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select></label>
-          <p className="sample-note">Conversion is disabled until LegalOS can create a client record and link it to this enquiry in one safe operation. Existing converted records can still be edited without changing that status.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
       </Modal>}
