@@ -1,0 +1,149 @@
+import { useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, CheckCircle2, CircleDollarSign, Clock3, CreditCard, FileText, Search, Wallet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { getFirmRecords } from '@/lib/legalos/firm.functions';
+import { FirmOnboarding } from '@/components/legalos/firm-settings';
+import { useFirm } from '@/components/legalos/firm-context';
+import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
+
+type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
+type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
+type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
+type Client = { id: string; name: string };
+const PAGE_SIZE = 100;
+
+function money(cents: number, currency = 'AUD') {
+  try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100); }
+  catch { return `$${(cents / 100).toFixed(2)}`; }
+}
+function dateLabel(value: string | null) {
+  if (!value) return 'No due date';
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function statusLabel(invoice: Invoice, paid: number) {
+  if (invoice.status === 'void') return 'Void';
+  if (invoice.status === 'draft') return 'Draft';
+  if (paid >= invoice.amount_cents && invoice.amount_cents > 0) return 'Paid';
+  if (paid > 0 || invoice.status === 'partially_paid') return 'Partially paid';
+  if (invoice.due_on && invoice.due_on < new Date().toISOString().slice(0, 10)) return 'Overdue';
+  return invoice.status === 'sent' ? 'Awaiting payment' : invoice.status.replaceAll('_', ' ');
+}
+
+export function BillingWorkspace() {
+  const { firm, role } = useFirm();
+  const get = useServerFn(getFirmRecords);
+  const firmId = firm?.id ?? '';
+  const permitted = role !== 'staff';
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [view, setView] = useState<'invoices' | 'payments'>('invoices');
+  const [selected, setSelected] = useState<Invoice | null>(null);
+
+  const invoicesQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'invoices'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'invoices', offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    enabled: !!firmId && permitted,
+  });
+  const paymentsQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'payments'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'payments', offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    enabled: !!firmId && permitted,
+  });
+  const mattersQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'billing-matters'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'matters', offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    enabled: !!firmId && permitted,
+  });
+  const clientsQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'billing-clients'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'clients', offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+    enabled: !!firmId && permitted,
+  });
+
+  const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
+  const payments = (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[];
+  const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
+  const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
+  const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
+  const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
+  const paidByInvoice = useMemo(() => {
+    const totals = new Map<string, number>();
+    payments.forEach(payment => totals.set(payment.invoice_id, (totals.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents || 0)));
+    return totals;
+  }, [payments]);
+  const getPaid = (invoice: Invoice) => Math.min(invoice.amount_cents, paidByInvoice.get(invoice.id) ?? 0);
+  const getBalance = (invoice: Invoice) => Math.max(0, invoice.amount_cents - getPaid(invoice));
+  const getClientName = (invoice: Invoice) => {
+    const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
+    return matter?.client_id ? clientById.get(matter.client_id)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No matter linked';
+  };
+  const getMatterName = (invoice: Invoice) => {
+    const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
+    return matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General invoice';
+  };
+  const invoiceStatus = (invoice: Invoice) => statusLabel(invoice, getPaid(invoice));
+  const visibleInvoices = invoices.filter(invoice => {
+    const text = [invoice.number, getClientName(invoice), getMatterName(invoice), invoiceStatus(invoice)].join(' ').toLowerCase();
+    return text.includes(search.trim().toLowerCase()) && (statusFilter === 'all' || invoiceStatus(invoice).toLowerCase().replaceAll(' ', '_') === statusFilter);
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
+  const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
+  const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
+  const outstandingValue = outstanding.reduce((sum, invoice) => sum + getBalance(invoice), 0);
+  const overdueValue = overdue.reduce((sum, invoice) => sum + getBalance(invoice), 0);
+  const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
+  const selectedPayments = selected ? payments.filter(payment => payment.invoice_id === selected.id).sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime()) : [];
+
+  if (!firm) return <FirmOnboarding/>;
+
+  return <>
+    <PageHeading title="Billing" subtitle="A clear view of invoices, incoming payments and balances across the firm."/>
+    {!permitted ? <div className="notice-band">Billing information is restricted to firm owners and solicitors.</div> : <>
+      <div className="billing-intro">
+        <div><span className="eyebrow">FINANCIAL OVERVIEW</span><h2>Know what has been billed, collected and remains outstanding.</h2><p>Figures reflect the invoice and payment records currently loaded from your firm.</p></div>
+        <div className="billing-intro-mark"><CircleDollarSign size={25}/><span>AUD / firm ledger</span></div>
+      </div>
+      <div className="billing-metrics">
+        <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{money(outstandingValue)}</strong><small>{outstanding.length} unpaid invoice{outstanding.length === 1 ? '' : 's'}</small></article>
+        <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{money(overdueValue)}</strong><small>{overdue.length} overdue invoice{overdue.length === 1 ? '' : 's'}</small></article>
+        <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments recorded</span><strong>{money(collected)}</strong><small>{payments.length} payment record{payments.length === 1 ? '' : 's'} loaded</small></article>
+        <article className="billing-metric"><span><FileText size={15}/> Invoices</span><strong>{invoices.length}</strong><small>{invoicesQuery.hasNextPage ? 'More invoices available' : 'Loaded firm invoices'}</small></article>
+      </div>
+      <div className="billing-workspace">
+        <div className="billing-toolbar">
+          <div className="billing-tabs" role="tablist" aria-label="Billing records">
+            <button type="button" role="tab" aria-selected={view === 'invoices'} className={view === 'invoices' ? 'active' : ''} onClick={() => setView('invoices')}>Invoices <span>{invoices.length}</span></button>
+            <button type="button" role="tab" aria-selected={view === 'payments'} className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}>Payments <span>{payments.length}</span></button>
+          </div>
+          <div className="billing-filters"><label className="billing-search"><Search size={14}/><input aria-label="Search billing records" placeholder={view === 'invoices' ? 'Search invoices, clients or matters…' : 'Search payment records…'} value={search} onChange={event => setSearch(event.target.value)}/></label>{view === 'invoices' && <select aria-label="Filter invoice status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="awaiting_payment">Awaiting payment</option><option value="partially_paid">Partially paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="void">Void</option></select>}</div>
+        </div>
+        {view === 'invoices' ? invoicesQuery.isPending ? <p className="billing-loading" role="status">Loading invoices…</p> : invoicesQuery.error ? <div className="notice-band" role="alert">{invoicesQuery.error.message}</div> : visibleInvoices.length ? <>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => setSelected(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(invoice); } }}><td><strong>{invoice.number}</strong><small>Created {dateLabel(invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
+          <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
+        </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2><p>{invoices.length ? 'Try another search or status filter.' : 'Invoices created for the firm will appear here, with their due dates and outstanding balances.'}</p>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}</div> : paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : recentPayments.length ? <>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th></tr></thead><tbody>{recentPayments.filter(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : '', payment.method ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()); }).map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{payment.method || 'Not specified'}</td><td className="numeric mono">{money(payment.amount_cents, invoice?.currency ?? 'AUD')}</td></tr>; })}</tbody></table></div>
+          <div className="live-records-pagination"><span>{payments.length} payment records loaded{paymentsQuery.hasNextPage ? ' · more available' : ''}</span>{paymentsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={paymentsQuery.isFetchingNextPage} onClick={() => paymentsQuery.fetchNextPage()}>{paymentsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 payments'}</Button>}</div>
+        </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2><p>When payments are recorded against invoices, they will be listed here.</p></div>}
+      </div>
+      <div className="billing-footnote"><CalendarClock size={14}/><span>Payment processing and trust accounting are not enabled. This screen is a firm ledger view, not a trust-account reconciliation tool.</span></div>
+      {selected && <Modal title={selected.number} onClose={() => setSelected(null)} wide>
+        <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
+        <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
+        <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Created</dt><dd>{dateLabel(selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
+        <div className="billing-payment-history"><div className="section-heading"><div><h2>Payment history</h2><p>Receipts recorded against this invoice</p></div></div>{selectedPayments.length ? selectedPayments.map(payment => <div className="billing-payment-row" key={payment.id}><span className="billing-payment-icon"><CheckCircle2 size={15}/></span><div><strong>{money(payment.amount_cents, selected.currency)}</strong><small>{dateLabel(payment.paid_on)} · {payment.method || 'Method not specified'}</small></div><span className="billing-payment-reference">{payment.id.slice(0, 8)}</span></div>) : <p className="sample-note">No payment records are currently loaded for this invoice.</p>}</div>
+      </Modal>}
+    </>}
+  </>;
+}
