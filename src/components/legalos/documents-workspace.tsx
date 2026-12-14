@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, FolderPlus, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, FolderPlus, HardDrive, History, Pencil, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; created_at: string };
@@ -48,6 +48,8 @@ export function DocumentsWorkspace() {
   const [selectedFolderId, setSelectedFolderId] = useState('');
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
+  const [renamingFolderId, setRenamingFolderId] = useState('');
+  const [renamedFolderName, setRenamedFolderName] = useState('');
   const [uploadFolderId, setUploadFolderId] = useState('');
   const [editDocumentFolderId, setEditDocumentFolderId] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
@@ -103,6 +105,7 @@ export function DocumentsWorkspace() {
   const queryClient = useQueryClient();
   const updateDocument = useServerFn(updateFirmDocument);
   const createDocumentFolder = useServerFn(createFirmDocumentFolder);
+  const renameDocumentFolder = useServerFn(renameFirmDocumentFolder);
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const updateDocumentMutation = useMutation({
     mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient, folderId: editDocumentFolderId } }),
@@ -213,6 +216,11 @@ export function DocumentsWorkspace() {
     onError: error => toast.error(error.message),
   });
   const totalDocuments = docsQuery.data?.pages[0]?.total ?? 0;
+  const renameFolderMutation = useMutation({
+    mutationFn: () => renameDocumentFolder({ data: { firmId, folderId: renamingFolderId, name: renamedFolderName } }),
+    onSuccess: async () => { setRenamingFolderId(''); setRenamedFolderName(''); await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder renamed.'); },
+    onError: error => toast.error(error.message),
+  });
   const createFolderMutation = useMutation({
     mutationFn: () => {
       const scope = matterFilter !== 'all' ? 'matter' as const : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' as const : 'firm' as const;
@@ -249,6 +257,7 @@ export function DocumentsWorkspace() {
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
   const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Uncategorised';
   const activeFolder = documentFolders.find(item => item.id === selectedFolderId);
+  const getFolderPath = (folderId: string) => { const names: string[] = []; let current = documentFolders.find(item => item.id === folderId); while (current) { names.unshift(current.name); current = documentFolders.find(item => item.id === current?.parent_id); } return names.join(' / '); };
   const availableFolders = documentFolders.filter(item => (item.scope === 'firm' && clientFilter === 'all' && matterFilter === 'all') || (item.scope === 'client' && item.client_id === (matterFilter !== 'all' ? getMatter(matterFilter)?.client_id : clientFilter)) || (item.scope === 'matter' && item.matter_id === matterFilter));
   const uploadDestinationFolders = documentFolders.filter(item => (uploadScope === 'general' && item.scope === 'firm') || (uploadScope === 'client' && item.scope === 'client' && item.client_id === uploadClient) || (uploadScope === 'matter' && item.scope === 'matter' && item.matter_id === uploadMatter));
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
@@ -572,7 +581,7 @@ export function DocumentsWorkspace() {
         <div className="document-folder-create-row"><Button size="sm" variant="outline" block onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button></div>
         {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
         <button className={!selectedFolderId && folder === 'All documents' ? 'document-folder' : 'document-folder'} aria-pressed={!selectedFolderId} onClick={() => { setSelectedFolderId(''); setFolder('All documents'); }}>All folders <span>{availableFolders.length}</span></button>
-        {availableFolders.map(item => <button key={item.id} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: item.parent_id ? 28 : 10 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{docs.filter(doc => doc.folder_id === item.id).length}</span></button>)}
+        {availableFolders.map(item => <div className="document-folder-tree-row" key={item.id}>{renamingFolderId === item.id ? <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Save</Button><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></form> : <><button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: item.parent_id ? 28 : 10 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{docs.filter(doc => doc.folder_id === item.id).length}</span></button><button type="button" className="document-client-expand" aria-label={'Rename ' + item.name} title="Rename folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); }}><Pencil size={12}/></button></>}</div>)}
         {!availableFolders.length && <p className="documents-client-empty">No folders in this filing destination.</p>}
         <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
@@ -609,7 +618,7 @@ export function DocumentsWorkspace() {
         {!sidebarMatters.length && <p className="documents-client-empty">No matters match this search.</p>}
        </aside>
       <section className="documents-main">
-        <div className="documents-toolbar"><div><h2>{activeFolder?.name ?? (recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder)}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter, category or record ID…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
+        <div className="documents-toolbar"><div><h2>{activeFolder?.name ?? (recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder)}</h2><p>{activeFolder ? getFolderPath(activeFolder.id) + ' · ' : ''}{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter, category or record ID…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
         {(activeMatter || activeClientContext) && <section className="documents-context-header" aria-label="Selected filing context">
   <div className="documents-context-breadcrumb">
     {activeClientContext && <div className="documents-context-node"><span>CLIENT</span><strong>{activeClientContext.name}</strong>{!activeMatter && <small>Client-level and matter-level records</small>}</div>}
