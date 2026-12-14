@@ -301,3 +301,8 @@ The second pass also adds:
 - Additional register sort orders: matter, category and status.
 - Cross-page selection of all matching loaded records, in addition to selecting the current page. The UI states that the selection is limited to loaded records.
 - Correct handling for matters that have no client relationship; selecting them does not apply a conflicting client/unassigned filter.
+
+
+### Category and location separation in document details
+
+The detail panel now labels its breadcrumb-like line as **Document relationships**. It shows the firm library, the client relationship when it can be inferred, and the matter relationship. It no longer places the category at the end of a path and therefore no longer implies that a category is a persistent folder. The category remains a separate metadata field. A true folder location must wait for a persistent folder model.
