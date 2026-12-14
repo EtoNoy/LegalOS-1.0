@@ -715,6 +715,7 @@ export type Database = {
           firm_id?: string
           id?: string
           matter_id?: string | null
+          enquiry_id?: string | null
           title?: string
           updated_at?: string
         }
