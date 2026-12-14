@@ -1830,3 +1830,10 @@
   font-size:8px;
   line-height:1.3;
 }
+
+
+.documents-select-visible { color:hsl(var(--primary)); }
+.documents-select-visible input { accent-color:hsl(var(--primary)); }
+@media(max-width:760px) {
+  .documents-select-visible { flex-basis:100%; }
+}
