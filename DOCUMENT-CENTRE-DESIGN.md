@@ -323,3 +323,22 @@ The library now exposes dedicated record-check views for uncategorised documents
 ### Integrity review loading behaviour
 
 The missing-client and orphaned-matter views now automatically load the remaining matter and document pages before showing their counts. If the full review cannot be loaded, the interface shows an error and a retry action rather than presenting incomplete counts as final.
+
+
+## Frontend refinement pass 3 — saved views and matter context
+
+### Saved document views
+
+The register now supports named saved views. A saved view captures the current search, category view, client/matter scope, status, category, sort order, quick view, recent-only flag, date range and filing scope.
+
+- Saved views can be created, applied, updated and deleted from the register.
+- The active saved view is marked as modified when its filters no longer match the saved definition.
+- Saving under an existing name updates that view rather than creating duplicate names.
+- Saved views are stored locally and scoped by firm ID. They are personal to the browser/device; there is no cross-device or firm-wide synchronisation.
+- Saved views contain filter definitions, not document copies, permissions or access grants.
+
+### Related matter records
+
+The document detail view now lists up to six other loaded documents associated with the same matter. Selecting a row opens that document's details directly. The list is sorted newest first and clearly indicates that it only covers currently loaded records when older pages remain.
+
+This provides a useful way to move around a matter's document set without pretending that the frontend has a real folder tree or document preview service.
