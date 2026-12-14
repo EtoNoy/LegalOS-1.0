@@ -229,40 +229,55 @@ export type Database = {
       }
       enquiries: {
         Row: {
+          consultation_at: string | null
+          conflict_check_status: string
           created_at: string
           email: string | null
           firm_id: string
           id: string
+          lead_source: string
           message: string | null
           name: string
           phone: string | null
           practice_area: string | null
+          referral_details: string | null
           status: string
+          urgency: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          consultation_at?: string | null
+          conflict_check_status?: string
           created_at?: string
           email?: string | null
           firm_id: string
           id?: string
+          lead_source?: string
           message?: string | null
           name: string
           phone?: string | null
           practice_area?: string | null
+          referral_details?: string | null
           status?: string
+          urgency?: string
           updated_at?: string
         }
         Update: {
+          consultation_at?: string | null
+          conflict_check_status?: string
           created_at?: string
           email?: string | null
           firm_id?: string
           id?: string
+          lead_source?: string
           message?: string | null
           name?: string
           phone?: string | null
           practice_area?: string | null
+          referral_details?: string | null
           status?: string
+          urgency?: string
           updated_at?: string
         }
         Relationships: [
