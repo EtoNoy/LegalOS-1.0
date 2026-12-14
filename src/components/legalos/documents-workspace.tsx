@@ -42,6 +42,7 @@ export function DocumentsWorkspace() {
   const [documentPage, setDocumentPage] = useState(1);
   const [documentPageSize, setDocumentPageSize] = useState(25);
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
+  const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
@@ -286,7 +287,7 @@ export function DocumentsWorkspace() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showUpload, selectedDoc]);
-  return <div className="documents-centre">
+  return <div className={`documents-centre ${documentDensity === 'compact' ? 'document-density-compact' : ''}`}>
     <PageHeading title="Document centre">
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
     </PageHeading>
@@ -317,6 +318,7 @@ export function DocumentsWorkspace() {
       <div className="documents-view-toggle" role="group" aria-label="Document view">
         <button type="button" aria-pressed={documentViewMode === 'list'} className={documentViewMode === 'list' ? 'active' : ''} onClick={() => setDocumentViewMode('list')}><List size={14}/> List</button>
         <button type="button" aria-pressed={documentViewMode === 'grid'} className={documentViewMode === 'grid' ? 'active' : ''} onClick={() => setDocumentViewMode('grid')}><LayoutGrid size={14}/> Cards</button>
+        <select className="select-field document-density-select" aria-label="Document list density" value={documentDensity} onChange={event => setDocumentDensity(event.target.value as 'comfortable' | 'compact')}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select>
       </div>
     </div>}
     {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
@@ -367,7 +369,7 @@ export function DocumentsWorkspace() {
             {documentViewMode === 'list' ? (
               <div className="table-wrap documents-list-view">
                 <table className="data-table">
-                  <thead><tr><th aria-label="Selection"/><th>Document</th><th>Client</th><th>Matter</th><th>Category</th><th>Status</th><th>Date added</th><th/></tr></thead>
+                  <thead><tr><th aria-label="Selection"/><th>Document</th><th>Client</th><th>Matter</th><th>Category</th><th>Status</th><th>Date added</th></tr></thead>
                   <tbody>{page.items.map(doc => {
                     const client = getClient(doc);
                     const matter = getMatter(doc.matter_id);
@@ -379,7 +381,7 @@ export function DocumentsWorkspace() {
                       <td>{getFolder(doc)}</td>
                       <td><span className="status status-neutral">{pretty(doc.status)}</span></td>
                       <td className="mono">{formatDocumentDate(doc.created_at)}</td>
-                      <td><Button size="sm" variant="ghost" onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}><Eye size={13}/> View</Button></td>
+                      
                     </tr>;
                   })}</tbody>
                 </table>
