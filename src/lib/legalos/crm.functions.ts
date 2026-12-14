@@ -835,7 +835,7 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
     await requireActiveFirm(context, data.firmId);
     const [enquiry, stage] = await Promise.all([
       context.supabase.from('enquiries').select('id,status,pipeline_id').eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle(),
-      context.supabase.from('crm_pipeline_stages').select('id,stage_type').eq('id', data.stageId).eq('pipeline_id', data.pipelineId).eq('firm_id', data.firmId).maybeSingle(),
+      context.supabase.from('crm_pipeline_stages').select('id,stage_type,name').eq('id', data.stageId).eq('pipeline_id', data.pipelineId).eq('firm_id', data.firmId).maybeSingle(),
     ]);
     fail(enquiry.error); fail(stage.error);
     if (!enquiry.data) throw new Error('Enquiry not found.');
@@ -844,9 +844,19 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
     if (stage.data.stage_type === 'won' && enquiry.data.status !== 'converted') {
       throw new Error('Convert the enquiry into a client before moving it to a successful outcome stage.');
     }
+    const stageName = stage.data.name.toLowerCase();
+    const nextStatus = stage.data.stage_type === 'lost'
+      ? 'declined'
+      : stageName.includes('consult')
+        ? 'consultation_booked'
+        : stageName.includes('contact')
+          ? 'contacted'
+          : stage.data.stage_type === 'active' && enquiry.data.status === 'declined'
+            ? 'contacted'
+            : enquiry.data.status;
     const update = await context.supabase.from('enquiries').update({
       pipeline_stage_id: data.stageId,
-      ...(stage.data.stage_type === 'lost' ? { status: 'declined' } : stage.data.stage_type === 'active' && enquiry.data.status === 'declined' ? { status: 'contacted' } : {}),
+      status: nextStatus,
       updated_at: new Date().toISOString(),
     }).eq('id', data.enquiryId).eq('firm_id', data.firmId)
       .select('id,pipeline_id,pipeline_stage_id,status').single();
