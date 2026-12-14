@@ -288,3 +288,16 @@ The client tree is a client-to-matter relationship navigator, not a persistent f
 - Add a controlled column chooser and keep the chosen density/columns as user preferences once a preference persistence strategy is agreed.
 - Add explicit folder-location breadcrumb only after a real folder model exists. Category views must remain clearly identified as categories.
 - Improve keyboard focus and screen-reader announcements for the side panel, client tree and selection actions.
+
+
+### Additional register refinements
+
+The second pass also adds:
+
+- A client-to-matter expandable navigation tree, with a separate all-matters index for quick lookup.
+- Client selection expands the client's matter branch; selecting a matter from either navigation route uses the same filter-reset behaviour.
+- A client context header identifies that the currently available client-linked records are matter-linked. Client-only documents are not yet independently represented by the document data model.
+- Removable active-filter chips for search, category view, status, category and date range.
+- Additional register sort orders: matter, category and status.
+- Cross-page selection of all matching loaded records, in addition to selecting the current page. The UI states that the selection is limited to loaded records.
+- Correct handling for matters that have no client relationship; selecting them does not apply a conflicting client/unassigned filter.
