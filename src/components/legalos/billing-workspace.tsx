@@ -94,6 +94,7 @@ export function BillingWorkspace() {
     return matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General invoice';
   };
   const invoiceStatus = (invoice: Invoice) => statusLabel(invoice, getPaid(invoice));
+  const today = new Date().toISOString().slice(0, 10);
   const visibleInvoices = invoices.filter(invoice => {
     const text = [invoice.number, getClientName(invoice), getMatterName(invoice), invoiceStatus(invoice)].join(' ').toLowerCase();
     return text.includes(search.trim().toLowerCase()) && (statusFilter === 'all' || invoiceStatus(invoice).toLowerCase().replaceAll(' ', '_') === statusFilter);
@@ -102,7 +103,6 @@ export function BillingWorkspace() {
     const bOverdue = b.due_on && b.due_on < today && getBalance(b) > 0 ? 0 : 1;
     return aOverdue - bOverdue || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31');
   });
-  const today = new Date().toISOString().slice(0, 10);
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
   const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
