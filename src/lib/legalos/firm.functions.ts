@@ -492,26 +492,37 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
     category: z.string().trim().max(100),
     status: z.string().trim().min(1).max(40),
     matterId: z.union([z.uuid(), z.literal('')]),
+    clientId: z.union([z.uuid(), z.literal('')]).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
+    let resolvedClientId = data.clientId === undefined ? '' : data.clientId;
     if (data.matterId) {
-      const matter = await context.supabase.from('matters').select('id')
+      const matter = await context.supabase.from('matters').select('id,client_id')
         .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
       fail(matter.error);
       if (!matter.data) throw new Error('Choose a matter belonging to this firm.');
+      if (!resolvedClientId) resolvedClientId = matter.data.client_id ?? '';
+      if (resolvedClientId && matter.data.client_id !== resolvedClientId) throw new Error('The selected matter must belong to the selected client.');
+    }
+    if (resolvedClientId) {
+      const client = await context.supabase.from('clients').select('id')
+        .eq('id', resolvedClientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(client.error);
+      if (!client.data) throw new Error('Choose a client belonging to this firm.');
     }
 
     const result = await context.supabase.from('documents').update({
       name: data.name,
       category: data.category || null,
       status: data.status,
+      client_id: resolvedClientId || null,
       matter_id: data.matterId || null,
     }).eq('id', data.documentId).eq('firm_id', data.firmId)
-      .select('id,name,category,status,matter_id,created_at').single();
+      .select('id,name,category,status,client_id,matter_id,created_at').single();
     fail(result.error);
     return result.data;
   });
@@ -530,7 +541,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const result = await context.supabase.from('documents')
-      .select('id,name,category,status,matter_id,created_at', { count: 'exact' })
+      .select('id,name,category,status,client_id,matter_id,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
