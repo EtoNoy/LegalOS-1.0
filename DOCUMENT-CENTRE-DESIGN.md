@@ -313,3 +313,8 @@ The detail panel now labels its breadcrumb-like line as **Document relationships
 - The list view now has a column chooser for client, matter, category, status and date added. The document name and selection control remain fixed.
 - Column preferences are stored locally in the current browser/device only. They do not sync between staff members or devices and are not firm-wide settings.
 - The filing preview labels its default classification as **Default category**, not a folder destination.
+
+
+### Filing integrity navigation
+
+The library now exposes dedicated record-check views for uncategorised documents, matters without a client relationship, and orphaned matter references. The latter two counts remain in a loading state until the frontend has loaded all document and matter relationship records; incomplete data is not presented as a zero count.
