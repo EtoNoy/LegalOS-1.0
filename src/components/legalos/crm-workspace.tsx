@@ -682,7 +682,7 @@ export function CrmWorkspace() {
             <option value="">Automatically assign by practice area / firm default</option>
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
           </select><span className="muted-copy">When automatic assignment is selected, LegalOS uses a pipeline configured for the practice area, or the firm default. Existing enquiries retain their current stage unless you change the pipeline.</span></label>
-          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted</option><option value="declined">Declined</option></select></label>
+          <p className="muted-copy">Move this enquiry through its configured pipeline from the board. Use Convert to create or link a client record; an enquiry cannot be marked successful by simply changing its stage.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
       </Modal>}
