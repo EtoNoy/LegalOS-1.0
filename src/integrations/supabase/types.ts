@@ -725,26 +725,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tasks_enquiry_id_firm_id_fkey"
+            columns: ["enquiry_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "enquiries"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
             foreignKeyName: "tasks_matter_id_firm_id_fkey"
             columns: ["matter_id", "firm_id"]
             isOneToOne: false
             referencedRelation: "matters"
             referencedColumns: ["id", "firm_id"]
           },
-        ]
-      }
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      add_firm_member: {
-        Args: {
-          _email: string
-          _firm: string
-          _role: Database["public"]["Enums"]["firm_role"]
-        }
-        Returns: string
+        ]ing
       }
       create_firm: {
         Args: { _contact_email?: string; _name: string; _phone?: string }
