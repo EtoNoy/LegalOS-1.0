@@ -291,10 +291,10 @@ export function DocumentsWorkspace() {
     </PageHeading>
     <section className="document-intake-hub" aria-labelledby="document-intake-title">
       <div className="document-intake-copy">
-        <div className="document-intake-eyebrow"><ShieldCheck size={13}/> FIRM DOCUMENT LIBRARY</div>
+         
         
         
-        <div className="document-intake-meta"><span><Folder size={13}/> General records</span><span><UserRound size={13}/> Client files</span><span><BriefcaseBusiness size={13}/> Matter files</span></div>
+         
       </div>
       <div className="document-intake-actions">
         <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('general'); }}>
