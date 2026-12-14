@@ -15,7 +15,7 @@ import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
 
 type TaskRow = {
-  id: string; matter_id: string | null; title: string; due_at: string | null;
+  id: string; matter_id: string | null; enquiry_id: string | null; enquiry_name?: string | null; title: string; due_at: string | null;
   assignee_id: string | null; completed: boolean; created_at: string;
 };
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
@@ -203,7 +203,7 @@ export function TaskWorkspace() {
       assignment: assignmentFilter,
       due: dueFilter,
       search,
-      searchContext: [matter?.title ?? '', matter?.reference ?? '', task.id].join(' '),
+      searchContext: [matter?.title ?? '', matter?.reference ?? '', task.enquiry_name ?? '', task.id].join(' '),
     }, userId, now);
   }), now);
   const loadedTaskCounts = getTaskCounts(tasks, now);
@@ -218,9 +218,9 @@ export function TaskWorkspace() {
       const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
       const member = task.assignee_id ? memberById.get(task.assignee_id) : undefined;
       const overdue = isTaskOverdue(task, now);
-      return [task.title, matter?.title ?? 'General firm task', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'];
+      return [task.title, matter?.title ?? 'General firm task', task.enquiry_name ?? '', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'];
     });
-    const csv = buildCrmCsv(['Task', 'Matter', 'Assignee', 'Due date', 'Status'], rows);
+    const csv = buildCrmCsv(['Task', 'Matter', 'Enquiry', 'Assignee', 'Due date', 'Status'], rows);
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = 'legalos-tasks.csv'; link.click();
@@ -305,7 +305,7 @@ export function TaskWorkspace() {
             </Button>
             <div className="min-w-0 flex-1">
               <h3>{task.title}</h3>
-              <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
+              <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'}{task.enquiry_name ? ` · Enquiry: ${task.enquiry_name}` : ''} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
               <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{dueLabel(task.due_at)}</small>
             </div>
             <Button variant="ghost" size="icon" aria-label={`Edit task: ${task.title}`} onClick={() => openTaskEditor(task)}><Pencil size={16}/></Button>
