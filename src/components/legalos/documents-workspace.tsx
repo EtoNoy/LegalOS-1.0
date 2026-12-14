@@ -9,7 +9,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
-import { buildDocumentCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
@@ -391,6 +391,8 @@ export function DocumentsWorkspace() {
       .sort((a, b) => compareDocumentDates(a.created_at, b.created_at, 'desc'))
     : [];
   const selectedUploadClient = clients.find(client => client.id === uploadClient);
+  const selectedUploadMatter = matters.find(matter => matter.id === uploadMatter && matter.client_id === uploadClient);
+  const filingDestinationReady = uploadScope === 'general' || (!!selectedUploadClient && (uploadScope !== 'matter' || !!selectedUploadMatter));
   const activeMatter = matterFilter !== 'all' ? getMatter(matterFilter) : undefined;
   const activeClientContext = activeMatter
     ? clients.find(client => client.id === activeMatter.client_id)
@@ -399,6 +401,32 @@ export function DocumentsWorkspace() {
   const activeContextDocumentCount = activeMatter
     ? docs.filter(doc => doc.matter_id === activeMatter.id).length
     : activeClientContext ? docs.filter(doc => getClient(doc)?.id === activeClientContext.id).length : 0;
+  const exportFilingManifest = () => {
+    if (!selectedFiles.length || !filingDestinationReady) return;
+    const scopeLabel = uploadScope === 'general' ? 'General' : uploadScope === 'client' ? 'Client' : 'Matter';
+    const csv = buildDocumentFilingManifestCsv(selectedFiles.map(file => ({
+      fileName: file.name,
+      fileSize: file.size,
+      lastModified: Number.isFinite(file.lastModified) && file.lastModified > 0 ? new Date(file.lastModified).toISOString() : '',
+      filingScope: scopeLabel,
+      client: uploadScope === 'general' ? '' : selectedUploadClient?.name ?? '',
+      matter: uploadScope === 'matter' ? selectedUploadMatter?.reference ? selectedUploadMatter.reference + ' · ' + selectedUploadMatter.title : selectedUploadMatter?.title ?? '' : '',
+      category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
+      status: fileStatuses[fileQueueKey(file)] ?? 'received',
+      description: uploadDescription.trim(),
+      tags: uploadTags.trim(),
+    })));
+    const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'legalos-filing-manifest-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    toast.success('Filing manifest downloaded. No files were uploaded.');
+  };
   const exportDocuments = () => {
     const csv = buildDocumentCsv(visible.map(doc => {
       const matter = getMatter(doc.matter_id);
@@ -716,8 +744,9 @@ export function DocumentsWorkspace() {
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
+        {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
         <div className="notice-band"><ShieldCheck size={15}/> This screen only previews the filing plan. Real uploads, folder persistence and private storage are not connected; do not use it for real client files.</div>
-        <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
+        <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
       </div>
     </div>}
     {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => setEditDocumentMatter(event.target.value)}><option value="">No matter linked</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedMatter ? selectedClient?.name ?? 'Client record unavailable' : 'No matter linked'}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><section className="document-preview-placeholder" aria-label="Document preview unavailable"><div className="document-preview-file"><FileText size={28}/><span>{getDocumentFileExtension(selectedDoc.name)}</span></div><div><strong>Preview unavailable</strong><p>The original file cannot be opened until secure document storage is connected.</p></div></section><div className="document-detail-grid"><div><span>Filing category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Record status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'No matter linked')}</strong></div><div><span>Matter</span><strong>{selectedDoc.matter_id ? selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'Matter record unavailable' : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{formatDocumentDate(selectedDoc.created_at, true)}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div>{selectedDoc.matter_id && <section className="document-related-records" aria-label="Other documents in this matter">
