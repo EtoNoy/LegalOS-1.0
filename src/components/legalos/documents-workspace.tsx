@@ -36,6 +36,7 @@ export function DocumentsWorkspace() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [quickView, setQuickView] = useState<DocumentQuickView>('all');
+  const [filingScope, setFilingScope] = useState<'all' | 'general' | 'client' | 'matter'>('all');
   const [dateRange, setDateRange] = useState<DocumentDateRange>('all');
   const [documentPage, setDocumentPage] = useState(1);
   const [documentPageSize, setDocumentPageSize] = useState(25);
@@ -164,7 +165,8 @@ export function DocumentsWorkspace() {
       const matterExists = relationshipReviewComplete ? !!matter : undefined;
       const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
-      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate;
+      const matchesScope = filingScope === 'all' || (filingScope === 'general' ? !doc.matter_id : filingScope === 'matter' ? !!doc.matter_id : !!client);
+      return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate && matchesScope;
     });
     return filtered.sort((a, b) => {
       if (sortBy === 'oldest') return compareDocumentDates(a.created_at, b.created_at, 'asc');
@@ -172,7 +174,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'client') return (getClient(a)?.name ?? 'General filing').localeCompare(getClient(b)?.name ?? 'General filing') || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, relationshipReviewComplete, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange]);
+  }, [docs, clients, matters, relationshipReviewComplete, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, filingScope]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -192,7 +194,7 @@ export function DocumentsWorkspace() {
     const matter = getMatter(doc.matter_id);
     return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: relationshipReviewComplete ? !!matter : undefined };
   }));
-  useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, documentPageSize]);
+  useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, dateRange, filingScope, documentPageSize]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const addFolder = () => {
@@ -200,7 +202,7 @@ export function DocumentsWorkspace() {
     if (value && !allFolders.some(item => item.toLowerCase() === value.toLowerCase())) setCustomFolders(items => [...items, value]);
     setNewFolder('');
   };
-  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); };
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setDateRange('all'); setFilingScope('all'); };
   const loadAllRelationshipRecords = async () => {
     let hasMoreMatters = mattersQuery.hasNextPage;
     if (mattersQuery.isError) {
@@ -339,6 +341,23 @@ export function DocumentsWorkspace() {
         <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); }}>Clear selection</Button>
       </div>
     </div>}
+    <section className="document-collection-switcher" aria-label="Browse filing destinations">
+      <div className="document-collection-heading"><div><span>FILING DESTINATIONS</span><strong>Browse the library by where records belong</strong></div><small>Counts reflect loaded records</small></div>
+      <div className="document-collection-options">
+        <button type="button" className={filingScope === 'all' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'all'} onClick={() => { setFilingScope('all'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
+          <span className="document-collection-icon"><Archive size={17}/></span><span className="document-collection-label"><strong>All records</strong><small>Entire firm library</small></span><b>{docs.length}</b>
+        </button>
+        <button type="button" className={filingScope === 'general' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'general'} onClick={() => { setFilingScope('general'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
+          <span className="document-collection-icon"><Folder size={17}/></span><span className="document-collection-label"><strong>General</strong><small>Firm-wide records</small></span><b>{docs.filter(doc => !doc.matter_id).length}</b>
+        </button>
+        <button type="button" className={filingScope === 'client' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'client'} onClick={() => { setFilingScope('client'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
+          <span className="document-collection-icon"><UserRound size={17}/></span><span className="document-collection-label"><strong>Client files</strong><small>Linked to a client</small></span><b>{linkedCount}</b>
+        </button>
+        <button type="button" className={filingScope === 'matter' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'matter'} onClick={() => { setFilingScope('matter'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
+          <span className="document-collection-icon"><BriefcaseBusiness size={17}/></span><span className="document-collection-label"><strong>Matter files</strong><small>Assigned to a matter</small></span><b>{docs.filter(doc => !!doc.matter_id).length}</b>
+        </button>
+      </div>
+    </section>
     <div className="document-quick-views" aria-label="Document status views for loaded records">
       <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{quickViewCounts.all}</strong></button>
       <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{quickViewCounts.review}</strong></button>
@@ -387,7 +406,7 @@ export function DocumentsWorkspace() {
           <label><span>Added</span><select className="select-field" value={dateRange} onChange={event => setDateRange(event.target.value as DocumentDateRange)}><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
-          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+          {(search || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         {mattersQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {matters.length} matters</span><Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button></div>}
         {busy ? (
