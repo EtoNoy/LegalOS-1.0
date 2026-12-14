@@ -493,6 +493,7 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
     status: z.string().trim().min(1).max(40),
     matterId: z.union([z.uuid(), z.literal('')]),
     clientId: z.union([z.uuid(), z.literal('')]).optional(),
+    folderId: z.union([z.uuid(), z.literal('')]).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -515,14 +516,26 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
       if (!client.data) throw new Error('Choose a client belonging to this firm.');
     }
 
+    let resolvedFolderId = data.folderId;
+    if (resolvedFolderId) {
+      const folder = await context.supabase.from('document_folders').select('id,scope,client_id,matter_id')
+        .eq('id', resolvedFolderId).eq('firm_id', data.firmId).maybeSingle();
+      fail(folder.error);
+      if (!folder.data) throw new Error('Choose a folder belonging to this firm.');
+      if (folder.data.scope === 'firm' && (resolvedClientId || data.matterId)) throw new Error('Firm folders are only for general firm documents.');
+      if (folder.data.scope === 'client' && folder.data.client_id !== resolvedClientId) throw new Error('Choose a folder belonging to the selected client.');
+      if (folder.data.scope === 'matter' && folder.data.matter_id !== data.matterId) throw new Error('Choose a folder belonging to the selected matter.');
+    }
+
     const result = await context.supabase.from('documents').update({
       name: data.name,
       category: data.category || null,
       status: data.status,
       client_id: resolvedClientId || null,
       matter_id: data.matterId || null,
+      ...(data.folderId !== undefined ? { folder_id: resolvedFolderId || null } : {}),
     }).eq('id', data.documentId).eq('firm_id', data.firmId)
-      .select('id,name,category,status,client_id,matter_id,created_at').single();
+      .select('id,name,category,status,client_id,matter_id,folder_id,created_at').single();
     fail(result.error);
     return result.data;
   });
@@ -541,7 +554,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const result = await context.supabase.from('documents')
-      .select('id,name,category,status,client_id,matter_id,created_at', { count: 'exact' })
+      .select('id,name,category,status,client_id,matter_id,folder_id,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -553,4 +566,55 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       total,
       nextOffset: getNextDocumentOffset(data.offset, data.limit, total),
     };
+  });
+
+
+export const getFirmDocumentFolders = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_folders')
+      .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at')
+      .eq('firm_id', data.firmId).order('name', { ascending: true }).limit(2000);
+    fail(result.error);
+    return result.data ?? [];
+  });
+
+export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    name: z.string().trim().min(1).max(120),
+    scope: z.enum(['firm','client','matter']),
+    clientId: z.union([z.uuid(), z.literal('')]).optional(),
+    matterId: z.union([z.uuid(), z.literal('')]).optional(),
+    parentId: z.union([z.uuid(), z.literal('')]).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    let clientId = data.clientId || '';
+    if (data.scope === 'client' && !clientId) throw new Error('Choose a client for this folder.');
+    if (data.scope === 'matter' && !data.matterId) throw new Error('Choose a matter for this folder.');
+    if (data.scope === 'firm') { clientId = ''; }
+    if (data.scope === 'client') {
+      const client = await context.supabase.from('clients').select('id').eq('id', clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(client.error); if (!client.data) throw new Error('Choose a client belonging to this firm.');
+    }
+    if (data.scope === 'matter') {
+      const matter = await context.supabase.from('matters').select('id,client_id').eq('id', data.matterId!).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error); if (!matter.data) throw new Error('Choose a matter belonging to this firm.');
+      if (clientId && clientId !== matter.data.client_id) throw new Error('The matter does not belong to the selected client.');
+      clientId = matter.data.client_id ?? '';
+    }
+    const result = await context.supabase.from('document_folders').insert({
+      firm_id: data.firmId, name: data.name, scope: data.scope,
+      client_id: clientId || null, matter_id: data.scope === 'matter' ? data.matterId : null,
+      parent_id: data.parentId || null,
+    }).select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
+    fail(result.error); return result.data;
   });
