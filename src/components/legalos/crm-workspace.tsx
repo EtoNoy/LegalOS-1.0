@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -18,6 +18,7 @@ import {
   updateCrmEnquiry,
   getEnquiryAuditHistory,
   findContactMatches,
+  convertEnquiryToClient,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, sortEnquiriesByAttention, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
@@ -78,6 +79,14 @@ export function CrmWorkspace() {
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
+  const [convertTarget, setConvertTarget] = useState<EnquiryRecord | null>(null);
+  const [convertMode, setConvertMode] = useState<'create' | 'link'>('create');
+  const [convertClientId, setConvertClientId] = useState('');
+  const [convertName, setConvertName] = useState('');
+  const [convertType, setConvertType] = useState<'individual' | 'business'>('individual');
+  const [convertOpenMatter, setConvertOpenMatter] = useState(false);
+  const [convertMatterTitle, setConvertMatterTitle] = useState('');
+  const convertEnquiryFn = useServerFn(convertEnquiryToClient);
 
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
@@ -150,9 +159,9 @@ export function CrmWorkspace() {
   })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter]);
 
   const [matchInput, setMatchInput] = useState({ email: '', phone: '' });
-  const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined;
-  const watchedEmail = clientEditor !== undefined ? clientEmail : enquiryEmail;
-  const watchedPhone = clientEditor !== undefined ? clientPhone : enquiryPhone;
+  const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined || !!convertTarget;
+  const watchedEmail = convertTarget ? (convertTarget.email ?? '') : clientEditor !== undefined ? clientEmail : enquiryEmail;
+  const watchedPhone = convertTarget ? (convertTarget.phone ?? '') : clientEditor !== undefined ? clientPhone : enquiryPhone;
   useEffect(() => {
     const timeout = window.setTimeout(() => setMatchInput({ email: watchedEmail.trim(), phone: watchedPhone.trim() }), 400);
     return () => window.clearTimeout(timeout);
@@ -243,6 +252,38 @@ export function CrmWorkspace() {
     onError: (error) => toast.error(error.message),
   });
 
+  const convertMutation = useMutation({
+    mutationFn: () => {
+      if (!convertTarget) throw new Error('Choose an enquiry first.');
+      return convertEnquiryFn({ data: {
+        firmId, enquiryId: convertTarget.id,
+        client: convertMode === 'link'
+          ? { mode: 'link' as const, clientId: convertClientId }
+          : { mode: 'create' as const, name: convertName, email: convertTarget.email ?? '', phone: convertTarget.phone ?? '', clientType: convertType },
+        matter: convertOpenMatter ? { title: convertMatterTitle, practiceArea: convertTarget.practice_area ?? '' } : undefined,
+      } });
+    },
+    onSuccess: async result => {
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId] });
+      setConvertTarget(null);
+      setSelectedClientId(result.clientId);
+      toast.success(result.alreadyLinked ? 'Enquiry was already linked to this client.' : result.matterId ? 'Enquiry converted and matter opened.' : 'Enquiry converted to client.');
+    },
+    onError: error => toast.error(error.message),
+  });
+  const openConvert = (row: EnquiryRecord) => {
+    setConvertName(row.name); setConvertType('individual'); setConvertClientId(''); setConvertOpenMatter(false);
+    setConvertMatterTitle(row.practice_area ? `${row.name} — ${row.practice_area}` : row.name);
+    setConvertMode('create'); setConvertTarget(row);
+  };
+  const convertCandidates = useMemo(() => {
+    const seen = new Map<string, { id: string; name: string; email: string | null; phone: string | null }>();
+    for (const match of contactMatches.data?.clients ?? []) seen.set(match.id, match);
+    for (const client of clients) if (!seen.has(client.id)) seen.set(client.id, client);
+    return Array.from(seen.values());
+  }, [contactMatches.data, clients]);
+  const matchedClientIds = new Set((contactMatches.data?.clients ?? []).map(match => match.id));
   const openNewClient = () => {
     setClientName(''); setClientEmail(''); setClientPhone(''); setClientType('individual'); setClientStatus('active'); setClientEditor(null);
   };
@@ -316,9 +357,8 @@ export function CrmWorkspace() {
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : visibleEnquiries.length ? (
         <>
-        <div className="notice-band" role="note">Conversion to a client is not yet available.</div>
         <div className="table-wrap"><table className="data-table"><thead><tr><th>Enquirer</th><th>Practice area</th><th>Status</th><th>Contact</th><th>Received</th><th>Age</th><th>Actions</th></tr></thead><tbody>
-          {visibleEnquiries.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
+          {visibleEnquiries.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Convert ${row.name} to client`} title="Convert to client" disabled={['converted','declined'].includes(row.status)} onClick={() => openConvert(row)}><UserCheck size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table></div>
         </>
       ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || enquiryView !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
@@ -344,6 +384,24 @@ export function CrmWorkspace() {
           })}
         </ol> : <p className="muted-copy">No audit events were found for this enquiry.</p>}
         <div className="heading-actions mt-5"><Button variant="outline" onClick={() => setHistoryEnquiry(null)}>Close</Button></div>
+      </Modal>}
+      {convertTarget && <Modal title={`Convert enquiry · ${convertTarget.name}`} onClose={() => setConvertTarget(null)} wide>
+        <form className="form-stack" onSubmit={event => { event.preventDefault(); convertMutation.mutate(); }}>
+          {matchedClientIds.size > 0 && <div className="notice-band" role="status"><strong>Existing client found</strong><p>{matchedClientIds.size === 1 ? 'A client shares' : 'Clients share'} this enquirer’s email or phone. Link to the existing record unless this is genuinely a different person.</p></div>}
+          <fieldset className="form-stack">
+            <legend>Client record</legend>
+            <label><input type="radio" name="convert-mode" checked={convertMode === 'create'} onChange={() => setConvertMode('create')}/> Create a new client</label>
+            <label><input type="radio" name="convert-mode" checked={convertMode === 'link'} onChange={() => { setConvertMode('link'); if (!convertClientId) setConvertClientId(Array.from(matchedClientIds)[0] ?? ''); }}/> Link to an existing client</label>
+          </fieldset>
+          {convertMode === 'create' ? <>
+            <label>Client name<input className="field" required maxLength={200} value={convertName} onChange={event => setConvertName(event.target.value)}/></label>
+            <label>Client type<select className="select-field" value={convertType} onChange={event => setConvertType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business</option></select></label>
+            <p className="muted-copy">Email {convertTarget.email || 'not recorded'} · Phone {convertTarget.phone || 'not recorded'} are copied from the enquiry.</p>
+          </> : <label>Existing client<select className="select-field" required value={convertClientId} onChange={event => setConvertClientId(event.target.value)}><option value="">Select a client…</option>{convertCandidates.map(client => <option key={client.id} value={client.id}>{client.name}{matchedClientIds.has(client.id) ? ' (matches contact details)' : ''}{client.email ? ` · ${client.email}` : ''}</option>)}</select></label>}
+          <label><input type="checkbox" checked={convertOpenMatter} disabled={role === 'staff'} onChange={event => setConvertOpenMatter(event.target.checked)}/> Open a matter now{role === 'staff' ? ' (owners and solicitors only)' : ''}</label>
+          {convertOpenMatter && <label>Matter title<input className="field" required maxLength={200} value={convertMatterTitle} onChange={event => setConvertMatterTitle(event.target.value)}/></label>}
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setConvertTarget(null)}>Cancel</Button><Button type="submit" disabled={convertMutation.isPending || (convertMode === 'link' && !convertClientId)}>{convertMutation.isPending ? 'Converting…' : 'Convert enquiry'}</Button></div>
+        </form>
       </Modal>}
       {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={() => setClientEditor(undefined)}>
         <form className="form-stack" onSubmit={submitClient}>
@@ -372,7 +430,7 @@ export function CrmWorkspace() {
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
-          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select></label>
+          <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted</option><option value="declined">Declined</option></select></label>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
       </Modal>}

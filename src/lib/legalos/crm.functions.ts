@@ -563,3 +563,82 @@ export const findContactMatches = createServerFn({ method: 'GET' })
     fail(clients.error); fail(enquiries.error);
     return { clients: clients.data ?? [], enquiries: enquiries.data ?? [] };
   });
+
+const conversionInput = firmIdSchema.extend({
+  enquiryId: z.uuid(),
+  client: z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('create'), name: z.string().trim().min(1).max(200), email: optionalEmail, phone: z.string().trim().max(50).optional(), clientType: z.enum(['individual', 'business']) }),
+    z.object({ mode: z.literal('link'), clientId: z.uuid() }),
+  ]),
+  matter: z.object({ title: z.string().trim().min(1).max(200), practiceArea: z.string().trim().max(120).optional() }).optional(),
+});
+
+/**
+ * Converts an enquiry to a client. The enquiry has no client_id column yet, so the link is recorded as an
+ * internal note on the client carrying the enquiry id. The operation is idempotent per enquiry but is not a
+ * single database transaction; an atomic RPC should replace it once the schema allows (see BACKEND-REQUESTS.md).
+ */
+export const convertEnquiryToClient = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => conversionInput.parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const enquiry = await context.supabase.from('enquiries').select('id,name,email,phone,practice_area,message,status,created_at')
+      .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
+    fail(enquiry.error);
+    if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
+    if (enquiry.data.status === 'declined') throw new Error('Reopen this declined enquiry before converting it.');
+    const marker = `[enquiry:${data.enquiryId}]`;
+    const existing = await context.supabase.from('communications').select('client_id')
+      .eq('firm_id', data.firmId).eq('subject', 'Converted from enquiry').ilike('body', `%${marker}%`).limit(1).maybeSingle();
+    fail(existing.error);
+    const markConverted = async () => {
+      const update = await context.supabase.from('enquiries').update({ status: 'converted' }).eq('id', data.enquiryId).eq('firm_id', data.firmId);
+      fail(update.error);
+    };
+    if (existing.data?.client_id) {
+      await markConverted();
+      return { clientId: existing.data.client_id, matterId: null as string | null, alreadyLinked: true };
+    }
+    if (enquiry.data.status === 'converted') throw new Error('This enquiry is already marked converted without a recorded client link. Open the client record directly.');
+    if (data.matter) {
+      const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
+      fail(permission.error);
+      if (!permission.data) throw new Error('Only firm owners and solicitors can open matters. Convert without a matter, or ask a solicitor.');
+    }
+    let clientId: string;
+    if (data.client.mode === 'link') {
+      const client = await context.supabase.from('clients').select('id').eq('id', data.client.clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(client.error);
+      if (!client.data) throw new Error('Client not found in this firm.');
+      clientId = client.data.id;
+    } else {
+      const created = await context.supabase.from('clients').insert({
+        firm_id: data.firmId, name: data.client.name, email: data.client.email || null, phone: data.client.phone || null,
+        client_type: data.client.clientType, status: 'active', created_by: context.userId,
+      }).select('id').single();
+      fail(created.error);
+      if (!created.data) throw new Error('The client could not be created.');
+      clientId = created.data.id;
+    }
+    const received = new Date(enquiry.data.created_at).toLocaleDateString('en-AU');
+    const note = await context.supabase.from('communications').insert({
+      firm_id: data.firmId, client_id: clientId, channel: 'internal_note', direction: 'internal',
+      subject: 'Converted from enquiry',
+      body: `Enquiry from ${enquiry.data.name} received ${received}${enquiry.data.practice_area ? ` (${enquiry.data.practice_area})` : ''}.${enquiry.data.message ? `\n\n${enquiry.data.message}` : ''}\n\n${marker}`,
+      occurred_at: new Date().toISOString(),
+    });
+    fail(note.error);
+    let matterId: string | null = null;
+    if (data.matter) {
+      const matter = await context.supabase.from('matters').insert({
+        firm_id: data.firmId, client_id: clientId, title: data.matter.title, practice_area: data.matter.practiceArea || null,
+        status: 'new', responsible_user_id: context.userId, opened_on: new Date().toISOString().slice(0, 10), created_by: context.userId,
+      }).select('id').single();
+      fail(matter.error);
+      if (!matter.data) throw new Error('The matter could not be created.');
+      matterId = matter.data.id;
+    }
+    await markConverted();
+    return { clientId, matterId, alreadyLinked: false };
+  });
