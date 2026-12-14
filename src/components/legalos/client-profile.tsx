@@ -139,7 +139,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
             <span className="status status-neutral">{document.status.replaceAll('_', ' ')}</span>
             <time>{new Date(document.created_at).toLocaleDateString('en-AU')}</time>
           </article>;
-        })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>Document records added to this client's matters will appear here.</p></div>}
+        })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>No document records linked to this client.</p></div>}
         <p className="sample-note">This list reflects records currently linked through matters. Direct client-level filing and actual file storage are not connected yet.</p>
       </section>}
 
@@ -152,16 +152,16 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           {visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
             <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
             <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Firm-internal note (visible to authorised firm members)' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
-          </article>)}</div> : activities.length ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2><p>Record a call, email, meeting or private note to build this client’s history.</p><Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
+          </article>)}</div> : activities.length ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2> <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
         </section>}
 
         {(activeTab === 'overview' || activeTab === 'followups') && <div className="profile-side">
           {activeTab === 'overview' && <section className="profile-section">
-            <div className="section-heading"><div><h2>Matters</h2><p>Legal work linked to this client</p></div></div>
+            <div className="section-heading"><div><h2>Matters</h2></div></div>
             {matters.length ? <div className="profile-list">{matters.map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
           </section>}
           <section className="profile-section">
-            <div className="section-heading"><div><h2>Follow-ups</h2><p>Tasks attached to this client’s matters</p></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0]?.id ?? ''); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
+            <div className="section-heading"><div><h2>Follow-ups</h2></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0]?.id ?? ''); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
             {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
           </section>
         </div>}
