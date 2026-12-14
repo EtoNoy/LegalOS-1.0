@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History, UserCheck } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History, UserCheck, ArrowUp, ArrowDown, Trash2, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -19,6 +19,8 @@ import {
   getEnquiryAuditHistory,
   findContactMatches,
   convertEnquiryToClient,
+  getCrmPipelines,
+  saveCrmPipeline,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, sortEnquiriesByAttention, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
@@ -33,7 +35,7 @@ type EnquiryRecord = {
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
 };
-type Tab = 'clients' | 'enquiries' | 'conflicts';
+type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
 const toDateTimeLocal = (value: string | null) => {
@@ -51,6 +53,153 @@ const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => 
   link.href = url; link.download = filename; link.click();
   URL.revokeObjectURL(url);
 };
+
+
+type PipelineStageDraft = {
+  id?: string; name: string; description?: string;
+  colour: 'slate' | 'blue' | 'violet' | 'amber' | 'green' | 'red';
+  stage_type: 'active' | 'won' | 'lost' | 'on_hold';
+  is_entry_stage: boolean; is_terminal: boolean;
+};
+type PipelineRecord = {
+  id: string; name: string; description: string | null; applies_to_practice_areas: string[];
+  is_default: boolean; is_active: boolean;
+  crm_pipeline_stages: (PipelineStageDraft & { id: string; sort_order: number })[];
+};
+
+function CrmPipelineSettings({ firmId }: { firmId: string }) {
+  const queryClient = useQueryClient();
+  const getPipelines = useServerFn(getCrmPipelines);
+  const savePipeline = useServerFn(saveCrmPipeline);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [practiceAreas, setPracticeAreas] = useState('');
+  const [isDefault, setIsDefault] = useState(false);
+  const [isActive, setIsActive] = useState(true);
+  const [stages, setStages] = useState<PipelineStageDraft[]>([]);
+  const pipelinesQuery = useQuery({
+    queryKey: ['crm', firmId, 'pipelines'],
+    queryFn: () => getPipelines({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
+  const selected = pipelines.find(pipeline => pipeline.id === editingId) ?? null;
+
+  useEffect(() => {
+    if (creating) return;
+    if (!selected) {
+      setName(''); setDescription(''); setPracticeAreas(''); setIsDefault(false); setIsActive(true); setStages([]);
+      return;
+    }
+    setName(selected.name);
+    setDescription(selected.description ?? '');
+    setPracticeAreas(selected.applies_to_practice_areas.join(', '));
+    setIsDefault(selected.is_default);
+    setIsActive(selected.is_active);
+    setStages(selected.crm_pipeline_stages.map(stage => ({
+      id: stage.id, name: stage.name, description: stage.description ?? '',
+      colour: stage.colour, stage_type: stage.stage_type,
+      is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
+    })));
+  }, [selected?.id, pipelinesQuery.data, creating]);
+
+  const saveMutation = useMutation({
+    mutationFn: () => savePipeline({ data: {
+      firmId, id: editingId ?? undefined, name, description,
+      applies_to_practice_areas: practiceAreas.split(',').map(value => value.trim()).filter(Boolean),
+      is_default: isDefault, is_active: isActive, stages,
+    } }),
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'pipelines'] });
+      setEditingId(result.pipelineId); setCreating(false);
+      toast.success('Pipeline configuration saved.');
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const startNew = () => {
+    setEditingId(null); setCreating(true); setName(''); setDescription(''); setPracticeAreas('');
+    setIsDefault(false); setIsActive(true);
+    setStages([
+      { name: 'New enquiry', colour: 'blue', stage_type: 'active', is_entry_stage: true, is_terminal: false },
+      { name: 'In progress', colour: 'violet', stage_type: 'active', is_entry_stage: false, is_terminal: false },
+      { name: 'Accepted', colour: 'green', stage_type: 'won', is_entry_stage: false, is_terminal: true },
+      { name: 'Not proceeding', colour: 'red', stage_type: 'lost', is_entry_stage: false, is_terminal: true },
+    ]);
+  };
+  const updateStage = (index: number, patch: Partial<PipelineStageDraft>) =>
+    setStages(current => current.map((stage, i) => ({ ...stage, ...(i === index ? patch : {}) })));
+  const moveStage = (index: number, direction: -1 | 1) => setStages(current => {
+    const next = [...current]; const target = index + direction;
+    if (target < 0 || target >= next.length) return current;
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
+  const setEntryStage = (index: number) => setStages(current => current.map((stage, i) => ({ ...stage, is_entry_stage: i === index })));
+
+  if (pipelinesQuery.isPending) return <p role="status">Loading pipeline settings…</p>;
+  if (pipelinesQuery.error) return <div className="notice-band" role="alert">{pipelinesQuery.error.message}</div>;
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="text-base font-semibold">Pipeline configuration</h2><p className="muted-copy">Create and configure enquiry workflows for this firm. Changes are shared with firm members.</p></div>
+      <Button size="sm" onClick={startNew}><Plus size={14}/> New pipeline</Button>
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.8fr)] gap-4">
+      <div className="space-y-2">
+        {pipelines.length === 0 && <div className="empty-state"><Settings2 size={22}/><p>No pipelines have been configured.</p></div>}
+        {pipelines.map(pipeline => <button type="button" key={pipeline.id} onClick={() => { setCreating(false); setEditingId(pipeline.id); }} className={'w-full rounded-lg border p-3 text-left transition-colors ' + (editingId === pipeline.id && !creating ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50')}>
+          <span className="flex items-center justify-between gap-2 font-medium">{pipeline.name}{pipeline.is_default && <span className="text-xs text-primary">Default</span>}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">{pipeline.crm_pipeline_stages.length} stages · {pipeline.is_active ? 'Active' : 'Archived'}</span>
+          {pipeline.applies_to_practice_areas.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{pipeline.applies_to_practice_areas.join(', ')}</span>}
+        </button>)}
+      </div>
+      <div className="rounded-lg border border-border p-4 space-y-4">
+        {!creating && !selected ? <p className="muted-copy">Select a pipeline to edit, or create a new one.</p> : <>
+          <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{creating ? 'Create pipeline' : 'Edit pipeline'}</h3>{!creating && selected?.is_default && <span className="text-xs text-primary">Firm default</span>}</div>
+          <form className="form-stack" onSubmit={event => { event.preventDefault(); saveMutation.mutate(); }}>
+            <label>Pipeline name<input className="field" required maxLength={120} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Conveyancing intake"/></label>
+            <label>Description<input className="field" maxLength={500} value={description} onChange={event => setDescription(event.target.value)} placeholder="What this workflow is used for"/></label>
+            <label>Practice areas<input className="field" value={practiceAreas} onChange={event => setPracticeAreas(event.target.value)} placeholder="Comma-separated; leave blank for all areas"/><span className="muted-copy">This records the intended practice-area scope. Automatic enquiry routing is a separate workflow step.</span></label>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={isDefault} onChange={event => setIsDefault(event.target.checked)}/> Default pipeline</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={isActive} onChange={event => setIsActive(event.target.checked)}/> Active</label>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2"><h4 className="font-medium">Stages ({stages.length})</h4><Button type="button" size="sm" variant="outline" onClick={() => setStages(current => [...current, { name: '', colour: 'slate', stage_type: 'active', is_entry_stage: false, is_terminal: false }])}><Plus size={13}/> Add stage</Button></div>
+              <p className="muted-copy">Reorder stages to define the normal progression. Every pipeline needs exactly one starting stage.</p>
+              {stages.map((stage, index) => <div key={stage.id ?? ('new-' + index)} className="rounded-md border border-border p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input className="field" required maxLength={80} aria-label={'Stage ' + (index + 1) + ' name'} value={stage.name} onChange={event => updateStage(index, { name: event.target.value })} placeholder="Stage name"/>
+                    <input className="field" maxLength={300} aria-label={'Stage ' + (index + 1) + ' description'} value={stage.description ?? ''} onChange={event => updateStage(index, { description: event.target.value })} placeholder="Optional stage guidance"/>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Button type="button" size="icon" variant="ghost" aria-label="Move stage up" disabled={index === 0} onClick={() => moveStage(index, -1)}><ArrowUp size={14}/></Button>
+                    <Button type="button" size="icon" variant="ghost" aria-label="Move stage down" disabled={index === stages.length - 1} onClick={() => moveStage(index, 1)}><ArrowDown size={14}/></Button>
+                    <Button type="button" size="icon" variant="ghost" aria-label="Remove stage" disabled={stages.length <= 2} onClick={() => setStages(current => current.filter((_, i) => i !== index).map((item, i) => ({ ...item, is_entry_stage: item.is_entry_stage || (i === 0 && !current.some((oldStage, j) => j !== index && oldStage.is_entry_stage)) })))}><Trash2 size={14}/></Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select className="select-field" aria-label="Stage type" value={stage.stage_type} onChange={event => updateStage(index, { stage_type: event.target.value as PipelineStageDraft['stage_type'], is_terminal: event.target.value === 'won' || event.target.value === 'lost' })}>
+                    <option value="active">Active work</option><option value="won">Successful outcome</option><option value="lost">Unsuccessful outcome</option><option value="on_hold">On hold</option>
+                  </select>
+                  <select className="select-field" aria-label="Stage colour" value={stage.colour} onChange={event => updateStage(index, { colour: event.target.value as PipelineStageDraft['colour'] })}>
+                    <option value="slate">Slate</option><option value="blue">Blue</option><option value="violet">Violet</option><option value="amber">Amber</option><option value="green">Green</option><option value="red">Red</option>
+                  </select>
+                  <label className="flex items-center gap-2 text-sm"><input type="radio" name="crm-pipeline-entry" checked={stage.is_entry_stage} onChange={() => setEntryStage(index)}/> Starting stage</label>
+                </div>
+              </div>)}
+            </div>
+            <div className="heading-actions"><Button type="submit" disabled={saveMutation.isPending || stages.length < 2 || !name.trim() || stages.some(stage => !stage.name.trim()) || stages.filter(stage => stage.is_entry_stage).length !== 1}>{saveMutation.isPending ? 'Saving…' : 'Save pipeline'}</Button></div>
+          </form>
+        </>}
+      </div>
+    </div>
+  </div>;
+}
 
 export function CrmWorkspace() {
   const { firm, role, userId } = useFirm();
@@ -335,8 +484,9 @@ export function CrmWorkspace() {
         <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
         <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
         <Button size="sm" variant={tab === 'conflicts' ? 'default' : 'outline'} aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Conflict check</Button>
+        {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
-      {tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
+      {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
       <div className="filter-bar">
         <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
         <select className="select-field" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
