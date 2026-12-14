@@ -779,6 +779,12 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
         .eq('firm_id', data.firmId).neq('id', pipelineId);
       fail(clearDefault.error);
     }
+    if (!data.is_default) {
+      const otherDefault = await context.supabase.from('crm_pipelines').select('id')
+        .eq('firm_id', data.firmId).eq('is_default', true).neq('id', pipelineId).limit(1).maybeSingle();
+      fail(otherDefault.error);
+      if (!otherDefault.data) throw new Error('Keep at least one default pipeline for automatic enquiry assignment.');
+    }
     const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: data.is_default })
       .eq('id', pipelineId).eq('firm_id', data.firmId);
     fail(setDefault.error);
