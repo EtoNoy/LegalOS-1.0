@@ -618,3 +618,17 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
     }).select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
     fail(result.error); return result.data;
   });
+
+
+export const renameFirmDocumentFolder = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ folderId: z.uuid(), name: z.string().trim().min(1).max(120) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_folders').update({ name: data.name })
+      .eq('id', data.folderId).eq('firm_id', data.firmId)
+      .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
+    fail(result.error); return result.data;
+  });
