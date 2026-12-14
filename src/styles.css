@@ -2032,3 +2032,4 @@
 
 .crm-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .conflict-heading { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+.inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }

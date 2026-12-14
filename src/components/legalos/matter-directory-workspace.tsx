@@ -28,19 +28,21 @@ const dateLabel = (value: string | null) => {
 };
 
 export function MatterDirectoryWorkspace() {
-  const { firm } = useFirm();
+  const { firm, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [responsibleFilter, setResponsibleFilter] = useState('all');
+  const [openOnly, setOpenOnly] = useState(true);
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'matter-directory', serverSearch, statusFilter],
+    queryKey: ['firm', firmId, 'matter-directory', serverSearch, statusFilter, responsibleFilter, openOnly],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDirectory({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, search: serverSearch, status: statusFilter === 'all' ? undefined : statusFilter as 'new' | 'in_progress' | 'awaiting_client' | 'in_review' | 'closed' } }),
+    queryFn: ({ pageParam }) => getDirectory({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, search: serverSearch, status: statusFilter === 'all' ? undefined : statusFilter as 'new' | 'in_progress' | 'awaiting_client' | 'in_review' | 'closed', responsible: responsibleFilter === 'all' ? undefined : responsibleFilter, openOnly } }),
     getNextPageParam: (lastPage, pages) => lastPage.matters.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!firmId,
     placeholderData: previous => previous,
@@ -49,7 +51,8 @@ export function MatterDirectoryWorkspace() {
   const pages = query.data?.pages ?? [];
   const matters = pages.flatMap(page => page.matters) as MatterRecord[];
   useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'matters' || query.isPending) return;
+    if (!searchRequest || searchRequest.destination !== 'matters' || query.isPending || query.isPlaceholderData) return;
+    if (openOnly || responsibleFilter !== 'all' || statusFilter !== 'all') { setOpenOnly(false); setResponsibleFilter('all'); setStatusFilter('all'); return; }
     const match = matters.find(matter => matter.id === searchRequest.id);
     if (match) {
       setSelectedMatterId(match.id);
@@ -61,7 +64,7 @@ export function MatterDirectoryWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, matters, query.fetchNextPage, clearSearchRequest]);
+  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.isPlaceholderData, query.hasNextPage, query.isFetchingNextPage, matters, query.fetchNextPage, clearSearchRequest, openOnly, responsibleFilter, statusFilter]);
   const total = pages[0]?.total ?? 0;
   const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name] as const)), [pages]);
   const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role] as const)), [pages]);
@@ -114,6 +117,13 @@ export function MatterDirectoryWorkspace() {
         <option value="all">All statuses</option>
         {['new','in_progress','awaiting_client','in_review','closed'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}
       </select>
+      <select className="select-field" aria-label="Filter matters by responsible solicitor" value={responsibleFilter} onChange={event => setResponsibleFilter(event.target.value)}>
+        <option value="all">Everyone</option>
+        {userId && <option value={userId}>My matters</option>}
+        <option value="unassigned">Unassigned</option>
+        {(pages[0]?.members ?? []).filter((member: MemberRecord) => member.user_id !== userId && member.role !== 'staff').map((member: MemberRecord) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || member.role}</option>)}
+      </select>
+      <label className="inline-check"><input type="checkbox" checked={openOnly} onChange={event => setOpenOnly(event.target.checked)}/> Hide closed</label>
     </div>
     {query.isPending ? <div className="notice-band">Loading firm matters…</div> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : visible.length ? <>
       <div className="table-wrap">

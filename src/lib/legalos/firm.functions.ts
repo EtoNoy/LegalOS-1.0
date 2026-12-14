@@ -113,7 +113,7 @@ export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([atta
 
 export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional(), status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']).optional() }).parse(input))
+  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional(), status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']).optional(), responsible: z.union([z.uuid(), z.literal('unassigned')]).optional(), openOnly: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -136,6 +136,9 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
       .eq('firm_id', data.firmId);
     if (matterOrFilter) matterQuery = matterQuery.or(matterOrFilter);
     if (data.status) matterQuery = matterQuery.eq('status', data.status);
+    if (data.openOnly && !data.status) matterQuery = matterQuery.neq('status', 'closed');
+    if (data.responsible === 'unassigned') matterQuery = matterQuery.is('responsible_user_id', null);
+    else if (data.responsible) matterQuery = matterQuery.eq('responsible_user_id', data.responsible);
     const [mattersResult, membershipsResult, openCount, awaitingClientCount, inReviewCount] = await Promise.all([
       matterQuery
         .order('created_at', { ascending: false }).order('id', { ascending: false })
