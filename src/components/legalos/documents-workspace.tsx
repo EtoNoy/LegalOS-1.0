@@ -186,11 +186,17 @@ export function DocumentsWorkspace() {
   const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
   const documentFolders = (foldersQuery.data ?? []) as DocumentFolder[];
   const selectedDocumentsForBulk = docs.filter(document => selectedDocumentIds.includes(document.id));
-  const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document =>
-    target.scope === 'firm' ? !document.client_id && !document.matter_id :
-    target.scope === 'client' ? target.client_id === document.client_id && !document.matter_id :
-    target.matter_id === document.matter_id,
-  ));
+  const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document => {
+    const nextMatterId = bulkMatter !== '__unchanged__'
+      ? bulkMatter || null
+      : bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '') ? null : document.matter_id;
+    const nextClientId = bulkClient !== '__unchanged__'
+      ? bulkClient || null
+      : bulkMatter !== '__unchanged__' && bulkMatter ? matters.find(matter => matter.id === bulkMatter)?.client_id ?? null : document.client_id;
+    return target.scope === 'firm' ? !nextClientId && !nextMatterId :
+      target.scope === 'client' ? target.client_id === nextClientId && !nextMatterId :
+      target.matter_id === nextMatterId;
+  }));
   const bulkUpdateMutation = useMutation({
     mutationFn: async () => {
       const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
@@ -590,7 +596,7 @@ export function DocumentsWorkspace() {
         <div className="document-folder-create-row"><Button size="sm" variant="outline" block onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button></div>
         {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
         <button className={!selectedFolderId && folder === 'All documents' ? 'document-folder' : 'document-folder'} aria-pressed={!selectedFolderId} onClick={() => { setSelectedFolderId(''); setFolder('All documents'); }}>All folders <span>{availableFolders.length}</span></button>
-        {availableFolders.map(item => <div className="document-folder-tree-row" key={item.id}>{renamingFolderId === item.id ? <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Save</Button><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></form> : <><button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: item.parent_id ? 28 : 10 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{docs.filter(doc => doc.folder_id === item.id).length}</span></button><button type="button" className="document-client-expand" aria-label={'Rename ' + item.name} title="Rename folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); }}><Pencil size={12}/></button></>}</div>)}
+        {availableFolders.map(item => <div className="document-client-tree-row" key={item.id}>{renamingFolderId === item.id ? <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Save</Button><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></form> : <><button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: item.parent_id ? 28 : 10 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{docs.filter(doc => doc.folder_id === item.id).length}</span></button><button type="button" className="document-client-expand" aria-label={'Rename ' + item.name} title="Rename folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); }}><Pencil size={12}/></button></>}</div>)}
         {!availableFolders.length && <p className="documents-client-empty">No folders in this filing destination.</p>}
         <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
