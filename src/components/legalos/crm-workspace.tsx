@@ -486,7 +486,7 @@ export function CrmWorkspace() {
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
-    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(selectedPipeline?.id ?? ''); setEnquiryEditor(null);
+    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
     setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryEditor(row);
@@ -674,9 +674,10 @@ export function CrmWorkspace() {
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
-          <label>Pipeline<select className="select-field" value={enquiryPipelineId} onChange={event => setEnquiryPipelineId(event.target.value)} required>
+          <label>Pipeline<select className="select-field" value={enquiryPipelineId} onChange={event => setEnquiryPipelineId(event.target.value)}>
+            <option value="">Automatically assign by practice area / firm default</option>
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
-          </select><span className="muted-copy">The enquiry will start in the selected pipeline’s starting stage. Existing enquiries keep their current stage unless you change the pipeline.</span></label>
+          </select><span className="muted-copy">When automatic assignment is selected, LegalOS uses a pipeline configured for the practice area, or the firm default. Existing enquiries retain their current stage unless you change the pipeline.</span></label>
           <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted</option><option value="declined">Declined</option></select></label>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
