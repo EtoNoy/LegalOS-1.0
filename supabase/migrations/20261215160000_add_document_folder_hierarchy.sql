@@ -135,7 +135,7 @@ set folder_id = f.id
 from public.document_folders f
 where f.firm_id = d.firm_id and f.scope = 'firm'
   and f.name = case
-    when lower(coalesce(d.category,'')) in ('correspondence','client documents') then 'Correspondence'
+    when lower(coalesce(d.category,'')) = 'correspondence' then 'Correspondence'
     when lower(coalesce(d.category,'')) = 'court documents' then 'Court documents'
     when lower(coalesce(d.category,'')) = 'drafts' then 'Drafts'
     when lower(coalesce(d.category,'')) = 'evidence' then 'Evidence'
@@ -143,6 +143,33 @@ where f.firm_id = d.firm_id and f.scope = 'firm'
     when lower(coalesce(d.category,'')) = 'identification' then 'Identification'
     else 'Other' end
   and d.client_id is null and d.matter_id is null;
+
+
+-- Keep the starter folder set available for firms created after this migration.
+create or replace function public.seed_firm_document_folders()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  insert into public.document_folders (firm_id, name, scope)
+  values
+    (new.id, 'Correspondence', 'firm'),
+    (new.id, 'Court documents', 'firm'),
+    (new.id, 'Drafts', 'firm'),
+    (new.id, 'Evidence', 'firm'),
+    (new.id, 'Financial', 'firm'),
+    (new.id, 'Identification', 'firm'),
+    (new.id, 'Other', 'firm')
+  on conflict do nothing;
+  return new;
+end;
+$;
+
+create trigger firms_seed_document_folders
+after insert on public.firms
+for each row execute function public.seed_firm_document_folders();
 
 comment on table public.document_folders is 'Persistent hierarchical filing folders; distinct from document category metadata.';
 comment on column public.documents.folder_id is 'Optional persistent filing folder; category remains independent metadata.';
