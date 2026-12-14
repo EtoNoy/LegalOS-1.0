@@ -161,7 +161,7 @@ export function DocumentsWorkspace() {
         typeof view.filters.quickView === 'string' && typeof view.filters.recentOnly === 'boolean' &&
         typeof view.filters.dateRange === 'string' && typeof view.filters.filingScope === 'string'
       ) : [];
-      setSavedDocumentViews(valid);
+      setSavedDocumentViews(valid.map(view => ({ ...view, filters: { ...view.filters, folderId: typeof view.filters.folderId === 'string' ? view.filters.folderId : '' } })));
     } catch { setSavedDocumentViews([]); }
     setActiveSavedViewId('');
     setSavedViewsLoadedFirmId(firmId);
