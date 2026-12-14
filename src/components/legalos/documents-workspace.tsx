@@ -401,6 +401,15 @@ export function DocumentsWorkspace() {
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option></select></label>
           {(search || recentOnly || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
+        {(search || folder !== 'All documents' || statusFilter !== 'all' || categoryFilter !== 'all' || dateRange !== 'all') && <div className="documents-active-filters" aria-label="Active document filters">
+          <span>FILTERS</span>
+          {search && <button type="button" onClick={() => setSearch('')}>Search: {search}<X size={11}/></button>}
+          {folder !== 'All documents' && <button type="button" onClick={() => setFolder('All documents')}>Category view: {folder}<X size={11}/></button>}
+          {statusFilter !== 'all' && <button type="button" onClick={() => setStatusFilter('all')}>Status: {pretty(statusFilter)}<X size={11}/></button>}
+          {categoryFilter !== 'all' && <button type="button" onClick={() => setCategoryFilter('all')}>Category: {pretty(categoryFilter)}<X size={11}/></button>}
+          {dateRange !== 'all' && <button type="button" onClick={() => setDateRange('all')}>Added: last {dateRange} days<X size={11}/></button>}
+          <button type="button" className="documents-active-filters-clear" onClick={clearFilters}>Clear all</button>
+        </div>}
         {mattersQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {matters.length} matters</span><Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button></div>}
         {busy ? (
           <div className="notice-band">Loading firm document records…</div>
