@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, LayoutGrid, List } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
@@ -17,6 +17,17 @@ type Matter = { id: string; client_id: string | null; title: string; reference: 
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
 const pretty = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+type DocumentColumnKey = 'client' | 'matter' | 'category' | 'status' | 'dateAdded';
+const documentColumnOptions: { key: DocumentColumnKey; label: string }[] = [
+  { key: 'client', label: 'Client' },
+  { key: 'matter', label: 'Matter' },
+  { key: 'category', label: 'Category' },
+  { key: 'status', label: 'Status' },
+  { key: 'dateAdded', label: 'Date added' },
+];
+const defaultDocumentColumns: Record<DocumentColumnKey, boolean> = {
+  client: true, matter: true, category: true, status: true, dateAdded: true,
+};
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -44,6 +55,8 @@ export function DocumentsWorkspace() {
   const [documentPageSize, setDocumentPageSize] = useState(25);
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
+  const [visibleDocumentColumns, setVisibleDocumentColumns] = useState<Record<DocumentColumnKey, boolean>>(defaultDocumentColumns);
+  const [columnPreferencesReady, setColumnPreferencesReady] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
@@ -75,7 +88,28 @@ export function DocumentsWorkspace() {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
     },
   });
-  const getDocumentPage = useServerFn(getFirmDocumentPage);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('legalos:document-columns:v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Record<DocumentColumnKey, boolean>>;
+        setVisibleDocumentColumns(Object.fromEntries(documentColumnOptions.map(option => [
+          option.key,
+          typeof parsed[option.key] === 'boolean' ? parsed[option.key] : defaultDocumentColumns[option.key],
+        ])) as Record<DocumentColumnKey, boolean>);
+      }
+    } catch {
+      setVisibleDocumentColumns(defaultDocumentColumns);
+    }
+    setColumnPreferencesReady(true);
+  }, []);
+  useEffect(() => {
+    if (!columnPreferencesReady) return;
+    try { window.localStorage.setItem('legalos:document-columns:v1', JSON.stringify(visibleDocumentColumns)); } catch { /* Local preferences are optional. */ }
+  }, [visibleDocumentColumns, columnPreferencesReady]);
+  const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
+  const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
+    const getDocumentPage = useServerFn(getFirmDocumentPage);
   const docsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'documents-library'],
     initialPageParam: 0,
@@ -341,6 +375,14 @@ export function DocumentsWorkspace() {
         <button type="button" aria-pressed={documentViewMode === 'list'} className={documentViewMode === 'list' ? 'active' : ''} onClick={() => setDocumentViewMode('list')}><List size={14}/> List</button>
         <button type="button" aria-pressed={documentViewMode === 'grid'} className={documentViewMode === 'grid' ? 'active' : ''} onClick={() => setDocumentViewMode('grid')}><LayoutGrid size={14}/> Cards</button>
         <select className="select-field document-density-select" aria-label="Document list density" value={documentDensity} onChange={event => setDocumentDensity(event.target.value as 'comfortable' | 'compact')}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select>
+        {documentViewMode === 'list' && <details className="documents-column-menu">
+          <summary><Columns3 size={13}/> Columns</summary>
+          <div className="documents-column-menu-content">
+            {documentColumnOptions.map(option => <label key={option.key}><input type="checkbox" checked={visibleDocumentColumns[option.key]} onChange={() => toggleDocumentColumn(option.key)}/>{option.label}</label>)}
+            <button type="button" onClick={resetDocumentColumns}>Reset columns</button>
+            <small>Preferences saved on this device.</small>
+          </div>
+        </details>}
       </div>
     </div>}
     {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
@@ -428,7 +470,7 @@ export function DocumentsWorkspace() {
             {documentViewMode === 'list' ? (
               <div className="table-wrap documents-list-view">
                 <table className="data-table">
-                  <thead><tr><th aria-label="Selection"/><th>Document</th><th>Client</th><th>Matter</th><th>Category</th><th>Status</th><th>Date added</th></tr></thead>
+                  <thead><tr><th aria-label="Selection"/><th>Document</th>{visibleDocumentColumns.client && <th>Client</th>}{visibleDocumentColumns.matter && <th>Matter</th>}{visibleDocumentColumns.category && <th>Category</th>}{visibleDocumentColumns.status && <th>Status</th>}{visibleDocumentColumns.dateAdded && <th>Date added</th>}</tr></thead>
                   <tbody>{page.items.map(doc => {
                     const client = getClient(doc);
                     const matter = getMatter(doc.matter_id);
