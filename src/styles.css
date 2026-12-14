@@ -572,6 +572,12 @@
 
 
 /* CRM enquiry quick filters */
+.crm-client-open { border:0; padding:0; background:transparent; color:inherit; text-align:left; cursor:pointer; font:inherit; font-weight:500; }
+.crm-client-open:hover { color:var(--primary); text-decoration:underline; text-underline-offset:3px; }
+.crm-client-open:focus-visible,.crm-search-clear:focus-visible { outline:2px solid var(--ring); outline-offset:3px; border-radius:3px; }
+.crm-search-clear { display:grid; place-items:center; flex:0 0 auto; border:0; padding:4px; background:transparent; color:var(--muted-foreground); cursor:pointer; }
+.crm-search-clear:hover { color:var(--foreground); }
+.directory-search:has(.crm-search-clear) input { min-width:0; }
 .crm-register-meta { display:flex; align-items:center; gap:12px; margin:-12px 0 14px; color:var(--muted-foreground); font:10px var(--font-mono); }
 .crm-register-meta button { margin-left:auto; font-family:var(--font-sans); }
 @media(max-width:900px) { .filter-bar { flex-wrap:wrap; } .filter-bar .directory-search { flex:1 1 240px; } }
