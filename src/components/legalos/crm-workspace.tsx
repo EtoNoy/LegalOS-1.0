@@ -513,9 +513,11 @@ export function CrmWorkspace() {
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
+    setEnquiryNoteDraft('');
     setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
+    setEnquiryNoteDraft('');
     setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryEditor(row);
   };
 
@@ -680,7 +682,7 @@ export function CrmWorkspace() {
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
         </form>
       </Modal>}
-      {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Update enquiry' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
+      {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Enquiry workspace' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
         <form className="form-stack" onSubmit={submitEnquiry}>
           <label>Enquirer name<input className="field" required maxLength={200} value={enquiryName} onChange={(event) => setEnquiryName(event.target.value)}/></label>
           <label>Email address<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={(event) => setEnquiryEmail(event.target.value)}/></label>
