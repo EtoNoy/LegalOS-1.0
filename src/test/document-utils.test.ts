@@ -20,6 +20,14 @@ describe('document quick views', () => {
     expect(matchesDocumentQuickView('received', 'unfiled', 'Evidence', 'matter-1', undefined, undefined, 'folder-1')).toBe(false);
   });
 
+  it('counts records without a folder independently of category and matter', () => {
+    const counts = getDocumentQuickViewCounts([
+      { status: 'received', category: 'Evidence', matter_id: null, folder_id: null },
+      { status: 'received', category: 'Evidence', matter_id: null, folder_id: 'folder-1' },
+    ]);
+    expect(counts.unfiled).toBe(1);
+  });
+
   it('treats whitespace and status casing consistently', () => {
     expect(matchesDocumentQuickView(' Draft ', 'review')).toBe(true);
     expect(matchesDocumentQuickView('FINAL', 'final')).toBe(true);
