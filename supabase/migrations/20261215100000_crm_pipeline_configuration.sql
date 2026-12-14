@@ -61,3 +61,23 @@ create policy "Firm owners manage CRM pipeline stages"
 
 comment on table public.crm_pipelines is 'Firm-specific CRM enquiry pipeline configurations.';
 comment on table public.crm_pipeline_stages is 'Ordered stages belonging to a firm-specific CRM pipeline.';
+
+insert into public.crm_pipelines (firm_id, name, description, is_default, is_active)
+select f.id, 'General enquiry pipeline', 'Default intake workflow. Adapt stages to your firm’s process.', true, true
+from public.firms f
+where not exists (select 1 from public.crm_pipelines p where p.firm_id = f.id and p.is_default);
+
+insert into public.crm_pipeline_stages
+  (firm_id, pipeline_id, name, description, sort_order, colour, stage_type, is_entry_stage, is_terminal)
+select p.firm_id, p.id, stage.name, stage.description, stage.sort_order, stage.colour, stage.stage_type, stage.is_entry_stage, stage.is_terminal
+from public.crm_pipelines p
+cross join (values
+  ('New enquiry', 'Received and awaiting initial review.', 0, 'blue', 'active', true, false),
+  ('Initial review', 'Check practice fit, urgency and available information.', 1, 'violet', 'active', false, false),
+  ('Contacted', 'The firm has attempted or made initial contact.', 2, 'amber', 'active', false, false),
+  ('Consultation booked', 'A consultation has been arranged.', 3, 'blue', 'active', false, false),
+  ('Accepted', 'The firm has accepted the engagement.', 4, 'green', 'won', false, true),
+  ('Not proceeding', 'The enquiry has been closed without engagement.', 5, 'red', 'lost', false, true)
+) as stage(name, description, sort_order, colour, stage_type, is_entry_stage, is_terminal)
+where p.is_default
+  and not exists (select 1 from public.crm_pipeline_stages s where s.pipeline_id = p.id);
