@@ -64,6 +64,8 @@ export function CrmWorkspace() {
   const [clientTypeFilter, setClientTypeFilter] = useState('all');
   const [clientSort, setClientSort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc'>('recent');
   const [practiceAreaFilter, setPracticeAreaFilter] = useState('all');
+  const [urgencyFilter, setUrgencyFilter] = useState('all');
+  const [conflictFilter, setConflictFilter] = useState('all');
   const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
@@ -162,8 +164,10 @@ export function CrmWorkspace() {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
       && (practiceAreaFilter === 'all' || (row.practice_area || 'Not specified') === practiceAreaFilter)
+      && (urgencyFilter === 'all' || (row.urgency || 'normal') === urgencyFilter)
+      && (conflictFilter === 'all' || (row.conflict_check_status || 'not_started') === conflictFilter)
       && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
-  })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter]);
+  })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter, urgencyFilter, conflictFilter]);
 
   const [matchInput, setMatchInput] = useState({ email: '', phone: '' });
   const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined || !!convertTarget;
@@ -336,6 +340,14 @@ export function CrmWorkspace() {
         {tab === 'enquiries' && <select className="select-field" aria-label="Filter enquiries by practice area" value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}>
           <option value="all">All practice areas</option>{Array.from(new Set(enquiries.map(item => item.practice_area?.trim() || 'Not specified'))).sort((a,b) => a.localeCompare(b)).map(area => <option key={area} value={area}>{area}</option>)}
         </select>}
+        {tab === 'enquiries' && <>
+          <select className="select-field" aria-label="Filter enquiries by priority" value={urgencyFilter} onChange={event => setUrgencyFilter(event.target.value)}>
+            <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
+          </select>
+          <select className="select-field" aria-label="Filter enquiries by conflict check" value={conflictFilter} onChange={event => setConflictFilter(event.target.value)}>
+            <option value="all">All conflict checks</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="potential_conflict">Potential conflict</option><option value="conflict">Conflict identified</option><option value="clear">Clear</option>
+          </select>
+        </>}
         {tab === 'clients' && <>
           <select className="select-field" aria-label="Filter by client type" value={clientTypeFilter} onChange={event => setClientTypeFilter(event.target.value)}>
             <option value="all">All client types</option><option value="individual">Individuals</option><option value="business">Businesses</option>
@@ -356,7 +368,7 @@ export function CrmWorkspace() {
       </div>}
 
       {!query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
-        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{enquiries.length} loaded</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
+        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{enquiries.length} loaded</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || urgencyFilter !== 'all' || conflictFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
       </div>}
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
