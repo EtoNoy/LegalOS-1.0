@@ -734,6 +734,7 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
         is_active: data.is_active, created_by: context.userId,
       }).select('id').single();
       fail(created.error);
+      if (!created.data) throw new Error('Pipeline could not be created.');
       pipelineId = created.data.id;
     }
     if (data.is_default) {
