@@ -142,7 +142,7 @@ where f.firm_id = d.firm_id and f.scope = 'firm'
     when lower(coalesce(d.category,'')) = 'financial' then 'Financial'
     when lower(coalesce(d.category,'')) = 'identification' then 'Identification'
     else 'Other' end
-where d.client_id is null and d.matter_id is null;
+  and d.client_id is null and d.matter_id is null;
 
 comment on table public.document_folders is 'Persistent hierarchical filing folders; distinct from document category metadata.';
 comment on column public.documents.folder_id is 'Optional persistent filing folder; category remains independent metadata.';
