@@ -477,11 +477,11 @@ export function DocumentsWorkspace() {
                     return <tr key={doc.id}>
                       <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
                       <td><div className="document-list-name"><span className="document-list-file-icon"><FileText size={15}/></span><div className="document-list-file-copy"><button type="button" className="document-list-open" title={`Open ${doc.name}`} onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}>{doc.name}</button><span className="document-list-type">{getDocumentFileExtension(doc.name)}</span></div></div></td>
-                      <td>{client?.name ?? (matter ? 'Client record unavailable' : 'No matter linked')}</td>
-                      <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>
-                      <td>{getFolder(doc)}</td>
-                      <td><span className="status status-neutral">{pretty(doc.status)}</span></td>
-                      <td className="mono">{formatDocumentDate(doc.created_at)}</td>
+                      {visibleDocumentColumns.client && <td>{client?.name ?? (matter ? 'Client record unavailable' : 'No matter linked')}</td>}
+                      {visibleDocumentColumns.matter && <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>}
+                      {visibleDocumentColumns.category && <td>{getFolder(doc)}</td>}
+                      {visibleDocumentColumns.status && <td><span className="status status-neutral">{pretty(doc.status)}</span></td>}
+                      {visibleDocumentColumns.dateAdded && <td className="mono">{formatDocumentDate(doc.created_at)}</td>}
                       
                     </tr>;
                   })}</tbody>
