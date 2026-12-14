@@ -297,7 +297,7 @@ export function DocumentsWorkspace() {
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
       const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
       const matterExists = relationshipReviewComplete ? !!matter : undefined;
-      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists);
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists, doc.folder_id);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       const matchesRecent = !recentOnly || matchesDocumentDateRange(doc.created_at, '30');
       const matchesScope = filingScope === 'all' || (filingScope === 'unlinked' ? !doc.matter_id : filingScope === 'matter' ? !!doc.matter_id : !!client && !doc.matter_id);
@@ -579,6 +579,7 @@ export function DocumentsWorkspace() {
         <div className="documents-side-title">LIBRARY</div>
         <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search} onClick={resetLibraryFilters}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
         <button className={recentOnly ? 'document-folder active' : 'document-folder'} aria-pressed={recentOnly} onClick={selectRecentDocuments}><History size={15}/> Recently added <span>{docs.filter(doc => matchesDocumentDateRange(doc.created_at, '30')).length}</span></button>
+        <button className={quickView === 'unfiled' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'unfiled'} onClick={() => selectLibraryView('unfiled')}><Folder size={15}/> No folder assigned <span>{quickViewCounts.unfiled}</span></button>
         <button className={quickView === 'needs-filing' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'needs-filing'} onClick={() => selectLibraryView('needs-filing')}><Archive size={15}/> Needs filing <span>{quickViewCounts.needsFiling}</span></button>
         <button className={quickView === 'review' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'review'} onClick={() => selectLibraryView('review')}><Eye size={15}/> Needs review <span>{quickViewCounts.review}</span></button>
         <button className={quickView === 'final' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'final'} onClick={() => selectLibraryView('final')}><FileText size={15}/> Final <span>{quickViewCounts.final}</span></button>
