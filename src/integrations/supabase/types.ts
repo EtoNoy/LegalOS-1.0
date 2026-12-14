@@ -688,6 +688,7 @@ export type Database = {
           firm_id: string
           id: string
           matter_id: string | null
+          enquiry_id: string | null
           title: string
           updated_at: string
         }
@@ -701,6 +702,7 @@ export type Database = {
           firm_id: string
           id?: string
           matter_id?: string | null
+          enquiry_id?: string | null
           title: string
           updated_at?: string
         }
@@ -738,7 +740,20 @@ export type Database = {
             referencedRelation: "matters"
             referencedColumns: ["id", "firm_id"]
           },
-        ]ing
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      add_firm_member: {
+        Args: {
+          _email: string
+          _firm: string
+          _role: Database["public"]["Enums"]["firm_role"]
+        }
+        Returns: string
       }
       create_firm: {
         Args: { _contact_email?: string; _name: string; _phone?: string }
