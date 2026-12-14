@@ -530,6 +530,30 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
 
 
 
+
+export const getCrmAssignees = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const memberships = await context.supabase.from('firm_memberships')
+      .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200);
+    fail(memberships.error);
+    const ids = (memberships.data ?? []).map(member => member.user_id);
+    const profiles = ids.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', ids)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const byId = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    return (memberships.data ?? []).map(member => ({
+      user_id: member.user_id,
+      role: member.role,
+      full_name: byId.get(member.user_id)?.full_name ?? null,
+      email: byId.get(member.user_id)?.email ?? null,
+    }));
+  });
+
 export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
