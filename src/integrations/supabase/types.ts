@@ -287,6 +287,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           firm_id: string
+          folder_id: string | null
           id: string
           matter_id: string | null
           name: string
@@ -301,6 +302,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           firm_id: string
+          folder_id?: string | null
           id?: string
           matter_id?: string | null
           name: string
@@ -314,6 +316,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           firm_id?: string
+          folder_id?: string | null
           id?: string
           matter_id?: string | null
           name?: string
@@ -330,6 +333,13 @@ export type Database = {
             referencedColumns: ["id", "firm_id"]
           },
           {
+            foreignKeyName: "documents_folder_id_firm_id_fkey"
+            columns: ["folder_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "document_folders"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
             foreignKeyName: "documents_firm_id_fkey"
             columns: ["firm_id"]
             isOneToOne: false
@@ -343,6 +353,16 @@ export type Database = {
             referencedRelation: "matters"
             referencedColumns: ["id", "firm_id"]
           },
+        ]
+      }
+      document_folders: {
+        Row: { client_id: string | null; created_at: string; firm_id: string; id: string; matter_id: string | null; name: string; parent_id: string | null; scope: string; updated_at: string }
+        Insert: { client_id?: string | null; created_at?: string; firm_id: string; id?: string; matter_id?: string | null; name: string; parent_id?: string | null; scope?: string; updated_at?: string }
+        Update: { client_id?: string | null; created_at?: string; firm_id?: string; id?: string; matter_id?: string | null; name?: string; parent_id?: string | null; scope?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "document_folders_client_firm_fkey"; columns: ["client_id", "firm_id"]; isOneToOne: false; referencedRelation: "clients"; referencedColumns: ["id", "firm_id"] },
+          { foreignKeyName: "document_folders_matter_firm_fkey"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
+          { foreignKeyName: "document_folders_parent_firm_fkey"; columns: ["parent_id", "firm_id"]; isOneToOne: false; referencedRelation: "document_folders"; referencedColumns: ["id", "firm_id"] },
         ]
       }
       enquiries: {
