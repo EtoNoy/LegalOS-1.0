@@ -17,6 +17,8 @@ import {
   updateCrmClient,
   updateCrmEnquiry,
   getEnquiryAuditHistory,
+  getCrmEnquiryNotes,
+  addCrmEnquiryNote,
   findContactMatches,
   convertEnquiryToClient,
   getCrmPipelines,
@@ -221,6 +223,8 @@ export function CrmWorkspace() {
   const createEnquiry = useServerFn(createCrmEnquiry);
   const updateEnquiry = useServerFn(updateCrmEnquiry);
   const loadEnquiryHistory = useServerFn(getEnquiryAuditHistory);
+  const loadEnquiryNotes = useServerFn(getCrmEnquiryNotes);
+  const addEnquiryNote = useServerFn(addCrmEnquiryNote);
   const createTask = useServerFn(createFirmTask);
   const [tab, setTab] = useState<Tab>('enquiries');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -255,6 +259,7 @@ export function CrmWorkspace() {
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
+  const [enquiryNoteDraft, setEnquiryNoteDraft] = useState('');
   const [convertTarget, setConvertTarget] = useState<EnquiryRecord | null>(null);
   const [convertMode, setConvertMode] = useState<'create' | 'link'>('create');
   const [convertClientId, setConvertClientId] = useState('');
@@ -291,6 +296,24 @@ export function CrmWorkspace() {
   useEffect(() => {
     if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) setSelectedPipelineId(selectedPipeline.id);
   }, [selectedPipeline?.id, selectedPipelineId]);
+
+  const enquiryNotesQuery = useQuery({
+    queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id],
+    queryFn: () => loadEnquiryNotes({ data: { firmId, enquiryId: enquiryEditor!.id } }),
+    enabled: !!firmId && !!enquiryEditor?.id,
+  });
+  const addEnquiryNoteMutation = useMutation({
+    mutationFn: () => {
+      if (!enquiryEditor?.id) throw new Error('Save the enquiry before adding a note.');
+      return addEnquiryNote({ data: { firmId, enquiryId: enquiryEditor.id, body: enquiryNoteDraft } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id] });
+      setEnquiryNoteDraft('');
+      toast.success('Enquiry note added.');
+    },
+    onError: error => toast.error(error.message),
+  });
   const historyQuery = useQuery({
     queryKey: ['crm', firmId, 'enquiry-history', historyEnquiry?.id],
     queryFn: () => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id } }),
@@ -682,6 +705,20 @@ export function CrmWorkspace() {
             <option value="">Automatically assign by practice area / firm default</option>
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
           </select><span className="muted-copy">When automatic assignment is selected, LegalOS uses a pipeline configured for the practice area, or the firm default. Existing enquiries retain their current stage unless you change the pipeline.</span></label>
+
+          {enquiryEditor && <section className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Internal notes</h3><span className="text-xs text-muted-foreground">Visible to firm members</span></div>
+            {enquiryNotesQuery.isPending ? <p className="muted-copy">Loading notes…</p> : enquiryNotesQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryNotesQuery.error.message}</p> : enquiryNotesQuery.data?.length ? <ol className="space-y-3 max-h-64 overflow-y-auto">
+              {enquiryNotesQuery.data.map(note => <li key={note.id} className="border-b border-border pb-3 last:border-0">
+                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{note.author_name}</strong><time className="text-xs text-muted-foreground">{new Date(note.created_at).toLocaleString('en-AU')}</time></div>
+                <p className="mt-1 text-sm whitespace-pre-wrap break-words">{note.body}</p>
+              </li>)}
+            </ol> : <p className="muted-copy">No internal notes recorded.</p>}
+            <form className="space-y-2" onSubmit={event => { event.preventDefault(); addEnquiryNoteMutation.mutate(); }}>
+              <label className="block text-sm font-medium">Add note<textarea className="field mt-1" rows={3} maxLength={10000} value={enquiryNoteDraft} onChange={event => setEnquiryNoteDraft(event.target.value)} placeholder="Record a call, instruction, concern or internal update…"/></label>
+              <div className="flex justify-end"><Button type="submit" size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Adding…' : 'Add note'}</Button></div>
+            </form>
+          </section>}
           <p className="muted-copy">Move this enquiry through its configured pipeline from the board. Use Convert to create or link a client record; an enquiry cannot be marked successful by simply changing its stage.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
