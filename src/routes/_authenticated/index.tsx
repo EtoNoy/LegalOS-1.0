@@ -3,6 +3,6 @@ import { FirmOverview } from '@/components/legalos/firm-overview';
 import { pageHead } from '@/lib/legalos/data';
 
 export const Route = createFileRoute('/_authenticated/')({
-  head: () => pageHead('Overview'),
+  head: () => pageHead('Overview', 'Firm overview and activity.'),
   component: FirmOverview,
 });
