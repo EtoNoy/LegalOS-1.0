@@ -529,6 +529,50 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
   });
 
 
+
+export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('crm_enquiry_notes')
+      .select('id,author_id,body,created_at')
+      .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
+      .order('created_at', { ascending: false }).limit(100);
+    fail(result.error);
+    const notes = result.data ?? [];
+    const authorIds = [...new Set(notes.map(note => note.author_id))];
+    const profiles = authorIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', authorIds)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    return notes.map(note => ({
+      ...note,
+      author_name: profileById.get(note.author_id)?.full_name || profileById.get(note.author_id)?.email || 'Firm member',
+    }));
+  });
+
+export const addCrmEnquiryNote = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.extend({
+    enquiryId: z.uuid(),
+    body: z.string().trim().min(1, 'Enter a note before saving.').max(10000),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const enquiry = await context.supabase.from('enquiries').select('id')
+      .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
+    fail(enquiry.error);
+    if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
+    const result = await context.supabase.from('crm_enquiry_notes').insert({
+      firm_id: data.firmId, enquiry_id: data.enquiryId, author_id: context.userId, body: data.body,
+    }).select('id,author_id,body,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
 export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
