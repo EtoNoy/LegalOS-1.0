@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3, ListTodo, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
+import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { toast } from 'sonner';
@@ -49,6 +50,7 @@ export function FirmCalendar() {
   const loadTasks = useServerFn(getFirmTaskWorkspace);
   const createTask = useServerFn(createFirmTask);
   const saveTask = useServerFn(updateFirmTask);
+  const setCompleted = useServerFn(setClientFollowUpCompleted);
   const queryClient = useQueryClient();
   const [view, setView] = useState<CalendarView>('week');
   const [cursor, setCursor] = useState(() => new Date());
@@ -99,6 +101,21 @@ export function FirmCalendar() {
       } : current);
       setEditingTask(false);
       toast.success('Task updated.');
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const completionMutation = useMutation({
+    mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, completed: !task.completed } }),
+    onSuccess: async (_result, task) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      setSelectedTask(current => current ? { ...current, completed: !task.completed } : current);
+      toast.success(task.completed ? 'Task reopened.' : 'Task marked complete.');
     },
     onError: error => toast.error(error.message),
   });
@@ -272,7 +289,7 @@ export function FirmCalendar() {
         <div className="heading-actions"><Button type="button" variant="outline" disabled={updateMutation.isPending} onClick={() => setEditingTask(false)}>Cancel</Button><Button type="submit" disabled={updateMutation.isPending}>{updateMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form> : <>
         <dl className="detail-list"><div><dt>Due</dt><dd>{selectedTask.due_at ? dateTitle(new Date(selectedTask.due_at)) + ' · ' + taskTime(selectedTask.due_at) : 'No due date'}</dd></div><div><dt>Matter</dt><dd>{selectedTask.matter_id ? matterById.get(selectedTask.matter_id)?.title ?? 'Matter record unavailable' : 'General firm task'}</dd></div><div><dt>Assigned to</dt><dd>{selectedTask.assignee_id ? memberById.get(selectedTask.assignee_id)?.full_name ?? memberById.get(selectedTask.assignee_id)?.email ?? 'Assigned member' : 'Unassigned'}</dd></div><div><dt>Status</dt><dd><Status value={selectedTask.completed ? 'Completed' : isTaskOverdue(selectedTask) ? 'Overdue' : 'Open'}/></dd></div></dl>
-        <div className="heading-actions"><Button size="sm" variant="outline" onClick={startEditingTask}>Edit task</Button><Button size="sm" asChild><Link to="/tasks">Open task manager</Link></Button></div>
+        <div className="heading-actions"><Button size="sm" variant="outline" disabled={completionMutation.isPending} onClick={() => completionMutation.mutate(selectedTask)}>{selectedTask.completed ? <><Circle size={14}/> Reopen task</> : <><CheckCircle2 size={14}/> Mark complete</>}</Button><Button size="sm" variant="outline" onClick={startEditingTask}>Edit task</Button><Button size="sm" asChild><Link to="/tasks">Open task manager</Link></Button></div>
       </>}
     </Modal>}
   </>;
