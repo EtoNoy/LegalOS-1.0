@@ -16,7 +16,7 @@ function dueLabel(value: string | null) {
 }
 
 export function FirmOverview() {
-  const { firm, role, profile } = useFirm();
+  const { firm, role } = useFirm();
   const loadDashboard = useServerFn(getFirmDashboard);
   const firmId = firm?.id ?? '';
   const dashboard = useQuery({
