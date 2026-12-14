@@ -59,6 +59,106 @@ export type Database = {
           },
         ]
       }
+      crm_pipelines: {
+        Row: {
+          applies_to_practice_areas: string[]
+          created_at: string
+          created_by: string | null
+          description: string | null
+          firm_id: string
+          id: string
+          is_active: boolean
+          is_default: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          applies_to_practice_areas?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          firm_id: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          applies_to_practice_areas?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          firm_id?: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_pipelines_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_pipeline_stages: {
+        Row: {
+          colour: string
+          created_at: string
+          description: string | null
+          firm_id: string
+          id: string
+          is_entry_stage: boolean
+          is_terminal: boolean
+          name: string
+          pipeline_id: string
+          sort_order: number
+          stage_type: string
+          updated_at: string
+        }
+        Insert: {
+          colour?: string
+          created_at?: string
+          description?: string | null
+          firm_id: string
+          id?: string
+          is_entry_stage?: boolean
+          is_terminal?: boolean
+          name: string
+          pipeline_id: string
+          sort_order?: number
+          stage_type?: string
+          updated_at?: string
+        }
+        Update: {
+          colour?: string
+          created_at?: string
+          description?: string | null
+          firm_id?: string
+          id?: string
+          is_entry_stage?: boolean
+          is_terminal?: boolean
+          name?: string
+          pipeline_id?: string
+          sort_order?: number
+          stage_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_pipeline_stages_pipeline_id_firm_id_fkey"
+            columns: ["pipeline_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "crm_pipelines"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           client_type: string
