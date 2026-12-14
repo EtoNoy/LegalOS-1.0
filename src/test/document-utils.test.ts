@@ -83,6 +83,7 @@ describe('document CSV export', () => {
   it('quotes fields and preserves commas, quotes and line breaks', () => {
     const csv = buildDocumentCsv([{
       name: 'Client, "signed" agreement',
+      folder: 'Client files',
       category: 'Client documents',
       status: 'Final',
       client: 'Alex Example',
@@ -99,6 +100,7 @@ describe('document CSV export', () => {
   it('neutralises spreadsheet formulas in untrusted document metadata', () => {
     const csv = buildDocumentCsv([{
       name: '=HYPERLINK("https://example.invalid","open")',
+      folder: 'Firm records',
       category: '+SUM(1,1)',
       status: '-1+1',
       client: '@SUM(A1:A2)',
@@ -123,6 +125,7 @@ describe('document filing manifest export', () => {
       fileSize: 2048,
       lastModified: '2026-12-14T10:00:00.000Z',
       filingScope: 'Matter',
+      folder: 'Evidence',
       client: 'Alex Example',
       matter: 'MAT-01 · Sale',
       category: 'Evidence',
