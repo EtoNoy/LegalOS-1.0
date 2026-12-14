@@ -47,6 +47,10 @@ const toDateTimeLocal = (value: string | null) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const pipelineStageDotClass = (colour: string) => ({
+  slate: 'bg-slate-400', blue: 'bg-blue-500', violet: 'bg-violet-500',
+  amber: 'bg-amber-500', green: 'bg-green-500', red: 'bg-red-500',
+}[colour] ?? 'bg-slate-400');
 const enquiryAge = (value: string) => getEnquiryAge(value);
 const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => {
   const csv = buildCrmCsv(headers, rows);
@@ -568,7 +572,7 @@ export function CrmWorkspace() {
           {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
             const stageRows = visibleEnquiries.filter(row => row.pipeline_id === selectedPipeline?.id && row.pipeline_stage_id === stage.id);
             return <section key={stage.id} className="rounded-md border bg-card min-w-0">
-              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">{stage.name}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.description || titleCase(stage.stage_type)}</p></header>
+              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm flex items-center gap-2"><span aria-hidden="true" className={"inline-block h-2 w-2 rounded-full " + pipelineStageDotClass(stage.colour)}/>{stage.name}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.description || titleCase(stage.stage_type)}</p></header>
               <div className="p-2 space-y-2 min-h-24">
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
