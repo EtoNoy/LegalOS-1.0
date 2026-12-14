@@ -740,10 +740,10 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
       const clearDefault = await context.supabase.from('crm_pipelines').update({ is_default: false })
         .eq('firm_id', data.firmId).neq('id', pipelineId);
       fail(clearDefault.error);
-      const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: true })
-        .eq('id', pipelineId).eq('firm_id', data.firmId);
-      fail(setDefault.error);
     }
+    const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: data.is_default })
+      .eq('id', pipelineId).eq('firm_id', data.firmId);
+    fail(setDefault.error);
     const clearEntry = await context.supabase.from('crm_pipeline_stages').update({ is_entry_stage: false })
       .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
     fail(clearEntry.error);
