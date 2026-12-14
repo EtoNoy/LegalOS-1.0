@@ -30,6 +30,8 @@ type ClientRecord = {
 type EnquiryRecord = {
   id: string; name: string; email: string | null; phone: string | null;
   practice_area: string | null; message: string | null; status: string; created_at: string;
+  lead_source: string; referral_details: string | null; urgency: string;
+  conflict_check_status: string; consultation_at: string | null;
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts';
 
@@ -76,6 +78,11 @@ export function CrmWorkspace() {
   const [practiceArea, setPracticeArea] = useState('');
   const [enquiryMessage, setEnquiryMessage] = useState('');
   const [enquiryStatus, setEnquiryStatus] = useState('new');
+  const [enquiryLeadSource, setEnquiryLeadSource] = useState('other');
+  const [enquiryReferralDetails, setEnquiryReferralDetails] = useState('');
+  const [enquiryUrgency, setEnquiryUrgency] = useState('normal');
+  const [enquiryConflictStatus, setEnquiryConflictStatus] = useState('not_started');
+  const [enquiryConsultationAt, setEnquiryConsultationAt] = useState('');
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
@@ -245,7 +252,7 @@ export function CrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined' };
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '' };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -291,10 +298,10 @@ export function CrmWorkspace() {
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
-    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryEditor(null);
+    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
-    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryEditor(row);
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(row.consultation_at ? new Date(row.consultation_at).toISOString().slice(0,16) : ''); setEnquiryEditor(row);
   };
 
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
