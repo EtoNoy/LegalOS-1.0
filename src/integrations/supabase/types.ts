@@ -283,6 +283,7 @@ export type Database = {
       documents: {
         Row: {
           category: string | null
+          client_id: string | null
           created_at: string
           created_by: string | null
           firm_id: string
@@ -296,6 +297,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category?: string | null
+          client_id?: string | null
           created_at?: string
           created_by?: string | null
           firm_id: string
@@ -308,6 +310,7 @@ export type Database = {
         }
         Update: {
           category?: string | null
+          client_id?: string | null
           created_at?: string
           created_by?: string | null
           firm_id?: string
@@ -319,6 +322,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_client_id_firm_id_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
+          },
           {
             foreignKeyName: "documents_firm_id_fkey"
             columns: ["firm_id"]
