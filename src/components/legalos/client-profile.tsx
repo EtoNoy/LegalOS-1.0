@@ -156,10 +156,17 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         </section>}
 
         {(activeTab === 'overview' || activeTab === 'followups') && <div className="profile-side">
-          {activeTab === 'overview' && <section className="profile-section">
-            <div className="section-heading"><div><h2>Matters</h2></div></div>
-            {matters.length ? <div className="profile-list">{matters.map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
-          </section>}
+          {activeTab === 'overview' && <>
+            <section className="profile-section">
+              <div className="section-heading"><div><h2>Matters</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('matters')}>View all</Button></div>
+              {matters.length ? <div className="profile-list">{matters.slice(0, 5).map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
+              {matters.length > 5 && <p className="sample-note">{matters.length - 5} additional matters</p>}
+            </section>
+            <section className="profile-section">
+              <div className="section-heading"><div><h2>Recent activity</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('activity')}>View all</Button></div>
+              {activities.length ? <div className="profile-list">{[...activities].sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()).slice(0, 5).map(item => <div className="profile-list-item" key={item.id}><div><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' '))}</strong><span>{item.body || 'No details recorded'}</span><span>{item.channel === 'internal_note' ? 'Internal note' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div><time className="muted-copy">{dateOnly(item.occurred_at)}</time></div>)}</div> : <div className="empty-state compact"><MessageSquare size={20}/><p>No activity recorded.</p></div>}
+            </section>
+          </>}
           <section className="profile-section">
             <div className="section-heading"><div><h2>Follow-ups</h2></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0]?.id ?? ''); setFollowUpOpen(true); }}><Plus size={14}/></Button></div>
             {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {matterName(item.matter_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
