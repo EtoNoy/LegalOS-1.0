@@ -1,4 +1,7 @@
 -- Firm-visible, append-only internal notes attached to an enquiry.
+-- Add the composite key needed to enforce that a note and enquiry belong to the same firm.
+alter table public.enquiries add constraint enquiries_id_firm_unique unique (id, firm_id);
+
 create table public.crm_enquiry_notes (
   id uuid primary key default gen_random_uuid(),
   firm_id uuid not null references public.firms(id) on delete cascade,
