@@ -289,37 +289,6 @@ export function DocumentsWorkspace() {
     <PageHeading title="Document centre">
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
     </PageHeading>
-    <section className="document-intake-hub" aria-labelledby="document-intake-title">
-      <div className="document-intake-copy">
-         
-        
-        
-         
-      </div>
-      <div className="document-intake-actions">
-        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('general'); }}>
-          <span className="document-intake-icon"><Folder size={18}/></span>
-          <span><strong>General filing</strong></span>
-          <Plus size={16}/>
-        </button>
-        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('client'); }}>
-          <span className="document-intake-icon"><UserRound size={18}/></span>
-          <span><strong>Client file</strong></span>
-          <Plus size={16}/>
-        </button>
-        <button type="button" className="document-intake-action" onClick={() => { openUpload(); setUploadScope('matter'); }}>
-          <span className="document-intake-icon"><BriefcaseBusiness size={18}/></span>
-          <span><strong>Matter file</strong></span>
-          <Plus size={16}/>
-        </button>
-      </div>
-    </section>
-    <div className="stats-row document-library-stats">
-      <div className="stat"><div className="stat-label"><FileText size={14}/> Firm document records</div><div className="stat-number">{totalDocuments}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
-      <div className="stat"><div className="stat-label"><UserRound size={14}/> Client-linked</div><div className="stat-number">{linkedCount}</div><div className="stat-comparison"><span>Among {docs.length} loaded records</span></div></div>
-      <div className="stat"><div className="stat-label"><BriefcaseBusiness size={14}/> Matter-linked</div><div className="stat-number">{docs.filter(doc => !!doc.matter_id).length}</div><div className="stat-comparison"><span>Among loaded records</span></div></div>
-      <div className="stat"><div className="stat-label"><Archive size={14}/> Needs filing</div><div className="stat-number">{quickViewCounts.needsFiling}</div><div className="stat-comparison"><span>Uncategorised or unassigned</span></div></div>
-    </div>
     <div className="document-storage-readiness" role="status">
       <span className="document-storage-readiness-icon"><ShieldCheck size={16}/></span>
       <span><strong>Storage not connected</strong><small>Do not store real client documents here.</small></span>
@@ -341,34 +310,6 @@ export function DocumentsWorkspace() {
         <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); }}>Clear selection</Button>
       </div>
     </div>}
-    <section className="document-collection-switcher" aria-label="Browse filing destinations">
-      <div className="document-collection-heading"><div><span>FILING DESTINATIONS</span></div><small>Counts reflect loaded records</small></div>
-      <div className="document-collection-options">
-        <button type="button" className={filingScope === 'all' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'all'} onClick={() => { setFilingScope('all'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
-          <span className="document-collection-icon"><Archive size={17}/></span><span className="document-collection-label"><strong>All records</strong><small>Entire firm library</small></span><b>{docs.length}</b>
-        </button>
-        <button type="button" className={filingScope === 'general' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'general'} onClick={() => { setFilingScope('general'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
-          <span className="document-collection-icon"><Folder size={17}/></span><span className="document-collection-label"><strong>General</strong><small>Firm-wide records</small></span><b>{docs.filter(doc => !doc.matter_id).length}</b>
-        </button>
-        <button type="button" className={filingScope === 'client' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'client'} onClick={() => { setFilingScope('client'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
-          <span className="document-collection-icon"><UserRound size={17}/></span><span className="document-collection-label"><strong>Client files</strong><small>Linked to a client</small></span><b>{linkedCount}</b>
-        </button>
-        <button type="button" className={filingScope === 'matter' ? 'document-collection-option active' : 'document-collection-option'} aria-pressed={filingScope === 'matter'} onClick={() => { setFilingScope('matter'); setClientFilter('all'); setMatterFilter('all'); setFolder('All documents'); }}>
-          <span className="document-collection-icon"><BriefcaseBusiness size={17}/></span><span className="document-collection-label"><strong>Matter files</strong><small>Assigned to a matter</small></span><b>{docs.filter(doc => !!doc.matter_id).length}</b>
-        </button>
-      </div>
-    </section>
-    <div className="document-quick-views" aria-label="Document status views for loaded records">
-      <button type="button" className={quickView === 'all' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'all'} onClick={() => setQuickView('all')}><span>All records</span><strong>{quickViewCounts.all}</strong></button>
-      <button type="button" className={quickView === 'review' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'review'} onClick={() => setQuickView('review')}><span>Needs review</span><strong>{quickViewCounts.review}</strong></button>
-      <button type="button" className={quickView === 'final' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'final'} onClick={() => setQuickView('final')}><span>Final</span><strong>{quickViewCounts.final}</strong></button>
-      <button type="button" className={quickView === 'archived' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'archived'} onClick={() => setQuickView('archived')}><span>Archived</span><strong>{quickViewCounts.archived}</strong></button>
-      <button type="button" className={quickView === 'uncategorised' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'uncategorised'} onClick={() => setQuickView('uncategorised')}><span>Uncategorised</span><strong>{quickViewCounts.uncategorised}</strong></button>
-      <button type="button" className={quickView === 'no-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'no-matter'} onClick={() => setQuickView('no-matter')}><span>No matter linked</span><strong>{quickViewCounts.noMatter}</strong></button>
-      <button type="button" className={quickView === 'needs-filing' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'needs-filing'} onClick={() => setQuickView('needs-filing')}><span>Needs filing</span><strong>{quickViewCounts.needsFiling}</strong></button>
-      <button type="button" className={quickView === 'missing-client' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'missing-client'} disabled={mattersQuery.isPending || docsQuery.isPending || mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('missing-client'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Matter missing client</span><strong>{relationshipReviewComplete ? quickViewCounts.missingClient : '—'}</strong></button>
-      <button type="button" className={quickView === 'orphaned-matter' ? 'document-quick-view active' : 'document-quick-view'} aria-pressed={quickView === 'orphaned-matter'} disabled={mattersQuery.isPending || docsQuery.isPending || mattersQuery.isFetchingNextPage || docsQuery.isFetchingNextPage} onClick={() => { setQuickView('orphaned-matter'); if (!relationshipReviewComplete) void loadAllRelationshipRecords(); }}><span>Orphaned matter link</span><strong>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '—'}</strong></button>
-    </div>
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
       {selectedDocumentIds.length > 0 && <span>{selectedDocumentIds.length} selected across loaded records</span>}
@@ -380,8 +321,14 @@ export function DocumentsWorkspace() {
     {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
-        <div className="documents-side-title">CATEGORY VIEWS</div>
-        <button className={folder === 'All documents' ? 'document-folder active' : 'document-folder'} onClick={() => { setFilingScope('all'); setFolder('All documents'); }}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
+        <div className="documents-side-title">LIBRARY</div>
+        <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all'} onClick={() => { setFilingScope('all'); setFolder('All documents'); setQuickView('all'); setClientFilter('all'); setMatterFilter('all'); }}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
+        <button className={quickView === 'needs-filing' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'needs-filing'} onClick={() => { setFilingScope('all'); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setQuickView('needs-filing'); }}><Archive size={15}/> Needs filing <span>{quickViewCounts.needsFiling}</span></button>
+        <button className={quickView === 'review' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'review'} onClick={() => { setFilingScope('all'); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setQuickView('review'); }}><Eye size={15}/> Needs review <span>{quickViewCounts.review}</span></button>
+        <button className={quickView === 'final' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'final'} onClick={() => { setFilingScope('all'); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setQuickView('final'); }}><FileText size={15}/> Final <span>{quickViewCounts.final}</span></button>
+        <button className={quickView === 'archived' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'archived'} onClick={() => { setFilingScope('all'); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setQuickView('archived'); }}><Archive size={15}/> Archived <span>{quickViewCounts.archived}</span></button>
+        <button className={filingScope === 'general' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'general' && clientFilter === 'all'} onClick={() => { setFilingScope('general'); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setQuickView('all'); }}><Folder size={15}/> General files <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
+        <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => { setFilingScope('all'); setFolder(item); }}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
         <div className="documents-add-folder"><input className="field" aria-label="New folder name" placeholder="Add category view…" value={newFolder} onChange={event => setNewFolder(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') addFolder(); }}/><Button size="sm" variant="outline" onClick={addFolder} disabled={!newFolder.trim()} aria-label="Add category view"><Plus size={14}/></Button></div>
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
