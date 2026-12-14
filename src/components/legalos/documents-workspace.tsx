@@ -264,7 +264,13 @@ export function DocumentsWorkspace() {
       const client = getClient(doc);
       const matter = getMatter(doc.matter_id);
       const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
-      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || doc.folder_id === selectedFolderId);
+      const folderContainsDocument = (documentFolderId: string | null) => {
+        if (!selectedFolderId) return true;
+        let current = documentFolders.find(item => item.id === documentFolderId);
+        while (current) { if (current.id === selectedFolderId) return true; current = documentFolders.find(item => item.id === current?.parent_id); }
+        return false;
+      };
+      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && folderContainsDocument(doc.folder_id);
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.client_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
@@ -286,7 +292,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, relationshipReviewComplete, search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
+  }, [docs, clients, matters, documentFolders, relationshipReviewComplete, search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -437,11 +443,13 @@ export function DocumentsWorkspace() {
   const exportFilingManifest = () => {
     if (!selectedFiles.length || !filingDestinationReady) return;
     const scopeLabel = uploadScope === 'general' ? 'General' : uploadScope === 'client' ? 'Client' : 'Matter';
+    const selectedUploadFolder = documentFolders.find(item => item.id === uploadFolderId);
     const csv = buildDocumentFilingManifestCsv(selectedFiles.map(file => ({
       fileName: file.name,
       fileSize: file.size,
       lastModified: Number.isFinite(file.lastModified) && file.lastModified > 0 ? new Date(file.lastModified).toISOString() : '',
       filingScope: scopeLabel,
+      folder: selectedUploadFolder?.name ?? '',
       client: uploadScope === 'general' ? '' : selectedUploadClient?.name ?? '',
       matter: uploadScope === 'matter' ? selectedUploadMatter?.reference ? selectedUploadMatter.reference + ' · ' + selectedUploadMatter.title : selectedUploadMatter?.title ?? '' : '',
       category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
@@ -558,6 +566,12 @@ export function DocumentsWorkspace() {
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
          <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{relationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
          <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
+        <div className="documents-side-title documents-side-subtitle">FOLDERS</div>
+        <div className="document-folder-create-row"><Button size="sm" variant="outline" block onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button></div>
+        {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
+        <button className={!selectedFolderId && folder === 'All documents' ? 'document-folder' : 'document-folder'} aria-pressed={!selectedFolderId} onClick={() => { setSelectedFolderId(''); setFolder('All documents'); }}>All folders <span>{availableFolders.length}</span></button>
+        {availableFolders.map(item => <button key={item.id} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: item.parent_id ? 28 : 10 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{docs.filter(doc => doc.folder_id === item.id).length}</span></button>)}
+        {!availableFolders.length && <p className="documents-client-empty">No folders in this filing destination.</p>}
         <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
@@ -593,7 +607,7 @@ export function DocumentsWorkspace() {
         {!sidebarMatters.length && <p className="documents-client-empty">No matters match this search.</p>}
        </aside>
       <section className="documents-main">
-        <div className="documents-toolbar"><div><h2>{recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter, category or record ID…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
+        <div className="documents-toolbar"><div><h2>{activeFolder?.name ?? (recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder)}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter, category or record ID…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
         {(activeMatter || activeClientContext) && <section className="documents-context-header" aria-label="Selected filing context">
   <div className="documents-context-breadcrumb">
     {activeClientContext && <div className="documents-context-node"><span>CLIENT</span><strong>{activeClientContext.name}</strong>{!activeMatter && <small>Client-level and matter-level records</small>}</div>}
@@ -624,7 +638,7 @@ export function DocumentsWorkspace() {
         {(search || folder !== 'All documents' || statusFilter !== 'all' || categoryFilter !== 'all' || dateRange !== 'all') && <div className="documents-active-filters" aria-label="Active document filters">
           <span>FILTERS</span>
           {search && <button type="button" onClick={() => setSearch('')}>Search: {search}<X size={11}/></button>}
-          {folder !== 'All documents' && <button type="button" onClick={() => setFolder('All documents')}>Category view: {folder}<X size={11}/></button>}
+          {folder !== 'All documents' && <button type="button" onClick={() => setFolder('All documents')}>Category: {folder}<X size={11}/></button>}{selectedFolderId && <button type="button" onClick={() => setSelectedFolderId('')}>Folder: {activeFolder?.name ?? 'Selected'}<X size={11}/></button>}
           {statusFilter !== 'all' && <button type="button" onClick={() => setStatusFilter('all')}>Status: {pretty(statusFilter)}<X size={11}/></button>}
           {categoryFilter !== 'all' && <button type="button" onClick={() => setCategoryFilter('all')}>Category: {pretty(categoryFilter)}<X size={11}/></button>}
           {dateRange !== 'all' && <button type="button" onClick={() => setDateRange('all')}>Added: last {dateRange} days<X size={11}/></button>}
@@ -711,19 +725,22 @@ export function DocumentsWorkspace() {
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
           <div className="document-scope-options" role="group" aria-label="Choose filing destination">
-            <button type="button" className={uploadScope === 'general' ? 'active' : ''} aria-pressed={uploadScope === 'general'} onClick={() => { setUploadScope('general'); setUploadClient(''); setUploadMatter(''); }}><Folder size={15}/> General filing</button>
-            <button type="button" className={uploadScope === 'client' ? 'active' : ''} aria-pressed={uploadScope === 'client'} onClick={() => { setUploadScope('client'); setUploadMatter(''); }}><UserRound size={15}/> Client</button>
-            <button type="button" className={uploadScope === 'matter' ? 'active' : ''} aria-pressed={uploadScope === 'matter'} onClick={() => setUploadScope('matter')}><BriefcaseBusiness size={15}/> Matter</button>
+            <button type="button" className={uploadScope === 'general' ? 'active' : ''} aria-pressed={uploadScope === 'general'} onClick={() => { setUploadScope('general'); setUploadClient(''); setUploadMatter(''); setUploadFolderId(''); }}><Folder size={15}/> General filing</button>
+            <button type="button" className={uploadScope === 'client' ? 'active' : ''} aria-pressed={uploadScope === 'client'} onClick={() => { setUploadScope('client'); setUploadMatter(''); setUploadFolderId(''); }}><UserRound size={15}/> Client</button>
+            <button type="button" className={uploadScope === 'matter' ? 'active' : ''} aria-pressed={uploadScope === 'matter'} onClick={() => { setUploadScope('matter'); setUploadFolderId(''); }}><BriefcaseBusiness size={15}/> Matter</button>
           </div>
         </div>
         <div className="form-grid">
+          <label className="field-label">Filing folder
+            <select className="select-field" value={uploadFolderId} onChange={event => setUploadFolderId(event.target.value)}><option value="">No folder selected</option>{uploadDestinationFolders.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+          </label>
           <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
           </label>
           {uploadScope !== 'general' && <>
             <label className="field-label">Find client
               <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
-              <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); }}>
+              <select className="select-field" value={uploadClient} onChange={event => { setUploadClient(event.target.value); setUploadMatter(''); setUploadFolderId(''); }}>
                 <option value="">Choose a client</option>
                 {uploadClients.map(client => <option key={client.id} value={client.id}>{client.name} ({client.status})</option>)}
               </select>
@@ -732,7 +749,7 @@ export function DocumentsWorkspace() {
           </>}
           {uploadScope === 'matter' && <>
             <label className="field-label">Choose matter
-              <select className="select-field" value={uploadMatter} onChange={event => setUploadMatter(event.target.value)} disabled={!uploadClient}>
+              <select className="select-field" value={uploadMatter} onChange={event => { setUploadMatter(event.target.value); setUploadFolderId(''); }} disabled={!uploadClient}>
                 <option value="">Choose a matter</option>
                 {matters.filter(matter => matter.client_id === uploadClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}
               </select>
@@ -778,7 +795,8 @@ export function DocumentsWorkspace() {
           <strong>Filing summary</strong>
           <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
           {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
-          <span><Folder size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
+          <span><Folder size={13}/>{selectedUploadFolder?.name ?? 'No physical folder selected'}</span>
+          <span><Tag size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
