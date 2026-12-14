@@ -35,12 +35,15 @@ export function MatterDirectoryWorkspace() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
   const firmId = firm?.id ?? '';
+  const [serverSearch, setServerSearch] = useState('');
+  useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'matter-directory'],
+    queryKey: ['firm', firmId, 'matter-directory', serverSearch, statusFilter],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDirectory({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
+    queryFn: ({ pageParam }) => getDirectory({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, search: serverSearch, status: statusFilter === 'all' ? undefined : statusFilter as 'new' | 'in_progress' | 'awaiting_client' | 'in_review' | 'closed' } }),
     getNextPageParam: (lastPage, pages) => lastPage.matters.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!firmId,
+    placeholderData: previous => previous,
   });
 
   const pages = query.data?.pages ?? [];
@@ -100,13 +103,13 @@ export function MatterDirectoryWorkspace() {
       <Button size="sm" variant="outline" onClick={exportVisible} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
     </PageHeading>
     <div className="stats-row matter-directory-stats">
-      <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div><div className="stat-comparison"><span>Firm-wide records</span></div></div>
-      <div className="stat"><div className="stat-label">Open matters</div><div className="stat-number">{pages[0]?.counts?.open ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
-      <div className="stat"><div className="stat-label">Awaiting client</div><div className="stat-number">{pages[0]?.counts?.awaitingClient ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
-      <div className="stat"><div className="stat-label">In review</div><div className="stat-number">{pages[0]?.counts?.inReview ?? 0}</div><div className="stat-comparison"><span>Across the firm</span></div></div>
+      <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div></div>
+      <div className="stat"><div className="stat-label">Open matters</div><div className="stat-number">{pages[0]?.counts?.open ?? 0}</div></div>
+      <div className="stat"><div className="stat-label">Awaiting client</div><div className="stat-number">{pages[0]?.counts?.awaitingClient ?? 0}</div></div>
+      <div className="stat"><div className="stat-label">In review</div><div className="stat-number">{pages[0]?.counts?.inReview ?? 0}</div></div>
     </div>
     <div className="filter-bar matter-directory-filters">
-      <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search matters" placeholder="Search matter, reference, client or solicitor…" value={search} onChange={event => setSearch(event.target.value)}/></div>
+      <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search matters" placeholder="Search matter, reference, practice area or client…" value={search} onChange={event => setSearch(event.target.value)}/></div>
       <select className="select-field" aria-label="Filter matters by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
         <option value="all">All statuses</option>
         {['new','in_progress','awaiting_client','in_review','closed'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}
@@ -128,7 +131,7 @@ export function MatterDirectoryWorkspace() {
         </table>
       </div>
       <div className="live-records-pagination" aria-live="polite">
-        <span>Loaded {matters.length} of {total} matters. Search and filters include loaded records.</span>
+        <span>{matters.length} of {total} matters shown</span>
         {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
       </div>
     </> : <div className="empty-state">

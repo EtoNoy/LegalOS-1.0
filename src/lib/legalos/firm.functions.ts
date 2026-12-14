@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { getNextDocumentOffset } from '@/lib/legalos/document-utils';
 const firmInput = z.object({ firmId: z.uuid() });
@@ -112,17 +113,31 @@ export const getFirmRecords = createServerFn({ method: 'GET' }).middleware([atta
 
 export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
+  .inputValidator((input) => firmInput.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional(), status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
+    const matterTextFilter = buildSearchOrFilter(['title', 'reference', 'practice_area'], data.search ?? '');
+    let matterOrFilter = matterTextFilter;
+    if (matterTextFilter) {
+      const clientFilter = buildSearchOrFilter(['name'], data.search ?? '');
+      const matchingClients = clientFilter
+        ? await context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(50)
+        : { data: [] as Array<{ id: string }>, error: null };
+      fail(matchingClients.error);
+      const ids = (matchingClients.data ?? []).map(client => client.id);
+      if (ids.length) matterOrFilter = `${matterTextFilter},client_id.in.(${ids.join(',')})`;
+    }
+    let matterQuery = context.supabase.from('matters')
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId);
+    if (matterOrFilter) matterQuery = matterQuery.or(matterOrFilter);
+    if (data.status) matterQuery = matterQuery.eq('status', data.status);
     const [mattersResult, membershipsResult, openCount, awaitingClientCount, inReviewCount] = await Promise.all([
-      context.supabase.from('matters')
-        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at', { count: 'exact' })
-        .eq('firm_id', data.firmId)
+      matterQuery
         .order('created_at', { ascending: false }).order('id', { ascending: false })
         .range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('firm_memberships')
@@ -333,15 +348,55 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
 
     let outstandingInvoices = 0;
     let overdueInvoices = 0;
+    let outstandingCents = 0;
+    let overdueCents = 0;
+    const today = new Date().toISOString().slice(0, 10);
     if (canViewBilling.data) {
       const invoiceResult = await context.supabase.from('invoices')
-        .select('id,status,due_on').eq('firm_id', data.firmId).eq('status', 'partially_paid').limit(500);
+        .select('id,amount_cents,status,due_on').eq('firm_id', data.firmId).not('status', 'in', '("draft","paid","void")').limit(500);
       fail(invoiceResult.error);
       const invoices = invoiceResult.data ?? [];
-      outstandingInvoices = invoices.length;
-      const today = new Date().toISOString().slice(0, 10);
-      overdueInvoices = invoices.filter(invoice => invoice.due_on && invoice.due_on < today).length;
+      const invoiceIds = invoices.map(invoice => invoice.id);
+      const paymentResult = invoiceIds.length
+        ? await context.supabase.from('payments').select('invoice_id,amount_cents').eq('firm_id', data.firmId).in('invoice_id', invoiceIds).limit(5000)
+        : { data: [] as Array<{ invoice_id: string; amount_cents: number }>, error: null };
+      fail(paymentResult.error);
+      const paidByInvoice = new Map<string, number>();
+      for (const payment of paymentResult.data ?? []) paidByInvoice.set(payment.invoice_id, (paidByInvoice.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents));
+      for (const invoice of invoices) {
+        const balance = Number(invoice.amount_cents) - (paidByInvoice.get(invoice.id) ?? 0);
+        if (balance <= 0) continue;
+        outstandingInvoices += 1;
+        outstandingCents += balance;
+        if (invoice.due_on && invoice.due_on < today) { overdueInvoices += 1; overdueCents += balance; }
+      }
     }
+
+    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(startOfDay); endOfDay.setDate(endOfDay.getDate() + 1);
+    const in7Days = new Date(startOfDay); in7Days.setDate(in7Days.getDate() + 8);
+    const staleCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const [dueTodayResult, dueSoonResult, staleEnquiries, openMattersResult, openMatterTasks, awaitingClient] = await Promise.all([
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', startOfDay.toISOString()).lt('due_at', endOfDay.toISOString()),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', endOfDay.toISOString()).lt('due_at', in7Days.toISOString()),
+      context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).in('status', ['new', 'contacted']).lt('created_at', staleCutoff),
+      context.supabase.from('matters').select('id,title,reference,client_id,status,opened_on').eq('firm_id', data.firmId).neq('status', 'closed').order('opened_on', { ascending: true }).limit(500),
+      context.supabase.from('tasks').select('matter_id').eq('firm_id', data.firmId).eq('completed', false).not('matter_id', 'is', null).limit(5000),
+      context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'awaiting_client'),
+    ]);
+    for (const result of [dueTodayResult, dueSoonResult, staleEnquiries, openMattersResult, openMatterTasks, awaitingClient]) fail(result.error);
+    const mattersWithTasks = new Set((openMatterTasks.data ?? []).map(task => task.matter_id));
+    const noNextAction = (openMattersResult.data ?? []).filter(matter => !mattersWithTasks.has(matter.id));
+    const noActionClientIds = [...new Set(noNextAction.slice(0, 6).map(matter => matter.client_id).filter((id): id is string => !!id))];
+    const noActionClients = noActionClientIds.length
+      ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', noActionClientIds)
+      : { data: [] as Array<{ id: string; name: string }>, error: null };
+    fail(noActionClients.error);
+    const clientNameById = new Map((noActionClients.data ?? []).map(client => [client.id, client.name]));
+    const mattersWithoutNextAction = noNextAction.slice(0, 6).map(matter => ({
+      id: matter.id, title: matter.title, reference: matter.reference, status: matter.status, opened_on: matter.opened_on,
+      client_name: matter.client_id ? clientNameById.get(matter.client_id) ?? null : null,
+    }));
 
     return {
       counts: {
@@ -353,8 +408,16 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         overdueTasks: overdueTasks.count ?? 0,
         outstandingInvoices,
         overdueInvoices,
+        outstandingCents,
+        overdueCents,
+        dueToday: dueTodayResult.count ?? 0,
+        dueNext7Days: dueSoonResult.count ?? 0,
+        staleEnquiries: staleEnquiries.count ?? 0,
+        awaitingClientMatters: awaitingClient.count ?? 0,
+        mattersWithoutNextAction: noNextAction.length,
         canViewBilling: !!canViewBilling.data,
       },
+      mattersWithoutNextAction,
       tasks: dashboardTasks,
       enquiries: recentEnquiries.data ?? [],
     };

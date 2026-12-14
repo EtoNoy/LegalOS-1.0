@@ -28,18 +28,20 @@ export function FirmOverview() {
   if (!firm) return <FirmOnboarding />;
 
   const counts = dashboard.data?.counts;
+  const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
   const stats = [
-    { label: 'Clients', value: counts?.clients ?? '—', note: 'Firm records', icon: Users, to: '/clients' as const, warning: false },
-    { label: 'Matters', value: counts?.matters ?? '—', note: 'Firm records', icon: BriefcaseBusiness, to: '/matters' as const, warning: false },
-    { label: 'Open enquiries', value: counts?.enquiries ?? '—', note: 'Awaiting next step', icon: UserRoundPlus, to: '/clients' as const, warning: false },
-    { label: 'Open tasks', value: counts?.openTasks ?? '—', note: 'Across the firm', icon: ListTodo, to: '/tasks' as const, warning: false },
-    { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: counts?.overdueTasks ? 'Require attention' : 'No overdue tasks', icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
-    ...(counts?.canViewBilling ? [{ label: 'Partially paid invoices', value: counts.outstandingInvoices, note: counts.overdueInvoices ? `${counts.overdueInvoices} past due` : 'Awaiting full payment', icon: CreditCard, to: '/payments' as const, warning: counts.overdueInvoices > 0 }] : []),
+    { label: 'Due today', value: counts?.dueToday ?? '—', note: `${counts?.dueNext7Days ?? 0} more in the next 7 days`, icon: ListTodo, to: '/tasks' as const, warning: false },
+    { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: `${counts?.openTasks ?? 0} open in total`, icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
+    { label: 'Open enquiries', value: counts?.enquiries ?? '—', note: counts?.staleEnquiries ? `${counts.staleEnquiries} waiting 48h+` : `${counts?.newEnquiries ?? 0} new`, icon: UserRoundPlus, to: '/clients' as const, warning: !!counts?.staleEnquiries },
+    { label: 'Matters with no open task', value: counts?.mattersWithoutNextAction ?? '—', note: `${counts?.matters ?? 0} matters in total`, icon: BriefcaseBusiness, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
+    ...(counts?.canViewBilling ? [
+      { label: 'Outstanding fees', value: money(counts.outstandingCents), note: `${counts.outstandingInvoices} unpaid invoices`, icon: CreditCard, to: '/payments' as const, warning: false },
+      { label: 'Overdue fees', value: money(counts.overdueCents), note: `${counts.overdueInvoices} past due`, icon: CircleAlert, to: '/payments' as const, warning: counts.overdueInvoices > 0 },
+    ] : []),
   ];
 
   return <>
     <PageHeading title={firm.name} />
-    <div className="notice-band">{role === 'owner' ? 'Firm Owner' : role === 'solicitor' ? 'Solicitor' : 'Staff'} · Active membership · Live firm data</div>
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
       <div className="stats-row firm-overview-stats">
         {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
@@ -80,11 +82,22 @@ export function FirmOverview() {
           </div> : <p className="muted-copy">No enquiries are currently awaiting follow-up.</p>}
           <Link className="inline-flex items-center gap-2 mt-4 text-sm" to="/clients">Open clients & CRM <ArrowRight size={14}/></Link>
         </section>
+        {!!dashboard.data?.mattersWithoutNextAction?.length && <section className="matter-section">
+          <SectionHeading title="Matters with no open task" to="/matters" />
+          <div className="task-list">
+            {dashboard.data.mattersWithoutNextAction.map(matter => <article className="task-item" key={matter.id}>
+              <div className="min-w-0 flex-1">
+                <h3>{matter.title}</h3>
+                <p>{matter.reference ? `${matter.reference} · ` : ''}{matter.client_name || 'No client linked'}</p>
+              </div>
+              <Status value={matter.status.replaceAll('_', ' ').replace(/^\w/, letter => letter.toUpperCase())} />
+            </article>)}
+          </div>
+          {counts && counts.mattersWithoutNextAction > dashboard.data.mattersWithoutNextAction.length && <p className="muted-copy mt-2">Showing {dashboard.data.mattersWithoutNextAction.length} of {counts.mattersWithoutNextAction}, oldest first.</p>}
+        </section>}
       </div>
 
     </>}
-    <SectionHeading title="Practice workspace" />
-    <div className="firm-links"><Link to="/clients">Clients & CRM</Link><Link to="/matters">Matters</Link><Link to="/tasks">Tasks & follow-ups</Link><Link to="/documents">Documents</Link><Link to="/settings">Firm settings</Link><Link to="/sample">Sample workspace</Link></div>
     {role === 'owner' && <LiveRecords kind="audit_events" title="Audit events" />}
   </>;
 }

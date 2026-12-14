@@ -96,8 +96,8 @@ export function Workspace({ children }: { children: ReactNode }) {
           </> : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
         </section>
         {dashboard.counts.canViewBilling && <section>
-          <div className="notification-section-heading"><h3>Partially paid invoices past due <span>{dashboard.counts.overdueInvoices}</span></h3><Link to="/payments" onClick={() => setNotifications(false)}>View payments</Link></div>
-          <p className="notification-empty">{dashboard.counts.overdueInvoices ? dashboard.counts.overdueInvoices + ' partially paid invoice records are past their due date.' : 'No partially paid invoices are past due.'}</p>
+          <div className="notification-section-heading"><h3>Invoices past due <span>{dashboard.counts.overdueInvoices}</span></h3><Link to="/payments" onClick={() => setNotifications(false)}>View payments</Link></div>
+          <p className="notification-empty">{dashboard.counts.overdueInvoices ? dashboard.counts.overdueInvoices + ' unpaid invoices are past their due date.' : 'No invoices are past due.'}</p>
         </section>}
         <section>
           <div className="notification-section-heading"><h3>New enquiries <span>{newEnquiryNotifications.length}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>View clients & enquiries</Link></div>
@@ -106,7 +106,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             {dashboard.counts.newEnquiries > newEnquiryNotifications.length && <p className="notification-empty">Showing the latest {newEnquiryNotifications.length} of {dashboard.counts.newEnquiries} new enquiries.</p>}
           </> : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
         </section>
-        {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue partially paid invoices or recent new enquiries requiring attention.</p></div>}
+        {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue invoices or recent new enquiries requiring attention.</p></div>}
       </div>}
     </Modal>}
   </div>;
