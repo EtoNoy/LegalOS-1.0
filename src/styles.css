@@ -1823,3 +1823,10 @@
   color:hsl(var(--primary));
 }
 .documents-active-filters > button:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+
+
+.documents-context-node > small {
+  color:hsl(var(--muted-foreground));
+  font-size:8px;
+  line-height:1.3;
+}
