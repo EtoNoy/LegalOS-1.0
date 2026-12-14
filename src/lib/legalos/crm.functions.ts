@@ -673,3 +673,104 @@ export const suggestMatterReference = createServerFn({ method: 'GET' })
     fail(result.error);
     return { reference: nextMatterReference((result.data ?? []).map(row => row.reference), year) };
   });
+
+
+const crmPipelineStageInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(300).optional(),
+  colour: z.enum(['slate','blue','violet','amber','green','red']).default('slate'),
+  stage_type: z.enum(['active','won','lost','on_hold']).default('active'),
+  is_entry_stage: z.boolean().default(false),
+  is_terminal: z.boolean().default(false),
+});
+
+export const getCrmPipelines = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('crm_pipelines')
+      .select('id,firm_id,name,description,applies_to_practice_areas,is_default,is_active,created_at,updated_at,crm_pipeline_stages(id,firm_id,pipeline_id,name,description,sort_order,colour,stage_type,is_entry_stage,is_terminal,created_at,updated_at)')
+      .eq('firm_id', data.firmId).order('name');
+    fail(result.error);
+    return (result.data ?? []).map(pipeline => ({
+      ...pipeline,
+      crm_pipeline_stages: [...(pipeline.crm_pipeline_stages ?? [])].sort((a,b) => a.sort_order - b.sort_order),
+    }));
+  });
+
+export const saveCrmPipeline = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.extend({
+    id: z.uuid().optional(),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(500).optional(),
+    applies_to_practice_areas: z.array(z.string().trim().min(1).max(120)).max(40).default([]),
+    is_default: z.boolean().default(false),
+    is_active: z.boolean().default(true),
+    stages: z.array(crmPipelineStageInput).min(2).max(30),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners can configure CRM pipelines.');
+    if (data.stages.filter(stage => stage.is_entry_stage).length !== 1) throw new Error('A pipeline must have exactly one starting stage.');
+    if (data.stages.filter(stage => stage.stage_type === 'won' || stage.stage_type === 'lost').length > 4) throw new Error('A pipeline can have at most four outcome stages.');
+    let pipelineId = data.id;
+    if (pipelineId) {
+      const existing = await context.supabase.from('crm_pipelines').update({
+        name: data.name, description: data.description || null,
+        applies_to_practice_areas: data.applies_to_practice_areas,
+        is_active: data.is_active, updated_at: new Date().toISOString(),
+      }).eq('id', pipelineId).eq('firm_id', data.firmId).select('id').maybeSingle();
+      fail(existing.error);
+      if (!existing.data) throw new Error('Pipeline not found in this firm.');
+    } else {
+      const created = await context.supabase.from('crm_pipelines').insert({
+        firm_id: data.firmId, name: data.name, description: data.description || null,
+        applies_to_practice_areas: data.applies_to_practice_areas,
+        is_active: data.is_active, created_by: context.userId,
+      }).select('id').single();
+      fail(created.error);
+      pipelineId = created.data.id;
+    }
+    if (data.is_default) {
+      const clearDefault = await context.supabase.from('crm_pipelines').update({ is_default: false })
+        .eq('firm_id', data.firmId).neq('id', pipelineId);
+      fail(clearDefault.error);
+      const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: true })
+        .eq('id', pipelineId).eq('firm_id', data.firmId);
+      fail(setDefault.error);
+    }
+    const clearEntry = await context.supabase.from('crm_pipeline_stages').update({ is_entry_stage: false })
+      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
+    fail(clearEntry.error);
+    const existingStages = await context.supabase.from('crm_pipeline_stages').select('id')
+      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
+    fail(existingStages.error);
+    const savedIds: string[] = [];
+    for (const [index, stage] of data.stages.entries()) {
+      const values = {
+        firm_id: data.firmId, pipeline_id: pipelineId, name: stage.name,
+        description: stage.description || null, sort_order: index,
+        colour: stage.colour, stage_type: stage.stage_type,
+        is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
+        updated_at: new Date().toISOString(),
+      };
+      const result = stage.id
+        ? await context.supabase.from('crm_pipeline_stages').update(values).eq('id', stage.id).eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).select('id').maybeSingle()
+        : await context.supabase.from('crm_pipeline_stages').insert(values).select('id').single();
+      fail(result.error);
+      if (!result.data) throw new Error('A pipeline stage could not be saved.');
+      savedIds.push(result.data.id);
+    }
+    const removedIds = (existingStages.data ?? []).map(stage => stage.id).filter(id => !savedIds.includes(id));
+    if (removedIds.length) {
+      const removed = await context.supabase.from('crm_pipeline_stages').delete()
+        .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).in('id', removedIds);
+      fail(removed.error);
+    }
+    return { pipelineId };
+  });
