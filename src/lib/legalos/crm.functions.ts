@@ -633,7 +633,7 @@ export const convertEnquiryToClient = createServerFn({ method: 'POST' })
   .inputValidator((input) => conversionInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const enquiry = await context.supabase.from('enquiries').select('id,name,email,phone,practice_area,message,status,created_at')
+    const enquiry = await context.supabase.from('enquiries').select('id,name,email,phone,practice_area,message,status,pipeline_id,created_at')
       .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
     fail(enquiry.error);
     if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
@@ -643,7 +643,14 @@ export const convertEnquiryToClient = createServerFn({ method: 'POST' })
       .eq('firm_id', data.firmId).eq('subject', 'Converted from enquiry').ilike('body', `%${marker}%`).limit(1).maybeSingle();
     fail(existing.error);
     const markConverted = async () => {
-      const update = await context.supabase.from('enquiries').update({ status: 'converted' }).eq('id', data.enquiryId).eq('firm_id', data.firmId);
+      const wonStage = await context.supabase.from('crm_pipeline_stages').select('id')
+        .eq('firm_id', data.firmId).eq('pipeline_id', enquiry.data!.pipeline_id)
+        .eq('stage_type', 'won').order('sort_order', { ascending: true }).limit(1).maybeSingle();
+      fail(wonStage.error);
+      const update = await context.supabase.from('enquiries').update({
+        status: 'converted',
+        ...(wonStage.data ? { pipeline_stage_id: wonStage.data.id } : {}),
+      }).eq('id', data.enquiryId).eq('firm_id', data.firmId);
       fail(update.error);
     };
     if (existing.data?.client_id) {
