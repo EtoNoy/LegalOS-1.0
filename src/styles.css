@@ -1735,3 +1735,55 @@
   .documents-context-breadcrumb { gap:6px; }
   .documents-context-node > strong { max-width:220px; }
 }
+
+
+/* Client → matter navigation tree */
+.document-client-tree-node { min-width:0; }
+.document-client-tree-row { display:flex; align-items:center; gap:2px; min-width:0; }
+.document-client-tree-row > .document-folder { flex:1; min-width:0; }
+.document-client-expand {
+  display:grid;
+  place-items:center;
+  flex:0 0 25px;
+  width:25px;
+  height:29px;
+  border:0;
+  border-radius:5px;
+  background:transparent;
+  color:hsl(var(--muted-foreground));
+  cursor:pointer;
+}
+.document-client-expand:hover { background:hsl(var(--muted)); color:hsl(var(--foreground)); }
+.document-client-expand svg { transition:transform 140ms ease; }
+.document-client-expand svg.is-expanded { transform:rotate(180deg); }
+.document-client-matter-tree {
+  display:grid;
+  gap:2px;
+  margin:2px 0 6px 15px;
+  padding:3px 0 3px 8px;
+  border-left:1px solid hsl(var(--border));
+}
+.document-client-matter {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  min-height:30px;
+  padding:5px 7px;
+  border:0;
+  border-radius:5px;
+  background:transparent;
+  color:hsl(var(--muted-foreground));
+  text-align:left;
+  font-size:9px;
+  cursor:pointer;
+}
+.document-client-matter:hover,.document-client-matter.active { background:hsl(var(--primary)/.08); color:hsl(var(--foreground)); }
+.document-client-matter.active { box-shadow:inset 2px 0 0 hsl(var(--primary)); }
+.document-client-matter > svg { flex:0 0 auto; }
+.document-client-matter > span:nth-child(2) { display:grid; gap:2px; min-width:0; flex:1; }
+.document-client-matter > span:nth-child(2) > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.document-client-matter small { overflow:hidden; color:hsl(var(--muted-foreground)); font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+.document-client-matter > span:last-child { color:hsl(var(--muted-foreground)); font:8px var(--font-mono); }
+.document-client-no-matters { padding:5px 7px; color:hsl(var(--muted-foreground)); font-size:9px; }
+.document-client-tree-row .document-folder[aria-pressed="true"] { background:hsl(var(--primary)/.09); }
