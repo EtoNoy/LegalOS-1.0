@@ -90,11 +90,6 @@ export const updateCrmClient = createServerFn({ method: 'POST' })
       phone: data.phone || null,
       client_type: data.client_type,
       status: data.status,
-      lead_source: data.lead_source,
-      referral_details: data.referral_details || null,
-      urgency: data.urgency,
-      conflict_check_status: data.conflict_check_status,
-      consultation_at: data.consultation_at || null,
     }).eq('id', data.id).eq('firm_id', data.firmId)
       .select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').maybeSingle();
     fail(result.error);
