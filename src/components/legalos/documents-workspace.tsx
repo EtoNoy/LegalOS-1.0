@@ -41,6 +41,7 @@ export function DocumentsWorkspace() {
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [clientSearch, setClientSearch] = useState('');
   const [expandedClientIds, setExpandedClientIds] = useState<string[]>([]);
+  const [relationshipReviewRequested, setRelationshipReviewRequested] = useState(false);
   const [matterSearch, setMatterSearch] = useState('');
   const [clientStatusFilter, setClientStatusFilter] = useState('all');
   const [uploadClientSearch, setUploadClientSearch] = useState('');
@@ -277,6 +278,16 @@ export function DocumentsWorkspace() {
       while (result.hasNextPage && !result.isError) result = await docsQuery.fetchNextPage();
     }
   };
+  useEffect(() => {
+    const isRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
+    if (!isRelationshipReview) {
+      if (relationshipReviewRequested) setRelationshipReviewRequested(false);
+      return;
+    }
+    if (relationshipReviewComplete || relationshipReviewRequested || docsQuery.isPending || mattersQuery.isPending) return;
+    setRelationshipReviewRequested(true);
+    void loadAllRelationshipRecords();
+  }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending]);
   const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
@@ -385,7 +396,7 @@ export function DocumentsWorkspace() {
         </details>}
       </div>
     </div>}
-    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role="status"><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record. Retry after the connection is restored.' : 'Loading all matter and document records to complete the relationship review. The count appears when the review is complete.'}</span></div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
+    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => setRelationshipReviewRequested(false)}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
