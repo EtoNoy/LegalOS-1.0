@@ -184,6 +184,10 @@ export function DocumentsWorkspace() {
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
+  const allVisibleSelected = visible.length > 0 && visible.every(document => selectedDocumentIds.includes(document.id));
+  const toggleVisibleSelection = (checked: boolean) => setSelectedDocumentIds(current => checked
+    ? [...new Set([...current, ...visible.map(document => document.id)])]
+    : current.filter(id => !visible.some(document => document.id === id)));
   const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
   const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
   const duplicateFiles = selectedFiles.flatMap(file => {
@@ -331,6 +335,7 @@ export function DocumentsWorkspace() {
     </div>}
     {page.items.length > 0 && <div className="documents-selection-bar">
       <label className="documents-select-page"><input type="checkbox" checked={allPageSelected} disabled={bulkUpdateMutation.isPending} onChange={event => togglePageSelection(event.target.checked)}/> Select all {page.items.length} records on this page</label>
+      {visible.length > page.items.length && <label className="documents-select-page documents-select-visible"><input type="checkbox" checked={allVisibleSelected} disabled={bulkUpdateMutation.isPending} onChange={event => toggleVisibleSelection(event.target.checked)}/> Select all {visible.length} matching loaded records</label>}
       {selectedDocumentIds.length > 0 && <span>{selectedDocumentIds.length} selected across loaded records</span>}
       <div className="documents-view-toggle" role="group" aria-label="Document view">
         <button type="button" aria-pressed={documentViewMode === 'list'} className={documentViewMode === 'list' ? 'active' : ''} onClick={() => setDocumentViewMode('list')}><List size={14}/> List</button>
