@@ -353,7 +353,7 @@
 .profile-contact { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:22px 0 0; }
 .profile-contact dt { color:var(--muted-foreground); font:9px var(--font-mono); text-transform:uppercase; margin-bottom:7px; }
 .profile-contact dd { font-size:12px; overflow-wrap:anywhere; }
-.profile-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; gap:12px; }
+.profile-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; gap:12px; }
 .profile-counts div { display:flex; flex-direction:column; gap:8px; }
 .profile-counts span { color:var(--muted-foreground); font-size:10px; }
 .profile-counts strong { font:26px var(--font-serif); }
@@ -381,7 +381,7 @@
 .follow-up-item.is-complete > button { color:var(--primary); }
 .follow-up-item.is-complete strong { text-decoration:line-through; color:var(--muted-foreground); }
 @media (max-width:800px) { .profile-overview,.profile-columns { grid-template-columns:1fr; } }
-@media (max-width:520px) { .profile-contact { grid-template-columns:1fr; gap:12px; } .profile-counts strong { font-size:22px; } .profile-card,.profile-section { padding:15px; } .activity-meta { flex-direction:column; gap:4px; } }
+@media (max-width:520px) { .profile-contact { grid-template-columns:1fr; gap:12px; } .profile-counts { grid-template-columns:repeat(2,minmax(0,1fr)); } .profile-counts strong { font-size:22px; } .profile-card,.profile-section { padding:15px; } .activity-meta { flex-direction:column; gap:4px; } }
 
 .activity-timeline .activity-item { grid-template-columns:30px minmax(0,1fr); }
 .activity-timeline .activity-item:not(:last-child)::before { left:14px; top:30px; }
@@ -572,6 +572,9 @@
 
 
 /* CRM enquiry quick filters */
+.crm-register-meta { display:flex; align-items:center; gap:12px; margin:-12px 0 14px; color:var(--muted-foreground); font:10px var(--font-mono); }
+.crm-register-meta button { margin-left:auto; font-family:var(--font-sans); }
+@media(max-width:900px) { .filter-bar { flex-wrap:wrap; } .filter-bar .directory-search { flex:1 1 240px; } }
 .crm-enquiry-quick-views { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.8rem 0 1rem; }
 .crm-enquiry-quick-views button { display:inline-flex; align-items:center; gap:.45rem; }
 .crm-quick-count { display:inline-flex; align-items:center; justify-content:center; min-width:1.35rem; height:1.35rem; padding:0 .3rem; border-radius:999px; background:hsl(var(--muted)); color:hsl(var(--muted-foreground)); font-size:.68rem; font-variant-numeric:tabular-nums; }
