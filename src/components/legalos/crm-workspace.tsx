@@ -134,7 +134,11 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
   const moveStage = (index: number, direction: -1 | 1) => setStages(current => {
     const next = [...current]; const target = index + direction;
     if (target < 0 || target >= next.length) return current;
-    [next[index], next[target]] = [next[target], next[index]];
+    const currentStage = next[index];
+    const targetStage = next[target];
+    if (!currentStage || !targetStage) return current;
+    next[index] = targetStage;
+    next[target] = currentStage;
     return next;
   });
   const setEntryStage = (index: number) => setStages(current => current.map((stage, i) => ({ ...stage, is_entry_stage: i === index })));
