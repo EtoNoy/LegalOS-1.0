@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDocumentCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension, getNextDocumentOffset } from '@/lib/legalos/document-utils';
+import { buildDocumentFilingManifestCsv, buildDocumentCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, matchesDocumentDateRange, paginateItems, uniqueDocumentCategories, formatDocumentFileSize, getDocumentFileExtension, getNextDocumentOffset } from '@/lib/legalos/document-utils';
 
 describe('document quick views', () => {
   it('counts review, final and archived statuses without double-counting', () => {
@@ -115,6 +115,27 @@ describe('document CSV export', () => {
   });
 });
 
+
+describe('document filing manifest export', () => {
+  it('exports per-file filing choices and neutralises spreadsheet formulas', () => {
+    const csv = buildDocumentFilingManifestCsv([{
+      fileName: '=HYPERLINK("https://example.invalid","open")',
+      fileSize: 2048,
+      lastModified: '2026-12-14T10:00:00.000Z',
+      filingScope: 'Matter',
+      client: 'Alex Example',
+      matter: 'MAT-01 · Sale',
+      category: 'Evidence',
+      status: 'received',
+      description: 'Initial evidence batch',
+      tags: 'urgent, signed',
+    }]);
+    expect(csv).toContain('"\'=HYPERLINK(""https://example.invalid"",""open"")"');
+    expect(csv).toContain('"2048"');
+    expect(csv).toContain('"MAT-01 · Sale"');
+    expect(csv).toContain('"urgent, signed"');
+  });
+});
 
 describe('document date handling', () => {
   it('sorts valid dates in either direction and keeps invalid dates last', () => {
