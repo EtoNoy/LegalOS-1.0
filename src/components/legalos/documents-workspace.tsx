@@ -211,7 +211,7 @@ export function DocumentsWorkspace() {
   const selectLibraryView = (view: DocumentQuickView) => { resetLibraryFilters(); setQuickView(view); };
   const selectRecentDocuments = () => { resetLibraryFilters(); setSortBy('newest'); setRecentOnly(true); };
   const selectNoMatterDocuments = () => { resetLibraryFilters(); setFilingScope('unlinked'); };
-  const selectClientWorkspace = (clientId: string) => { resetLibraryFilters(); setClientFilter(clientId); };
+  const selectClientWorkspace = (clientId: string) => { resetLibraryFilters(); setClientFilter(clientId); setExpandedClientIds(current => current.includes(clientId) ? current : [...current, clientId]); };
   const selectMatterWorkspace = (matter: Matter) => { resetLibraryFilters(); setClientFilter(matter.client_id ?? 'all'); setMatterFilter(matter.id); };
   const selectCategoryView = (category: string) => { resetLibraryFilters(); setFolder(category); };
   const loadAllRelationshipRecords = async () => {
@@ -370,7 +370,7 @@ export function DocumentsWorkspace() {
       {clientMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-client-matter active' : 'document-client-matter'} aria-pressed={matterFilter === matter.id} onClick={() => selectMatterWorkspace(matter)}>
         <BriefcaseBusiness size={12}/><span><span>{matter.title}</span><small>{matter.reference || 'Matter'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span>
       </button>)}
-      {!clientMatters.length && <span className="document-client-no-matters">No matters</span>}
+      {!clientMatters.length && <span className="document-client-no-matters">{mattersQuery.hasNextPage ? 'Load more matters to check this client' : 'No matters'}</span>}
     </div>}
   </div>;
 })}
@@ -392,7 +392,7 @@ export function DocumentsWorkspace() {
   </div>
   <div className="documents-context-summary">
     <span>{activeContextDocumentCount} {activeMatter ? 'loaded document records' : 'matter-linked records loaded'}</span>
-    {activeClientContext && <span>{activeClientMatterCount} matters</span>}
+    {activeClientContext && <span>{activeClientMatterCount} loaded matters</span>}
     <button type="button" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setFilingScope('all'); if (activeMatter && activeClientContext) setMatterFilter('all'); else { setClientFilter('all'); setMatterFilter('all'); } }}>{activeMatter && activeClientContext ? 'All client records' : 'All clients'}</button>
   </div>
 </section>}
