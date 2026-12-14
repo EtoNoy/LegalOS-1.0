@@ -554,6 +554,34 @@ export const getCrmAssignees = createServerFn({ method: 'GET' })
     }));
   });
 
+
+export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const enquiry = await context.supabase.from('enquiries').select('id')
+      .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
+    fail(enquiry.error);
+    if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
+    const result = await context.supabase.from('tasks')
+      .select('id,title,due_at,assignee_id,completed,created_at')
+      .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
+      .order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).limit(100);
+    fail(result.error);
+    const ids = [...new Set((result.data ?? []).map(task => task.assignee_id).filter((id): id is string => !!id))];
+    const profiles = ids.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', ids)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const byId = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    return (result.data ?? []).map(task => ({
+      ...task,
+      assignee_name: task.assignee_id ? byId.get(task.assignee_id)?.full_name || byId.get(task.assignee_id)?.email || 'Firm member' : 'Unassigned',
+    }));
+  });
+
 export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
