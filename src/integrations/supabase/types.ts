@@ -59,6 +59,14 @@ export type Database = {
           },
         ]
       }
+      crm_enquiry_notes: {
+        Row: { id: string; firm_id: string; enquiry_id: string; author_id: string; body: string; created_at: string }
+        Insert: { id?: string; firm_id: string; enquiry_id: string; author_id: string; body: string; created_at?: string }
+        Update: { id?: string; firm_id?: string; enquiry_id?: string; author_id?: string; body?: string; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "crm_enquiry_notes_enquiry_firm_fkey"; columns: ["enquiry_id", "firm_id"]; isOneToOne: false; referencedRelation: "enquiries"; referencedColumns: ["id", "firm_id"] },
+        ]
+      }
       crm_pipelines: {
         Row: {
           applies_to_practice_areas: string[]
