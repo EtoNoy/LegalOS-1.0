@@ -57,6 +57,36 @@ function csvCell(value: string): string {
   return `"${safeValue.replaceAll('"', '""')}"`;
 }
 
+type DocumentFilingManifestRow = {
+  fileName: string;
+  fileSize: number;
+  lastModified: string;
+  filingScope: string;
+  client: string;
+  matter: string;
+  category: string;
+  status: string;
+  description: string;
+  tags: string;
+};
+
+export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]): string {
+  const headers = ['File name', 'File size (bytes)', 'Last modified', 'Filing scope', 'Client', 'Matter', 'Category', 'Status', 'Description', 'Tags'];
+  const lines = rows.map(row => [
+    row.fileName,
+    String(row.fileSize),
+    row.lastModified,
+    row.filingScope,
+    row.client,
+    row.matter,
+    row.category,
+    row.status,
+    row.description,
+    row.tags,
+  ]);
+  return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\\r\\n');
+}
+
 export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
   const headers = ['Document', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'Date added', 'Record ID'];
   const lines = rows.map(row => [
