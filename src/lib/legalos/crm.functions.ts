@@ -825,7 +825,7 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
     }
     const update = await context.supabase.from('enquiries').update({
       pipeline_stage_id: data.stageId,
-      ...(stage.data.stage_type === 'lost' ? { status: 'declined' } : {}),
+      ...(stage.data.stage_type === 'lost' ? { status: 'declined' } : stage.data.stage_type === 'active' && enquiry.data.status === 'declined' ? { status: 'contacted' } : {}),
       updated_at: new Date().toISOString(),
     }).eq('id', data.enquiryId).eq('firm_id', data.firmId)
       .select('id,pipeline_id,pipeline_stage_id,status').single();
