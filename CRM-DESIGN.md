@@ -1,6 +1,6 @@
 # LegalOS CRM — workflow and pipeline design
 
-Status: product and implementation specification. The enquiry intake fields described as implemented below are persisted by the current CRM migration. Firm-configurable pipelines, stage automation and custom workflow rules are future work; the current board still uses the fixed enquiry status values.
+Status: product and implementation specification. Structured enquiry intake and firm-configurable pipelines are now persisted. Stage movement is connected to the configured board. Required-field rules, automated actions and full stage-event history remain future work.
 
 ## Product objective
 
@@ -72,7 +72,7 @@ A useful default pipeline should represent actual intake work rather than merely
 11. **Not proceeding** — closed with a reason.
 12. **On hold** — temporarily paused with a next review date.
 
-The currently implemented board has a smaller set of legacy statuses (New, Contacted, Consultation booked, Converted, Declined). The detailed stages above are the target workflow, not all implemented stage options.
+The default pipeline is seeded with New enquiry, Initial review, Contacted, Consultation booked, Accepted and Not proceeding. Firms can change this template. The legacy enquiry status remains as a coarse lifecycle field for existing quick views and compatibility; the configured pipeline stage is the board position.
 
 ## Stage movement rules
 
