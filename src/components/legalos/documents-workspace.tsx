@@ -474,7 +474,7 @@ export function DocumentsWorkspace() {
           <div className="documents-column-menu-content">
             {documentColumnOptions.map(option => <label key={option.key}><input type="checkbox" checked={visibleDocumentColumns[option.key]} onChange={() => toggleDocumentColumn(option.key)}/>{option.label}</label>)}
             <button type="button" onClick={resetDocumentColumns}>Reset columns</button>
-            <small>Preferences saved on this device.</small>
+            <small>Display preferences saved on this device.</small>
           </div>
         </details>}
       </div>
