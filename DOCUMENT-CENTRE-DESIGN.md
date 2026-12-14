@@ -1,6 +1,6 @@
 # LegalOS document centre — product and information architecture
 
-Status: product design specification. This document does not implement database, storage, upload or permission changes.
+Status: product design specification and implementation tracker. Direct client/document relationships are now implemented in code and have a pending Supabase migration; secure storage, uploads, folder persistence and document permissions remain unimplemented.
 
 ## Product objective
 
@@ -98,7 +98,7 @@ The document detail view should make the current version unmistakable and provid
 
 The current queue is a local preview only. Its per-file choices must be described as unsaved until a real upload workflow exists.
 
-## Proposed data model (design only)
+## Proposed data model (partially implemented)
 
 ### documents
 
@@ -195,7 +195,7 @@ This is a metadata and relationship improvement only. It does not create an uplo
 4. Improve document detail presentation, current-version hierarchy and activity timeline placeholders without implying unavailable functionality.
 5. Improve bulk filing review and per-file queue summaries.
 6. Validate responsive behaviour, keyboard interaction, empty states and error states.
-7. Only after the design is approved, plan the Lovable-managed schema and private storage implementation separately.
+7. The direct client relationship is implemented as a prerequisite; plan persistent folders, immutable versions, private storage and permission controls as separate backend phases after the filing experience is approved.
 
 ## Acceptance criteria before real client files are enabled
 
