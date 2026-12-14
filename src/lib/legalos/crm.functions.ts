@@ -120,7 +120,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       urgency: data.urgency,
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
-    }).select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').single();
+    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,created_at,updated_at').single();
     fail(result.error);
     return result.data;
   });
@@ -137,8 +137,13 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
       practice_area: data.practice_area || null,
       message: data.message || null,
       status: data.status,
+      lead_source: data.lead_source,
+      referral_details: data.referral_details || null,
+      urgency: data.urgency,
+      conflict_check_status: data.conflict_check_status,
+      consultation_at: data.consultation_at || null,
     }).eq('id', data.id).eq('firm_id', data.firmId)
-      .select('id,firm_id,name,email,phone,practice_area,message,status,created_at,updated_at').maybeSingle();
+      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,created_at,updated_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('Enquiry not found or you do not have permission to update it.');
     return result.data;
