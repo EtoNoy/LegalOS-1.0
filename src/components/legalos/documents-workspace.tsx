@@ -11,7 +11,7 @@ import { useGlobalSearchRequest } from '@/components/legalos/global-search-conte
 import { getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
-type Doc = { id: string; name: string; category: string | null; status: string; matter_id: string | null; created_at: string };
+type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; created_at: string };
 type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
@@ -224,7 +224,7 @@ export function DocumentsWorkspace() {
   const allFolders = [...new Set([...folders, ...categoryFolders])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
-  const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === matter?.client_id); };
+  const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
   const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Other';
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
   const visibleMatters = clientFilter !== 'all' && clientFilter !== 'unassigned'
