@@ -284,10 +284,10 @@ export function DocumentsWorkspace() {
       if (relationshipReviewRequested) setRelationshipReviewRequested(false);
       return;
     }
-    if (relationshipReviewComplete || relationshipReviewRequested || docsQuery.isPending || mattersQuery.isPending) return;
+    if (relationshipReviewComplete || relationshipReviewRequested || docsQuery.isPending || mattersQuery.isPending || docsQuery.isFetchingNextPage || mattersQuery.isFetchingNextPage) return;
     setRelationshipReviewRequested(true);
     void loadAllRelationshipRecords();
-  }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending]);
+  }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
