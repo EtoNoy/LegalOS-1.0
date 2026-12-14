@@ -31,7 +31,7 @@ const defaultDocumentColumns: Record<DocumentColumnKey, boolean> = {
   client: true, matter: true, folder: true, category: true, status: true, dateAdded: true,
 };
 type SavedDocumentViewFilters = {
-  search: string; folder: string; clientFilter: string; matterFilter: string;
+  search: string; folder: string; folderId?: string; clientFilter: string; matterFilter: string;
   statusFilter: string; categoryFilter: string; sortBy: string; quickView: DocumentQuickView;
   recentOnly: boolean; dateRange: DocumentDateRange; filingScope: 'all' | 'unlinked' | 'client' | 'matter';
 };
@@ -344,14 +344,14 @@ export function DocumentsWorkspace() {
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
-  const currentSavedViewFilters: SavedDocumentViewFilters = { search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope };
+  const currentSavedViewFilters: SavedDocumentViewFilters = { search, folder, folderId: selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope };
   const activeSavedView = savedDocumentViews.find(view => view.id === activeSavedViewId);
   const activeSavedViewModified = !!activeSavedView && JSON.stringify(activeSavedView.filters) !== JSON.stringify(currentSavedViewFilters);
   const applySavedDocumentView = (viewId: string) => {
     const view = savedDocumentViews.find(item => item.id === viewId);
     setActiveSavedViewId(view?.id ?? '');
     if (!view) return;
-    setSearch(view.filters.search); setFolder(view.filters.folder);
+    setSearch(view.filters.search); setFolder(view.filters.folder); setSelectedFolderId(view.filters.folderId ?? '');
     setClientFilter(view.filters.clientFilter); setMatterFilter(view.filters.matterFilter);
     setStatusFilter(view.filters.statusFilter); setCategoryFilter(view.filters.categoryFilter);
     setSortBy(view.filters.sortBy); setQuickView(view.filters.quickView);
@@ -647,7 +647,7 @@ export function DocumentsWorkspace() {
           <label><span>Added</span><select className="select-field" value={dateRange} onChange={event => setDateRange(event.target.value as DocumentDateRange)}><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option><option value="matter">Matter</option><option value="category">Category</option><option value="status">Status</option></select></label>
-          {(search || recentOnly || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+          {(search || recentOnly || folder !== 'All documents' || selectedFolderId || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         <div className="documents-saved-views">
           <div className="documents-saved-views-select"><Bookmark size={14}/><select className="select-field" aria-label="Saved document views" value={activeSavedViewId} onChange={event => applySavedDocumentView(event.target.value)}><option value="">Saved views</option>{savedDocumentViews.map(view => <option key={view.id} value={view.id}>{view.name}</option>)}</select>{activeSavedView && <span className={activeSavedViewModified ? 'is-modified' : ''}>{activeSavedViewModified ? 'Modified' : 'Saved'}</span>}</div>
