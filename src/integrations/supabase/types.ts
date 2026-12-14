@@ -339,6 +339,8 @@ export type Database = {
           message: string | null
           name: string
           phone: string | null
+          pipeline_id: string
+          pipeline_stage_id: string
           practice_area: string | null
           referral_details: string | null
           status: string
@@ -357,6 +359,8 @@ export type Database = {
           message?: string | null
           name: string
           phone?: string | null
+          pipeline_id: string
+          pipeline_stage_id: string
           practice_area?: string | null
           referral_details?: string | null
           status?: string
@@ -374,6 +378,8 @@ export type Database = {
           message?: string | null
           name?: string
           phone?: string | null
+          pipeline_id?: string
+          pipeline_stage_id?: string
           practice_area?: string | null
           referral_details?: string | null
           status?: string
@@ -387,6 +393,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "firms"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "enquiries_pipeline_firm_fkey"
+            columns: ["pipeline_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "crm_pipelines"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "enquiries_pipeline_stage_firm_fkey"
+            columns: ["pipeline_stage_id", "pipeline_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "crm_pipeline_stages"
+            referencedColumns: ["id", "pipeline_id", "firm_id"]
           },
         ]
       }
