@@ -1949,3 +1949,74 @@
   .documents-save-view-form { flex-wrap:wrap; }
   .documents-save-view-form .field { flex-basis:100%; max-width:none; }
 }
+
+
+/* Related records in document details */
+.document-related-records {
+  margin-top:18px;
+  padding:14px;
+  border:1px solid hsl(var(--border));
+  border-radius:8px;
+  background:hsl(var(--card));
+}
+.document-related-records-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px;
+}
+.document-related-records-heading strong { font-size:11px; font-weight:650; }
+.document-related-records-heading > span {
+  color:hsl(var(--muted-foreground));
+  font:9px var(--font-mono);
+}
+.document-related-record-list { display:grid; }
+.document-related-record-list > button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  padding:9px 2px;
+  border:0;
+  border-top:1px solid hsl(var(--border)/.75);
+  background:transparent;
+  color:hsl(var(--foreground));
+  text-align:left;
+  cursor:pointer;
+}
+.document-related-record-list > button:hover { background:hsl(var(--muted)/.35); }
+.document-related-file-icon {
+  display:grid;
+  place-items:center;
+  flex:0 0 28px;
+  width:28px;
+  height:32px;
+  border:1px solid hsl(var(--border));
+  border-radius:5px;
+  color:hsl(var(--muted-foreground));
+}
+.document-related-file-main { display:grid; flex:1 1 auto; min-width:0; gap:3px; }
+.document-related-file-main strong {
+  overflow:hidden;
+  color:hsl(var(--foreground));
+  font-size:10px;
+  font-weight:550;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.document-related-file-main small { color:hsl(var(--muted-foreground)); font-size:9px; }
+.document-related-record-list time {
+  flex:0 0 auto;
+  color:hsl(var(--muted-foreground));
+  font:8px var(--font-mono);
+}
+.document-related-record-list > button > svg:last-child { flex:0 0 auto; color:hsl(var(--muted-foreground)); }
+.document-related-empty { padding:12px 0 3px; border-top:1px solid hsl(var(--border)/.75); color:hsl(var(--muted-foreground)); font-size:10px; }
+.document-related-loading-note { display:block; margin-top:8px; color:hsl(var(--muted-foreground)); font-size:8px; }
+.document-related-record-list > button:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:-2px; }
+@media(max-width:560px) {
+  .document-related-record-list time { display:none; }
+  .document-related-records { padding:11px; }
+}
