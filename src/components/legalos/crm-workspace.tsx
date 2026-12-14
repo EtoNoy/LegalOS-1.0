@@ -58,6 +58,7 @@ export function CrmWorkspace() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [clientTypeFilter, setClientTypeFilter] = useState('all');
   const [clientSort, setClientSort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc'>('recent');
+  const [practiceAreaFilter, setPracticeAreaFilter] = useState('all');
   const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
@@ -139,8 +140,9 @@ export function CrmWorkspace() {
   const visibleEnquiries = useMemo(() => sortEnquiriesByAttention(enquiries.filter((row) => {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
+      && (practiceAreaFilter === 'all' || (row.practice_area || 'Not specified') === practiceAreaFilter)
       && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
-  })), [enquiries, search, statusFilter, enquiryView, enquiryNow]);
+  })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter]);
 
   const possibleDuplicateClients = useMemo(
     () => findPossibleDuplicateClients(clients, clientEmail, clientPhone, clientEditor?.id),
@@ -275,6 +277,9 @@ export function CrmWorkspace() {
           <option value="all">All statuses</option>
           {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
         </select>
+        {tab === 'enquiries' && <select className="select-field" aria-label="Filter enquiries by practice area" value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}>
+          <option value="all">All practice areas</option>{Array.from(new Set(enquiries.map(item => item.practice_area?.trim() || 'Not specified'))).sort((a,b) => a.localeCompare(b)).map(area => <option key={area} value={area}>{area}</option>)}
+        </select>}
         {tab === 'clients' && <>
           <select className="select-field" aria-label="Filter by client type" value={clientTypeFilter} onChange={event => setClientTypeFilter(event.target.value)}>
             <option value="all">All client types</option><option value="individual">Individuals</option><option value="business">Businesses</option>
@@ -296,9 +301,8 @@ export function CrmWorkspace() {
         <Button size="sm" variant={enquiryView === 'closed' ? 'default' : 'outline'} aria-pressed={enquiryView === 'closed'} onClick={() => setEnquiryView('closed')}>Closed <span className="crm-quick-count">{enquiryQuickViewCounts.closed}</span></Button>
       </div>}
 
-      {tab === 'clients' && !query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
-        <span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>
-        {(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}
+      {!query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
+        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{enquiries.length} loaded</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
       </div>}
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
@@ -312,7 +316,7 @@ export function CrmWorkspace() {
           {visibleEnquiries.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div>{findPossibleDuplicateClients(clients, row.email, row.phone).length > 0 && <div className="table-subtext text-amber-700">Possible existing client match</div>}</td><td>{row.practice_area || 'Not specified'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'muted-copy'}>{enquiryAge(row.created_at).label}{enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? ' · Follow up' : ''}</span></td><td><select className="select-field" aria-label={`Change status for ${row.name}`} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted (client link required)</option><option value="declined">Declined</option></select>{role === 'owner' && <Button variant="ghost" size="icon" aria-label={`View history for ${row.name}`} title="View enquiry history" onClick={() => setHistoryEnquiry(row)}><History size={15}/></Button>}<Button variant="ghost" size="icon" aria-label={`Mark ${row.name} as contacted`} title="Mark as contacted" disabled={markContactedMutation.isPending || row.status !== "new"} onClick={() => markContactedMutation.mutate(row)}><Phone size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Create follow-up for ${row.name}`} onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(""); }}><ListTodo size={15}/></Button><Button variant="ghost" size="icon" aria-label={`Edit enquiry from ${row.name}`} onClick={() => openEnquiry(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table><p className="sample-note">Showing loaded enquiries, newest first.</p></div>
         </>
-      ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' || enquiryView !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
+      ) : <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || enquiryView !== 'all' ? 'No matching enquiries' : 'No enquiries yet'}</h2><Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button></div>}
       {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {clients.length} clients and {enquiries.length} enquiries. Search and filters include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients and enquiries'}</Button></div>}
 
       {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
