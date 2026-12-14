@@ -318,3 +318,8 @@ The detail panel now labels its breadcrumb-like line as **Document relationships
 ### Filing integrity navigation
 
 The library now exposes dedicated record-check views for uncategorised documents, matters without a client relationship, and orphaned matter references. The latter two counts remain in a loading state until the frontend has loaded all document and matter relationship records; incomplete data is not presented as a zero count.
+
+
+### Integrity review loading behaviour
+
+The missing-client and orphaned-matter views now automatically load the remaining matter and document pages before showing their counts. If the full review cannot be loaded, the interface shows an error and a retry action rather than presenting incomplete counts as final.
