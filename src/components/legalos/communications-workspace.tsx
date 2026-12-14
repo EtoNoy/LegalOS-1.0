@@ -181,7 +181,7 @@ export function CommunicationsWorkspace() {
   const callCount = communications.filter(row => row.channel === 'phone').length;
 
   return <>
-    <PageHeading title="Communications" subtitle="A searchable firm-wide record of client correspondence, calls, meetings and internal notes.">
+    <PageHeading title="Communications">
       <Button size="sm" variant="outline" disabled={!visible.length} onClick={() => downloadCsv(visible)}><Download size={14}/> Export CSV</Button>
       <Button size="sm" onClick={openEditor}><Plus size={14}/> Log activity</Button>
     </PageHeading>
@@ -214,7 +214,7 @@ export function CommunicationsWorkspace() {
         })}
       </div>
       <div className="live-records-pagination" aria-live="polite"><span>Showing {visible.length} of {communications.length} loaded records · {totalCommunicationRecords} total{communicationsQuery.hasNextPage ? ' · more available' : ''}</span>{communicationsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={communicationsQuery.isFetchingNextPage} onClick={() => communicationsQuery.fetchNextPage()}>{communicationsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 records'}</Button>}</div>
-    </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2><p>{communications.length ? 'Try a different search term or activity filter.' : 'Log a call, email, meeting or internal note to start building the firm-wide communication history.'}</p>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
+    </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
     {selectedCommunication && <Modal title={selectedCommunication.subject || channelLabel(selectedCommunication.channel)} onClose={() => setSelectedCommunication(null)}>
       <dl className="detail-list">
         <div><dt>Type</dt><dd>{channelLabel(selectedCommunication.channel)}</dd></div>
