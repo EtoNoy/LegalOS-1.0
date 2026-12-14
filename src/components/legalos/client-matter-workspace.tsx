@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment } from '@/lib/legalos/crm.functions';
+import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 
@@ -52,6 +52,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
+  const suggestReference = useServerFn(suggestMatterReference);
   const [practiceArea, setPracticeArea] = useState('');
   const [assignee, setAssignee] = useState('');
   const [status, setStatus] = useState<(typeof statuses)[number]>('new');
@@ -81,6 +82,12 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     queryFn: () => getProfile({ data: { firmId, clientId } }),
     enabled: !!firmId && !!clientId,
   });
+  useEffect(() => {
+    if (!matterOpen || reference || !firmId) return;
+    let cancelled = false;
+    suggestReference({ data: { firmId } }).then(result => { if (!cancelled) setReference(current => current || result.reference); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [matterOpen, firmId]); // eslint-disable-line react-hooks/exhaustive-deps
   const matters = (profile.data?.matters ?? []) as Matter[];
   const activeMatterId = initialMatterId || openedMatterId;
   const workspaceMatters = activeMatterId ? matters.filter(matter => matter.id === activeMatterId) : matters;
@@ -308,7 +315,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     </form></div></div>}
     {matterOpen && <div className="overlay" onClick={() => setMatterOpen(false)}><div className="dialog-panel dialog-wide" role="dialog" aria-modal="true" aria-label="Open matter" onClick={event => event.stopPropagation()}><div className="dialog-header"><h2>Open matter for {profile.data.client.name}</h2><Button size="icon" variant="ghost" onClick={() => setMatterOpen(false)}>×</Button></div><form className="form-stack" onSubmit={submitMatter}>
       <label>Matter name<input className="field" required maxLength={200} value={matterTitle} onChange={event => setMatterTitle(event.target.value)} placeholder="e.g. Sale of residential property"/></label>
-      <label>Reference (optional)<input className="field" maxLength={80} value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. MAT-2026-001"/></label>
+      <label>Matter number<input className="field" maxLength={80} value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. 2026-001"/></label>
       <label>Practice area<input className="field" maxLength={120} value={practiceArea} onChange={event => setPracticeArea(event.target.value)} placeholder="e.g. Property, commercial, wills & estates"/></label>
       <label>Responsible solicitor<select className="select-field" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Assign to me</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <label>Initial status<select className="select-field" value={status} onChange={event => setStatus(event.target.value as (typeof statuses)[number])}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>

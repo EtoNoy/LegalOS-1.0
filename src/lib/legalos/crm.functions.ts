@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
-import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
+import { buildSearchOrFilter, nextMatterReference } from '@/lib/legalos/crm-utils';
 
 const firmIdSchema = z.object({ firmId: z.uuid() });
 const optionalEmail = z.union([z.literal(''), z.email()]).optional();
@@ -319,6 +319,11 @@ export const createClientMatter = createServerFn({ method: 'POST' })
         .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();
       fail(member.error);
       if (!member.data || !['owner', 'solicitor'].includes(member.data.role)) throw new Error('The responsible person must be an active firm owner or solicitor.');
+    }
+    if (data.reference) {
+      const duplicate = await context.supabase.from('matters').select('id').eq('firm_id', data.firmId).ilike('reference', data.reference.replace(/[%_\\]/g, '\\$&')).limit(1).maybeSingle();
+      fail(duplicate.error);
+      if (duplicate.data) throw new Error(`Matter reference ${data.reference} is already in use.`);
     }
     const result = await context.supabase.from('matters').insert({
       firm_id: data.firmId, client_id: data.clientId, title: data.title,
@@ -641,4 +646,15 @@ export const convertEnquiryToClient = createServerFn({ method: 'POST' })
     }
     await markConverted();
     return { clientId, matterId, alreadyLinked: false };
+  });
+
+export const suggestMatterReference = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const year = new Date().getFullYear();
+    const result = await context.supabase.from('matters').select('reference').eq('firm_id', data.firmId).like('reference', `${year}-%`).limit(5000);
+    fail(result.error);
+    return { reference: nextMatterReference((result.data ?? []).map(row => row.reference), year) };
   });

@@ -190,3 +190,14 @@ describe('buildSearchOrFilter', () => {
     expect(buildSearchOrFilter(['name', 'email'], 'Smith,(x)%')).toBe('name.ilike.*Smith x*,email.ilike.*Smith x*');
   });
 });
+
+import { nextMatterReference } from '@/lib/legalos/crm-utils';
+describe('nextMatterReference', () => {
+  it('starts at 001 and ignores other formats', () => {
+    expect(nextMatterReference([], 2026)).toBe('2026-001');
+    expect(nextMatterReference(['MAT-2026-042', null, '2025-009'], 2026)).toBe('2026-001');
+  });
+  it('increments the highest number for the year', () => {
+    expect(nextMatterReference(['2026-001', '2026-012', '2026-003'], 2026)).toBe('2026-013');
+  });
+});

@@ -158,3 +158,13 @@ export function buildSearchOrFilter(columns: string[], term: string): string | n
   if (safe.length < 2) return null;
   return columns.map(column => `${column}.ilike.*${safe}*`).join(',');
 }
+
+/** Next sequential matter reference for a year, e.g. 2026-007, from existing references. */
+export function nextMatterReference(existing: Array<string | null>, year = new Date().getFullYear()): string {
+  const pattern = new RegExp(`^${year}-(\\d{1,6})$`);
+  const highest = existing.reduce((max, reference) => {
+    const match = reference ? pattern.exec(reference.trim()) : null;
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `${year}-${String(highest + 1).padStart(3, '0')}`;
+}

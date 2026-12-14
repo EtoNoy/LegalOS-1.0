@@ -89,6 +89,14 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
 
   const client = data.client;
+  const billing = data as unknown as { invoices?: Array<{ id: string; amount_cents: number; status: string; due_on: string | null }>; payments?: Array<{ invoice_id: string; amount_cents: number }> };
+  const unpaidInvoices = (billing.invoices ?? []).filter(invoice => !['draft', 'paid', 'void'].includes(invoice.status)).map(invoice => ({
+    ...invoice, balance: Number(invoice.amount_cents) - (billing.payments ?? []).filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0),
+  })).filter(invoice => invoice.balance > 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const outstandingCents = unpaidInvoices.reduce((sum, invoice) => sum + invoice.balance, 0);
+  const overdueCents = unpaidInvoices.filter(invoice => invoice.due_on && invoice.due_on < today).reduce((sum, invoice) => sum + invoice.balance, 0);
+  const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
   const sortedFollowUps = [...followUps].sort((a, b) => {
     if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
@@ -119,7 +127,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div></section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{money(outstandingCents)}</strong></div><div><span>Fees overdue</span><strong>{money(overdueCents)}</strong></div></>}</section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
@@ -129,7 +137,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/>}
 
       {activeTab === 'documents' && <section className="profile-section client-documents-section">
-        <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} document {documents.length === 1 ? 'record' : 'records'} linked to this client's matters</p></div></div>
+        <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} {documents.length === 1 ? 'record' : 'records'}</p></div></div>
         {documents.length ? <div className="client-document-list">{[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(document => {
           const matter = matters.find(item => item.id === document.matter_id);
           return <article className="client-document-item" key={document.id}>
@@ -140,7 +148,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
             <time>{new Date(document.created_at).toLocaleDateString('en-AU')}</time>
           </article>;
         })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>No document records linked to this client.</p></div>}
-        <p className="sample-note">This list reflects records currently linked through matters. Direct client-level filing and actual file storage are not connected yet.</p>
+        <p className="sample-note">Records only. File storage is not connected.</p>
       </section>}
 
 
