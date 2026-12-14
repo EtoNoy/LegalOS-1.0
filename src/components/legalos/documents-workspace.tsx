@@ -276,10 +276,11 @@ export function DocumentsWorkspace() {
   const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
   const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
   const duplicateFiles = selectedFiles.flatMap(file => {
-    if (uploadScope === 'client' || (uploadScope === 'matter' && !uploadMatter)) return [];
+    if (uploadScope === 'matter' && !uploadMatter) return [];
     const matches = findPotentialDocumentDuplicates(docs, {
       name: file.name,
       category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
+      client_id: uploadScope === 'general' ? null : uploadClient || null,
       matter_id: uploadScope === 'matter' ? uploadMatter : null,
     });
     return matches.length ? [{ file, matches }] : [];
