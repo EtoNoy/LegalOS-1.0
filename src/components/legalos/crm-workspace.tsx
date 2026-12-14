@@ -460,6 +460,19 @@ export function CrmWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const changeEnquiryOwnerMutation = useMutation({
+    mutationFn: ({ row, assignedTo }: { row: EnquiryRecord; assignedTo: string }) => updateEnquiry({ data: {
+      firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
+      practice_area: row.practice_area ?? '', message: row.message ?? '',
+      lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '',
+      urgency: (row.urgency || 'normal') as 'low' | 'normal' | 'high' | 'urgent',
+      conflict_check_status: (row.conflict_check_status || 'not_started') as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict',
+      consultation_at: row.consultation_at ?? '', status: row.status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
+      assigned_to: assignedTo,
+    } }),
+    onSuccess: async () => { await refresh(); toast.success('Enquiry owner updated.'); },
+    onError: error => toast.error(error.message),
+  });
   const moveStageMutation = useMutation({
     mutationFn: ({ row, stageId }: { row: EnquiryRecord; stageId: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId } }),
     onSuccess: async () => { await refresh(); toast.success('Enquiry moved to the selected stage.'); },
@@ -643,6 +656,10 @@ export function CrmWorkspace() {
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
                   <p className="text-xs text-muted-foreground">Owner: {crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned')}</p>
+                  <label className="block text-xs text-muted-foreground">Assigned to<select className="select-field mt-1 w-full" aria-label={'Assign ' + row.name + ' to a firm member'} value={row.assigned_to ?? ''} disabled={changeEnquiryOwnerMutation.isPending} onChange={event => changeEnquiryOwnerMutation.mutate({ row, assignedTo: event.target.value })}>
+                    <option value="">Unassigned</option>
+                    {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
+                  </select></label>
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
                   {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU')}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
