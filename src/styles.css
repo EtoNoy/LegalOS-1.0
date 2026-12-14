@@ -1787,3 +1787,39 @@
 .document-client-matter > span:last-child { color:hsl(var(--muted-foreground)); font:8px var(--font-mono); }
 .document-client-no-matters { padding:5px 7px; color:hsl(var(--muted-foreground)); font-size:9px; }
 .document-client-tree-row .document-folder[aria-pressed="true"] { background:hsl(var(--primary)/.09); }
+
+
+/* Active filters */
+.documents-active-filters {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:9px 0 2px;
+}
+.documents-active-filters > span {
+  margin-right:3px;
+  color:hsl(var(--muted-foreground));
+  font:600 8px var(--font-mono);
+  letter-spacing:.08em;
+}
+.documents-active-filters > button {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  min-height:25px;
+  padding:4px 7px;
+  border:1px solid hsl(var(--border));
+  border-radius:5px;
+  background:hsl(var(--muted)/.3);
+  color:hsl(var(--foreground));
+  font-size:9px;
+  cursor:pointer;
+}
+.documents-active-filters > button:hover { background:hsl(var(--muted)); }
+.documents-active-filters > button.documents-active-filters-clear {
+  border-color:transparent;
+  background:transparent;
+  color:hsl(var(--primary));
+}
+.documents-active-filters > button:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
