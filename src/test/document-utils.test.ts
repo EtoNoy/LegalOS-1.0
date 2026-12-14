@@ -12,7 +12,12 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, missingClient: 0, orphanedMatter: 0 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, unfiled: 0, missingClient: 0, orphanedMatter: 0 });
+  });
+
+  it('identifies records that have no persistent folder', () => {
+    expect(matchesDocumentQuickView('received', 'unfiled', 'Evidence', 'matter-1', undefined, undefined, null)).toBe(true);
+    expect(matchesDocumentQuickView('received', 'unfiled', 'Evidence', 'matter-1', undefined, undefined, 'folder-1')).toBe(false);
   });
 
   it('treats whitespace and status casing consistently', () => {
