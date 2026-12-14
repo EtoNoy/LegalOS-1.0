@@ -21,7 +21,6 @@ import {
   convertEnquiryToClient,
   getCrmPipelines,
   moveEnquiryToPipelineStage,
-  getCrmPipelines,
   saveCrmPipeline,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
@@ -565,7 +564,7 @@ export function CrmWorkspace() {
         </tbody></table></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-start" aria-label="Enquiry pipeline">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 items-start" aria-label="Enquiry pipeline">
           {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
             const stageRows = visibleEnquiries.filter(row => row.pipeline_id === selectedPipeline?.id && row.pipeline_stage_id === stage.id);
             return <section key={stage.id} className="rounded-md border bg-card min-w-0">
