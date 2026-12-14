@@ -27,7 +27,7 @@ describe('task due-state and filtering', () => {
   });
 
   it('combines status, assignment, due date and search filters', () => {
-    const task = { ...base, title: 'Prepare contract', due_at: '2026-12-13T13:00:00.000Z' };
+    const task = { ...base, title: 'Prepare contract', due_at: new Date(2026, 11, 13, 18).toISOString() };
     expect(matchesTaskFilters(task, {
       status: 'open', assignment: 'mine', due: 'today', search: 'contract', searchContext: 'MAT-01 conveyance',
     }, 'user-1', now)).toBe(true);
@@ -40,10 +40,10 @@ describe('task due-state and filtering', () => {
 describe('task counts and priority sorting', () => {
   it('counts open, overdue, due today, due soon and completed tasks', () => {
     const tasks = [
-      { ...base, due_at: '2026-12-12T10:00:00.000Z' },
-      { ...base, id: 'today', due_at: '2026-12-13T13:00:00.000Z' },
-      { ...base, id: 'soon', due_at: '2026-12-17T13:00:00.000Z' },
-      { ...base, id: 'done', completed: true, due_at: '2026-12-12T10:00:00.000Z' },
+      { ...base, due_at: new Date(2026, 11, 12, 10).toISOString() },
+      { ...base, id: 'today', due_at: new Date(2026, 11, 13, 18).toISOString() },
+      { ...base, id: 'soon', due_at: new Date(2026, 11, 17, 13).toISOString() },
+      { ...base, id: 'done', completed: true, due_at: new Date(2026, 11, 12, 10).toISOString() },
       { ...base, id: 'undated' },
     ];
     expect(getTaskCounts(tasks, now)).toEqual({ open: 4, overdue: 1, dueToday: 1, dueSoon: 2, completed: 1 });
@@ -51,10 +51,10 @@ describe('task counts and priority sorting', () => {
 
   it('sorts open work ahead of completed work and earlier deadlines first', () => {
     const tasks = [
-      { ...base, id: 'completed', completed: true, due_at: '2026-12-13T13:00:00.000Z' },
+      { ...base, id: 'completed', completed: true, due_at: new Date(2026, 11, 13, 18).toISOString() },
       { ...base, id: 'undated', due_at: null },
-      { ...base, id: 'later', due_at: '2026-12-18T13:00:00.000Z' },
-      { ...base, id: 'overdue', due_at: '2026-12-12T13:00:00.000Z' },
+      { ...base, id: 'later', due_at: new Date(2026, 11, 18, 13).toISOString() },
+      { ...base, id: 'overdue', due_at: new Date(2026, 11, 12, 13).toISOString() },
     ];
     expect(sortTasksByPriority(tasks, now).map(task => task.id)).toEqual(['overdue', 'later', 'undated', 'completed']);
   });
