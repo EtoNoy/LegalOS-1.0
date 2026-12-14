@@ -285,12 +285,12 @@ The second pass concentrates on navigation context and predictable filtering. It
 - Selecting a new library view, client, matter or category clears unrelated filters so a stale search or status filter cannot silently make the destination look empty.
 - Active search, category view, status, category and date filters can be removed individually.
 - The document register supports sorting by name, client, matter, category, status and date.
-- Records without a matter are labelled **No matter linked**, not **General filing**. The current record model cannot reliably distinguish client-only documents from general firm documents, so the UI must not pretend that it can.
+- Records without a matter are labelled **No matter linked**, not **General filing**. A direct client relationship now distinguishes client-only documents from genuinely general firm records.
 - Matters without a client relationship remain reachable from the global matter list. Selecting one no longer applies an unrelated “unassigned document” filter.
 
 ### Still constrained by current records
 
-The client tree is a client-to-matter relationship navigator, not a persistent folder hierarchy. The client document count represents documents whose matter resolves to that client. It cannot include client-only documents because the current document shape has no independent client_id. The counts in navigation/context are based on records currently loaded by the frontend; they are not a claim that every older record has been loaded.
+The client tree is a client-to-matter relationship navigator, not a persistent folder hierarchy. The client document count includes both client-only records and records associated through matters. The counts in navigation/context are based on records currently loaded by the frontend; they are not a claim that every older record has been loaded.
 
 ### Next frontend work
 
@@ -307,7 +307,7 @@ The second pass also adds:
 
 - A client-to-matter expandable navigation tree, with a separate all-matters index for quick lookup.
 - Client selection expands the client's matter branch; selecting a matter from either navigation route uses the same filter-reset behaviour.
-- A client context header identifies that the currently available client-linked records are matter-linked. Client-only documents are not yet independently represented by the document data model.
+- A client context header identifies the selected client. Client-only documents and matter-linked documents are represented independently through the document's direct client relationship and optional matter relationship.
 - Removable active-filter chips for search, category view, status, category and date range.
 - Additional register sort orders: matter, category and status.
 - Cross-page selection of all matching loaded records, in addition to selecting the current page. The UI states that the selection is limited to loaded records.
