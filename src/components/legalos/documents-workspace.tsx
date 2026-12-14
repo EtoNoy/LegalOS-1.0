@@ -253,13 +253,13 @@ export function DocumentsWorkspace() {
       const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       const matchesRecent = !recentOnly || matchesDocumentDateRange(doc.created_at, '30');
-      const matchesScope = filingScope === 'all' || (filingScope === 'unlinked' ? !client && !doc.matter_id : filingScope === 'matter' ? !!doc.matter_id : !!client && !doc.matter_id);
+      const matchesScope = filingScope === 'all' || (filingScope === 'unlinked' ? !doc.matter_id : filingScope === 'matter' ? !!doc.matter_id : !!client && !doc.matter_id);
       return matchesSearch && matchesFolder && matchesClient && matchesMatter && matchesStatus && matchesCategory && matchesQuickView && matchesDate && matchesRecent && matchesScope;
     });
     return filtered.sort((a, b) => {
       if (sortBy === 'oldest') return compareDocumentDates(a.created_at, b.created_at, 'asc');
       if (sortBy === 'name') return a.name.localeCompare(b.name);
-      if (sortBy === 'client') return (getClient(a)?.name ?? 'No matter linked').localeCompare(getClient(b)?.name ?? 'No matter linked') || a.name.localeCompare(b.name);
+      if (sortBy === 'client') return (getClient(a)?.name ?? 'No client linked').localeCompare(getClient(b)?.name ?? 'No client linked') || a.name.localeCompare(b.name);
       if (sortBy === 'matter') return (getMatter(a.matter_id)?.title ?? 'No matter linked').localeCompare(getMatter(b.matter_id)?.title ?? 'No matter linked') || a.name.localeCompare(b.name);
       if (sortBy === 'category') return getFolder(a).localeCompare(getFolder(b)) || a.name.localeCompare(b.name);
       if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
@@ -573,11 +573,11 @@ export function DocumentsWorkspace() {
         <div className="documents-toolbar"><div><h2>{recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder}</h2><p>{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} total firm records` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, client, matter, category or record ID…" aria-label="Search documents" value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
         {(activeMatter || activeClientContext) && <section className="documents-context-header" aria-label="Selected filing context">
   <div className="documents-context-breadcrumb">
-    {activeClientContext && <div className="documents-context-node"><span>CLIENT</span><strong>{activeClientContext.name}</strong>{!activeMatter && <small>Documents linked through matters</small>}</div>}
+    {activeClientContext && <div className="documents-context-node"><span>CLIENT</span><strong>{activeClientContext.name}</strong>{!activeMatter && <small>Client-level and matter-level records</small>}</div>}
     {activeMatter && <><span className="documents-context-separator" aria-hidden="true">›</span><div className="documents-context-node"><span>MATTER</span><strong>{activeMatter.reference ? activeMatter.reference + ' · ' : ''}{activeMatter.title}</strong></div></>}
   </div>
   <div className="documents-context-summary">
-    <span>{activeContextDocumentCount} {activeMatter ? 'loaded document records' : 'matter-linked records loaded'}</span>
+    <span>{activeContextDocumentCount} {activeMatter ? 'loaded document records' : 'client-linked records loaded'}</span>
     {activeClientContext && <span>{activeClientMatterCount} loaded matters</span>}
     <button type="button" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setFilingScope('all'); if (activeMatter && activeClientContext) setMatterFilter('all'); else { setClientFilter('all'); setMatterFilter('all'); } }}>{activeMatter ? activeClientContext ? 'All client records' : 'All matters' : 'All clients'}</button>
   </div>
