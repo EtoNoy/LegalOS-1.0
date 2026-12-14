@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, LayoutGrid, List } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, ChevronRight, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
@@ -29,6 +29,7 @@ export function DocumentsWorkspace() {
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [clientSearch, setClientSearch] = useState('');
+  const [expandedClientIds, setExpandedClientIds] = useState<string[]>([]);
   const [matterSearch, setMatterSearch] = useState('');
   const [clientStatusFilter, setClientStatusFilter] = useState('all');
   const [uploadClientSearch, setUploadClientSearch] = useState('');
@@ -149,6 +150,7 @@ export function DocumentsWorkspace() {
     : matters;
   const sidebarClients = clients.filter(client => (clientStatusFilter === 'all' || client.status === clientStatusFilter) && client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
   const sidebarMatters = matters.filter(matter => [matter.title, matter.reference ?? '', clients.find(client => client.id === matter.client_id)?.name ?? ''].join(' ').toLowerCase().includes(matterSearch.trim().toLowerCase()));
+  const getClientMatters = (clientId: string) => matters.filter(matter => matter.client_id === clientId);
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const relationshipReviewComplete = !mattersQuery.isPending && !docsQuery.isPending && !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
   const visible = useMemo(() => {
@@ -195,6 +197,10 @@ export function DocumentsWorkspace() {
     return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: relationshipReviewComplete ? !!matter : undefined };
   }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); }, [search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
+  useEffect(() => {
+    const matter = matters.find(item => item.id === matterFilter);
+    if (matter?.client_id) setExpandedClientIds(current => current.includes(matter.client_id!) ? current : [...current, matter.client_id!]);
+  }, [matterFilter, matters]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
@@ -338,7 +344,26 @@ export function DocumentsWorkspace() {
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
         <button className={clientFilter === 'all' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={clientFilter === 'all' && matterFilter === 'all'} onClick={() => { setRecentOnly(false); setFilingScope('all'); setFolder('All documents'); setQuickView('all'); setClientFilter('all'); setMatterFilter('all'); }}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search clients" placeholder="Find a client…" value={clientSearch} onChange={event => setClientSearch(event.target.value)}/><select className="select-field" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event => setClientStatusFilter(event.target.value)}><option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option></select></div>
-        {sidebarClients.map(client => <button key={client.id} className={clientFilter === client.id ? 'document-folder active' : 'document-folder'} onClick={() => { setRecentOnly(false); setFilingScope('all'); setFolder('All documents'); setQuickView('all'); setClientFilter(client.id); setMatterFilter('all'); }}><UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span></button>)}
+        {sidebarClients.map(client => {
+  const clientMatters = getClientMatters(client.id);
+  const expanded = expandedClientIds.includes(client.id);
+  return <div className="document-client-tree-node" key={client.id}>
+    <div className="document-client-tree-row">
+      <button className={clientFilter === client.id && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={clientFilter === client.id && matterFilter === 'all'} onClick={() => { setRecentOnly(false); setFilingScope('all'); setFolder('All documents'); setQuickView('all'); setClientFilter(client.id); setMatterFilter('all'); }}>
+        <UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span>
+      </button>
+      <button type="button" className="document-client-expand" aria-label={expanded ? `Collapse matters for ${client.name}` : `Expand matters for ${client.name}`} aria-expanded={expanded} onClick={() => setExpandedClientIds(current => expanded ? current.filter(id => id !== client.id) : [...current, client.id])}>
+        <ChevronDown size={13} className={expanded ? 'is-expanded' : ''}/>
+      </button>
+    </div>
+    {expanded && <div className="document-client-matter-tree">
+      {clientMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-client-matter active' : 'document-client-matter'} aria-pressed={matterFilter === matter.id} onClick={() => { setRecentOnly(false); setFilingScope('all'); setFolder('All documents'); setQuickView('all'); setClientFilter(client.id); setMatterFilter(matter.id); }}>
+        <BriefcaseBusiness size={12}/><span><span>{matter.title}</span><small>{matter.reference || 'Matter'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span>
+      </button>)}
+      {!clientMatters.length && <span className="document-client-no-matters">No matters</span>}
+    </div>}
+  </div>;
+})}
         {clientsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={clientsQuery.isFetchingNextPage} onClick={() => clientsQuery.fetchNextPage()}>{clientsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients'}</Button>}
         {!sidebarClients.length && <p className="documents-client-empty">No clients match this view.</p>}
         <div className="documents-side-title client-folder-title">MATTER FILES</div>
