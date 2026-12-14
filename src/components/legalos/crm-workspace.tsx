@@ -566,16 +566,10 @@ export function CrmWorkspace() {
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-start" aria-label="Enquiry pipeline">
-          {[
-            { id: 'new', label: 'New enquiry', hint: 'Received, not yet contacted' },
-            { id: 'contacted', label: 'Contacted', hint: 'Initial response made' },
-            { id: 'consultation_booked', label: 'Consultation booked', hint: 'Meeting arranged' },
-            { id: 'converted', label: 'Converted', hint: 'Linked to a client record' },
-            { id: 'declined', label: 'Closed / declined', hint: 'Not proceeding' },
-          ].map(stage => {
-            const stageRows = visibleEnquiries.filter(row => row.status === stage.id);
+          {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
+            const stageRows = visibleEnquiries.filter(row => row.pipeline_id === selectedPipeline?.id && row.pipeline_stage_id === stage.id);
             return <section key={stage.id} className="rounded-md border bg-card min-w-0">
-              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">{stage.label}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.hint}</p></header>
+              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">{stage.name}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.description || titleCase(stage.stage_type)}</p></header>
               <div className="p-2 space-y-2 min-h-24">
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
@@ -584,7 +578,7 @@ export function CrmWorkspace() {
                   {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU')}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
                   <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
-                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.status} disabled={changeEnquiryStatus.isPending} onChange={event => changeEnquiryStatus.mutate({ row, status: event.target.value })}><option value="new">New enquiry</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={row.status !== 'converted'}>Converted</option><option value="declined">Closed / declined</option></select></label>
+                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
                   <div className="flex flex-wrap gap-1">{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(''); }}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}
                 {!stageRows.length && <p className="text-xs text-muted-foreground text-center py-5">No enquiries in this stage.</p>}
