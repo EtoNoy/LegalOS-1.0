@@ -19,6 +19,7 @@ import {
   getEnquiryAuditHistory,
   getCrmEnquiryNotes,
   addCrmEnquiryNote,
+  getCrmAssignees,
   findContactMatches,
   convertEnquiryToClient,
   getCrmPipelines,
@@ -226,6 +227,7 @@ export function CrmWorkspace() {
   const loadEnquiryNotes = useServerFn(getCrmEnquiryNotes);
   const addEnquiryNote = useServerFn(addCrmEnquiryNote);
   const createTask = useServerFn(createFirmTask);
+  const getAssignees = useServerFn(getCrmAssignees);
   const [tab, setTab] = useState<Tab>('enquiries');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -258,6 +260,8 @@ export function CrmWorkspace() {
   const [selectedPipelineId, setSelectedPipelineId] = useState('');
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
+  const [followUpTitle, setFollowUpTitle] = useState('');
+  const [followUpAssignee, setFollowUpAssignee] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
   const [enquiryNoteDraft, setEnquiryNoteDraft] = useState('');
   const [convertTarget, setConvertTarget] = useState<EnquiryRecord | null>(null);
@@ -270,6 +274,13 @@ export function CrmWorkspace() {
   const convertEnquiryFn = useServerFn(convertEnquiryToClient);
 
   const firmId = firm?.id ?? '';
+  const assigneesQuery = useQuery({
+    queryKey: ['crm', firmId, 'assignees'],
+    queryFn: () => getAssignees({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  const crmAssignees = assigneesQuery.data ?? [];
+
   const [serverSearch, setServerSearch] = useState('');
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
   const query = useInfiniteQuery({
@@ -452,13 +463,13 @@ export function CrmWorkspace() {
   const followUpMutation = useMutation({
     mutationFn: () => {
       if (!followUpEnquiry) throw new Error('Choose an enquiry first.');
-      return createTask({ data: { firmId, title: 'Follow up enquiry: ' + followUpEnquiry.name, matterId: '', dueAt: followUpDue ? new Date(followUpDue).toISOString() : '' } });
+      return createTask({ data: { firmId, title: followUpTitle.trim(), matterId: '', enquiryId: followUpEnquiry.id, assigneeId: followUpAssignee || userId || '', dueAt: followUpDue ? new Date(followUpDue).toISOString() : '' } });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
-      setFollowUpEnquiry(null); setFollowUpDue('');
-      toast.success('Enquiry follow-up task created and assigned to you.');
+      setFollowUpEnquiry(null); setFollowUpDue(''); setFollowUpTitle(''); setFollowUpAssignee('');
+      toast.success('Enquiry follow-up task created.');
     },
     onError: (error) => toast.error(error.message),
   });
@@ -678,8 +689,13 @@ export function CrmWorkspace() {
 
       {followUpEnquiry && <Modal title={"Create follow-up for " + followUpEnquiry.name} onClose={() => setFollowUpEnquiry(null)}>
         <form className="form-stack" onSubmit={event => { event.preventDefault(); followUpMutation.mutate(); }}>
-          <label>Due date and time (optional)<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
-          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
+          <label>Task description<input className="field" required maxLength={200} value={followUpTitle} onChange={event => setFollowUpTitle(event.target.value)} /></label>
+          <label>Assign to<select className="select-field" value={followUpAssignee || userId || ''} onChange={event => setFollowUpAssignee(event.target.value)}>
+            {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
+          </select></label>
+          <label>Due date and time<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
+          <p className="muted-copy">This task will remain linked to this enquiry in the task queue.</p>
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending || !followUpTitle.trim() || assigneesQuery.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
         </form>
       </Modal>}
       {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Enquiry workspace' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
