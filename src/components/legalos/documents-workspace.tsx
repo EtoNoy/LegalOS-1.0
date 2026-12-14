@@ -424,7 +424,7 @@ export function DocumentsWorkspace() {
                     const matter = getMatter(doc.matter_id);
                     return <tr key={doc.id}>
                       <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
-                      <td><div className="document-list-name"><FileText size={15}/><strong title={doc.name}>{doc.name}</strong></div></td>
+                      <td><div className="document-list-name"><span className="document-list-file-icon"><FileText size={15}/></span><div className="document-list-file-copy"><button type="button" className="document-list-open" title={`Open ${doc.name}`} onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}>{doc.name}</button><span className="document-list-type">{getDocumentFileExtension(doc.name)}</span></div></div></td>
                       <td>{client?.name ?? (matter ? 'Client record unavailable' : 'General filing')}</td>
                       <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>
                       <td>{getFolder(doc)}</td>
@@ -442,7 +442,7 @@ export function DocumentsWorkspace() {
                   const matter = getMatter(doc.matter_id);
                   return (
                     <article className="document-card" key={doc.id}>
-                      <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/></div>
+                      <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/><span className="document-card-file-type">{getDocumentFileExtension(doc.name)}</span></div>
                       <div className="document-card-body">
                         <strong title={doc.name}>{doc.name}</strong>
                         <span>{getFolder(doc)}</span>
