@@ -441,7 +441,7 @@ export function CrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_stage_id };
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -522,6 +522,10 @@ export function CrmWorkspace() {
           <option value="all">All statuses</option>
           {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
         </select>
+        {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => setSelectedPipelineId(event.target.value)}>
+          {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}</option>)}
+          {!activePipelines.length && <option value="">No active pipelines</option>}
+        </select>}
         {tab === 'enquiries' && <select className="select-field" aria-label="Filter enquiries by practice area" value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}>
           <option value="all">All practice areas</option>{Array.from(new Set(enquiries.map(item => item.practice_area?.trim() || 'Not specified'))).sort((a,b) => a.localeCompare(b)).map(area => <option key={area} value={area}>{area}</option>)}
         </select>}
@@ -677,6 +681,9 @@ export function CrmWorkspace() {
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
+          <label>Pipeline<select className="select-field" value={enquiryPipelineId} onChange={event => setEnquiryPipelineId(event.target.value)} required>
+            {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
+          </select><span className="muted-copy">The enquiry will start in the selected pipeline’s starting stage. Existing enquiries keep their current stage unless you change the pipeline.</span></label>
           <label>Pipeline status<select className="select-field" value={enquiryStatus} onChange={(event) => setEnquiryStatus(event.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="consultation_booked">Consultation booked</option><option value="converted" disabled={enquiryEditor?.status !== 'converted'}>Converted</option><option value="declined">Declined</option></select></label>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
