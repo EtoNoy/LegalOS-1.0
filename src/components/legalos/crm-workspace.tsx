@@ -204,6 +204,7 @@ export function CrmWorkspace() {
       return updateEnquiry({ data: {
         firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
         practice_area: row.practice_area ?? '', message: row.message ?? '',
+        lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '', urgency: row.urgency || 'normal', conflict_check_status: row.conflict_check_status || 'not_started', consultation_at: row.consultation_at ?? '',
         status: status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
       } });
     },
@@ -225,7 +226,7 @@ export function CrmWorkspace() {
   const markContactedMutation = useMutation({
     mutationFn: (row: EnquiryRecord) => updateEnquiry({ data: {
       firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
-      practice_area: row.practice_area ?? '', message: row.message ?? '', status: 'contacted',
+      practice_area: row.practice_area ?? '', message: row.message ?? '', lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '', urgency: row.urgency || 'normal', conflict_check_status: row.conflict_check_status || 'not_started', consultation_at: row.consultation_at ?? '', status: 'contacted',
     } }),
     onSuccess: async () => {
       await refresh();
@@ -401,7 +402,7 @@ export function CrmWorkspace() {
           {historyQuery.data.map(event => {
             const before = event.old_data && typeof event.old_data === 'object' && !Array.isArray(event.old_data) ? event.old_data as Record<string, unknown> : null;
             const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
-            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status'] as const;
+            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at'] as const;
             const changed = before && after ? fields.filter(field => before[field] !== after[field]) : [];
             const oldStatus = before?.['status'];
             const newStatus = after?.['status'];
