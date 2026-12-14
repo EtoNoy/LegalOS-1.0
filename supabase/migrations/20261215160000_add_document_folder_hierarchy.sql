@@ -151,7 +151,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   insert into public.document_folders (firm_id, name, scope)
   values
@@ -165,7 +165,7 @@ begin
   on conflict do nothing;
   return new;
 end;
-$;
+$$;
 
 create trigger firms_seed_document_folders
 after insert on public.firms
