@@ -337,6 +337,7 @@ export type Database = {
       }
       enquiries: {
         Row: {
+          assigned_to: string | null
           consultation_at: string | null
           conflict_check_status: string
           created_at: string
@@ -357,6 +358,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assigned_to?: string | null
           consultation_at?: string | null
           conflict_check_status?: string
           created_at?: string
@@ -376,6 +378,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_to?: string | null
           consultation_at?: string | null
           conflict_check_status?: string
           created_at?: string
@@ -395,6 +398,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "enquiries_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "enquiries_firm_id_fkey"
             columns: ["firm_id"]
