@@ -496,9 +496,9 @@ export function DocumentsWorkspace() {
           <option value="__unchanged__">Keep client</option><option value="">Unlink client</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
         </select>
         <select className="select-field" aria-label="Bulk matter association" disabled={bulkUpdateMutation.isPending} value={bulkMatter} onChange={event => setBulkMatter(event.target.value)}>
-          <option value="__unchanged__">Keep matter</option><option value="">Unlink matter</option>{matters.filter(matter => bulkClient === '__unchanged__' || !bulkClient || matter.client_id === bulkClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference || matter.title}</option>)}
+          <option value="__unchanged__">Keep matter</option><option value="">Unlink matter</option>{matters.filter(matter => bulkClient === '__unchanged__' || matter.client_id === bulkClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference || matter.title}</option>)}
         </select>
-        <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
+        <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__' && bulkClient === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
         <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); setBulkClient("__unchanged__"); }}>Clear selection</Button>
       </div>
     </div>}
