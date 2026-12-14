@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
@@ -28,6 +28,13 @@ const documentColumnOptions: { key: DocumentColumnKey; label: string }[] = [
 const defaultDocumentColumns: Record<DocumentColumnKey, boolean> = {
   client: true, matter: true, category: true, status: true, dateAdded: true,
 };
+type SavedDocumentViewFilters = {
+  search: string; folder: string; clientFilter: string; matterFilter: string;
+  statusFilter: string; categoryFilter: string; sortBy: string; quickView: DocumentQuickView;
+  recentOnly: boolean; dateRange: DocumentDateRange; filingScope: 'all' | 'unlinked' | 'client' | 'matter';
+};
+type SavedDocumentView = { id: string; name: string; filters: SavedDocumentViewFilters; updatedAt: string };
+const getSavedDocumentViewStorageKey = (firmId: string) => `legalos:document-saved-views:v1:${firmId}`;
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -58,6 +65,11 @@ export function DocumentsWorkspace() {
   const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [visibleDocumentColumns, setVisibleDocumentColumns] = useState<Record<DocumentColumnKey, boolean>>(defaultDocumentColumns);
   const [columnPreferencesReady, setColumnPreferencesReady] = useState(false);
+  const [savedDocumentViews, setSavedDocumentViews] = useState<SavedDocumentView[]>([]);
+  const [savedViewsLoadedFirmId, setSavedViewsLoadedFirmId] = useState('');
+  const [activeSavedViewId, setActiveSavedViewId] = useState('');
+  const [showSaveDocumentView, setShowSaveDocumentView] = useState(false);
+  const [newSavedDocumentViewName, setNewSavedDocumentViewName] = useState('');
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
@@ -108,6 +120,30 @@ export function DocumentsWorkspace() {
     if (!columnPreferencesReady) return;
     try { window.localStorage.setItem('legalos:document-columns:v1', JSON.stringify(visibleDocumentColumns)); } catch { /* Local preferences are optional. */ }
   }, [visibleDocumentColumns, columnPreferencesReady]);
+
+  useEffect(() => {
+    if (!firmId) return;
+    try {
+      const raw = window.localStorage.getItem(getSavedDocumentViewStorageKey(firmId));
+      const parsed = raw ? JSON.parse(raw) : [];
+      const valid = Array.isArray(parsed) ? parsed.filter((view): view is SavedDocumentView =>
+        !!view && typeof view.id === 'string' && typeof view.name === 'string' && !!view.filters &&
+        typeof view.filters === 'object' && typeof view.filters.search === 'string' &&
+        typeof view.filters.folder === 'string' && typeof view.filters.clientFilter === 'string' &&
+        typeof view.filters.matterFilter === 'string' && typeof view.filters.statusFilter === 'string' &&
+        typeof view.filters.categoryFilter === 'string' && typeof view.filters.sortBy === 'string' &&
+        typeof view.filters.quickView === 'string' && typeof view.filters.recentOnly === 'boolean' &&
+        typeof view.filters.dateRange === 'string' && typeof view.filters.filingScope === 'string'
+      ) : [];
+      setSavedDocumentViews(valid);
+    } catch { setSavedDocumentViews([]); }
+    setActiveSavedViewId('');
+    setSavedViewsLoadedFirmId(firmId);
+  }, [firmId]);
+  useEffect(() => {
+    if (!firmId || savedViewsLoadedFirmId !== firmId) return;
+    try { window.localStorage.setItem(getSavedDocumentViewStorageKey(firmId), JSON.stringify(savedDocumentViews)); } catch { /* Local preferences are optional. */ }
+  }, [firmId, savedViewsLoadedFirmId, savedDocumentViews]);
   const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
     const getDocumentPage = useServerFn(getFirmDocumentPage);
@@ -246,6 +282,38 @@ export function DocumentsWorkspace() {
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
+  const currentSavedViewFilters: SavedDocumentViewFilters = { search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope };
+  const activeSavedView = savedDocumentViews.find(view => view.id === activeSavedViewId);
+  const activeSavedViewModified = !!activeSavedView && JSON.stringify(activeSavedView.filters) !== JSON.stringify(currentSavedViewFilters);
+  const applySavedDocumentView = (viewId: string) => {
+    const view = savedDocumentViews.find(item => item.id === viewId);
+    setActiveSavedViewId(view?.id ?? '');
+    if (!view) return;
+    setSearch(view.filters.search); setFolder(view.filters.folder);
+    setClientFilter(view.filters.clientFilter); setMatterFilter(view.filters.matterFilter);
+    setStatusFilter(view.filters.statusFilter); setCategoryFilter(view.filters.categoryFilter);
+    setSortBy(view.filters.sortBy); setQuickView(view.filters.quickView);
+    setRecentOnly(view.filters.recentOnly); setDateRange(view.filters.dateRange);
+    setFilingScope(view.filters.filingScope); setSelectedDocumentIds([]);
+  };
+  const saveCurrentDocumentView = () => {
+    const name = newSavedDocumentViewName.trim();
+    if (!name) return;
+    const existing = savedDocumentViews.find(view => view.name.toLowerCase() === name.toLowerCase());
+    const id = existing?.id ?? `view-${Date.now()}`;
+    const nextView: SavedDocumentView = { id, name, filters: currentSavedViewFilters, updatedAt: new Date().toISOString() };
+    setSavedDocumentViews(current => existing ? current.map(view => view.id === id ? nextView : view) : [...current, nextView]);
+    setActiveSavedViewId(id); setNewSavedDocumentViewName(''); setShowSaveDocumentView(false);
+  };
+  const updateActiveDocumentView = () => {
+    if (!activeSavedView) return;
+    setSavedDocumentViews(current => current.map(view => view.id === activeSavedView.id ? { ...view, filters: currentSavedViewFilters, updatedAt: new Date().toISOString() } : view));
+  };
+  const deleteActiveDocumentView = () => {
+    if (!activeSavedView) return;
+    setSavedDocumentViews(current => current.filter(view => view.id !== activeSavedView.id));
+    setActiveSavedViewId('');
+  };
   const resetLibraryFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
   const selectLibraryView = (view: DocumentQuickView) => { resetLibraryFilters(); setQuickView(view); };
   const selectRecentDocuments = () => { resetLibraryFilters(); setSortBy('newest'); setRecentOnly(true); };
@@ -465,6 +533,14 @@ export function DocumentsWorkspace() {
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
           <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option><option value="matter">Matter</option><option value="category">Category</option><option value="status">Status</option></select></label>
           {(search || recentOnly || folder !== 'All documents' || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
+        </div>
+        <div className="documents-saved-views">
+          <div className="documents-saved-views-select"><Bookmark size={14}/><select className="select-field" aria-label="Saved document views" value={activeSavedViewId} onChange={event => applySavedDocumentView(event.target.value)}><option value="">Saved views</option>{savedDocumentViews.map(view => <option key={view.id} value={view.id}>{view.name}</option>)}</select>{activeSavedView && <span className={activeSavedViewModified ? 'is-modified' : ''}>{activeSavedViewModified ? 'Modified' : 'Saved'}</span>}</div>
+          <div className="documents-saved-views-actions">
+            {activeSavedView && <><Button size="sm" variant="outline" disabled={!activeSavedViewModified} onClick={updateActiveDocumentView}>Update view</Button><Button size="icon" variant="ghost" aria-label="Delete saved view" title="Delete saved view" onClick={deleteActiveDocumentView}><Trash2 size={14}/></Button></>}
+            <Button size="sm" variant="outline" onClick={() => { setShowSaveDocumentView(value => !value); setNewSavedDocumentViewName(activeSavedView?.name ?? ''); }}><BookmarkPlus size={13}/> Save current view</Button>
+          </div>
+          {showSaveDocumentView && <form className="documents-save-view-form" onSubmit={event => { event.preventDefault(); saveCurrentDocumentView(); }}><input className="field" aria-label="Saved view name" placeholder="View name" maxLength={50} value={newSavedDocumentViewName} onChange={event => setNewSavedDocumentViewName(event.target.value)}/><Button size="sm" disabled={!newSavedDocumentViewName.trim()} type="submit">Save</Button><Button size="sm" variant="ghost" type="button" onClick={() => setShowSaveDocumentView(false)}>Cancel</Button></form>}
         </div>
         {(search || folder !== 'All documents' || statusFilter !== 'all' || categoryFilter !== 'all' || dateRange !== 'all') && <div className="documents-active-filters" aria-label="Active document filters">
           <span>FILTERS</span>
