@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
+import { Archive, ArrowDownUp, BriefcaseBusiness, Download, FileText, Folder, FolderOpen, FolderPlus, HardDrive, History, Search, ShieldCheck, Tag, UploadCloud, UserRound, X, Eye, Filter, ChevronDown, Columns3, LayoutGrid, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
-type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; created_at: string };
+type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; created_at: string };
+type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
 type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
@@ -43,6 +44,11 @@ export function DocumentsWorkspace() {
   const get = useServerFn(getFirmRecords);
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState('All documents');
+  const [selectedFolderId, setSelectedFolderId] = useState('');
+  const [showCreateFolder, setShowCreateFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [uploadFolderId, setUploadFolderId] = useState('');
+  const [editDocumentFolderId, setEditDocumentFolderId] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
@@ -95,8 +101,10 @@ export function DocumentsWorkspace() {
   const [editDocumentClient, setEditDocumentClient] = useState('');
   const queryClient = useQueryClient();
   const updateDocument = useServerFn(updateFirmDocument);
+  const createDocumentFolder = useServerFn(createFirmDocumentFolder);
+  const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const updateDocumentMutation = useMutation({
-    mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient } }),
+    mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient, folderId: editDocumentFolderId } }),
     onSuccess: async (updated) => {
       setSelectedDoc(updated as Doc);
       setEditingDocument(false);
@@ -160,6 +168,7 @@ export function DocumentsWorkspace() {
   const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
     const getDocumentPage = useServerFn(getFirmDocumentPage);
+  const foldersQuery = useQuery({ queryKey: ['firm', firmId, 'document-folders'], queryFn: () => getDocumentFolders({ data: { firmId } }), enabled: !!firmId });
   const docsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'documents-library'],
     initialPageParam: 0,
@@ -170,6 +179,7 @@ export function DocumentsWorkspace() {
   const clientsQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-clients'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'clients', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
   const mattersQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-matters'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'matters', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
   const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
+  const documentFolders = (foldersQuery.data ?? []) as DocumentFolder[];
   const bulkUpdateMutation = useMutation({
     mutationFn: async () => {
       const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
@@ -202,6 +212,14 @@ export function DocumentsWorkspace() {
     onError: error => toast.error(error.message),
   });
   const totalDocuments = docsQuery.data?.pages[0]?.total ?? 0;
+  const createFolderMutation = useMutation({
+    mutationFn: () => {
+      const scope = matterFilter !== 'all' ? 'matter' as const : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' as const : 'firm' as const;
+      return createDocumentFolder({ data: { firmId, name: newFolderName, scope, clientId: scope === 'client' ? clientFilter : scope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '', matterId: scope === 'matter' ? matterFilter : '', parentId: selectedFolderId || '' } });
+    },
+    onSuccess: async created => { setNewFolderName(''); setShowCreateFolder(false); setSelectedFolderId(created.id); await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder created.'); },
+    onError: error => toast.error(error.message),
+  });
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   useEffect(() => {
@@ -228,7 +246,10 @@ export function DocumentsWorkspace() {
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
-  const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Other';
+  const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Uncategorised';
+  const activeFolder = documentFolders.find(item => item.id === selectedFolderId);
+  const availableFolders = documentFolders.filter(item => (item.scope === 'firm' && clientFilter === 'all' && matterFilter === 'all') || (item.scope === 'client' && item.client_id === (matterFilter !== 'all' ? getMatter(matterFilter)?.client_id : clientFilter)) || (item.scope === 'matter' && item.matter_id === matterFilter));
+  const uploadDestinationFolders = documentFolders.filter(item => (uploadScope === 'general' && item.scope === 'firm') || (uploadScope === 'client' && item.scope === 'client' && item.client_id === uploadClient) || (uploadScope === 'matter' && item.scope === 'matter' && item.matter_id === uploadMatter));
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
   const visibleMatters = clientFilter !== 'all' && clientFilter !== 'unassigned'
     ? matters.filter(matter => matter.client_id === clientFilter)
@@ -243,7 +264,7 @@ export function DocumentsWorkspace() {
       const client = getClient(doc);
       const matter = getMatter(doc.matter_id);
       const matchesSearch = [doc.name, doc.category ?? '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
-      const matchesFolder = folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase();
+      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || doc.folder_id === selectedFolderId);
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.client_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
@@ -265,7 +286,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, clients, matters, relationshipReviewComplete, search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
+  }, [docs, clients, matters, relationshipReviewComplete, search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -295,8 +316,8 @@ export function DocumentsWorkspace() {
     if (matter?.client_id) setExpandedClientIds(current => current.includes(matter.client_id!) ? current : [...current, matter.client_id!]);
   }, [matterFilter, matters]);
   if (!firm) return <FirmOnboarding />;
-  const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending;
-  const clearFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
+  const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
+  const clearFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
   const currentSavedViewFilters: SavedDocumentViewFilters = { search, folder, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope };
   const activeSavedView = savedDocumentViews.find(view => view.id === activeSavedViewId);
   const activeSavedViewModified = !!activeSavedView && JSON.stringify(activeSavedView.filters) !== JSON.stringify(currentSavedViewFilters);
@@ -329,13 +350,14 @@ export function DocumentsWorkspace() {
     setSavedDocumentViews(current => current.filter(view => view.id !== activeSavedView.id));
     setActiveSavedViewId('');
   };
-  const resetLibraryFilters = () => { setSearch(''); setFolder('All documents'); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
+  const resetLibraryFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
   const selectLibraryView = (view: DocumentQuickView) => { resetLibraryFilters(); setQuickView(view); };
   const selectRecentDocuments = () => { resetLibraryFilters(); setSortBy('newest'); setRecentOnly(true); };
   const selectNoMatterDocuments = () => { resetLibraryFilters(); setFilingScope('unlinked'); };
-  const selectClientWorkspace = (clientId: string) => { resetLibraryFilters(); setClientFilter(clientId); setExpandedClientIds(current => current.includes(clientId) ? current : [...current, clientId]); };
-  const selectMatterWorkspace = (matter: Matter) => { resetLibraryFilters(); setClientFilter(matter.client_id ?? 'all'); setMatterFilter(matter.id); };
-  const selectCategoryView = (category: string) => { resetLibraryFilters(); setFolder(category); };
+  const selectClientWorkspace = (clientId: string) => { resetLibraryFilters(); setSelectedFolderId(''); setClientFilter(clientId); setExpandedClientIds(current => current.includes(clientId) ? current : [...current, clientId]); };
+  const selectMatterWorkspace = (matter: Matter) => { resetLibraryFilters(); setSelectedFolderId(''); setClientFilter(matter.client_id ?? 'all'); setMatterFilter(matter.id); };
+  const selectCategoryView = (category: string) => { resetLibraryFilters(); setSelectedFolderId(''); setFolder(category); };
+  const selectPersistentFolder = (folderId: string) => { resetLibraryFilters(); setSelectedFolderId(folderId); setFolder('All documents'); };
   const loadAllRelationshipRecords = async () => {
     let hasMoreMatters = mattersQuery.hasNextPage;
     if (mattersQuery.isError) {
@@ -371,7 +393,7 @@ export function DocumentsWorkspace() {
     setRelationshipReviewRequested(true);
     void loadAllRelationshipRecords();
   }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
-  const openUpload = () => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setUploadFolderId(''); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {
@@ -765,12 +787,12 @@ export function DocumentsWorkspace() {
         <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
       </div>
     </div>}
-    {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Client association<select className="select-field" value={editDocumentClient} onChange={event => { setEditDocumentClient(event.target.value); if (editDocumentMatter && matters.find(matter => matter.id === editDocumentMatter)?.client_id !== event.target.value) setEditDocumentMatter(''); }}><option value="">No client linked</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => setEditDocumentMatter(event.target.value)} disabled={!editDocumentClient}><option value="">No matter linked</option>{matters.filter(matter => matter.client_id === editDocumentClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><section className="document-preview-placeholder" aria-label="Document preview unavailable"><div className="document-preview-file"><FileText size={28}/><span>{getDocumentFileExtension(selectedDoc.name)}</span></div><div><strong>Preview unavailable</strong><p>The original file cannot be opened until secure document storage is connected.</p></div></section><div className="document-detail-grid"><div><span>Filing category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Record status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</strong></div><div><span>Matter</span><strong>{selectedDoc.matter_id ? selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'Matter record unavailable' : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{formatDocumentDate(selectedDoc.created_at, true)}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div>{selectedDoc.matter_id && <section className="document-related-records" aria-label="Other documents in this matter">
+    {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Folder<select className="select-field" value={editDocumentFolderId} onChange={event => setEditDocumentFolderId(event.target.value)}><option value="">No folder</option>{documentFolders.filter(item => (item.scope === 'firm' && !editDocumentClient && !editDocumentMatter) || (item.scope === 'client' && item.client_id === editDocumentClient && !editDocumentMatter) || (item.scope === 'matter' && item.matter_id === editDocumentMatter)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Client association<select className="select-field" value={editDocumentClient} onChange={event => { setEditDocumentClient(event.target.value); if (editDocumentMatter && matters.find(matter => matter.id === editDocumentMatter)?.client_id !== event.target.value) setEditDocumentMatter(''); }}><option value="">No client linked</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => setEditDocumentMatter(event.target.value)} disabled={!editDocumentClient}><option value="">No matter linked</option>{matters.filter(matter => matter.client_id === editDocumentClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><section className="document-preview-placeholder" aria-label="Document preview unavailable"><div className="document-preview-file"><FileText size={28}/><span>{getDocumentFileExtension(selectedDoc.name)}</span></div><div><strong>Preview unavailable</strong><p>The original file cannot be opened until secure document storage is connected.</p></div></section><div className="document-detail-grid"><div><span>Folder</span><strong>{documentFolders.find(item => item.id === selectedDoc.folder_id)?.name ?? 'No folder assigned'}</strong></div><div><span>Category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Record status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</strong></div><div><span>Matter</span><strong>{selectedDoc.matter_id ? selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'Matter record unavailable' : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{formatDocumentDate(selectedDoc.created_at, true)}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div>{selectedDoc.matter_id && <section className="document-related-records" aria-label="Other documents in this matter">
   <div className="document-related-records-heading"><strong>Other documents in this matter</strong><span>{relatedMatterDocuments.length} loaded</span></div>
   {relatedMatterDocuments.length ? <div className="document-related-record-list">{relatedMatterDocuments.slice(0, 6).map(document => <button type="button" key={document.id} onClick={() => { setEditingDocument(false); setSelectedDoc(document); }}>
     <span className="document-related-file-icon"><FileText size={15}/></span><span className="document-related-file-main"><strong>{document.name}</strong><small>{getFolder(document)} · {pretty(document.status)}</small></span><time>{formatDocumentDate(document.created_at)}</time><Eye size={13}/>
   </button>)}</div> : <div className="document-related-empty">No other matter documents in the loaded records.</div>}
   {docsQuery.hasNextPage && <small className="document-related-loading-note">Additional document records may be available after loading older records.</small>}
-</section>}<div className="document-detail-panels"><section className="document-detail-panel"><div className="document-detail-panel-heading"><HardDrive size={17}/><div><strong>File availability</strong><span>Original document</span></div></div><span className="document-detail-state">Storage not connected</span></section><section className="document-detail-panel"><div className="document-detail-panel-heading"><History size={17}/><div><strong>Version history</strong><span>Document revisions</span></div></div><span className="document-detail-state">No version records available</span></section></div><div className="heading-actions">{selectedClient && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setMatterFilter('all'); setClientFilter(selectedClient.id); setSelectedDoc(null); }}>View client file</Button>}{selectedMatter && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setClientFilter(selectedMatter.client_id ?? 'all'); setMatterFilter(selectedMatter.id); setSelectedDoc(null); }}>View matter file</Button>}<Button variant="outline" onClick={() => { setEditDocumentName(selectedDoc.name); setEditDocumentCategory(selectedDoc.category ?? ''); setEditDocumentStatus(selectedDoc.status); setEditDocumentMatter(selectedDoc.matter_id ?? ''); setEditDocumentClient(selectedDoc.client_id ?? selectedClient?.id ?? ''); updateDocumentMutation.reset(); setEditingDocument(true); }}>Edit filing details</Button><Button variant="outline" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}>Close details</Button></div></>}</div></div>}
+</section>}<div className="document-detail-panels"><section className="document-detail-panel"><div className="document-detail-panel-heading"><HardDrive size={17}/><div><strong>File availability</strong><span>Original document</span></div></div><span className="document-detail-state">Storage not connected</span></section><section className="document-detail-panel"><div className="document-detail-panel-heading"><History size={17}/><div><strong>Version history</strong><span>Document revisions</span></div></div><span className="document-detail-state">No version records available</span></section></div><div className="heading-actions">{selectedClient && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setMatterFilter('all'); setClientFilter(selectedClient.id); setSelectedDoc(null); }}>View client file</Button>}{selectedMatter && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setClientFilter(selectedMatter.client_id ?? 'all'); setMatterFilter(selectedMatter.id); setSelectedDoc(null); }}>View matter file</Button>}<Button variant="outline" onClick={() => { setEditDocumentName(selectedDoc.name); setEditDocumentCategory(selectedDoc.category ?? ''); setEditDocumentStatus(selectedDoc.status); setEditDocumentMatter(selectedDoc.matter_id ?? ''); setEditDocumentClient(selectedDoc.client_id ?? selectedClient?.id ?? ''); setEditDocumentFolderId(selectedDoc.folder_id ?? ''); updateDocumentMutation.reset(); setEditingDocument(true); }}>Edit filing details</Button><Button variant="outline" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}>Close details</Button></div></>}</div></div>}
   </div>;
 }
