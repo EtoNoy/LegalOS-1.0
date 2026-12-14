@@ -398,7 +398,7 @@ export function DocumentsWorkspace() {
   <div className="documents-context-summary">
     <span>{activeContextDocumentCount} {activeMatter ? 'loaded document records' : 'matter-linked records loaded'}</span>
     {activeClientContext && <span>{activeClientMatterCount} loaded matters</span>}
-    <button type="button" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setFilingScope('all'); if (activeMatter && activeClientContext) setMatterFilter('all'); else { setClientFilter('all'); setMatterFilter('all'); } }}>{activeMatter && activeClientContext ? 'All client records' : 'All clients'}</button>
+    <button type="button" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setFilingScope('all'); if (activeMatter && activeClientContext) setMatterFilter('all'); else { setClientFilter('all'); setMatterFilter('all'); } }}>{activeMatter ? activeClientContext ? 'All client records' : 'All matters' : 'All clients'}</button>
   </div>
 </section>}
 <div className="documents-filters">
