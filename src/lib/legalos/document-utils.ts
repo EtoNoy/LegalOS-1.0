@@ -62,6 +62,7 @@ type DocumentFilingManifestRow = {
   fileSize: number;
   lastModified: string;
   filingScope: string;
+  folder: string;
   client: string;
   matter: string;
   category: string;
@@ -71,12 +72,13 @@ type DocumentFilingManifestRow = {
 };
 
 export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]): string {
-  const headers = ['File name', 'File size (bytes)', 'Last modified', 'Filing scope', 'Client', 'Matter', 'Category', 'Status', 'Description', 'Tags'];
+  const headers = ['File name', 'File size (bytes)', 'Last modified', 'Filing scope', 'Folder', 'Client', 'Matter', 'Category', 'Status', 'Description', 'Tags'];
   const lines = rows.map(row => [
     row.fileName,
     String(row.fileSize),
     row.lastModified,
     row.filingScope,
+    row.folder,
     row.client,
     row.matter,
     row.category,
