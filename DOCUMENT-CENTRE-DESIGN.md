@@ -342,3 +342,8 @@ The register now supports named saved views. A saved view captures the current s
 The document detail view now lists up to six other loaded documents associated with the same matter. Selecting a row opens that document's details directly. The list is sorted newest first and clearly indicates that it only covers currently loaded records when older pages remain.
 
 This provides a useful way to move around a matter's document set without pretending that the frontend has a real folder tree or document preview service.
+
+
+### Per-firm display preferences
+
+List/card mode, comfortable/compact density and visible register columns are now stored together under a firm-specific local preference key. Preferences remain local to the current browser/device and are not synced to other staff or devices. Existing column-only preferences are read as a one-time fallback when the new preference record is first created.
