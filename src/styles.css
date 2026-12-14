@@ -1259,3 +1259,19 @@
 .document-list-type { color:hsl(var(--muted-foreground)); font:8px var(--font-mono); letter-spacing:.06em; }
 .document-card-icon { position:relative; }
 .document-card-file-type { position:absolute; right:-10px; bottom:-7px; padding:2px 4px; border:1px solid hsl(var(--border)); border-radius:4px; background:hsl(var(--card)); color:hsl(var(--muted-foreground)); font:7px var(--font-mono); letter-spacing:.04em; }
+
+
+/* Communications register: make each record feel like an accessible correspondence entry. */
+.communication-record-open { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0; border: 0; background: transparent; color: var(--foreground); text-align: left; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.communication-record-open > span { flex: 0 0 auto; color: var(--muted-foreground); font: 9px var(--font-mono); opacity: 0; transition: opacity 140ms ease, color 140ms ease; }
+.communication-record:hover .communication-record-open > span, .communication-record-open:focus-visible > span { opacity: 1; }
+.communication-record-open:hover > span { color: var(--primary); }
+.communication-record-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.communication-record { transition: background 140ms ease, border-color 140ms ease; }
+.communication-record:hover { background: color-mix(in oklch, var(--secondary) 38%, transparent); }
+.communication-detail-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; font-size: 12px; padding: 20px 0 4px; }
+@media (hover: none) { .communication-record-open > span { opacity: 1; } }
+@media (max-width: 640px) {
+  .communication-record-open { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .communication-record-open > span { opacity: 1; }
+}
