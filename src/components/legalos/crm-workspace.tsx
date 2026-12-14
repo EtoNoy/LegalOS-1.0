@@ -18,6 +18,8 @@ import {
   updateCrmEnquiry,
   getEnquiryAuditHistory,
   getCrmEnquiryNotes,
+  getCrmEnquiryFollowUps,
+  setClientFollowUpCompleted,
   addCrmEnquiryNote,
   getCrmAssignees,
   findContactMatches,
@@ -225,6 +227,8 @@ export function CrmWorkspace() {
   const updateEnquiry = useServerFn(updateCrmEnquiry);
   const loadEnquiryHistory = useServerFn(getEnquiryAuditHistory);
   const loadEnquiryNotes = useServerFn(getCrmEnquiryNotes);
+  const loadEnquiryFollowUps = useServerFn(getCrmEnquiryFollowUps);
+  const setFollowUpCompleted = useServerFn(setClientFollowUpCompleted);
   const addEnquiryNote = useServerFn(addCrmEnquiryNote);
   const createTask = useServerFn(createFirmTask);
   const getAssignees = useServerFn(getCrmAssignees);
@@ -308,6 +312,24 @@ export function CrmWorkspace() {
     if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) setSelectedPipelineId(selectedPipeline.id);
   }, [selectedPipeline?.id, selectedPipelineId]);
 
+
+  const enquiryFollowUpsQuery = useQuery({
+    queryKey: ['crm', firmId, 'enquiry-follow-ups', enquiryEditor?.id],
+    queryFn: () => loadEnquiryFollowUps({ data: { firmId, enquiryId: enquiryEditor!.id } }),
+    enabled: !!firmId && !!enquiryEditor?.id,
+  });
+  const completeEnquiryFollowUpMutation = useMutation({
+    mutationFn: ({ taskId, completed }: { taskId: string; completed: boolean }) =>
+      setFollowUpCompleted({ data: { firmId, taskId, completed } }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'enquiry-follow-ups', enquiryEditor?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+      ]);
+    },
+    onError: error => toast.error(error.message),
+  });
   const enquiryNotesQuery = useQuery({
     queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id],
     queryFn: () => loadEnquiryNotes({ data: { firmId, enquiryId: enquiryEditor!.id } }),
@@ -732,6 +754,16 @@ export function CrmWorkspace() {
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
           </select><span className="muted-copy">When automatic assignment is selected, LegalOS uses a pipeline configured for the practice area, or the firm default. Existing enquiries retain their current stage unless you change the pipeline.</span></label>
 
+
+          {enquiryEditor && <section className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Follow-up tasks</h3><Button type="button" size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(enquiryEditor); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + enquiryEditor.name); setFollowUpAssignee(userId ?? ''); }}><Plus size={13}/> Add task</Button></div>
+            {enquiryFollowUpsQuery.isPending ? <p className="muted-copy">Loading follow-ups…</p> : enquiryFollowUpsQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryFollowUpsQuery.error.message}</p> : enquiryFollowUpsQuery.data?.length ? <ul className="space-y-2">
+              {enquiryFollowUpsQuery.data.map(task => <li key={task.id} className="flex items-start gap-2 rounded-md border border-border p-3">
+                <Button type="button" size="icon" variant="ghost" aria-label={task.completed ? 'Reopen follow-up task' : 'Complete follow-up task'} disabled={completeEnquiryFollowUpMutation.isPending} onClick={() => completeEnquiryFollowUpMutation.mutate({ taskId: task.id, completed: !task.completed })}>{task.completed ? <span aria-hidden="true">✓</span> : <span aria-hidden="true">○</span>}</Button>
+                <div className="min-w-0 flex-1"><p className={task.completed ? 'text-sm line-through text-muted-foreground' : 'text-sm font-medium'}>{task.title}</p><p className="muted-copy mt-1">{task.assignee_name} · {task.due_at ? new Date(task.due_at).toLocaleString('en-AU') : 'No due date'} · {task.completed ? 'Completed' : 'Open'}</p></div>
+              </li>)}
+            </ul> : <p className="muted-copy">No follow-up tasks linked to this enquiry.</p>}
+          </section>}
           {enquiryEditor && <section className="space-y-3 rounded-lg border border-border p-4">
             <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Internal notes</h3><span className="text-xs text-muted-foreground">Visible to firm members</span></div>
             {enquiryNotesQuery.isPending ? <p className="muted-copy">Loading notes…</p> : enquiryNotesQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryNotesQuery.error.message}</p> : enquiryNotesQuery.data?.length ? <ol className="space-y-3 max-h-64 overflow-y-auto">
