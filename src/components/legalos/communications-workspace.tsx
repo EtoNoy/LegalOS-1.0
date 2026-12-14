@@ -207,7 +207,7 @@ export function CommunicationsWorkspace() {
           const typeIcon = row.channel === 'internal_note' ? <FileText size={15}/> : row.channel === 'email' ? <Mail size={15}/> : row.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>;
           return <article className="communication-record" key={row.id}>
             <div className="communication-record-header"><div className="communication-record-type">{typeIcon}<strong>{channelLabel(row.channel)}</strong><Status value={row.channel === 'internal_note' ? 'Internal' : row.direction}/></div><time>{dateLabel(row.occurred_at)}</time></div>
-            <h3>{row.subject || (row.channel === 'internal_note' ? 'Internal note' : channelLabel(row.channel))}</h3>
+            <h3><button type="button" className="communication-record-open" onClick={() => setSelectedCommunication(row)} aria-label={`Open ${row.subject || channelLabel(row.channel)} details`}>{row.subject || (row.channel === 'internal_note' ? 'Internal note' : channelLabel(row.channel))}<span>View record <span aria-hidden="true">↗</span></span></button></h3>
             <p>{row.body || 'No details recorded.'}</p>
             <div className="communication-record-context"><span>{row.client_name ?? (row.client_id ? 'Client record unavailable' : 'No client linked')}</span><span>{row.matter_id ? `${row.matter_reference ? row.matter_reference + ' · ' : ''}${row.matter_title ?? 'Matter record unavailable'}` : 'General client activity'}</span></div>
           </article>;
