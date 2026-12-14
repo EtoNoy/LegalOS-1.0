@@ -177,6 +177,16 @@ Record meaningful events such as created, uploaded, versioned, renamed, moved, c
 
 This is a product and technical design checklist, not a claim of legal or regulatory compliance. Jurisdictional requirements must be reviewed before production use.
 
+
+
+## Direct client filing relationship — implementation update
+
+The document record now has a nullable `client_id` independent of `matter_id`. Existing records are backfilled from their matter's client relationship. The migration adds a firm-scoped client foreign key and a database trigger that fills a missing client relationship from the selected matter and rejects a matter/client mismatch.
+
+The Document Centre reads the direct client relationship, supports assigning or changing a client independently of a matter in document details, and includes client relationships in filtering and bulk filing metadata updates. A matter remains optional for client-level records. General firm records have neither client nor matter.
+
+This is a metadata and relationship improvement only. It does not create an upload path or store files. The migration `20261215150000_add_direct_client_document_filing.sql` must be applied to Supabase before this code can run against the live database. Until then, do not treat the UI as a real filing service or use it for client documents.
+
 ## Frontend development sequence
 
 1. Refine the information architecture and distinguish folder, category, status and filing scope in the UI.
@@ -229,7 +239,8 @@ The following remain intentionally unavailable until the relevant backend capabi
 
 - Actual file upload, private object storage, preview, download and version history.
 - Persistent folder creation and hierarchical folder movement. Current category navigation is not a true folder tree.
-- Client-level document ownership independent of matter association. The existing record shape infers a client through its matter.
+- Actual file upload, private object storage, preview, download and version history.
+- Persistent folder creation and hierarchical folder movement. Current category navigation is not a true folder tree.
 - Per-user favourites, recently opened history, private documents, trash/restore and saved custom views.
 - Full-text search, OCR, search-result excerpts/highlighting, email filing, document activity timeline, locking and access-control editing.
 
