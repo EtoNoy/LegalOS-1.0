@@ -384,6 +384,13 @@ export function DocumentsWorkspace() {
   const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
   const queueCategorySummary = countDocumentQueueValues(selectedFiles.map(file => fileCategories[fileQueueKey(file)] ?? uploadFolder));
   const queueStatusSummary = countDocumentQueueValues(selectedFiles.map(file => fileStatuses[fileQueueKey(file)] ?? 'received'));
+  const zeroByteFiles = selectedFiles.filter(file => file.size === 0);
+  const duplicateQueueNames = selectedFiles.reduce((groups, file) => {
+    const key = file.name.trim().toLocaleLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), file]);
+    return groups;
+  }, new Map<string, File[]>());
+  const repeatedQueueNames = [...duplicateQueueNames.values()].filter(group => group.length > 1);
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const relatedMatterDocuments = selectedDoc?.matter_id
@@ -713,7 +720,9 @@ export function DocumentsWorkspace() {
           <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); }}>Clear queue</Button></div>
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="outline" onClick={() => setFileCategories(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [fileQueueKey(file), uploadFolder])) }))}>Apply default category to all</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); }}>Clear queue</Button></div>
+          {zeroByteFiles.length > 0 && <div className="notice-band" role="alert"><ShieldCheck size={15}/><span>{zeroByteFiles.length} selected file{zeroByteFiles.length === 1 ? ' has' : 's have'} a size of zero bytes. Check that {zeroByteFiles.length === 1 ? 'it is' : 'they are'} not empty before filing.</span></div>}
+          {repeatedQueueNames.length > 0 && <div className="notice-band" role="status"><FileText size={15}/><span>{repeatedQueueNames.length} filename{repeatedQueueNames.length === 1 ? '' : 's'} appears more than once in this queue. Check that these are different intended versions.</span></div>}
           {selectedFiles.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
             <div className="document-selected-file-info"><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
             <div className="document-selected-file-fields">
