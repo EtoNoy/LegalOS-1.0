@@ -40,7 +40,7 @@ type EnquiryRecord = {
   practice_area: string | null; message: string | null; status: string; created_at: string;
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
-  pipeline_id: string; pipeline_stage_id: string;
+  pipeline_id: string; pipeline_stage_id: string; assigned_to: string | null;
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
 
@@ -261,6 +261,7 @@ export function CrmWorkspace() {
   const [enquiryConflictStatus, setEnquiryConflictStatus] = useState('not_started');
   const [enquiryConsultationAt, setEnquiryConsultationAt] = useState('');
   const [enquiryPipelineId, setEnquiryPipelineId] = useState('');
+  const [enquiryAssigneeId, setEnquiryAssigneeId] = useState('');
   const [selectedPipelineId, setSelectedPipelineId] = useState('');
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
@@ -433,8 +434,8 @@ export function CrmWorkspace() {
         visibleClients.map(row => [row.name, row.email, row.phone, row.client_type, row.status, row.created_at]));
     } else {
       downloadCsv('legalos-enquiries.csv',
-        ['Name', 'Email', 'Phone', 'Practice area', 'Message', 'Status', 'Received'],
-        visibleEnquiries.map(row => [row.name, row.email, row.phone, row.practice_area, row.message, row.status, row.created_at]));
+        ['Name', 'Email', 'Phone', 'Practice area', 'Owner', 'Message', 'Status', 'Received'],
+        visibleEnquiries.map(row => [row.name, row.email, row.phone, row.practice_area, crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name ?? row.assigned_to ?? 'Unassigned', row.message, row.status, row.created_at]));
     }
     toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} visible records.`);
   };
@@ -500,7 +501,7 @@ export function CrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -547,11 +548,11 @@ export function CrmWorkspace() {
   };
   const openNewEnquiry = () => {
     setEnquiryNoteDraft('');
-    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryEditor(null);
+    setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryAssigneeId(userId ?? ''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
     setEnquiryNoteDraft('');
-    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryEditor(row);
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryAssigneeId(row.assigned_to ?? ''); setEnquiryEditor(row);
   };
 
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
@@ -635,6 +636,7 @@ export function CrmWorkspace() {
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
+                  <p className="text-xs text-muted-foreground">Owner: {crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned')}</p>
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
                   {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU')}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
@@ -749,6 +751,10 @@ export function CrmWorkspace() {
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
+          <label>Enquiry owner<select className="select-field" value={enquiryAssigneeId} onChange={event => setEnquiryAssigneeId(event.target.value)}>
+            <option value="">Unassigned</option>
+            {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
+          </select><span className="muted-copy">The owner is responsible for progressing this enquiry. Follow-up tasks can have separate assignees.</span></label>
           <label>Pipeline<select className="select-field" value={enquiryPipelineId} onChange={event => setEnquiryPipelineId(event.target.value)}>
             <option value="">Automatically assign by practice area / firm default</option>
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
