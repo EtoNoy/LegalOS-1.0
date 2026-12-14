@@ -339,7 +339,7 @@ export function DocumentsWorkspace() {
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
-        <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all'} onClick={resetLibraryFilters}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
+        <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search} onClick={resetLibraryFilters}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
         <button className={recentOnly ? 'document-folder active' : 'document-folder'} aria-pressed={recentOnly} onClick={selectRecentDocuments}><History size={15}/> Recently added <span>{docs.filter(doc => matchesDocumentDateRange(doc.created_at, '30')).length}</span></button>
         <button className={quickView === 'needs-filing' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'needs-filing'} onClick={() => selectLibraryView('needs-filing')}><Archive size={15}/> Needs filing <span>{quickViewCounts.needsFiling}</span></button>
         <button className={quickView === 'review' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'review'} onClick={() => selectLibraryView('review')}><Eye size={15}/> Needs review <span>{quickViewCounts.review}</span></button>
@@ -418,7 +418,7 @@ export function DocumentsWorkspace() {
                     return <tr key={doc.id}>
                       <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
                       <td><div className="document-list-name"><span className="document-list-file-icon"><FileText size={15}/></span><div className="document-list-file-copy"><button type="button" className="document-list-open" title={`Open ${doc.name}`} onClick={() => { setEditingDocument(false); setSelectedDoc(doc); }}>{doc.name}</button><span className="document-list-type">{getDocumentFileExtension(doc.name)}</span></div></div></td>
-                      <td>{client?.name ?? (matter ? 'Client record unavailable' : 'General filing')}</td>
+                      <td>{client?.name ?? (matter ? 'Client record unavailable' : 'No matter linked')}</td>
                       <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>
                       <td>{getFolder(doc)}</td>
                       <td><span className="status status-neutral">{pretty(doc.status)}</span></td>
