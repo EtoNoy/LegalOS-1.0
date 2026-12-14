@@ -782,12 +782,20 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
     const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: data.is_default })
       .eq('id', pipelineId).eq('firm_id', data.firmId);
     fail(setDefault.error);
-    const clearEntry = await context.supabase.from('crm_pipeline_stages').update({ is_entry_stage: false })
-      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
-    fail(clearEntry.error);
     const existingStages = await context.supabase.from('crm_pipeline_stages').select('id')
       .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
     fail(existingStages.error);
+    const requestedIds = data.stages.map(stage => stage.id).filter((id): id is string => !!id);
+    const removedIds = (existingStages.data ?? []).map(stage => stage.id).filter(id => !requestedIds.includes(id));
+    for (const removedId of removedIds) {
+      const usage = await context.supabase.from('enquiries').select('id', { count: 'exact', head: true })
+        .eq('firm_id', data.firmId).eq('pipeline_id', pipelineId).eq('pipeline_stage_id', removedId);
+      fail(usage.error);
+      if ((usage.count ?? 0) > 0) throw new Error('A stage cannot be removed while enquiries are assigned to it. Move those enquiries to another stage first.');
+    }
+    const clearEntry = await context.supabase.from('crm_pipeline_stages').update({ is_entry_stage: false })
+      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
+    fail(clearEntry.error);
     const savedIds: string[] = [];
     for (const [index, stage] of data.stages.entries()) {
       const values = {
@@ -804,10 +812,10 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
       if (!result.data) throw new Error('A pipeline stage could not be saved.');
       savedIds.push(result.data.id);
     }
-    const removedIds = (existingStages.data ?? []).map(stage => stage.id).filter(id => !savedIds.includes(id));
-    if (removedIds.length) {
+    const finalRemovedIds = removedIds.filter(id => !savedIds.includes(id));
+    if (finalRemovedIds.length) {
       const removed = await context.supabase.from('crm_pipeline_stages').delete()
-        .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).in('id', removedIds);
+        .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).in('id', finalRemovedIds);
       fail(removed.error);
     }
     return { pipelineId };
