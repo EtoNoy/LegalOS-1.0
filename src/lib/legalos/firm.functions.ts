@@ -237,7 +237,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const [tasks, matters, memberships, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
       context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at', { count: 'exact' })
+        .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
@@ -254,6 +254,12 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     fail(matters.error);
     fail(memberships.error);
     for (const result of [openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount]) fail(result.error);
+    const enquiryIds = [...new Set((tasks.data ?? []).map(task => task.enquiry_id).filter((id): id is string => !!id))];
+    const enquiries = enquiryIds.length
+      ? await context.supabase.from('enquiries').select('id,name').eq('firm_id', data.firmId).in('id', enquiryIds)
+      : { data: [], error: null };
+    fail(enquiries.error);
+    const enquiryById = new Map((enquiries.data ?? []).map(enquiry => [enquiry.id, enquiry.name]));
     const memberIds = (memberships.data ?? []).map(member => member.user_id);
     const profiles = memberIds.length
       ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
@@ -266,7 +272,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
       full_name: profileById.get(member.user_id)?.full_name ?? null,
       email: profileById.get(member.user_id)?.email ?? null,
     }));
-    return { tasks: tasks.data ?? [], totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
+    return { tasks: (tasks.data ?? []).map(task => ({ ...task, enquiry_name: task.enquiry_id ? enquiryById.get(task.enquiry_id) ?? null : null })), totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
   });
 
 
@@ -275,6 +281,7 @@ export const createFirmTask = createServerFn({ method: 'POST' })
   .inputValidator((input) => firmInput.extend({
     title: z.string().trim().min(1).max(200),
     matterId: z.union([z.uuid(), z.literal('')]).optional(),
+    enquiryId: z.union([z.uuid(), z.literal('')]).optional(),
     dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
     assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
   }).parse(input))
@@ -288,6 +295,12 @@ export const createFirmTask = createServerFn({ method: 'POST' })
       fail(matter.error);
       if (!matter.data) throw new Error('Matter not found in this firm.');
     }
+    if (data.enquiryId) {
+      const enquiry = await context.supabase.from('enquiries').select('id')
+        .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
+      fail(enquiry.error);
+      if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
+    }
     const assigneeId = data.assigneeId || context.userId;
     const membership = await context.supabase.from('firm_memberships').select('user_id')
       .eq('firm_id', data.firmId).eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
@@ -296,11 +309,12 @@ export const createFirmTask = createServerFn({ method: 'POST' })
     const result = await context.supabase.from('tasks').insert({
       firm_id: data.firmId,
       matter_id: data.matterId || null,
+      enquiry_id: data.enquiryId || null,
       title: data.title,
       due_at: data.dueAt || null,
       assignee_id: assigneeId,
       created_by: context.userId,
-    }).select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
+    }).select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,created_at').single();
     fail(result.error);
     return result.data;
   });
