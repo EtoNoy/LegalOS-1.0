@@ -1637,3 +1637,21 @@
   .document-preview-placeholder { min-height:120px; padding:16px; }
   .document-detail-overlay .heading-actions { bottom:-18px; }
 }
+
+
+/* User-controlled document register density */
+.document-density-select {
+  height:29px;
+  min-width:112px;
+  padding:.25rem 1.55rem .25rem .55rem;
+  border-radius:6px;
+  font-size:9px;
+}
+.document-density-compact .documents-list-view .data-table th { padding-top:8px; padding-bottom:8px; }
+.document-density-compact .documents-list-view .data-table td { padding-top:7px; padding-bottom:7px; }
+.document-density-compact .document-list-file-icon { width:24px; height:26px; flex-basis:24px; }
+.document-density-compact .document-list-name { gap:7px; }
+.document-density-compact .document-list-open { font-size:9px; }
+.document-density-compact .document-list-type { font-size:7px; }
+.document-density-compact .documents-sidebar .document-folder { min-height:30px; padding-top:4px; padding-bottom:4px; }
+@media(max-width:560px) { .document-density-select { width:100%; } }
