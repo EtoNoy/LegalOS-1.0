@@ -30,6 +30,7 @@ const enquiryFields = {
   consultation_at: z.union([z.literal(''), z.iso.datetime()]).optional(),
   pipeline_id: z.uuid().optional(),
   pipeline_stage_id: z.uuid().optional(),
+  assigned_to: z.union([z.uuid(), z.literal('')]).optional(),
 };
 
 function fail(error: { message: string } | null) {
@@ -52,7 +53,7 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
     const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search ?? '');
     let clientQuery = context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId);
     if (clientFilter) clientQuery = clientQuery.or(clientFilter);
-    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,created_at,updated_at').eq('firm_id', data.firmId);
+    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').eq('firm_id', data.firmId);
     if (enquiryFilter) enquiryQuery = enquiryQuery.or(enquiryFilter);
     const [clients, enquiries] = await Promise.all([
       clientQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
@@ -119,8 +120,16 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       .eq('is_entry_stage', true).maybeSingle();
     fail(entryStage.error);
     if (!entryStage.data) throw new Error('The selected pipeline does not have a starting stage. Ask a firm owner to correct its configuration.');
+    const assignedTo = data.assigned_to === undefined ? context.userId : (data.assigned_to || null);
+    if (assignedTo) {
+      const member = await context.supabase.from('firm_memberships').select('user_id')
+        .eq('firm_id', data.firmId).eq('user_id', assignedTo).eq('status', 'active').maybeSingle();
+      fail(member.error);
+      if (!member.data) throw new Error('The selected enquiry owner is not an active member of this firm.');
+    }
     const result = await context.supabase.from('enquiries').insert({
       firm_id: data.firmId,
+      assigned_to: assignedTo,
       pipeline_id: chosenPipeline.id,
       pipeline_stage_id: entryStage.data.id,
       name: data.name,
@@ -134,7 +143,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       urgency: data.urgency,
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
-    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,created_at,updated_at').single();
+    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').single();
     fail(result.error);
     return result.data;
   });
@@ -157,6 +166,16 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
     };
+    if (data.assigned_to !== undefined) {
+      const assignedTo = data.assigned_to || null;
+      if (assignedTo) {
+        const member = await context.supabase.from('firm_memberships').select('user_id')
+          .eq('firm_id', data.firmId).eq('user_id', assignedTo).eq('status', 'active').maybeSingle();
+        fail(member.error);
+        if (!member.data) throw new Error('The selected enquiry owner is not an active member of this firm.');
+      }
+      updateValues.assigned_to = assignedTo;
+    }
     if (data.pipeline_id || data.pipeline_stage_id) {
       if (!data.pipeline_id || !data.pipeline_stage_id) throw new Error('Choose both a pipeline and a stage.');
       const stage = await context.supabase.from('crm_pipeline_stages').select('id')
@@ -168,7 +187,7 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
     }
     const result = await context.supabase.from('enquiries').update(updateValues)
       .eq('id', data.id).eq('firm_id', data.firmId)
-      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,created_at,updated_at').maybeSingle();
+      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('Enquiry not found or you do not have permission to update it.');
     return result.data;
