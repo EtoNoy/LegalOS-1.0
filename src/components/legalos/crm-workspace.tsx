@@ -36,6 +36,12 @@ type EnquiryRecord = {
 type Tab = 'clients' | 'enquiries' | 'conflicts';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
+const toDateTimeLocal = (value: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const enquiryAge = (value: string) => getEnquiryAge(value);
 const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => {
@@ -306,7 +312,7 @@ export function CrmWorkspace() {
     setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryEditor(null);
   };
   const openEnquiry = (row: EnquiryRecord) => {
-    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(row.consultation_at ? new Date(row.consultation_at).toISOString().slice(0,16) : ''); setEnquiryEditor(row);
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryEditor(row);
   };
 
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
