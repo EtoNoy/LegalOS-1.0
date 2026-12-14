@@ -231,7 +231,7 @@ export function TaskWorkspace() {
   if (!firm) return <FirmOnboarding/>;
 
   return <>
-    <PageHeading title="Tasks & follow-ups" subtitle={firm?.name ?? 'Your firm'} />
+    <PageHeading title="Tasks & follow-ups" />
     <div className="stats-row task-stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
       <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
@@ -240,7 +240,7 @@ export function TaskWorkspace() {
       <div className="stat"><div className="stat-label">COMPLETED</div><div className="stat-number">{completedCount}</div></div>
     </div>
     <section className="mt-8">
-      <SectionHeading title="Your firm’s work queue" subtitle="Create and track firm-wide or matter-specific follow-ups.">
+      <SectionHeading title="Task queue">
         <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
         <Button size="sm" variant="outline" onClick={() => { setTemplateMatter(matters[0]?.id ?? ''); setTemplateAssignee(userId ?? ''); setTemplateStartDate(localDateInput()); setTemplateOpen(true); }}><ClipboardList size={14}/> Use checklist</Button>
         <Button size="sm" onClick={() => { setEditingTask(null); setAdding(value => !value); }}><Plus size={14}/> New task</Button>
@@ -252,7 +252,7 @@ export function TaskWorkspace() {
           {members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
         </select></label>
         <label>Due date and time (optional)<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
-        <p className="sample-note">Tasks can be assigned to any active member of this firm. Matter-specific tasks can also be created from a client profile.</p>
+        
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
       </form>}
       {editingTask && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); editMutation.mutate(); }}>
@@ -312,9 +312,9 @@ export function TaskWorkspace() {
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>
           </article>;
         })}
-      </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2><p>Create a general task here or add a matter-specific follow-up from a client profile.</p></div>}
+      </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2></div>}
       {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} tasks. Filters and metrics include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button></div>}
     </section>
-    <p className="sample-note mt-6">Completing a task updates the firm’s live task record. Create and assign new tasks from the relevant client matter.</p>
+    
   </>;
 }
