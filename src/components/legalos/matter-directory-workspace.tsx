@@ -94,10 +94,11 @@ export function MatterDirectoryWorkspace() {
   if (!firm) return <FirmOnboarding/>;
   if (selectedMatterId) {
     const selectedMatter = matters.find(matter => matter.id === selectedMatterId);
-    if (selectedMatter?.client_id) return <div className="matter-directory-detail">
+    if (selectedMatter && selectedMatter.client_id) return <div className="matter-directory-detail">
       <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>
       <>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id}/></>
     </div>;
+    if (!selectedMatter) return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div><div className="notice-band">This matter is no longer available to your account.</div></div>;
     return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<div className="notice-band">This matter has no linked client record. A dedicated workspace requires a client relationship first.</div></div>;
   }
 
