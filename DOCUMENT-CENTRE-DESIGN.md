@@ -108,7 +108,7 @@ Documents now have an optional `folder_id`, protected by a firm-scoped foreign k
 
 The Document Centre now loads persistent folders, shows them separately from categories, supports nested folder creation and renaming, filters the library by a selected folder and its descendants, and allows a document's folder to be changed independently of its category. Bulk filing supports folder assignment only where the selected documents share a compatible destination. Filing manifests and document-register exports now include folder and category as separate fields.
 
-The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder creation, renaming, moving and guarded empty-folder deletion are implemented. Private object storage and the first upload path are introduced by `20261215170000_private_legal_document_storage.sql`; apply it after the folder migration. Immutable versions and signed downloads are implemented in code; in-browser preview and document-level permissions remain future work.
+The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder creation, renaming, moving and guarded empty-folder deletion are implemented. Private object storage and the first upload path are introduced by `20261215170000_private_legal_document_storage.sql`; apply it after the folder migration. Immutable versions, signed downloads and basic secure PDF/image previews are implemented in code; advanced preview tools and document-level permissions remain future work.
 
 
 ## Private storage and initial upload path — implementation update
@@ -124,7 +124,7 @@ The storage migration also adds non-negative file-size and MIME metadata fields 
 - The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
 - Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
 - A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove any orphaned object while retaining the failed version record. Automatic abandoned-upload reconciliation remains outstanding.
-- Short-lived signed downloads are implemented for the current file and individual versions. In-browser preview is not implemented; do not create public URLs.
+- Short-lived signed downloads and inline previews for PDF, JPEG, PNG, WebP and GIF versions use private 60-second signed URLs. Office documents, TIFF, page navigation, zoom and text search are not yet supported; do not create public URLs.
 - The migrations and policies require non-production cross-firm tests before real client files are enabled. Version mutation is routed through membership- and uploader-checked database functions; ordinary authenticated users cannot directly update or delete version rows.
 
 ## Proposed data model (partially implemented)
@@ -266,7 +266,6 @@ The 14 December 2026 frontend pass:
 
 The following remain intentionally unavailable until the relevant backend capability exists:
 
-- In-browser preview.
 - Per-document and per-folder role permissions beyond active firm membership.
 - Malware scanning, content inspection, OCR and full-text search.
 - Storage usage reporting, quotas and resumable large-file uploads.
@@ -399,7 +398,7 @@ The detail panel now retrieves version history and shows version number, current
 
 The migration must run after `20261215170000_private_legal_document_storage.sql`. Existing stored objects are backfilled as version 1. The current-version pointer remains null for records without a stored object. This code is not live until the migration has been applied.
 
-Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, preview, audit events, ethical walls/per-document permissions and cross-firm security tests.
+Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, advanced Office/PDF preview tools, comprehensive audit coverage, ethical walls/per-document permissions and cross-firm security tests.
 
 
 ## Document activity and audit history — implementation update
@@ -411,3 +410,12 @@ Database triggers record version upload initiation, successful version finalizat
 The document detail panel now displays the latest 100 events with actor, timestamp, action and relevant summary. Activity is refreshed after uploads, revisions, filing changes, downloads and cleanup.
 
 This migration depends on the private-storage and immutable-version migrations being applied first. The audit history does not yet capture every possible administrative or storage action: folder changes, permission changes, document deletion, previews, failed download attempts and direct storage access outside the application are not comprehensively audited. Production use still requires independent security review and cross-firm access tests.
+
+
+## Secure inline preview — implementation update
+
+Migration `20261215181100_secure_document_previews.sql` adds a dedicated audit event for preview-link creation. The server endpoint checks active firm membership, verifies the selected immutable version is available and restricts previews to PDF, JPEG, PNG, WebP and GIF. It creates a 60-second signed URL without a download disposition; no public storage URL is used.
+
+The version history now offers Preview for supported formats. The detail panel renders PDFs in an embedded viewer and images in a contained preview surface. The preview can be refreshed to obtain a new signed URL and closed without leaving the document. Preview-link creation appears in the activity history.
+
+This is a basic browser preview, not a full document viewer. Office formats, TIFF, page navigation, zoom, rotation, in-preview text search, annotation and watermarking remain future work. The migration depends on the document activity audit migration.
