@@ -591,16 +591,21 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const document = await context.supabase.from('documents')
-      .select('id,name,storage_path,status')
+      .select('id,name,current_version_id,status')
       .eq('id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
     fail(document.error);
-    if (!document.data || !document.data.storage_path) throw new Error('This document has no stored file.');
-    if (document.data.status === 'upload_failed') throw new Error('This document upload did not complete.');
+    if (!document.data?.current_version_id) throw new Error('This document has no available file version.');
+    const version = await context.supabase.from('document_versions')
+      .select('storage_path,original_filename,status')
+      .eq('id', document.data.current_version_id)
+      .eq('document_id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
+    fail(version.error);
+    if (!version.data || version.data.status !== 'available') throw new Error('The current document version is not available.');
     const signed = await context.supabase.storage.from('legal-documents')
-      .createSignedUrl(document.data.storage_path, 60, { download: document.data.name });
+      .createSignedUrl(version.data.storage_path, 60, { download: version.data.original_filename });
     fail(signed.error);
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
-    return { signedUrl: signed.data.signedUrl, name: document.data.name };
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
   });
 
 
