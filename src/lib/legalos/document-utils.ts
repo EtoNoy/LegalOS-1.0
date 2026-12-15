@@ -45,8 +45,8 @@ export function uniqueDocumentCategories(categories: string[], standardFolders: 
 
 type DocumentCsvRow = {
   name: string;
-  description: string;
-  tags: string;
+  description?: string;
+  tags?: string;
   folder: string;
   category: string;
   status: string;
@@ -88,8 +88,8 @@ export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]
     row.matter,
     row.category,
     row.status,
-    row.description,
-    row.tags,
+    row.description ?? '',
+    row.tags ?? '',
   ]);
   return [headers, ...lines].map(line => line.map(value => csvCell(value ?? '')).join(',')).join('\r\n');
 }
