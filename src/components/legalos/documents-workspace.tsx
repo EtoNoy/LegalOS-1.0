@@ -235,6 +235,8 @@ export function DocumentsWorkspace() {
             matterId: uploadScope === 'matter' ? uploadMatter : '',
             folderId: uploadFolderId,
             fileSize: file.size,
+            description: uploadDescription.trim(),
+            tags: parseDocumentTags(uploadTags),
           } });
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
