@@ -135,7 +135,7 @@ export function DocumentsWorkspace() {
       const result = await previewDocumentVersionUrl({ data: { firmId, versionId } });
       setPreviewedDocument({
         documentId: selectedDoc.id, versionId, url: result.signedUrl,
-        mimeType: result.mimeType, name: result.name,
+        mimeType: result.mimeType ?? '', name: result.name,
       });
       void queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
     } catch (error) {
