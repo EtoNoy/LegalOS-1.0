@@ -280,9 +280,58 @@ export type Database = {
           },
         ]
       }
+      document_versions: {
+        Row: {
+          id: string
+          firm_id: string
+          document_id: string
+          version_number: number
+          storage_path: string
+          original_filename: string
+          mime_type: string | null
+          file_size: number | null
+          uploaded_by: string
+          uploaded_at: string
+          version_note: string | null
+          status: string
+        }
+        Insert: {
+          id?: string
+          firm_id: string
+          document_id: string
+          version_number: number
+          storage_path: string
+          original_filename: string
+          mime_type?: string | null
+          file_size?: number | null
+          uploaded_by: string
+          uploaded_at?: string
+          version_note?: string | null
+          status?: string
+        }
+        Update: {
+          id?: string
+          firm_id?: string
+          document_id?: string
+          version_number?: number
+          storage_path?: string
+          original_filename?: string
+          mime_type?: string | null
+          file_size?: number | null
+          uploaded_by?: string
+          uploaded_at?: string
+          version_note?: string | null
+          status?: string
+        }
+        Relationships: [
+          { foreignKeyName: "document_versions_document_firm_fk"; columns: ["document_id", "firm_id"]; isOneToOne: false; referencedRelation: "documents"; referencedColumns: ["id", "firm_id"] },
+          { foreignKeyName: "document_versions_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+        ]
+      }
       documents: {
         Row: {
           category: string | null
+          current_version_id: string | null
           client_id: string | null
           created_at: string
           created_by: string | null
@@ -300,6 +349,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category?: string | null
+          current_version_id?: string | null
           client_id?: string | null
           created_at?: string
           created_by?: string | null
