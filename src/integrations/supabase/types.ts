@@ -677,6 +677,15 @@ export type Database = {
           },
         ]
       }
+      matter_access_activity: {
+        Row: { id: string; firm_id: string; matter_id: string; actor_id: string | null; action: string; details: Json; created_at: string }
+        Insert: { id?: string; firm_id: string; matter_id: string; actor_id?: string | null; action: string; details?: Json; created_at?: string }
+        Update: { id?: string; firm_id?: string; matter_id?: string; actor_id?: string | null; action?: string; details?: Json; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "matter_access_activity_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+          { foreignKeyName: "matter_access_activity_matter_id_firm_id_fkey"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
+        ]
+      }
       matter_access_grants: {
         Row: { id: string; firm_id: string; matter_id: string; user_id: string; granted_by: string | null; created_at: string }
         Insert: { id?: string; firm_id: string; matter_id: string; user_id: string; granted_by?: string | null; created_at?: string }
