@@ -431,7 +431,8 @@ When a matter is restricted:
 - The database applies restrictive RLS policies over matters, matter documents, document versions, document activity, matter folders, tasks, communications, invoices and invoice payments.
 - Private Storage object access is also checked against the parent document's matter access.
 - The privileged document-version and audit RPCs re-check matter access rather than relying only on client-side checks.
-- Owners can manage the restriction and authorised team members from the matter directory. Restricted matters are labelled in the directory.
+- Owners can manage the restriction and authorised team members from the matter directory. A matter can be restricted to owners only. Restricted matters are labelled in the directory.
+- Owners can review the recent restriction and grant-change history, including who made each change and when.
 - Restriction and grant changes are written to a separate matter access activity table.
 
 The migration and interface are committed but are not applied to the live Supabase project from this workflow. Do not use this as a production security guarantee until the complete migration chain has been applied and tested with separate owner, authorised-member and unauthorised-member accounts.
@@ -447,4 +448,4 @@ The migration and interface are committed but are not applied to the live Supaba
 - Confirm that membership suspension or revocation immediately removes access.
 - Test with at least two firms to confirm cross-firm isolation.
 
-This is an initial matter-level wall, not yet a full ethical-screening or conflict-management system. It does not yet provide temporary access, expiry dates, emergency/break-glass access, per-document overrides, approval workflows or a dedicated matter-access audit viewer.
+This is an initial matter-level wall, not yet a full ethical-screening or conflict-management system. It does not yet provide temporary access, expiry dates, emergency/break-glass access, per-document overrides or approval workflows.
