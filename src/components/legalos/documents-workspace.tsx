@@ -1037,7 +1037,7 @@ export function DocumentsWorkspace() {
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
-        <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access is limited by active firm membership. Apply migration 20261215170000 before using uploads.</div>
+        <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access requires active firm membership and, for restricted matters, owner status or an explicit matter grant. Apply the private-storage, immutable-version and ethical-wall migrations before uploading real client files.</div>
         {uploadProgress && <div className="notice-band" role="status">{uploadProgress}</div>}
         <div className="heading-actions"><Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : "Upload " + selectedFiles.length + " documents"}</Button></div>
       </div>

@@ -113,7 +113,7 @@ The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied
 
 ## Private storage and initial upload path — implementation update
 
-Migration `20261215170000_private_legal_document_storage.sql` provisions a private `legal-documents` bucket with a 50 MiB per-object limit and a strict allow-list of common legal document, spreadsheet, presentation, email, text and image formats. It adds storage-object RLS policies that require an active firm membership and an exact matching document record. Object keys use the firm/document/filename layout; the document row must point to the exact object key. Public object access is disabled.
+Migration `20261215170000_private_legal_document_storage.sql` provisions a private `legal-documents` bucket with a 50 MiB per-object limit and a strict allow-list of common legal document, spreadsheet, presentation, email, text and image formats. Its initial storage-object policies require active firm membership and an exact matching document record. The later `20261215190000_matter_ethical_walls.sql` migration layers restrictive policies over document, version, activity and Storage access so restricted-matter files also require owner status or an explicit matter grant. Object keys use the firm/document/version/filename layout; the version row must point to the exact object key. Public object access is disabled.
 
 The filing queue calls a server function that validates firm membership, file extension, maximum size, client/matter ownership and folder destination before creating the document metadata row and an immutable uploading version. The browser uploads bytes to the private bucket using the authenticated Supabase client; a finalization RPC then marks the version available and atomically switches the document's current-version pointer. Failed uploads are marked failed and do not become current. Failed uploads are marked `upload_failed` rather than appearing as successfully stored files. The UI refreshes the document register after successful uploads.
 
@@ -121,7 +121,7 @@ The storage migration also adds non-negative file-size and MIME metadata fields 
 
 ### Security limits still outstanding
 
-- The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
+- Matter-level ethical walls are implemented in `20261215190000_matter_ethical_walls.sql` and cover document rows, immutable versions, activity, matter folders and private Storage. This migration must be applied and tested with separate owner, granted-member and ungranted-member accounts before real restricted files are used. Per-document overrides and approval workflows are not implemented.
 - Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
 - A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove any orphaned object while retaining the failed version record. Automatic abandoned-upload reconciliation remains outstanding.
 - Short-lived signed downloads and inline previews for PDF, JPEG, PNG, WebP and GIF versions use private 60-second signed URLs. Office documents, TIFF, page navigation, zoom and text search are not yet supported; do not create public URLs.
@@ -398,18 +398,18 @@ The detail panel now retrieves version history and shows version number, current
 
 The migration must run after `20261215170000_private_legal_document_storage.sql`. Existing stored objects are backfilled as version 1. The current-version pointer remains null for records without a stored object. This code is not live until the migration has been applied.
 
-Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, advanced Office/PDF preview tools, comprehensive audit coverage, ethical walls/per-document permissions and cross-firm security tests.
+Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, advanced Office/PDF preview tools, comprehensive audit coverage, per-document permission overrides and cross-firm security tests.
 
 
 ## Document activity and audit history — implementation update
 
-Migration `20261215181000_document_activity_audit.sql` adds an append-only, firm-scoped activity table with read access limited by active firm membership. Authenticated users cannot directly insert, update or delete audit records.
+Migration `20261215181000_document_activity_audit.sql` adds an append-only, firm-scoped activity table. Its initial read policy is narrowed by the restrictive matter-ethical-wall policy from `20261215190000_matter_ethical_walls.sql`. Authenticated users cannot directly insert, update or delete audit records.
 
 Database triggers record version upload initiation, successful version finalization, failed uploads and changes to document filing details (name, category, status, client, matter and folder). The secure download endpoints record creation of a short-lived signed download link; this is deliberately described as link creation, not proof that the recipient completed the download. Failed-file cleanup records the cleanup event while preserving the failed version record.
 
-The document detail panel now displays the latest 100 events with actor, timestamp, action and relevant summary. Activity is refreshed after uploads, revisions, filing changes, downloads and cleanup.
+The document detail panel now displays the latest 100 events with actor, timestamp, action and relevant summary. Preview-link creation is audited by the separate `20261215181100_secure_document_previews.sql` migration. Activity is refreshed after uploads, revisions, filing changes, downloads and cleanup.
 
-This migration depends on the private-storage and immutable-version migrations being applied first. The audit history does not yet capture every possible administrative or storage action: folder changes, permission changes, document deletion, previews, failed download attempts and direct storage access outside the application are not comprehensively audited. Production use still requires independent security review and cross-firm access tests.
+This migration depends on the private-storage and immutable-version migrations being applied first. The audit history does not yet capture every possible administrative or storage action: folder changes, permission changes, document deletion, failed download attempts and direct storage access outside the application are not comprehensively audited. Production use still requires independent security review and cross-firm access tests.
 
 
 ## Secure inline preview — implementation update
