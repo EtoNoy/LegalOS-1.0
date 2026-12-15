@@ -1,6 +1,6 @@
 # LegalOS document centre — product and information architecture
 
-Status: product design specification and implementation tracker. Direct client filing, persistent folders, private storage bucket policies and a first upload path are implemented in code; all pending migrations must be applied and non-production security tests completed before real client files are used.
+Status: product design specification and implementation tracker. Direct client filing, persistent folders, private storage, signed downloads and an initial immutable-version workflow are implemented in code; all pending migrations must be applied and non-production security tests completed before real client files are used.
 
 ## Product objective
 
@@ -40,7 +40,7 @@ A folder can contain documents of different categories. A category can appear in
 
 A document is the logical record. Each uploaded revision is an immutable version belonging to that record. Replacing a file must create a new version rather than overwrite the previous object.
 
-The document detail view should make the current version unmistakable and provide a chronological version history, including who uploaded each version and when.
+The document detail view identifies the current version and lists chronological revisions, including uploader, timestamp, filename, size and upload state. New uploads receive unique storage keys; the current pointer changes only after the new object has uploaded successfully.
 
 ## Proposed information architecture
 
@@ -115,17 +115,17 @@ The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied
 
 Migration `20261215170000_private_legal_document_storage.sql` provisions a private `legal-documents` bucket with a 50 MiB per-object limit and a strict allow-list of common legal document, spreadsheet, presentation, email, text and image formats. It adds storage-object RLS policies that require an active firm membership and an exact matching document record. Object keys use the firm/document/filename layout; the document row must point to the exact object key. Public object access is disabled.
 
-The filing queue now calls a server function that validates firm membership, file extension, maximum size, client/matter ownership and folder destination before creating the document metadata row. The browser then uploads the bytes to the private bucket using the authenticated Supabase client. Failed uploads are marked `upload_failed` rather than appearing as successfully stored files. The UI refreshes the document register after successful uploads.
+The filing queue calls a server function that validates firm membership, file extension, maximum size, client/matter ownership and folder destination before creating the document metadata row and an immutable uploading version. The browser uploads bytes to the private bucket using the authenticated Supabase client; a finalization RPC then marks the version available and atomically switches the document's current-version pointer. Failed uploads are marked failed and do not become current. Failed uploads are marked `upload_failed` rather than appearing as successfully stored files. The UI refreshes the document register after successful uploads.
 
 The storage migration also adds non-negative file-size and MIME metadata fields and the missing folder-delete RLS policy required by the guarded empty-folder deletion operation. The storage bucket and policies are not active until the migration has been applied to the connected Supabase project. The code and migration being committed does not prove that the live database has been changed.
 
 ### Security limits still outstanding
 
 - The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
-- The initial upload uses the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
-- A failed upload leaves an explicit `upload_failed` metadata record for review. A retry/cleanup workflow is still required.
-- Secure download and preview endpoints are not yet implemented. Do not create public URLs.
-- The migration and policies require non-production cross-firm tests before real client files are enabled.
+- Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
+- A failed initial upload leaves an explicit `upload_failed` document and failed version record. Failed-object cleanup, safe retry and abandoned-upload reconciliation are still required.
+- Short-lived signed downloads are implemented for the current file and individual versions. In-browser preview is not implemented; do not create public URLs.
+- The migrations and policies require non-production cross-firm tests before real client files are enabled. Version mutation is routed through membership- and uploader-checked database functions; ordinary authenticated users cannot directly update or delete version rows.
 
 ## Proposed data model (partially implemented)
 
@@ -185,7 +185,7 @@ Each version should be immutable and include:
 - optional version note
 - malware_scan_status / availability state
 
-A failed or abandoned upload must not become the current available version. A new version must not overwrite the previous object's storage key.
+A failed or abandoned upload must not become the current available version. A new version must not overwrite the previous object's storage key. This is implemented by unique version UUIDs in storage paths and the no-upsert upload option.
 
 ### document_activity
 
@@ -231,7 +231,7 @@ This is a metadata and relationship improvement only. It does not create an uplo
 - A lawyer can identify the exact firm/client/matter/folder location of every record.
 - General, client-level and matter-level filing are distinct and correctly represented.
 - Category, folder and status are separate concepts.
-- Every file version is immutable and traceable.
+- Every file version is immutable and traceable by version number, uploader, timestamp, filename, size and status.
 - A missing or invalid relationship is visible as an integrity issue, never disguised as general filing.
 - Every storage operation is authorized server-side and isolated by firm.
 - Cross-firm security tests, failed-upload handling and real non-production upload/download checks pass.
@@ -266,8 +266,7 @@ The 14 December 2026 frontend pass:
 
 The following remain intentionally unavailable until the relevant backend capability exists:
 
-- In-browser preview and secure download workflows.
-- Immutable document versions and version history.
+- In-browser preview.
 - Per-document and per-folder role permissions beyond active firm membership.
 - Malware scanning, content inspection, OCR and full-text search.
 - Storage usage reporting, quotas and resumable large-file uploads.
@@ -388,3 +387,16 @@ This provides a useful way to move around a matter's document set without preten
 ### Per-firm display preferences
 
 List/card mode, comfortable/compact density and visible register columns are now stored together under a firm-specific local preference key. Preferences remain local to the current browser/device and are not synced to other staff or devices. Existing column-only preferences are read as a one-time fallback when the new preference record is first created.
+
+
+## Immutable document versions — implementation update
+
+Migration `20261215180000_immutable_document_versions.sql` introduces a firm-scoped `document_versions` table, current-version pointer and legacy version-1 backfill. New file objects use unique paths under `firm/document/version/filename`; storage insert/read rules resolve against the version record rather than the mutable document row.
+
+Initial uploads now create an `uploading` version before bytes are sent. A successful upload is finalized by a database function that marks that version available and atomically updates the document's current-version pointer and file metadata. A failed upload is marked failed and cannot become current. Version numbers are allocated while locking the logical document row, preventing concurrent revision uploads from receiving the same number.
+
+The detail panel now retrieves version history and shows version number, current state, filename, size, uploader, upload date and a secure download action for each available version. It also provides an Upload new version action. Signed version downloads expire after 60 seconds. Version identity and file metadata are immutable; direct authenticated table mutations are revoked and version transitions are handled by checked database functions.
+
+The migration must run after `20261215170000_private_legal_document_storage.sql`. Existing stored objects are backfilled as version 1. The current-version pointer remains null for records without a stored object. This code is not live until the migration has been applied.
+
+Outstanding: abandoned upload cleanup/retry, resumable uploads, checksums, malware scanning, preview, audit events, ethical walls/per-document permissions and cross-firm security tests.
