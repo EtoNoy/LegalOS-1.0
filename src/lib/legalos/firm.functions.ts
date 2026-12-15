@@ -866,6 +866,7 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     return (result.data ?? []).map(version => ({
       ...version,
       is_current: version.id === document.data?.current_version_id,
+      can_cleanup: version.status === 'failed' && version.uploaded_by === context.userId,
       uploader_name: profileById.get(version.uploaded_by)?.full_name
         || profileById.get(version.uploaded_by)?.email || 'Firm member',
     }));
