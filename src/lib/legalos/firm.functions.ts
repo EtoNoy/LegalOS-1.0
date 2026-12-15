@@ -1089,3 +1089,42 @@ export const setMatterAccess = createServerFn({ method: 'POST' })
     fail(result.error);
     return true;
   });
+
+
+export const getMatterAccessActivity = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const owner = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(owner.error);
+    if (!owner.data) throw new Error('Only active firm owners can view matter access history.');
+    const result = await context.supabase.from('matter_access_activity')
+      .select('id,actor_id,action,details,created_at')
+      .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+      .order('created_at', { ascending: false }).limit(30);
+    fail(result.error);
+    const actorIds = [...new Set((result.data ?? []).map(event => event.actor_id).filter((id): id is string => !!id))];
+    const profiles = actorIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', actorIds)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    return (result.data ?? []).map(event => {
+      const details = (event.details ?? {}) as Record<string, unknown>;
+      const ids = Array.isArray(details['authorised_user_ids']) ? details['authorised_user_ids'] : [];
+      const actionLabel = event.action === 'matter_restricted' ? 'Matter restricted'
+        : event.action === 'matter_unrestricted' ? 'Matter made unrestricted'
+        : 'Authorised members changed';
+      return {
+        ...event,
+        action_label: actionLabel,
+        summary: details['restricted'] === true
+          ? (ids.length ? `${ids.length} authorised member(s), plus firm owners` : 'Firm owners only')
+          : 'All active firm members',
+        actor_name: event.actor_id
+          ? profileById.get(event.actor_id)?.full_name || profileById.get(event.actor_id)?.email || 'Firm member'
+          : 'Former member',
+      };
+    });
+  });
