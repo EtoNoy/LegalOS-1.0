@@ -138,6 +138,7 @@ export function DocumentsWorkspace() {
         );
         if (error) {
           try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+          setSelectedFiles(current => current.filter(item => item !== file));
           throw new Error(file.name + ': ' + error.message);
         }
         uploaded.push(fileQueueKey(file));
@@ -607,7 +608,7 @@ export function DocumentsWorkspace() {
     </PageHeading>
     <div className="document-storage-readiness" role="status">
       <span className="document-storage-readiness-icon"><ShieldCheck size={16}/></span>
-      <span><strong>Private document storage</strong><small>Uploads require the private storage migration to be applied in Supabase.</small></span>
+      <span><strong>Private document storage</strong><small>Apply the storage migration in Supabase before uploading real client files.</small></span>
       <span className="document-storage-readiness-status">Migration required</span>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
