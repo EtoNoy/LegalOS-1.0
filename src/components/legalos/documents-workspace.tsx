@@ -8,7 +8,8 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentFolder, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentFolder, createFirmDocumentUpload, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { supabase } from '@/integrations/supabase/client';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; created_at: string };
@@ -110,7 +111,56 @@ export function DocumentsWorkspace() {
   const renameDocumentFolder = useServerFn(renameFirmDocumentFolder);
   const moveDocumentFolder = useServerFn(moveFirmDocumentFolder);
   const deleteDocumentFolder = useServerFn(deleteFirmDocumentFolder);
+  const createDocumentUpload = useServerFn(createFirmDocumentUpload);
+  const markDocumentUploadFailed = useServerFn(markFirmDocumentUploadFailed);
+  const [uploadProgress, setUploadProgress] = useState('');
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
+  const uploadDocumentsMutation = useMutation({
+    mutationFn: async () => {
+      const uploaded: string[] = [];
+      const total = selectedFiles.length;
+      for (const file of selectedFiles) {
+        setUploadProgress('Preparing ' + file.name);
+        const record = await createDocumentUpload({ data: {
+          firmId,
+          name: file.name,
+          category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
+          status: fileStatuses[fileQueueKey(file)] ?? 'received',
+          clientId: uploadScope === 'general' ? '' : uploadClient,
+          matterId: uploadScope === 'matter' ? uploadMatter : '',
+          folderId: uploadFolderId,
+          fileSize: file.size,
+        } });
+        const { error } = await supabase.storage.from('legal-documents').upload(
+          record.storage_path,
+          file,
+          { contentType: record.mime_type ?? 'application/octet-stream', upsert: false },
+        );
+        if (error) {
+          try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+          throw new Error(file.name + ': ' + error.message);
+        }
+        uploaded.push(fileQueueKey(file));
+        setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
+        setUploadProgress(uploaded.length + ' of ' + total + ' uploaded');
+      }
+      return uploaded.length;
+    },
+    onSuccess: async count => {
+      setUploadProgress('');
+      setSelectedFiles([]);
+      setFileCategories({});
+      setFileStatuses({});
+      setShowUpload(false);
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      toast.success(count + ' document' + (count === 1 ? '' : 's') + ' uploaded to private storage.');
+    },
+    onError: async error => {
+      setUploadProgress('');
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      toast.error(error.message);
+    },
+  });
   const updateDocumentMutation = useMutation({
     mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient, folderId: editDocumentFolderId } }),
     onSuccess: async (updated) => {
@@ -444,7 +494,7 @@ export function DocumentsWorkspace() {
     setRelationshipReviewRequested(true);
     void loadAllRelationshipRecords();
   }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
-  const openUpload = () => { setSelectedFiles([]); setUploadFolderId(''); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => { setSelectedFiles([]); setUploadProgress(''); setUploadFolderId(''); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {
@@ -557,8 +607,8 @@ export function DocumentsWorkspace() {
     </PageHeading>
     <div className="document-storage-readiness" role="status">
       <span className="document-storage-readiness-icon"><ShieldCheck size={16}/></span>
-      <span><strong>Storage not connected</strong><small>Do not store real client documents here.</small></span>
-      <span className="document-storage-readiness-status">Not connected</span>
+      <span><strong>Private document storage</strong><small>Uploads require the private storage migration to be applied in Supabase.</small></span>
+      <span className="document-storage-readiness-status">Migration required</span>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
       <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
@@ -849,8 +899,9 @@ export function DocumentsWorkspace() {
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
-        <div className="notice-band"><ShieldCheck size={15}/> This screen only previews the filing plan. Real uploads, folder persistence and private storage are not connected; do not use it for real client files.</div>
-        <div className="heading-actions"><Button variant="outline" onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled title="Secure storage is not connected">Upload unavailable until secure storage is connected</Button></div>
+        <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access is limited by active firm membership. Apply migration 20261215170000 before using uploads.</div>
+        {uploadProgress && <div className="notice-band" role="status">{uploadProgress}</div>}
+        <div className="heading-actions"><Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : "Upload " + selectedFiles.length + " documents"}</Button></div>
       </div>
     </div>}
     {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Folder<select className="select-field" value={editDocumentFolderId} onChange={event => setEditDocumentFolderId(event.target.value)}><option value="">No folder</option>{documentFolders.filter(item => (item.scope === 'firm' && !editDocumentClient && !editDocumentMatter) || (item.scope === 'client' && item.client_id === editDocumentClient && !editDocumentMatter) || (item.scope === 'matter' && item.matter_id === editDocumentMatter)).map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Client association<select className="select-field" value={editDocumentClient} onChange={event => { setEditDocumentClient(event.target.value); setEditDocumentFolderId(''); if (editDocumentMatter && matters.find(matter => matter.id === editDocumentMatter)?.client_id !== event.target.value) setEditDocumentMatter(''); }}><option value="">No client linked</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => { setEditDocumentMatter(event.target.value); setEditDocumentFolderId(''); }} disabled={!editDocumentClient}><option value="">No matter linked</option>{matters.filter(matter => matter.client_id === editDocumentClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><section className="document-preview-placeholder" aria-label="Document preview unavailable"><div className="document-preview-file"><FileText size={28}/><span>{getDocumentFileExtension(selectedDoc.name)}</span></div><div><strong>Preview unavailable</strong><p>The original file cannot be opened until secure document storage is connected.</p></div></section><div className="document-detail-grid"><div><span>Folder</span><strong>{selectedDoc.folder_id ? getFolderPath(selectedDoc.folder_id) : 'No folder assigned'}</strong></div><div><span>Category</span><strong>{getFolder(selectedDoc)}</strong></div><div><span>Record status</span><strong>{pretty(selectedDoc.status)}</strong></div><div><span>Client</span><strong>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</strong></div><div><span>Matter</span><strong>{selectedDoc.matter_id ? selectedMatter ? (selectedMatter.reference ? selectedMatter.reference + ' · ' : '') + selectedMatter.title : 'Matter record unavailable' : 'No matter linked'}</strong></div><div><span>Date added</span><strong>{formatDocumentDate(selectedDoc.created_at, true)}</strong></div><div><span>Record ID</span><strong className="document-id">{selectedDoc.id}</strong></div></div>{selectedDoc.matter_id && <section className="document-related-records" aria-label="Other documents in this matter">
