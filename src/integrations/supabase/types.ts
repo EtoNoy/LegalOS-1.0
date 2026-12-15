@@ -627,6 +627,7 @@ export type Database = {
           id: string
           name: string
           phone: string | null
+          public_intake_enabled: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -637,6 +638,7 @@ export type Database = {
           id?: string
           name: string
           phone?: string | null
+          public_intake_enabled?: boolean
           updated_at?: string
         }
         Update: {
@@ -646,6 +648,7 @@ export type Database = {
           id?: string
           name?: string
           phone?: string | null
+          public_intake_enabled?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -790,6 +793,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "firms"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      matter_parties: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          firm_id: string
+          id: string
+          matter_id: string
+          name: string
+          notes: string | null
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          firm_id: string
+          id?: string
+          matter_id: string
+          name: string
+          notes?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          name?: string
+          notes?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_parties_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
           },
         ]
       }
@@ -1050,6 +1098,14 @@ export type Database = {
           matter_reference: string | null
           client_name: string | null
         }[]
+      }
+      public_intake_firm: {
+        Args: { _firm: string }
+        Returns: { name: string; phone: string | null }[]
+      }
+      submit_public_enquiry: {
+        Args: { _firm: string; _name: string; _email: string; _phone: string; _message: string; _urgent?: boolean; _website?: string }
+        Returns: boolean
       }
       create_firm: {
         Args: { _contact_email?: string; _name: string; _phone?: string }

@@ -1,9 +1,11 @@
 import { Link } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Users, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Printer, Users, UserRoundPlus } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
 import { getFirmEvents, getMattersWithoutFutureDate } from '@/lib/legalos/events.functions';
+import { getUrgentEnquiries } from '@/lib/legalos/intake.functions';
 import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, overdueEvents, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
@@ -35,6 +37,8 @@ export function FirmOverview() {
     enabled: !!firmId,
     refetchInterval: 5 * 60 * 1000,
   });
+  const loadUrgent = useServerFn(getUrgentEnquiries);
+  const urgent = useQuery({ queryKey: ['firm', firmId, 'urgent-enquiries'], queryFn: () => loadUrgent({ data: { firmId } }), enabled: !!firmId, refetchInterval: 2 * 60 * 1000 });
   const noDate = useQuery({ queryKey: ['firm', firmId, 'matters-without-date'], queryFn: () => loadNoDate({ data: { firmId } }), enabled: !!firmId });
 
   if (!firm) return <FirmOnboarding />;
@@ -57,8 +61,21 @@ export function FirmOverview() {
   ];
 
   return <>
-    <PageHeading title="Today" subtitle={`${firm.name} · ${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
+    <PageHeading title="Today" subtitle={`${firm.name} · ${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`}><Button size="sm" variant="outline" asChild><Link to="/court-list"><Printer size={14}/> Court list</Link></Button></PageHeading>
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
+    {!!urgent.data?.length && <section className="matter-section mb-8">
+      <SectionHeading title="Urgent enquiries" subtitle="Reply to these first." to="/clients" action="Open CRM" />
+      <div className="task-list">
+        {urgent.data.map(enquiry => <article className="task-item" key={enquiry.id}>
+          <div className="min-w-0 flex-1">
+            <h3>{enquiry.name}</h3>
+            {enquiry.message && <p>{enquiry.message.length > 140 ? enquiry.message.slice(0, 140) + '…' : enquiry.message}</p>}
+            <small className="flex flex-wrap gap-3 mt-2 text-destructive font-medium">{new Date(enquiry.created_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}{enquiry.phone && <a className="hover:underline" href={`tel:${enquiry.phone.replace(/[^+\d]/g, '')}`}>{enquiry.phone}</a>}{enquiry.email && <a className="hover:underline" href={`mailto:${enquiry.email}`}>{enquiry.email}</a>}</small>
+          </div>
+          <Status value={enquiry.urgency === 'urgent' ? 'Urgent' : 'High'} />
+        </article>)}
+      </div>
+    </section>}
     {(soon.length > 0 || missed.length > 0 || events.error) && <section className="matter-section mb-8">
       <SectionHeading title="Court dates and deadlines" subtitle="Next three weeks. Red means within 48 hours." to="/calendar" action="Calendar" />
       {events.error && <p role="alert" className="text-destructive">{events.error.message}</p>}

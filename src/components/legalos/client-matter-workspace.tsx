@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/legalos/primitives';
 import { MatterDates } from '@/components/legalos/matter-dates';
+import { MatterParties } from '@/components/legalos/matter-parties';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
@@ -50,7 +51,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const [editMatterAssignee, setEditMatterAssignee] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'tasks' | 'documents' | 'activity' | 'billing'>('overview');
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>('overview');
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
@@ -183,7 +184,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
     <div className="section-heading"><div><h2>{activeMatterId ? 'Matter workspace' : 'Matters & work'}</h2><p>{activeMatterId ? 'A focused workspace for this matter’s legal work, documents, deadlines and billing.' : `${matters.length} matter ${matters.length === 1 ? 'record' : 'records'} · manage legal work and responsibility.`}</p></div><div className="heading-actions">{activeMatterId && !initialMatterId && <Button size="sm" variant="ghost" onClick={() => { setOpenedMatterId(''); setActiveMatterTab('overview'); }}><ArrowLeft size={14}/> Back to matters</Button>}{canManage && activeMatterId && <Button size="sm" variant="outline" onClick={openMatterEditor}><Pencil size={14}/> Edit matter</Button>}{canManage && !activeMatterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div></div>
     {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>DOCUMENT RECORDS</span><strong>{focusedDocuments.length}</strong></div><div><span>OUTSTANDING INVOICES</span><strong>{aud(focusedOutstandingCents)}</strong></div></div>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'dates', label: 'Dates' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : ''}</Button>)}
+      {([{ id: 'overview', label: 'Overview' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : ''}</Button>)}
     </nav>}
     {workspaceMatters.length > 0 && !activeMatterId && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search matter title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
     {workspaceMatters.length === 0 ? (
@@ -254,6 +255,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
           </div>
         )}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
+        {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId}/>}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">
           <div className="section-heading">
             <div><h2>{activeMatterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{activeMatterId ? 'A chronological record of activity associated with this matter.' : 'Communications, tasks, document records and billing events across this client’s matters.'}</p></div>

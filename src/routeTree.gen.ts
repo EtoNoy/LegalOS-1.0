@@ -17,6 +17,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
 import { Route as AuthenticatedCommunicationsRouteImport } from './routes/_authenticated/communications'
+import { Route as AuthenticatedCourtListRouteImport } from './routes/_authenticated/court-list'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedMattersRouteImport } from './routes/_authenticated/matters'
@@ -26,6 +27,8 @@ import { Route as AuthenticatedReputationRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSampleRouteImport } from './routes/_authenticated/sample'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
+import { Route as ApiEnquiryRouteImport } from './routes/api/enquiry'
+import { Route as EnquireFirmIdRouteImport } from './routes/enquire/$firmId'
 import { Route as ApiCalendarTokenRouteImport } from './routes/api/calendar/$token'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -68,6 +71,11 @@ const AuthenticatedCommunicationsRoute =
     path: '/communications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCourtListRoute = AuthenticatedCourtListRouteImport.update({
+  id: '/court-list',
+  path: '/court-list',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
@@ -114,6 +122,16 @@ const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiEnquiryRoute = ApiEnquiryRouteImport.update({
+  id: '/api/enquiry',
+  path: '/api/enquiry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnquireFirmIdRoute = EnquireFirmIdRouteImport.update({
+  id: '/enquire/$firmId',
+  path: '/enquire/$firmId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCalendarTokenRoute = ApiCalendarTokenRouteImport.update({
   id: '/api/calendar/$token',
   path: '/api/calendar/$token',
@@ -128,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/calendar': typeof AuthenticatedCalendarRoute
   '/clients': typeof AuthenticatedClientsRoute
   '/communications': typeof AuthenticatedCommunicationsRoute
+  '/court-list': typeof AuthenticatedCourtListRoute
   '/documents': typeof AuthenticatedDocumentsRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/matters': typeof AuthenticatedMattersRoute
@@ -137,6 +156,8 @@ export interface FileRoutesByFullPath {
   '/sample': typeof AuthenticatedSampleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/enquiry': typeof ApiEnquiryRoute
+  '/enquire/$firmId': typeof EnquireFirmIdRoute
   '/api/calendar/$token': typeof ApiCalendarTokenRoute
 }
 export interface FileRoutesByTo {
@@ -146,6 +167,7 @@ export interface FileRoutesByTo {
   '/calendar': typeof AuthenticatedCalendarRoute
   '/clients': typeof AuthenticatedClientsRoute
   '/communications': typeof AuthenticatedCommunicationsRoute
+  '/court-list': typeof AuthenticatedCourtListRoute
   '/documents': typeof AuthenticatedDocumentsRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/matters': typeof AuthenticatedMattersRoute
@@ -155,6 +177,8 @@ export interface FileRoutesByTo {
   '/sample': typeof AuthenticatedSampleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/enquiry': typeof ApiEnquiryRoute
+  '/enquire/$firmId': typeof EnquireFirmIdRoute
   '/': typeof AuthenticatedIndexRoute
   '/api/calendar/$token': typeof ApiCalendarTokenRoute
 }
@@ -167,6 +191,7 @@ export interface FileRoutesById {
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/clients': typeof AuthenticatedClientsRoute
   '/_authenticated/communications': typeof AuthenticatedCommunicationsRoute
+  '/_authenticated/court-list': typeof AuthenticatedCourtListRoute
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/matters': typeof AuthenticatedMattersRoute
@@ -176,6 +201,8 @@ export interface FileRoutesById {
   '/_authenticated/sample': typeof AuthenticatedSampleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/api/enquiry': typeof ApiEnquiryRoute
+  '/enquire/$firmId': typeof EnquireFirmIdRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/calendar/$token': typeof ApiCalendarTokenRoute
 }
@@ -189,6 +216,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/clients'
     | '/communications'
+    | '/court-list'
     | '/documents'
     | '/integrations'
     | '/matters'
@@ -198,6 +226,8 @@ export interface FileRouteTypes {
     | '/sample'
     | '/settings'
     | '/tasks'
+    | '/api/enquiry'
+    | '/enquire/$firmId'
     | '/api/calendar/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -207,6 +237,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/clients'
     | '/communications'
+    | '/court-list'
     | '/documents'
     | '/integrations'
     | '/matters'
@@ -216,6 +247,8 @@ export interface FileRouteTypes {
     | '/sample'
     | '/settings'
     | '/tasks'
+    | '/api/enquiry'
+    | '/enquire/$firmId'
     | '/'
     | '/api/calendar/$token'
   id:
@@ -227,6 +260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/calendar'
     | '/_authenticated/clients'
     | '/_authenticated/communications'
+    | '/_authenticated/court-list'
     | '/_authenticated/documents'
     | '/_authenticated/integrations'
     | '/_authenticated/matters'
@@ -236,6 +270,8 @@ export interface FileRouteTypes {
     | '/_authenticated/sample'
     | '/_authenticated/settings'
     | '/_authenticated/tasks'
+    | '/api/enquiry'
+    | '/enquire/$firmId'
     | '/_authenticated/'
     | '/api/calendar/$token'
   fileRoutesById: FileRoutesById
@@ -244,6 +280,8 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiEnquiryRoute: typeof ApiEnquiryRoute
+  EnquireFirmIdRoute: typeof EnquireFirmIdRoute
   ApiCalendarTokenRoute: typeof ApiCalendarTokenRoute
 }
 
@@ -303,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/communications'
       fullPath: '/communications'
       preLoaderRoute: typeof AuthenticatedCommunicationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/court-list': {
+      id: '/_authenticated/court-list'
+      path: '/court-list'
+      fullPath: '/court-list'
+      preLoaderRoute: typeof AuthenticatedCourtListRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/documents': {
@@ -368,6 +413,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/enquiry': {
+      id: '/api/enquiry'
+      path: '/api/enquiry'
+      fullPath: '/api/enquiry'
+      preLoaderRoute: typeof ApiEnquiryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enquire/$firmId': {
+      id: '/enquire/$firmId'
+      path: '/enquire/$firmId'
+      fullPath: '/enquire/$firmId'
+      preLoaderRoute: typeof EnquireFirmIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/calendar/$token': {
       id: '/api/calendar/$token'
       path: '/api/calendar/$token'
@@ -383,6 +442,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedClientsRoute: typeof AuthenticatedClientsRoute
   AuthenticatedCommunicationsRoute: typeof AuthenticatedCommunicationsRoute
+  AuthenticatedCourtListRoute: typeof AuthenticatedCourtListRoute
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedMattersRoute: typeof AuthenticatedMattersRoute
@@ -400,6 +460,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedClientsRoute: AuthenticatedClientsRoute,
   AuthenticatedCommunicationsRoute: AuthenticatedCommunicationsRoute,
+  AuthenticatedCourtListRoute: AuthenticatedCourtListRoute,
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedMattersRoute: AuthenticatedMattersRoute,
@@ -419,6 +480,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiEnquiryRoute: ApiEnquiryRoute,
+  EnquireFirmIdRoute: EnquireFirmIdRoute,
   ApiCalendarTokenRoute: ApiCalendarTokenRoute,
 }
 export const routeTree = rootRouteImport

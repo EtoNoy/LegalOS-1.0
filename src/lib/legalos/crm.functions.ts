@@ -678,17 +678,26 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'message'], data.term);
     const matterFilter = buildSearchOrFilter(['title', 'reference'], data.term);
     const commFilter = buildSearchOrFilter(['subject', 'body'], data.term);
-    if (!people || !enquiryFilter || !matterFilter || !commFilter) throw new Error('Enter at least two letters or digits.');
-    const [clients, enquiries, matters, communications] = await Promise.all([
+    const partyFilter = buildSearchOrFilter(['name', 'notes'], data.term);
+    if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
+    const [clients, enquiries, matters, communications, parties] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,phone,client_type,status').eq('firm_id', data.firmId).or(people).order('name').limit(25),
       context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at').eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).limit(25),
       context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status').eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).limit(25),
       context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at').eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).limit(25),
+      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes').eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).limit(25),
     ]);
-    fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error);
+    fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
+    const partyMatterIds = Array.from(new Set((parties.data ?? []).map(row => row.matter_id)));
+    const partyMatters = partyMatterIds.length
+      ? await context.supabase.from('matters').select('id,client_id,reference,title').eq('firm_id', data.firmId).in('id', partyMatterIds)
+      : { data: [] as Array<{ id: string; client_id: string | null; reference: string | null; title: string }>, error: null };
+    fail(partyMatters.error);
+    const partyMatterById = new Map((partyMatters.data ?? []).map(row => [row.id, row]));
     const linkedIds = Array.from(new Set([
       ...(matters.data ?? []).map(row => row.client_id),
       ...(communications.data ?? []).map(row => row.client_id),
+      ...(partyMatters.data ?? []).map(row => row.client_id),
     ].filter((id): id is string => !!id)));
     const linked = linkedIds.length
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', linkedIds)
@@ -701,6 +710,10 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       clients: clients.data ?? [],
       enquiries: enquiries.data ?? [],
       matters: (matters.data ?? []).map(row => ({ ...row, client_name: row.client_id ? clientNames[row.client_id] ?? null : null })),
+      parties: (parties.data ?? []).map(row => {
+        const matter = partyMatterById.get(row.matter_id);
+        return { id: row.id, matter_id: row.matter_id, name: row.name, role: row.role, notes: (row.notes ?? '').slice(0, 160), matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientNames[matter.client_id] ?? null : null };
+      }),
       communications: (communications.data ?? []).map(row => ({
         id: row.id, client_id: row.client_id, matter_id: row.matter_id, channel: row.channel, subject: row.subject,
         occurred_at: row.occurred_at, client_name: row.client_id ? clientNames[row.client_id] ?? null : null,

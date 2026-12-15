@@ -257,6 +257,7 @@ export function FirmCalendar() {
 
   return <>
     <PageHeading title="Calendar">
+      <Button size="sm" variant="outline" asChild><Link to="/court-list">Court list</Link></Button>
       <CalendarFeedButton/>
       <Button size="sm" variant="outline" asChild><Link to="/tasks"><ListTodo size={14}/> Task manager</Link></Button>
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>

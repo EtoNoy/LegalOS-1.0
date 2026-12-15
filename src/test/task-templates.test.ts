@@ -27,4 +27,13 @@ describe('task workflow templates', () => {
     expect(() => getTaskTemplateDueDate('2026-12-13', -1)).toThrow();
     expect(() => getTaskTemplateDueDate('2026-12-13', 1.5)).toThrow();
   });
+
+  it('includes criminal defence checklists that record dates and people', () => {
+    const opening = taskWorkflowTemplates.find(template => template.id === 'criminal-defence-opening');
+    expect(opening).toBeDefined();
+    expect(opening?.tasks.some(task => /conflict check/i.test(task.title))).toBe(true);
+    expect(opening?.tasks.some(task => /court date/i.test(task.title))).toBe(true);
+    expect(taskWorkflowTemplates.some(template => template.id === 'court-appearance-prep')).toBe(true);
+    expect(taskWorkflowTemplates.some(template => template.id === 'matter-finalisation')).toBe(true);
+  });
 });

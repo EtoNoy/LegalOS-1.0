@@ -6,7 +6,8 @@ Built with [Lovable](https://lovable.dev), TanStack Start, Supabase (auth, Postg
 
 ## What it does today
 
-- Today screen: tasks due and overdue, enquiries waiting for a reply, matters with no next action
+- Today screen: court dates, urgent enquiries, tasks due and overdue, enquiries waiting for a reply, matters with no next date
+- Court dates, People on a matter, defence checklists, printable court list, phone reminders via a private calendar link, Quick add (including phone scans), opt-in website enquiry form
 - CRM: enquiry pipeline, conflict and duplicate warnings, enquiry-to-client conversion
 - Clients, matters, tasks, communications log, calendar of task deadlines
 - Document centre with private storage and immutable versions

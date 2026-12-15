@@ -9,6 +9,7 @@ export const navigation = [
   { title: 'Communications', path: '/communications', icon: MessagesSquare, group: 'main' },
   { title: 'Documents', path: '/documents', icon: Files, group: 'main' },
   { title: 'Payments', path: '/payments', icon: CreditCard, group: 'main' },
+  { title: 'Court list', path: '/court-list', icon: CalendarDays, group: 'hidden' },
   { title: 'Settings', path: '/settings', icon: Settings, group: 'management' },
   { title: 'Integrations', path: '/integrations', icon: Plug, group: 'management' },
   { title: 'Reputation & Reviews', path: '/reputation', icon: Star, group: 'preview' },

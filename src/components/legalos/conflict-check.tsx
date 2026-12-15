@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { partyRoleLabel } from '@/lib/legalos/party-utils';
 import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Download, Search } from 'lucide-react';
@@ -22,7 +23,7 @@ export function ConflictCheck({ onOpenClient }: { onOpenClient: (clientId: strin
     onError: error => toast.error(error.message),
   });
   const result = mutation.data;
-  const total = result ? result.clients.length + result.enquiries.length + result.matters.length + result.communications.length : 0;
+  const total = result ? result.clients.length + result.enquiries.length + result.matters.length + result.communications.length + result.parties.length : 0;
   const submit = (event: FormEvent) => { event.preventDefault(); if (term.trim().length >= 2) mutation.mutate(term.trim()); };
   const exportResults = () => {
     if (!result) return;
@@ -30,6 +31,7 @@ export function ConflictCheck({ onOpenClient }: { onOpenClient: (clientId: strin
       ...result.clients.map(row => ['Client', row.name, row.email, row.phone, titleCase(row.status), '']),
       ...result.enquiries.map(row => ['Enquiry', row.name, row.email, row.phone, titleCase(row.status), row.practice_area]),
       ...result.matters.map(row => ['Matter', row.title, row.reference, row.client_name, titleCase(row.status), row.practice_area]),
+      ...result.parties.map(row => [`Party (${partyRoleLabel(row.role)})`, row.name, row.matter_reference || row.matter_title, row.client_name, '', row.notes]),
       ...result.communications.map(row => ['Communication', row.subject || titleCase(row.channel), row.client_name, day(row.occurred_at), '', row.excerpt]),
     ];
     const csv = buildCrmCsv(['Record type', 'Name / title', 'Email / reference', 'Phone / client', 'Status', 'Detail'], [['Search term', result.term, '', '', '', `Run ${new Date(result.searchedAt).toLocaleString('en-AU')}`], ...rows]);
@@ -45,15 +47,16 @@ export function ConflictCheck({ onOpenClient }: { onOpenClient: (clientId: strin
       <Button type="submit" size="sm" disabled={mutation.isPending || term.trim().length < 2}>{mutation.isPending ? 'Searching…' : 'Run conflict search'}</Button>
       {result && <Button type="button" size="sm" variant="outline" onClick={exportResults}><Download size={14}/> Export CSV</Button>}
     </form>
-    {!result && !mutation.isPending && <p className="muted-copy">Searches client names and contact details, enquiries, matter titles and references, and recorded communications. Opposing parties and related entities are not stored as separate records, so they are found only where their names appear in those fields.</p>}
+    {!result && !mutation.isPending && <p className="muted-copy">Searches client names and contact details, enquiries, matter titles and references, and recorded communications. People recorded on a matter (co-accused, witnesses, complainants, prosecutors and others) are searched too. Anyone not recorded there is found only where their name appears in those fields.</p>}
     {mutation.isPending && <p role="status">Searching firm records…</p>}
     {result && <div aria-live="polite">
       <div className="crm-register-meta"><span>{total} {total === 1 ? 'match' : 'matches'} for “{result.term}”</span><span>Run {new Date(result.searchedAt).toLocaleString('en-AU')}</span>{total === 0 && <span>No records matched in the fields searched</span>}</div>
       {result.clients.length > 0 && <div className="table-wrap"><h3 className="conflict-heading">Clients ({result.clients.length})</h3><table className="data-table"><thead><tr><th>Name</th><th>Contact</th><th>Status</th><th/></tr></thead><tbody>{result.clients.map(row => <tr key={row.id}><td>{row.name}</td><td>{[row.email, row.phone].filter(Boolean).join(' · ') || '—'}</td><td><Status value={titleCase(row.status)}/></td><td><Button size="sm" variant="ghost" onClick={() => onOpenClient(row.id)}>Open</Button></td></tr>)}</tbody></table></div>}
       {result.matters.length > 0 && <div className="table-wrap"><h3 className="conflict-heading">Matters ({result.matters.length})</h3><table className="data-table"><thead><tr><th>Matter</th><th>Reference</th><th>Client</th><th>Status</th><th/></tr></thead><tbody>{result.matters.map(row => <tr key={row.id}><td>{row.title}</td><td>{row.reference || '—'}</td><td>{row.client_name || '—'}</td><td><Status value={titleCase(row.status)}/></td><td>{row.client_id && <Button size="sm" variant="ghost" onClick={() => onOpenClient(row.client_id!)}>Open client</Button>}</td></tr>)}</tbody></table></div>}
+      {result.parties.length > 0 && <div className="table-wrap"><h3 className="conflict-heading">People on matters ({result.parties.length})</h3><table className="data-table"><thead><tr><th>Name</th><th>Role</th><th>Matter</th><th>Client</th><th>Note</th></tr></thead><tbody>{result.parties.map(row => <tr key={row.id}><td>{row.name}</td><td>{partyRoleLabel(row.role)}</td><td>{[row.matter_reference, row.matter_title].filter(Boolean).join(' · ') || '—'}</td><td>{row.client_name || '—'}</td><td className="table-subtext">{row.notes || '—'}</td></tr>)}</tbody></table></div>}
       {result.enquiries.length > 0 && <div className="table-wrap"><h3 className="conflict-heading">Enquiries ({result.enquiries.length})</h3><table className="data-table"><thead><tr><th>Name</th><th>Contact</th><th>Practice area</th><th>Status</th><th>Received</th></tr></thead><tbody>{result.enquiries.map(row => <tr key={row.id}><td>{row.name}</td><td>{[row.email, row.phone].filter(Boolean).join(' · ') || '—'}</td><td>{row.practice_area || '—'}</td><td><Status value={titleCase(row.status)}/></td><td>{day(row.created_at)}</td></tr>)}</tbody></table></div>}
       {result.communications.length > 0 && <div className="table-wrap"><h3 className="conflict-heading">Communications ({result.communications.length})</h3><table className="data-table"><thead><tr><th>Subject</th><th>Client</th><th>Excerpt</th><th>Date</th></tr></thead><tbody>{result.communications.map(row => <tr key={row.id}><td>{row.subject || titleCase(row.channel)}</td><td>{row.client_name || '—'}</td><td className="table-subtext">{row.excerpt}</td><td>{day(row.occurred_at)}</td></tr>)}</tbody></table></div>}
-      {[result.clients.length, result.enquiries.length, result.matters.length, result.communications.length].some(count => count === 25) && <p className="muted-copy">A section shows its first 25 matches. Refine the search to narrow it.</p>}
+      {[result.clients.length, result.enquiries.length, result.matters.length, result.communications.length, result.parties.length].some(count => count === 25) && <p className="muted-copy">A section shows its first 25 matches. Refine the search to narrow it.</p>}
     </div>}
   </section>;
 }

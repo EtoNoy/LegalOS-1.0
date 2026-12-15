@@ -2168,3 +2168,18 @@
   .matter-access-history-list article { flex-direction:column; gap:4px; }
   .matter-access-history-list small { text-align:left; }
 }
+
+/* Court list: readable on screen, clean on paper */
+.court-list-day { margin-top: 22px; break-inside: avoid; }
+.court-list-day h2 { font-size: 15px; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.court-list-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.court-list-table th, .court-list-table td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--border); }
+.court-list-table th { font-weight: 600; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+.court-list-urgent td:first-child { font-weight: 700; }
+@media print {
+  .firm-sidebar, .utility-header, .page-heading .heading-actions, .court-list-controls, .mobile-backdrop, .quick-add-trigger { display: none !important; }
+  .main-workspace { margin-left: 0 !important; }
+  .page-content, .workspace { padding: 0 !important; background: #fff !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .court-list-table th, .court-list-table td { border-color: #bbb; color: #000; }
+}

@@ -16,6 +16,48 @@ export type TaskWorkflowTemplate = {
  */
 export const taskWorkflowTemplates: TaskWorkflowTemplate[] = [
   {
+    id: 'criminal-defence-opening',
+    title: 'Criminal defence — new matter (first week)',
+    description: 'A starter checklist for opening a criminal defence file. Adapt it to the matter and your own practice requirements.',
+    tasks: [
+      { title: 'Confirm client identity, contact details and a safe way to reach them', dueDays: 0 },
+      { title: 'Run the conflict check, including co-accused and witnesses', dueDays: 0 },
+      { title: 'Record the charges, court and next court date on the matter', dueDays: 0 },
+      { title: 'Confirm bail status and any bail conditions with the client', dueDays: 0 },
+      { title: 'Send the costs agreement and confirm Legal Aid status', dueDays: 1 },
+      { title: 'Take initial instructions and record them on file', dueDays: 2 },
+      { title: 'Request police facts, the brief of evidence and disclosure', dueDays: 2 },
+      { title: 'Diarise filing and disclosure deadlines', dueDays: 3 },
+      { title: 'Record co-accused, witnesses and prosecutor under People', dueDays: 3 },
+    ],
+  },
+  {
+    id: 'court-appearance-prep',
+    title: 'Court appearance preparation',
+    description: 'A checklist to run before and after a court date. Set the start date a few days before the appearance.',
+    tasks: [
+      { title: 'Confirm the date, time and courtroom, and tell the client', dueDays: 0 },
+      { title: 'Review the brief and disclosure and update instructions', dueDays: 0 },
+      { title: 'Prepare the court file and copies of documents', dueDays: 1 },
+      { title: 'Remind the client of the appearance and any bail conditions', dueDays: 2 },
+      { title: 'Confirm arrangements for any witnesses or material', dueDays: 2 },
+      { title: 'After court: record the outcome and add the next date', dueDays: 4 },
+      { title: 'After court: update the client on the outcome and next steps', dueDays: 4 },
+    ],
+  },
+  {
+    id: 'matter-finalisation',
+    title: 'Finalising a matter',
+    description: 'A starter checklist for wrapping up a matter once the outcome is known.',
+    tasks: [
+      { title: 'Record the final outcome and any orders on the matter', dueDays: 0 },
+      { title: 'Advise the client of the outcome, any appeal rights and the time limits', dueDays: 1 },
+      { title: 'Finalise the invoice or Legal Aid claim', dueDays: 3 },
+      { title: 'Return original documents to the client', dueDays: 5 },
+      { title: 'Close the matter and note the file retention date', dueDays: 7 },
+    ],
+  },
+  {
     id: 'matter-opening',
     title: 'New matter opening',
     description: 'A general administrative checklist for setting up a new client matter.',

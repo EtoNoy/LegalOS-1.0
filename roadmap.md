@@ -163,3 +163,13 @@
 - [x] Replace exposed account IDs in the firm membership list with member names and email addresses from firm profiles.
 - [x] Add staff search, membership status filtering, and team/active/suspended counts.
 - [ ] Design a detailed permission matrix for client, matter, document, billing and administrative access before adding per-feature controls.
+
+
+## Defence workflow additions
+- [x] Criminal defence checklists (new matter first week, court appearance preparation, finalising a matter) in the task checklist picker.
+- [x] People on a matter (co-accused, witnesses, complainant, prosecutor, police, experts), searched by the conflict check. Migration: `20261215220000_matter_parties_and_public_enquiries.sql`.
+- [x] Printable court list (`/court-list`): this week or the next 7, 14 or 30 days, grouped by day, with print styles.
+- [x] Opt-in public enquiry form (`/enquire/<firm id>` and `POST /api/enquiry`): owner switches it on in Settings; enquiries land in the default pipeline as website leads, urgent ones are pinned on Today. Honeypot, 20 per hour limit and 10 minute duplicate check in the database.
+- [ ] Review requests: deliberately not built yet. Check NSW legal advertising and testimonial rules with the Law Society before asking clients for public reviews; a private feedback request is the safer first step.
+- [ ] Time recording and invoices from time entries (see BACKEND-REQUESTS.md item 3).
+- [ ] Verify mobile layouts and the Quick add scan flow on a real phone.
