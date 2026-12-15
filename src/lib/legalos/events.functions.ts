@@ -60,7 +60,7 @@ export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const [matters, future] = await Promise.all([
       context.supabase.from('matters').select('id,title,reference,status').eq('firm_id', data.firmId).neq('status', 'closed').order('created_at', { ascending: true }).limit(500),
-      context.supabase.from('matter_events').select('matter_id').eq('firm_id', data.firmId).in('status', ['scheduled', 'adjourned']).gte('starts_at', new Date().toISOString()).limit(2000),
+      context.supabase.from('matter_events').select('matter_id').eq('firm_id', data.firmId).eq('status', 'scheduled').gte('starts_at', new Date().toISOString()).limit(2000),
     ]);
     fail(matters.error);
     fail(future.error);

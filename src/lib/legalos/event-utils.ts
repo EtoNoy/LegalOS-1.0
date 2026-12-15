@@ -28,9 +28,9 @@ export type EventUrgency = 'past' | 'urgent' | 'soon' | 'later';
 
 const HOUR = 3600 * 1000;
 
-/** Whether the event still needs attention (it has not been completed or vacated). */
+/** Only a scheduled date is still active. An adjourned date is historical; its replacement is a new scheduled record. */
 export function isActiveEvent(event: Pick<EventLike, 'status'>) {
-  return event.status === 'scheduled' || event.status === 'adjourned';
+  return event.status === 'scheduled';
 }
 
 export function eventUrgency(startsAt: string, now: Date = new Date()): EventUrgency {
@@ -49,7 +49,7 @@ export function upcomingEvents<T extends EventLike>(events: T[], now: Date = new
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
 }
 
-/** Active events whose start time has passed without being completed, adjourned onward or vacated. */
+/** Scheduled dates whose start time has passed without an outcome being recorded. */
 export function overdueEvents<T extends EventLike>(events: T[], now: Date = new Date()) {
   return events
     .filter(event => event.status === 'scheduled' && Number.isFinite(new Date(event.starts_at).getTime()) && new Date(event.starts_at).getTime() < now.getTime())

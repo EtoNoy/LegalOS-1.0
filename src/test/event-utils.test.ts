@@ -15,19 +15,22 @@ describe('event utils', () => {
     expect(eventUrgency('not a date', now)).toBe('later');
   });
 
-  it('keeps only active future events, soonest first', () => {
+  it('keeps only scheduled future events, soonest first', () => {
     const events = [
       { id: 'a', starts_at: at(72), status: 'scheduled' },
-      { id: 'b', starts_at: at(5), status: 'adjourned' },
+      { id: 'b', starts_at: at(5), status: 'scheduled' },
       { id: 'c', starts_at: at(2), status: 'vacated' },
       { id: 'd', starts_at: at(-3), status: 'scheduled' },
       { id: 'e', starts_at: at(1), status: 'completed' },
+      { id: 'f', starts_at: at(4), status: 'adjourned' },
     ];
     expect(upcomingEvents(events, now).map(event => event.id)).toEqual(['b', 'a']);
+    expect(isActiveEvent({ status: 'scheduled' })).toBe(true);
+    expect(isActiveEvent({ status: 'adjourned' })).toBe(false);
     expect(isActiveEvent({ status: 'completed' })).toBe(false);
   });
 
-  it('flags past events that are still marked scheduled so no outcome is lost', () => {
+  it('flags past scheduled events that still need an outcome, but not adjourned dates', () => {
     const events = [
       { id: 'a', starts_at: at(-30), status: 'scheduled' },
       { id: 'b', starts_at: at(-2), status: 'scheduled' },
@@ -38,11 +41,12 @@ describe('event utils', () => {
     expect(overdueEvents(events, now).map(event => event.id)).toEqual(['a', 'b']);
   });
 
-  it('finds the next date for a matter', () => {
+  it('finds the next scheduled date for a matter', () => {
     const events = [
       { id: 'a', matter_id: 'm1', starts_at: at(100), status: 'scheduled' },
       { id: 'b', matter_id: 'm1', starts_at: at(20), status: 'scheduled' },
-      { id: 'c', matter_id: 'm2', starts_at: at(1), status: 'scheduled' },
+      { id: 'c', matter_id: 'm1', starts_at: at(10), status: 'adjourned' },
+      { id: 'd', matter_id: 'm2', starts_at: at(1), status: 'scheduled' },
     ];
     expect(nextEventForMatter(events, 'm1', now)?.id).toBe('b');
     expect(nextEventForMatter(events, 'm3', now)).toBeNull();
