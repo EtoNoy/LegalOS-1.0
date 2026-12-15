@@ -498,7 +498,7 @@ export function DocumentsWorkspace() {
     const filtered = docs.filter(doc => {
       const client = getClient(doc);
       const matter = getMatter(doc.matter_id);
-      const matchesSearch = [doc.name, doc.category ?? '', doc.folder_id ? getFolderPath(doc.folder_id) : '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
+      const matchesSearch = [doc.name, doc.description ?? '', (doc.tags ?? []).join(' '), doc.category ?? '', doc.folder_id ? getFolderPath(doc.folder_id) : '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
       const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || folderContains(doc.folder_id, selectedFolderId));
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.client_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
@@ -703,6 +703,8 @@ export function DocumentsWorkspace() {
       const client = getClient(doc);
       return {
         name: doc.name,
+        description: doc.description ?? '',
+        tags: (doc.tags ?? []).join(', '),
         folder: doc.folder_id ? getFolderPath(doc.folder_id) : '',
         category: getFolder(doc),
         status: pretty(doc.status),

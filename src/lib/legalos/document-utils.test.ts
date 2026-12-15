@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDocumentUploadFailure } from './document-utils';
+import { buildDocumentCsv, formatDocumentUploadFailure } from './document-utils';
 
 describe('Document upload batch recovery messages', () => {
   it('reports completed uploads and confirms failed and pending files remain queued', () => {
@@ -12,5 +12,13 @@ describe('Document upload batch recovery messages', () => {
   });
   it('clamps invalid progress values to the batch size', () => {
     expect(formatDocumentUploadFailure('brief.pdf', 8, 3, 'Failed')).toContain('3 of 3 files uploaded successfully.');
+  });
+});
+
+describe('Document register export', () => {
+  it('includes description and tags as separate columns', () => {
+    const csv = buildDocumentCsv([{ name: 'brief.pdf', description: 'Defence submissions', tags: 'court, final', folder: 'Court', category: 'Pleading', status: 'Final', client: 'A Client', matter: 'Matter A', matterReference: 'MAT-01', createdAt: '2026-12-16', id: 'doc-1' }]);
+    expect(csv).toContain('"Document","Description","Tags"');
+    expect(csv).toContain('"brief.pdf","Defence submissions","court, final"');
   });
 });

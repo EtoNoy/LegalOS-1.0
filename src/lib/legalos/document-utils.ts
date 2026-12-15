@@ -45,6 +45,8 @@ export function uniqueDocumentCategories(categories: string[], standardFolders: 
 
 type DocumentCsvRow = {
   name: string;
+  description: string;
+  tags: string;
   folder: string;
   category: string;
   status: string;
@@ -93,9 +95,11 @@ export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]
 }
 
 export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
-  const headers = ['Document', 'Folder', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'Date added', 'Record ID'];
+  const headers = ['Document', 'Description', 'Tags', 'Folder', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'Date added', 'Record ID'];
   const lines = rows.map(row => [
     row.name,
+    row.description,
+    row.tags,
     row.folder,
     row.category,
     row.status,

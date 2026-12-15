@@ -3,11 +3,21 @@ alter table public.documents
   add column if not exists description text,
   add column if not exists tags text[] not null default '{}';
 
+create or replace function public.valid_document_tags(_tags text[])
+returns boolean
+language sql
+immutable
+set search_path = public
+as $
+  select cardinality(_tags) <= 20
+    and coalesce((select bool_and(char_length(btrim(tag)) between 1 and 40) from unnest(_tags) as tag), true);
+$;
+
 alter table public.documents
   add constraint documents_description_length_check
     check (description is null or char_length(description) <= 2000),
-  add constraint documents_tags_count_check
-    check (cardinality(tags) <= 20);
+  add constraint documents_tags_valid_check
+    check (public.valid_document_tags(tags));
 
 create or replace function public.capture_document_details_activity()
 returns trigger
