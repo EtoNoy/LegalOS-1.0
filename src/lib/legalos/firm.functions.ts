@@ -952,6 +952,7 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
         upload_failed: 'Upload failed',
         document_details_updated: 'Filing details changed',
         download_link_created: 'Secure download link created',
+        preview_link_created: 'Secure preview opened',
         failed_file_removed: 'Failed file removed',
       };
       const fields = Array.isArray(details['changed_fields'])
@@ -970,6 +971,33 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
           : 'Former member',
       };
     });
+  });
+
+export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const version = await context.supabase.from('document_versions')
+      .select('document_id,storage_path,original_filename,mime_type,status')
+      .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
+    fail(version.error);
+    const supportedTypes = ['application/pdf','image/jpeg','image/png','image/webp','image/gif'];
+    if (!version.data || version.data.status !== 'available' || !supportedTypes.includes(version.data.mime_type ?? '')) {
+      throw new Error('This file type is not supported for secure preview.');
+    }
+    const signed = await context.supabase.storage.from('legal-documents')
+      .createSignedUrl(version.data.storage_path, 60);
+    fail(signed.error);
+    if (!signed.data?.signedUrl) throw new Error('A secure preview link could not be created.');
+    const logged = await context.supabase.rpc('record_document_preview_link', {
+      _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
+    });
+    fail(logged.error);
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename, mimeType: version.data.mime_type };
   });
 
 export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'POST' })
