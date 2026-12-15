@@ -131,10 +131,13 @@ export function DocumentsWorkspace() {
           folderId: uploadFolderId,
           fileSize: file.size,
         } });
+        if (!record?.storage_path || !record.id || !record.mime_type) {
+          throw new Error(file.name + ': the secure upload record could not be prepared.');
+        }
         const { error } = await supabase.storage.from('legal-documents').upload(
           record.storage_path,
           file,
-          { contentType: record.mime_type ?? 'application/octet-stream', upsert: false },
+          { contentType: record.mime_type, upsert: false },
         );
         if (error) {
           try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
