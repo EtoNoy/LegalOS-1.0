@@ -136,7 +136,8 @@
 - [x] Add staff filtering, completed-task visibility, overdue indicators and progressive loading.
 - [x] Create task deadlines directly from the selected calendar date.
 - [x] Add tested date-range and safe month-navigation helpers.
-- [ ] Add first-class appointments, court events, reminders and external calendar integrations after event and provider architecture is designed.
+- [x] Add first-class court events (mentions, hearings, sentence, bail, trial, disclosure and filing deadlines) with a Dates tab on each matter, defence fields (court, charges, bail, Legal Aid, disclosure), calendar display, Today screen section and a "no upcoming date" warning. Migration: `20261215200000_matter_events_and_defence_fields.sql` (must be applied to Supabase).
+- [ ] Add reminders for court dates (email/SMS/push), client appearance reminders and external calendar sync after a provider is chosen.
 
 
 ## Notifications and attention

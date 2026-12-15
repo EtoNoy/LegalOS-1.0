@@ -53,7 +53,10 @@ Request: `conflict_checks (id, firm_id, term, run_by, run_at, result_counts json
 
 Request: `appointments` (title, start/end, location, matter_id, client_id, attendees) and `notifications` (user_id, kind, ref, read_at) with RLS per user. Email delivery and external calendars need a provider decision (Microsoft 365 or Google Workspace).
 
-## 8. Court dates and defence matter fields (highest priority)
+## 8. Court dates and defence matter fields (IMPLEMENTED — no Lovable request needed)
+
+Status: written by hand as `supabase/migrations/20261215200000_matter_events_and_defence_fields.sql` (the owner chose not to spend Lovable credits). Apply it to the Supabase project with the SQL editor or `supabase db push`. It needs the earlier ethical wall migration (`can_access_matter`). Reminders delivery (email/SMS) is still not built; see the last bullets below.
+
 
 Why: the firm's dates currently live on a whiteboard. The calendar only shows task deadlines, so a missed court date is the biggest risk the software should remove. This supersedes the `matter_key_dates` idea in item 4 for defence work; keep one table, not two.
 

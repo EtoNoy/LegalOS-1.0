@@ -695,14 +695,90 @@ export type Database = {
           { foreignKeyName: "matter_access_grants_matter_firm_fk"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
         ]
       }
-      matters: {
+      matter_events: {
         Row: {
-          client_id: string | null
+          court: string | null
           created_at: string
           created_by: string | null
+          ends_at: string | null
+          firm_id: string
+          id: string
+          kind: string
+          location: string | null
+          matter_id: string
+          notes: string | null
+          outcome: string | null
+          starts_at: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          court?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          firm_id: string
+          id?: string
+          kind?: string
+          location?: string | null
+          matter_id: string
+          notes?: string | null
+          outcome?: string | null
+          starts_at: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          court?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          firm_id?: string
+          id?: string
+          kind?: string
+          location?: string | null
+          matter_id?: string
+          notes?: string | null
+          outcome?: string | null
+          starts_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_events_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_events_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matters: {
+        Row: {
+          bail_status: string
+          charges: string | null
+          client_id: string | null
+          court: string | null
+          created_at: string
+          created_by: string | null
+          disclosure_status: string
           firm_id: string
           id: string
           is_restricted: boolean
+          legal_aid_reference: string | null
+          legal_aid_status: string
           opened_on: string | null
           practice_area: string | null
           reference: string | null
@@ -713,12 +789,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bail_status?: string
+          charges?: string | null
           client_id?: string | null
+          court?: string | null
           created_at?: string
           created_by?: string | null
+          disclosure_status?: string
           firm_id: string
           id?: string
           is_restricted?: boolean
+          legal_aid_reference?: string | null
+          legal_aid_status?: string
           opened_on?: string | null
           practice_area?: string | null
           reference?: string | null
@@ -728,12 +810,18 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          bail_status?: string
+          charges?: string | null
           client_id?: string | null
+          court?: string | null
           created_at?: string
           created_by?: string | null
+          disclosure_status?: string
           firm_id?: string
           id?: string
           is_restricted?: boolean
+          legal_aid_reference?: string | null
+          legal_aid_status?: string
           opened_on?: string | null
           practice_area?: string | null
           reference?: string | null

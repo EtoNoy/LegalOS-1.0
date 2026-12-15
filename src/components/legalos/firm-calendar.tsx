@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,8 @@ import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/lega
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
+import { getFirmEvents } from '@/lib/legalos/events.functions';
+import { EVENT_KIND_LABELS, eventUrgency, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
 import { toast } from 'sonner';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
@@ -51,6 +53,7 @@ export function FirmCalendar() {
   const createTask = useServerFn(createFirmTask);
   const saveTask = useServerFn(updateFirmTask);
   const setCompleted = useServerFn(setClientFollowUpCompleted);
+  const loadEvents = useServerFn(getFirmEvents);
   const queryClient = useQueryClient();
   const [view, setView] = useState<CalendarView>('week');
   const [cursor, setCursor] = useState(() => new Date());
@@ -76,6 +79,26 @@ export function FirmCalendar() {
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!firmId,
   });
+
+  const eventRange = useMemo(() => {
+    const anchor = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    return { from: new Date(anchor.getFullYear(), anchor.getMonth() - 1, 20).toISOString(), to: new Date(anchor.getFullYear(), anchor.getMonth() + 2, 10).toISOString() };
+  }, [cursor]);
+  const eventsQuery = useQuery({
+    queryKey: ['firm', firmId, 'events', 'calendar', eventRange.from, eventRange.to],
+    queryFn: () => loadEvents({ data: { firmId, from: eventRange.from, to: eventRange.to } }),
+    enabled: !!firmId,
+  });
+  const courtEvents = eventsQuery.data ?? [];
+  const eventsForDate = (date: Date) => courtEvents.filter(event => taskDateKey(event.starts_at) === calendarDateKey(date));
+  const renderEvent = (event: (typeof courtEvents)[number], compact = false) => {
+    const urgent = isActiveEvent(event) && eventUrgency(event.starts_at) === 'urgent';
+    return <div key={event.id} className={'firm-calendar-task ' + (urgent ? 'overdue ' : '') + (isActiveEvent(event) ? '' : 'completed ') + (compact ? 'compact' : '')} title={[event.client_name, event.matter_title, event.court].filter(Boolean).join(' · ')}>
+      <span className="firm-calendar-task-time">{taskTime(event.starts_at)}</span>
+      <span className="firm-calendar-task-title">{EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}: {event.client_name ?? event.matter_title ?? event.title}</span>
+      {!compact && <span className="firm-calendar-task-context">{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title}{event.court ? ' · ' + event.court : ''}{event.status !== 'scheduled' ? ' · ' + event.status : ''}</span>}
+    </div>;
+  };
 
   const updateMutation = useMutation({
     mutationFn: () => {
@@ -236,7 +259,7 @@ export function FirmCalendar() {
       <Button size="sm" variant="outline" asChild><Link to="/tasks"><ListTodo size={14}/> Task manager</Link></Button>
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
-    <div className="notice-band"><CalendarDays size={15}/> Live task deadlines only · Appointment booking, court events, reminders and external calendar sync are not connected yet.</div>
+    <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Reminders and external calendar sync are not connected yet.</div>
     <div className="stats-row firm-calendar-stats">
       <div className="stat"><div className="stat-label">Overdue deadlines</div><div className="stat-number">{overdueCount}</div></div>
       <div className="stat"><div className="stat-label">Due today</div><div className="stat-number">{dueTodayCount}</div></div>
@@ -254,7 +277,7 @@ export function FirmCalendar() {
         const dayTasks = tasksForDate(date);
         return <section className={'firm-calendar-day ' + (key === todayKey ? 'today' : '')} key={key}>
           <button className="firm-calendar-day-heading" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}><span>{date.toLocaleDateString('en-AU', { weekday: 'short' })}</span><strong>{date.getDate()}</strong></button>
-          <div className="firm-calendar-day-tasks">{dayTasks.length ? dayTasks.slice(0, 5).map(task => renderTask(task, true)) : <span className="firm-calendar-empty">No deadlines</span>}{dayTasks.length > 5 && <button className="firm-calendar-more" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}>+{dayTasks.length - 5} more</button>}</div>
+          <div className="firm-calendar-day-tasks">{eventsForDate(date).map(event => renderEvent(event, true))}{dayTasks.length ? dayTasks.slice(0, 5).map(task => renderTask(task, true)) : eventsForDate(date).length ? null : <span className="firm-calendar-empty">No deadlines</span>}{dayTasks.length > 5 && <button className="firm-calendar-more" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}>+{dayTasks.length - 5} more</button>}</div>
         </section>;
       })}</div>}
       {view === 'month' && <div className="firm-calendar-month-grid">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <div className="firm-calendar-weekday" key={day}>{day}</div>)}{monthDates.map(date => {
@@ -262,12 +285,13 @@ export function FirmCalendar() {
         const dayTasks = tasksForDate(date);
         return <section className={'firm-calendar-month-day ' + (date.getMonth() !== cursor.getMonth() ? 'outside ' : '') + (key === todayKey ? 'today' : '')} key={key}>
           <button className="firm-calendar-month-date" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}>{date.getDate()}</button>
+          {eventsForDate(date).slice(0, 2).map(event => renderEvent(event, true))}
           {dayTasks.slice(0, 3).map(task => renderTask(task, true))}
           {dayTasks.length > 3 && <button className="firm-calendar-more" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}>+{dayTasks.length - 3} more</button>}
         </section>;
       })}</div>}
-      {view === 'day' && <section className="firm-calendar-agenda"><SectionHeading title={dateTitle(selectedDay)} subtitle={selectedDayTasks.length + ' deadline task' + (selectedDayTasks.length === 1 ? '' : 's')}/>{selectedDayTasks.length ? selectedDayTasks.map(task => renderTask(task)) : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines on this day</h2><p>Tasks without due dates will not appear in the calendar.</p><Button size="sm" variant="outline" asChild><Link to="/tasks">Open task manager</Link></Button></div>}</section>}
-      {view === 'agenda' && <section className="firm-calendar-agenda"><SectionHeading title="Monthly agenda" subtitle={rangeTasks.length + ' deadline tasks in this month'}/>{rangeTasks.length ? <div className="firm-calendar-agenda-list">{rangeTasks.map(task => <div className="firm-calendar-agenda-item" key={task.id}><time>{dateTitle(new Date(task.due_at ?? ''), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderTask(task)}</div>)}</div> : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines this month</h2><p>Change the month or check the task manager for tasks without due dates.</p></div>}</section>}
+      {view === 'day' && <section className="firm-calendar-agenda"><SectionHeading title={dateTitle(selectedDay)} subtitle={selectedDayTasks.length + ' deadline task' + (selectedDayTasks.length === 1 ? '' : 's')}/>{eventsForDate(selectedDay).map(event => renderEvent(event))}{selectedDayTasks.length ? selectedDayTasks.map(task => renderTask(task)) : eventsForDate(selectedDay).length ? null : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines on this day</h2><p>Tasks without due dates will not appear in the calendar.</p><Button size="sm" variant="outline" asChild><Link to="/tasks">Open task manager</Link></Button></div>}</section>}
+      {view === 'agenda' && <section className="firm-calendar-agenda"><SectionHeading title="Monthly agenda" subtitle={rangeTasks.length + ' deadline tasks in this month'}/>{courtEvents.filter(event => { const d = new Date(event.starts_at); return d.getMonth() === cursor.getMonth() && d.getFullYear() === cursor.getFullYear(); }).map(event => <div className="firm-calendar-agenda-item" key={event.id}><time>{dateTitle(new Date(event.starts_at), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderEvent(event)}</div>)}{rangeTasks.length ? <div className="firm-calendar-agenda-list">{rangeTasks.map(task => <div className="firm-calendar-agenda-item" key={task.id}><time>{dateTitle(new Date(task.due_at ?? ''), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderTask(task)}</div>)}</div> : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines this month</h2><p>Change the month or check the task manager for tasks without due dates.</p></div>}</section>}
       <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} firm tasks · Calendar shows tasks with due dates{query.hasNextPage ? ' · more tasks available' : ''}</span>{query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button>}</div>
     </>}
     {showCreate && <Modal title="Add task deadline" onClose={() => !createMutation.isPending && setShowCreate(false)}>

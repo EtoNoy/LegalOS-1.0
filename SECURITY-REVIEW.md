@@ -77,3 +77,8 @@ A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the requir
 - The matter workspace now derives a read-only recent-activity feed from the existing firm-scoped communications, tasks, document metadata, invoices and payments returned for the selected client.
 - Events are limited to the selected client's matter records and sorted newest-first. The feed is a convenience view, not a new audit log; task dates use due dates, while communication entries use their recorded occurrence timestamps.
 - Payment recording remains a multi-write operation (insert payment, then update invoice status). This interface work does not resolve the documented concurrency/transaction risk; use a database RPC/transaction before production billing.
+
+
+## Migration check (scratch database)
+
+All 16 migrations, including `20261215200000_matter_events_and_defence_fields.sql`, were applied in order to a throwaway PostgreSQL 16 database with minimal stand-ins for Supabase's `auth` and `storage` schemas and roles, and they ran without errors. Against that database, `matter_events` was exercised as real roles: another firm's owner could not read or insert, staff could read and add dates but not delete, the end-before-start check fired, a restricted matter hid its dates from staff without a grant, and audit rows were written. This is not a substitute for running the migrations and adversarial tests on the real Supabase project (see the checks above).

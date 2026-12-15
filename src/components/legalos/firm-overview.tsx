@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Users, UserRoundPlus } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
+import { getFirmEvents, getMattersWithoutFutureDate } from '@/lib/legalos/events.functions';
+import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, overdueEvents, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { PageHeading, SectionHeading, Status } from './primitives';
@@ -25,7 +27,21 @@ export function FirmOverview() {
     enabled: !!firmId,
   });
 
+  const loadEvents = useServerFn(getFirmEvents);
+  const loadNoDate = useServerFn(getMattersWithoutFutureDate);
+  const events = useQuery({
+    queryKey: ['firm', firmId, 'events', 'today'],
+    queryFn: () => loadEvents({ data: { firmId, from: new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString() } }),
+    enabled: !!firmId,
+    refetchInterval: 5 * 60 * 1000,
+  });
+  const noDate = useQuery({ queryKey: ['firm', firmId, 'matters-without-date'], queryFn: () => loadNoDate({ data: { firmId } }), enabled: !!firmId });
+
   if (!firm) return <FirmOnboarding />;
+  const now = new Date();
+  const eventRows = events.data ?? [];
+  const soon = upcomingEvents(eventRows, now).slice(0, 8);
+  const missed = overdueEvents(eventRows, now);
 
   const counts = dashboard.data?.counts;
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
@@ -43,6 +59,28 @@ export function FirmOverview() {
   return <>
     <PageHeading title="Today" subtitle={`${firm.name} · ${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
+    {(soon.length > 0 || missed.length > 0 || events.error) && <section className="matter-section mb-8">
+      <SectionHeading title="Court dates and deadlines" subtitle="Next three weeks. Red means within 48 hours." to="/calendar" action="Calendar" />
+      {events.error && <p role="alert" className="text-destructive">{events.error.message}</p>}
+      <div className="task-list">
+        {missed.map(event => <article className="task-item" key={event.id}>
+          <div className="min-w-0 flex-1"><h3>{event.title}</h3><p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_title}</p><small className="text-destructive font-medium">{formatEventWhen(event.starts_at, now)} · Outcome not recorded</small></div>
+          <Status value="Overdue" />
+        </article>)}
+        {soon.map(event => {
+          const urgent = eventUrgency(event.starts_at, now) === 'urgent';
+          return <article className="task-item" key={event.id}>
+            <div className="min-w-0 flex-1">
+              <h3>{event.title} <small className="muted-copy">· {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></h3>
+              <p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_reference ? `${event.matter_reference} · ` : ''}{event.matter_title}{event.court ? ` · ${event.court}` : ''}</p>
+              <small className={urgent ? 'text-destructive font-medium' : 'muted-copy'}>{formatEventWhen(event.starts_at, now)}</small>
+            </div>
+            <Status value={urgent ? 'Within 48h' : 'Scheduled'} />
+          </article>;
+        })}
+      </div>
+    </section>}
+    {!!noDate.data?.length && <div className="notice-band mb-8" role="alert"><CircleAlert />{noDate.data.length} open {noDate.data.length === 1 ? 'matter has' : 'matters have'} no upcoming date: {noDate.data.slice(0, 3).map(matter => matter.reference || matter.title).join(', ')}{noDate.data.length > 3 ? ` and ${noDate.data.length - 3} more` : ''}. <Link to="/matters" className="underline">Open matters</Link></div>}
       <div className="stats-row firm-overview-stats">
         {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
           <div className="stat-label">{label}<Icon /></div>

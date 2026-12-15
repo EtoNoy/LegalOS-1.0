@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { eventUrgency, formatEventWhen, isActiveEvent, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
+
+const now = new Date('2026-12-15T10:00:00');
+const at = (offsetHours: number) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
+
+describe('event utils', () => {
+  it('classifies urgency around the 48 hour and 7 day boundaries', () => {
+    expect(eventUrgency(at(-1), now)).toBe('past');
+    expect(eventUrgency(at(1), now)).toBe('urgent');
+    expect(eventUrgency(at(48), now)).toBe('urgent');
+    expect(eventUrgency(at(49), now)).toBe('soon');
+    expect(eventUrgency(at(24 * 7), now)).toBe('soon');
+    expect(eventUrgency(at(24 * 7 + 1), now)).toBe('later');
+    expect(eventUrgency('not a date', now)).toBe('later');
+  });
+
+  it('keeps only active future events, soonest first', () => {
+    const events = [
+      { id: 'a', starts_at: at(72), status: 'scheduled' },
+      { id: 'b', starts_at: at(5), status: 'adjourned' },
+      { id: 'c', starts_at: at(2), status: 'vacated' },
+      { id: 'd', starts_at: at(-3), status: 'scheduled' },
+      { id: 'e', starts_at: at(1), status: 'completed' },
+    ];
+    expect(upcomingEvents(events, now).map(event => event.id)).toEqual(['b', 'a']);
+    expect(isActiveEvent({ status: 'completed' })).toBe(false);
+  });
+
+  it('flags past events that are still marked scheduled so no outcome is lost', () => {
+    const events = [
+      { id: 'a', starts_at: at(-30), status: 'scheduled' },
+      { id: 'b', starts_at: at(-2), status: 'scheduled' },
+      { id: 'c', starts_at: at(-2), status: 'completed' },
+      { id: 'd', starts_at: at(-2), status: 'adjourned' },
+      { id: 'e', starts_at: at(4), status: 'scheduled' },
+    ];
+    expect(overdueEvents(events, now).map(event => event.id)).toEqual(['a', 'b']);
+  });
+
+  it('finds the next date for a matter', () => {
+    const events = [
+      { id: 'a', matter_id: 'm1', starts_at: at(100), status: 'scheduled' },
+      { id: 'b', matter_id: 'm1', starts_at: at(20), status: 'scheduled' },
+      { id: 'c', matter_id: 'm2', starts_at: at(1), status: 'scheduled' },
+    ];
+    expect(nextEventForMatter(events, 'm1', now)?.id).toBe('b');
+    expect(nextEventForMatter(events, 'm3', now)).toBeNull();
+  });
+
+  it('describes dates relative to today', () => {
+    expect(formatEventWhen(at(1), now)).toMatch(/^Today/);
+    expect(formatEventWhen(at(24), now)).toMatch(/^Tomorrow/);
+    expect(formatEventWhen(at(-24), now)).toMatch(/^Yesterday/);
+    expect(formatEventWhen('nope', now)).toBe('Invalid date');
+  });
+});
