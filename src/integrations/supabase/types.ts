@@ -366,6 +366,7 @@ export type Database = {
         }
         Update: {
           category?: string | null
+          current_version_id?: string | null
           client_id?: string | null
           created_at?: string
           created_by?: string | null
