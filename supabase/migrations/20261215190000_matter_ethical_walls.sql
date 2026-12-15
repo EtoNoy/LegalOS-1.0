@@ -82,6 +82,49 @@ revoke all on function public.can_access_document(uuid, uuid) from public, anon;
 grant execute on function public.can_access_matter(uuid) to authenticated;
 grant execute on function public.can_access_document(uuid, uuid) to authenticated;
 
+-- Related operational records inherit the matter's ethical wall.
+drop policy if exists "Matter folder ethical wall" on public.document_folders;
+create policy "Matter folder ethical wall"
+on public.document_folders as restrictive for all to authenticated
+using (matter_id is null or public.can_access_matter(matter_id))
+with check (matter_id is null or public.can_access_matter(matter_id));
+
+drop policy if exists "Matter task ethical wall" on public.tasks;
+create policy "Matter task ethical wall"
+on public.tasks as restrictive for all to authenticated
+using (matter_id is null or public.can_access_matter(matter_id))
+with check (matter_id is null or public.can_access_matter(matter_id));
+
+drop policy if exists "Matter communication ethical wall" on public.communications;
+create policy "Matter communication ethical wall"
+on public.communications as restrictive for all to authenticated
+using (matter_id is null or public.can_access_matter(matter_id))
+with check (matter_id is null or public.can_access_matter(matter_id));
+
+drop policy if exists "Matter invoice ethical wall" on public.invoices;
+create policy "Matter invoice ethical wall"
+on public.invoices as restrictive for all to authenticated
+using (matter_id is null or public.can_access_matter(matter_id))
+with check (matter_id is null or public.can_access_matter(matter_id));
+
+drop policy if exists "Matter payment ethical wall" on public.payments;
+create policy "Matter payment ethical wall"
+on public.payments as restrictive for all to authenticated
+using (
+  exists (
+    select 1 from public.invoices i
+    where i.id = invoice_id and i.firm_id = payments.firm_id
+      and (i.matter_id is null or public.can_access_matter(i.matter_id))
+  )
+)
+with check (
+  exists (
+    select 1 from public.invoices i
+    where i.id = invoice_id and i.firm_id = payments.firm_id
+      and (i.matter_id is null or public.can_access_matter(i.matter_id))
+  )
+);
+
 -- Restrictive policies are layered over existing firm membership policies.
 -- They narrow access without replacing the existing CRUD authorization rules.
 drop policy if exists "Matter ethical wall" on public.matters;
