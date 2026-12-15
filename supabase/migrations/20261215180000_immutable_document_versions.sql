@@ -326,4 +326,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.delete_failed_document_version(uuid, uuid) from anon;
+revoke execute on function public.delete_failed_document_version(uuid, uuid) from public, anon;
+grant execute on function public.delete_failed_document_version(uuid, uuid) to authenticated;
