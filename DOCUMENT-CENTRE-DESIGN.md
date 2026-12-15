@@ -449,3 +449,10 @@ The migration and interface are committed but are not applied to the live Supaba
 - Test with at least two firms to confirm cross-firm isolation.
 
 This is an initial matter-level wall, not yet a full ethical-screening or conflict-management system. It does not yet provide temporary access, expiry dates, emergency/break-glass access, per-document overrides or approval workflows.
+
+
+## Document descriptions and tags — implementation update
+
+Each document now stores an optional description and up to 20 tags. The filing form applies its batch description and tags to each uploaded document; tags are trimmed, de-duplicated case-insensitively and limited to 40 characters. Document details can display and edit these fields independently of folder, category and status. They are persisted on document records and included in the append-only metadata-change activity history. The CSV filing manifest remains available.
+
+Migration `20261216110000_document_descriptions_and_tags.sql` adds these fields and extends the document activity audit. Apply it after the existing document migrations before using these fields against Supabase.

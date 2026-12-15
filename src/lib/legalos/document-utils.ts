@@ -224,3 +224,19 @@ export function formatDocumentUploadFailure(fileName: string, uploadedCount: num
     : 'No files in this batch were uploaded successfully. ';
   return `${progress}${fileName} failed: ${reason} The failed file and any remaining files are still in the filing queue; review the error and retry them.`;
 }
+
+
+/** Parses a comma-separated tag field into a stable, bounded list. */
+export function parseDocumentTags(value: string): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const part of value.split(',')) {
+    const tag = part.trim().replace(/\s+/g, ' ');
+    const key = tag.toLocaleLowerCase();
+    if (!tag || tag.length > 40 || seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+    if (tags.length === 20) break;
+  }
+  return tags;
+}

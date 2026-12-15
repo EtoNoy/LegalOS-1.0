@@ -396,6 +396,8 @@ export type Database = {
       documents: {
         Row: {
           category: string | null
+          description: string | null
+          tags: string[]
           current_version_id: string | null
           client_id: string | null
           created_at: string
@@ -414,6 +416,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category?: string | null
+          description?: string | null
+          tags?: string[]
           current_version_id?: string | null
           client_id?: string | null
           created_at?: string
@@ -431,6 +435,8 @@ export type Database = {
         }
         Update: {
           category?: string | null
+          description?: string | null
+          tags?: string[]
           current_version_id?: string | null
           client_id?: string | null
           created_at?: string

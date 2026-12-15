@@ -514,6 +514,8 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
     matterId: z.union([z.uuid(), z.literal('')]),
     folderId: z.union([z.uuid(), z.literal('')]),
     fileSize: z.number().int().positive().max(52428800),
+    description: z.string().trim().max(2000).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -556,6 +558,8 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
       created_by: context.userId,
       name: data.name,
       category: data.category || null,
+      description: data.description?.trim() || null,
+      tags: data.tags ?? [],
       status: data.status,
       client_id: clientId || null,
       matter_id: data.matterId || null,
@@ -642,6 +646,8 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
     matterId: z.union([z.uuid(), z.literal('')]),
     clientId: z.union([z.uuid(), z.literal('')]).optional(),
     folderId: z.union([z.uuid(), z.literal('')]).optional(),
+    description: z.string().trim().max(2000).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -679,11 +685,13 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
       name: data.name,
       category: data.category || null,
       status: data.status,
+      ...(data.description !== undefined ? { description: data.description || null } : {}),
+      ...(data.tags !== undefined ? { tags: data.tags } : {}),
       client_id: resolvedClientId || null,
       matter_id: data.matterId || null,
       ...(data.folderId !== undefined ? { folder_id: resolvedFolderId || null } : {}),
     }).eq('id', data.documentId).eq('firm_id', data.firmId)
-      .select('id,name,category,status,client_id,matter_id,folder_id,created_at').single();
+      .select('id,name,category,description,tags,status,client_id,matter_id,folder_id,created_at').single();
     fail(result.error);
     return result.data;
   });
@@ -702,7 +710,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const result = await context.supabase.from('documents')
-      .select('id,name,category,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at', { count: 'exact' })
+      .select('id,name,category,description,tags,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
