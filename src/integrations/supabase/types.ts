@@ -859,7 +859,7 @@ export type Database = {
         Args: { _contact_email?: string; _name: string; _phone?: string }
         Returns: string
       }
-      delete_failed_document_version: {
+      mark_failed_document_version_cleaned: {
         Args: { _firm_id: string; _version_id: string }
         Returns: boolean
       }
