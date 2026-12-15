@@ -549,7 +549,7 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
     }
 
     const documentId = crypto.randomUUID();
-    const safeName = data.name.normalize('NFKC').replace(/[\\/\\u0000-\\u001f]/g, '_').replace(/\\.\\.+/g, '.').trim();
+    const safeName = data.name.normalize('NFKC').replace(/[\\/]/g, '_').replace(/[\\u0000-\\u001f]/g, '_').replace(/\\.\\.+/g, '.').trim();
     const result = await context.supabase.from('documents').insert({
       id: documentId,
       firm_id: data.firmId,
