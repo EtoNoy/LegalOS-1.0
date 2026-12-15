@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Modal } from './primitives';
 import { useFirm } from './firm-context';
-import { createMatterEvent, deleteMatterEvent, getMatterDates, updateMatterDefenceDetails, updateMatterEvent } from '@/lib/legalos/events.functions';
+import { adjournMatterEvent, createMatterEvent, deleteMatterEvent, getMatterDates, updateMatterDefenceDetails, updateMatterEvent } from '@/lib/legalos/events.functions';
 import {
   BAIL_LABELS, BAIL_STATUSES, DISCLOSURE_LABELS, DISCLOSURE_STATUSES, EVENT_KINDS, EVENT_KIND_LABELS, LEGAL_AID_LABELS, LEGAL_AID_STATUSES,
   eventUrgency, formatEventWhen, isActiveEvent, type EventKind,
@@ -33,6 +33,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const invalidate = useInvalidateDates(matterId);
   const loadDates = useServerFn(getMatterDates);
   const createEvent = useServerFn(createMatterEvent);
+  const adjournEvent = useServerFn(adjournMatterEvent);
   const updateEvent = useServerFn(updateMatterEvent);
   const removeEvent = useServerFn(deleteMatterEvent);
   const saveDetails = useServerFn(updateMatterDefenceDetails);
@@ -50,9 +51,9 @@ export function MatterDates({ matterId }: { matterId: string }) {
     mutationFn: async () => {
       const startsAt = new Date(draft.startsAt);
       if (Number.isNaN(startsAt.getTime())) throw new Error('Enter the date and time.');
-      const result = await createEvent({ data: { firmId, matterId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), court: draft.court, location: draft.location, notes: draft.notes } });
-      if (adjournedId) await updateEvent({ data: { firmId, id: adjournedId, status: 'adjourned' } });
-      return result;
+      const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), court: draft.court, location: draft.location, notes: draft.notes };
+      if (adjournedId) return adjournEvent({ data: { ...eventData, id: adjournedId } });
+      return createEvent({ data: { ...eventData, matterId } });
     },
     onSuccess: async () => { toast.success(adjournedId ? 'Adjourned and new date added.' : 'Date added.'); setAddOpen(false); setAdjournedId(null); setDraft(emptyDraft()); await invalidate(); },
     onError: fail,

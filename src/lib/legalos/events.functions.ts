@@ -106,6 +106,35 @@ export const createMatterEvent = createServerFn({ method: 'POST' })
     return result.data;
   });
 
+/** Atomically preserves an old date as adjourned and creates its replacement. */
+export const adjournMatterEvent = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    id: z.uuid(),
+    kind: z.enum(EVENT_KINDS),
+    title: text(200).min(1),
+    startsAt: isoDate,
+    endsAt: isoDate.nullable().optional(),
+    court: optionalText(200).optional(),
+    location: optionalText(200).optional(),
+    notes: optionalText(4000).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('adjourn_matter_event', {
+      _firm_id: data.firmId,
+      _event_id: data.id,
+      _kind: data.kind,
+      _title: data.title,
+      _starts_at: data.startsAt,
+      _ends_at: data.endsAt ?? null,
+      _court: data.court ?? null,
+      _location: data.location ?? null,
+      _notes: data.notes ?? null,
+    });
+    fail(result.error);
+    return { id: result.data as string };
+  });
+
 export const updateMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({

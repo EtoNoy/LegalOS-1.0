@@ -1075,6 +1075,20 @@ export type Database = {
         }
         Returns: string
       }
+      adjourn_matter_event: {
+        Args: {
+          _firm_id: string
+          _event_id: string
+          _kind: string
+          _title: string
+          _starts_at: string
+          _ends_at?: string | null
+          _court?: string | null
+          _location?: string | null
+          _notes?: string | null
+        }
+        Returns: string
+      }
       create_calendar_feed_token: {
         Args: { _firm: string }
         Returns: string
