@@ -141,7 +141,9 @@ export const updateMatterEvent = createServerFn({ method: 'POST' })
     id: z.uuid(),
     status: z.enum(EVENT_STATUSES).optional(),
     outcome: optionalText(4000).optional(),
+    kind: z.enum(EVENT_KINDS).optional(),
     startsAt: isoDate.optional(),
+    endsAt: isoDate.nullable().optional(),
     notes: optionalText(4000).optional(),
     title: text(200).min(1).optional(),
     court: optionalText(200).optional(),
@@ -152,6 +154,8 @@ export const updateMatterEvent = createServerFn({ method: 'POST' })
     if (data.status !== undefined) patch.status = data.status;
     if (data.outcome !== undefined) patch.outcome = data.outcome;
     if (data.startsAt !== undefined) patch.starts_at = data.startsAt;
+    if (data.endsAt !== undefined) patch.ends_at = data.endsAt;
+    if (data.kind !== undefined) patch.kind = data.kind;
     if (data.notes !== undefined) patch.notes = data.notes;
     if (data.title !== undefined) patch.title = data.title;
     if (data.court !== undefined) patch.court = data.court;

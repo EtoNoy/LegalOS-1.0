@@ -12,8 +12,14 @@ import {
   eventUrgency, formatEventWhen, isActiveEvent, type EventKind,
 } from '@/lib/legalos/event-utils';
 
-type Draft = { kind: EventKind; title: string; startsAt: string; court: string; location: string; notes: string };
-const emptyDraft = (court = ''): Draft => ({ kind: 'mention', title: '', startsAt: '', court, location: '', notes: '' });
+type Draft = { kind: EventKind; title: string; startsAt: string; endsAt: string; court: string; location: string; notes: string };
+const emptyDraft = (court = ''): Draft => ({ kind: 'mention', title: '', startsAt: '', endsAt: '', court, location: '', notes: '' });
+const toLocalInput = (value: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 
 export function useInvalidateDates(matterId?: string) {
   const queryClient = useQueryClient();
@@ -40,6 +46,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [adjournedId, setAdjournedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [details, setDetails] = useState({ court: '', charges: '', bailStatus: 'n/a', legalAidStatus: 'none', legalAidReference: '', disclosureStatus: 'not_requested' });
   const [outcomeFor, setOutcomeFor] = useState<{ id: string; status: 'completed' | 'vacated'; outcome: string } | null>(null);
@@ -51,11 +58,14 @@ export function MatterDates({ matterId }: { matterId: string }) {
     mutationFn: async () => {
       const startsAt = new Date(draft.startsAt);
       if (Number.isNaN(startsAt.getTime())) throw new Error('Enter the date and time.');
-      const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), court: draft.court, location: draft.location, notes: draft.notes };
+      const endsAt = draft.endsAt ? new Date(draft.endsAt) : null;
+      if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt < startsAt)) throw new Error('The end time must be after the start time.');
+      const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null, court: draft.court, location: draft.location, notes: draft.notes };
+      if (editingId) return updateEvent({ data: { ...eventData, id: editingId } });
       if (adjournedId) return adjournEvent({ data: { ...eventData, id: adjournedId } });
       return createEvent({ data: { ...eventData, matterId } });
     },
-    onSuccess: async () => { toast.success(adjournedId ? 'Adjourned and new date added.' : 'Date added.'); setAddOpen(false); setAdjournedId(null); setDraft(emptyDraft()); await invalidate(); },
+    onSuccess: async () => { toast.success(editingId ? 'Date updated.' : adjournedId ? 'Adjourned and new date added.' : 'Date added.'); setAddOpen(false); setAdjournedId(null); setEditingId(null); setDraft(emptyDraft()); await invalidate(); },
     onError: fail,
   });
   const update = useMutation({
@@ -77,7 +87,8 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const now = new Date();
   const open = events.filter(event => isActiveEvent(event));
   const history = events.filter(event => !isActiveEvent(event));
-  const openDraft = (seed?: Partial<Draft>, adjourned?: string) => { setDraft({ ...emptyDraft(matter.court ?? ''), ...seed }); setAdjournedId(adjourned ?? null); setAddOpen(true); };
+  const openDraft = (seed?: Partial<Draft>, adjourned?: string) => { setDraft({ ...emptyDraft(matter.court ?? ''), ...seed }); setAdjournedId(adjourned ?? null); setEditingId(null); setAddOpen(true); };
+  const openEdit = (event: (typeof events)[number]) => { setDraft({ kind: event.kind as EventKind, title: event.title, startsAt: toLocalInput(event.starts_at), endsAt: toLocalInput(event.ends_at), court: event.court ?? '', location: event.location ?? '', notes: event.notes ?? '' }); setEditingId(event.id); setAdjournedId(null); setAddOpen(true); };
   const startEditDetails = () => { setDetails({ court: matter.court ?? '', charges: matter.charges ?? '', bailStatus: matter.bail_status, legalAidStatus: matter.legal_aid_status, legalAidReference: matter.legal_aid_reference ?? '', disclosureStatus: matter.disclosure_status }); setDetailsOpen(true); };
   const submitDraft = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
   const label = (map: Record<string, string>, key: string) => map[key] ?? key;
@@ -106,6 +117,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
             <small className={urgency === 'urgent' || overdue ? 'text-destructive font-medium' : 'muted-copy'}>{formatEventWhen(event.starts_at, now)}{urgency === 'urgent' ? ' · Within 48 hours' : ''}{overdue ? ' · Outcome not recorded' : ''}{event.status === 'adjourned' ? ' · Adjourned' : ''}</small>
             {event.notes && <p className="muted-copy mt-1">{event.notes}</p>}
             <div className="flex flex-wrap gap-2 mt-2">
+              {canManage && <Button size="sm" variant="outline" onClick={() => openEdit(event)}><Pencil size={13}/> Edit date</Button>}
               <Button size="sm" variant="outline" onClick={() => setOutcomeFor({ id: event.id, status: 'completed', outcome: event.outcome ?? '' })}>Record outcome</Button>
               <Button size="sm" variant="outline" onClick={() => openDraft({ kind: event.kind as EventKind, title: event.title, court: event.court ?? matter.court ?? '', location: event.location ?? '' }, event.id)}>Adjourn to new date</Button>
               <Button size="sm" variant="ghost" onClick={() => setOutcomeFor({ id: event.id, status: 'vacated', outcome: event.outcome ?? '' })}>Vacated</Button>
@@ -129,16 +141,17 @@ export function MatterDates({ matterId }: { matterId: string }) {
       </div>
     </>}
 
-    {addOpen && <Modal title={adjournedId ? 'Adjourn to a new date' : 'Add a date'} onClose={() => { setAddOpen(false); setAdjournedId(null); }}>
+    {addOpen && <Modal title={editingId ? 'Edit court date' : adjournedId ? 'Adjourn to a new date' : 'Add a date'} onClose={() => { setAddOpen(false); setAdjournedId(null); setEditingId(null); }}>
       <form className="form-stack" onSubmit={submitDraft}>
         <label>What is it<select className="select-field" value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as EventKind })}>{EVENT_KINDS.map(kind => <option key={kind} value={kind}>{EVENT_KIND_LABELS[kind]}</option>)}</select></label>
         <label>Title (optional)<input className="field" maxLength={200} placeholder={EVENT_KIND_LABELS[draft.kind]} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })}/></label>
-        <label>Date and time<input className="field" type="datetime-local" required value={draft.startsAt} onChange={e => setDraft({ ...draft, startsAt: e.target.value })}/></label>
+        <label>Start date and time<input className="field" type="datetime-local" required value={draft.startsAt} onChange={e => setDraft({ ...draft, startsAt: e.target.value })}/></label>
+        <label>End date and time (optional)<input className="field" type="datetime-local" value={draft.endsAt} min={draft.startsAt} onChange={e => setDraft({ ...draft, endsAt: e.target.value })}/></label>
         <label>Court<input className="field" maxLength={200} placeholder="e.g. Murwillumbah Local Court" value={draft.court} onChange={e => setDraft({ ...draft, court: e.target.value })}/></label>
         <label>Courtroom or location<input className="field" maxLength={200} value={draft.location} onChange={e => setDraft({ ...draft, location: e.target.value })}/></label>
         <label>Notes<textarea className="field" maxLength={4000} rows={3} value={draft.notes} onChange={e => setDraft({ ...draft, notes: e.target.value })}/></label>
-        {adjournedId && <p className="muted-copy">The previous date will be marked as adjourned.</p>}
-        <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save date'}</Button>
+        {adjournedId && <p className="muted-copy">The previous date will be marked as adjourned when this replacement is saved.</p>}
+        <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : editingId ? 'Save changes' : adjournedId ? 'Adjourn and add date' : 'Save date'}</Button>
       </form>
     </Modal>}
 
