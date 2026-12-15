@@ -5,7 +5,7 @@ import { BriefcaseBusiness, Download, Eye, Search, ShieldCheck, ShieldAlert } fr
 import { Button } from '@/components/ui/button';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getFirmMatterDirectory, getMembers, getMatterAccess, setMatterAccess } from '@/lib/legalos/firm.functions';
+import { getFirmMatterDirectory, getMembers, getMatterAccess, getMatterAccessActivity, setMatterAccess } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -158,12 +158,18 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
   const client = useQueryClient();
   const getAccess = useServerFn(getMatterAccess);
   const getTeam = useServerFn(getMembers);
+  const getHistory = useServerFn(getMatterAccessActivity);
   const saveAccess = useServerFn(setMatterAccess);
   const [restricted, setRestricted] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const access = useQuery({
     queryKey: ['firm', firmId, 'matter-access', matterId],
     queryFn: () => getAccess({ data: { firmId, matterId } }),
+    enabled: !!firmId && !!matterId,
+  });
+  const history = useQuery({
+    queryKey: ['firm', firmId, 'matter-access-history', matterId],
+    queryFn: () => getHistory({ data: { firmId, matterId } }),
     enabled: !!firmId && !!matterId,
   });
   const team = useQuery({
@@ -180,6 +186,7 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
     mutationFn: () => saveAccess({ data: { firmId, matterId, restricted, userIds: restricted ? selectedUsers : [] } }),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-access', matterId] });
+      await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-access-history', matterId] });
       await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
     },
   });
@@ -214,6 +221,17 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
       </div>
       {save.error && <p role="alert" className="error-text">{save.error.message}</p>}
       {save.isSuccess && <p role="status" className="success-text">Matter access updated.</p>}
+      <div className="matter-access-history">
+        <h3>Access history</h3>
+        {history.isPending ? <p className="muted-copy">Loading access history…</p>
+          : history.error ? <p role="alert" className="error-text">{history.error.message}</p>
+          : history.data?.length ? <div className="matter-access-history-list">
+            {history.data.map(event => <article key={event.id}>
+              <div><strong>{event.action_label}</strong><span>{event.summary}</span></div>
+              <small>{event.actor_name} · {new Date(event.created_at).toLocaleString('en-AU', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>
+            </article>)}
+          </div> : <p className="muted-copy">No access changes recorded.</p>}
+      </div>
     </>}
   </section>;
 }
