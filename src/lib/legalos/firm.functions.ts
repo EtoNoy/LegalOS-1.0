@@ -620,6 +620,38 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
   });
 
 
+export const moveFirmDocumentFolder = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    folderId: z.uuid(),
+    parentId: z.union([z.uuid(), z.literal('')]),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const folder = await context.supabase.from('document_folders')
+      .select('id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
+    fail(folder.error);
+    if (!folder.data) throw new Error('Folder not found in this firm.');
+
+    if (data.parentId) {
+      const parent = await context.supabase.from('document_folders')
+        .select('id').eq('id', data.parentId).eq('firm_id', data.firmId).maybeSingle();
+      fail(parent.error);
+      if (!parent.data) throw new Error('Choose a parent folder belonging to this firm.');
+    }
+
+    const result = await context.supabase.from('document_folders')
+      .update({ parent_id: data.parentId || null })
+      .eq('id', data.folderId).eq('firm_id', data.firmId)
+      .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
+
 export const renameFirmDocumentFolder = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ folderId: z.uuid(), name: z.string().trim().min(1).max(120) }).parse(input))
