@@ -302,3 +302,28 @@ create trigger documents_validate_current_version
 before insert or update of current_version_id, firm_id
 on public.documents for each row
 execute function public.validate_document_current_version();
+
+
+create or replace function public.delete_failed_document_version(_firm_id uuid, _version_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  deleted_count integer;
+begin
+  if not public.is_firm_member(_firm_id) then
+    raise exception 'Your firm membership is no longer active.';
+  end if;
+  delete from public.document_versions
+  where id = _version_id
+    and firm_id = _firm_id
+    and uploaded_by = auth.uid()
+    and status = 'failed';
+  get diagnostics deleted_count = row_count;
+  return deleted_count = 1;
+end;
+$$;
+
+revoke execute on function public.delete_failed_document_version(uuid, uuid) from anon;
