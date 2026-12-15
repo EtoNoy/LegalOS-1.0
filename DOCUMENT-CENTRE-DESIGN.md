@@ -123,7 +123,7 @@ The storage migration also adds non-negative file-size and MIME metadata fields 
 
 - The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
 - Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
-- A failed initial upload leaves an explicit `upload_failed` document and failed version record. Failed-object cleanup, safe retry and abandoned-upload reconciliation are still required.
+- A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove a failed version and any orphaned object. Automatic abandoned-upload reconciliation remains outstanding.
 - Short-lived signed downloads are implemented for the current file and individual versions. In-browser preview is not implemented; do not create public URLs.
 - The migrations and policies require non-production cross-firm tests before real client files are enabled. Version mutation is routed through membership- and uploader-checked database functions; ordinary authenticated users cannot directly update or delete version rows.
 
@@ -395,8 +395,8 @@ Migration `20261215180000_immutable_document_versions.sql` introduces a firm-sco
 
 Initial uploads now create an `uploading` version before bytes are sent. A successful upload is finalized by a database function that marks that version available and atomically updates the document's current-version pointer and file metadata. A failed upload is marked failed and cannot become current. Version numbers are allocated while locking the logical document row, preventing concurrent revision uploads from receiving the same number.
 
-The detail panel now retrieves version history and shows version number, current state, filename, size, uploader, upload date and a secure download action for each available version. It also provides an Upload new version action. Signed version downloads expire after 60 seconds. Version identity and file metadata are immutable; direct authenticated table mutations are revoked and version transitions are handled by checked database functions.
+The detail panel now retrieves version history and shows version number, current state, filename, size, uploader, upload date and a secure download action for each available version. It also provides an Upload new version action, a retry action for an initial failed upload and uploader-only cleanup for failed versions. Signed version downloads expire after 60 seconds. Version identity and file metadata are immutable; direct authenticated table mutations are revoked and version transitions are handled by checked database functions.
 
 The migration must run after `20261215170000_private_legal_document_storage.sql`. Existing stored objects are backfilled as version 1. The current-version pointer remains null for records without a stored object. This code is not live until the migration has been applied.
 
-Outstanding: abandoned upload cleanup/retry, resumable uploads, checksums, malware scanning, preview, audit events, ethical walls/per-document permissions and cross-firm security tests.
+Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, preview, audit events, ethical walls/per-document permissions and cross-firm security tests.
