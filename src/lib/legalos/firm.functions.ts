@@ -954,13 +954,13 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
         download_link_created: 'Secure download link created',
         failed_file_removed: 'Failed file removed',
       };
-      const fields = Array.isArray(details.changed_fields)
+      const fields = Array.isArray(details['changed_fields'])
         ? details.changed_fields.filter((field): field is string => typeof field === 'string').join(', ')
         : '';
       const summary = event.action === 'document_details_updated'
         ? (fields ? `Changed: ${fields}` : 'Filing details updated')
-        : typeof details.filename === 'string' ? details.filename
-        : typeof details.meaning === 'string' ? details.meaning : '';
+        : typeof details['filename'] === 'string' ? details.filename
+        : typeof details['meaning'] === 'string' ? details.meaning : '';
       return {
         ...event,
         action_label: labels[event.action] ?? 'Document activity',
