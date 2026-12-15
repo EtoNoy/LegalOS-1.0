@@ -484,6 +484,92 @@ export const updateFirmTask = createServerFn({ method: 'POST' })
   });
 
 
+const legalDocumentMimeTypes: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  rtf: 'application/rtf',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  eml: 'message/rfc822',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  webp: 'image/webp',
+};
+
+export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    name: z.string().trim().min(1).max(255),
+    category: z.string().trim().max(100),
+    status: z.enum(['draft','received','reviewed','final','archived']),
+    clientId: z.union([z.uuid(), z.literal('')]),
+    matterId: z.union([z.uuid(), z.literal('')]),
+    folderId: z.union([z.uuid(), z.literal('')]),
+    fileSize: z.number().int().positive().max(52428800),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const extension = data.name.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = legalDocumentMimeTypes[extension];
+    if (!mimeType) throw new Error('This file type is not permitted for secure document storage.');
+    let clientId = data.clientId;
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id,client_id')
+        .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Choose a matter belonging to this firm.');
+      if (clientId && matter.data.client_id !== clientId) throw new Error('The selected matter must belong to the selected client.');
+      clientId = matter.data.client_id ?? '';
+    }
+    if (clientId) {
+      const client = await context.supabase.from('clients').select('id')
+        .eq('id', clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(client.error);
+      if (!client.data) throw new Error('Choose a client belonging to this firm.');
+    }
+    if (data.folderId) {
+      const folder = await context.supabase.from('document_folders')
+        .select('id,scope,client_id,matter_id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
+      fail(folder.error);
+      if (!folder.data) throw new Error('Choose a folder belonging to this firm.');
+      if (folder.data.scope === 'firm' && (clientId || data.matterId)) throw new Error('Firm folders are only for general firm documents.');
+      if (folder.data.scope === 'client' && folder.data.client_id !== clientId) throw new Error('Choose a folder belonging to the selected client.');
+      if (folder.data.scope === 'matter' && folder.data.matter_id !== data.matterId) throw new Error('Choose a folder belonging to the selected matter.');
+    }
+
+    const documentId = crypto.randomUUID();
+    const safeName = data.name.normalize('NFKC').replace(/[\\/\\u0000-\\u001f]/g, '_').replace(/\\.\\.+/g, '.').trim();
+    const storagePath = data.firmId + '/' + documentId + '/' + safeName;
+    const result = await context.supabase.from('documents').insert({
+      id: documentId,
+      firm_id: data.firmId,
+      created_by: context.userId,
+      name: data.name,
+      category: data.category || null,
+      status: data.status,
+      client_id: clientId || null,
+      matter_id: data.matterId || null,
+      folder_id: data.folderId || null,
+      storage_path: storagePath,
+      file_size: data.fileSize,
+      mime_type: mimeType,
+    }).select('id,name,storage_path,file_size,mime_type').single();
+    fail(result.error);
+    return result.data;
+  });
+
+
 export const updateFirmDocument = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
