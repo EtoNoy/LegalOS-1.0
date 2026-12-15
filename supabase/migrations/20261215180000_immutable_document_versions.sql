@@ -132,9 +132,9 @@ create or replace function public.create_document_version(
 )
 returns public.document_versions
 language plpgsql
-security invoker
+security definer
 set search_path = public
-as $$
+as $
 declare
   target public.documents%rowtype;
   next_number integer;
@@ -171,9 +171,9 @@ $$;
 create or replace function public.finalize_document_version(_firm_id uuid, _version_id uuid)
 returns public.document_versions
 language plpgsql
-security invoker
+security definer
 set search_path = public
-as $$
+as $
 declare
   v public.document_versions%rowtype;
 begin
@@ -202,10 +202,13 @@ $$;
 create or replace function public.fail_document_version(_firm_id uuid, _version_id uuid)
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = public
-as $$
+as $
 begin
+  if not public.is_firm_member(_firm_id) then
+    raise exception 'Your firm membership is no longer active.';
+  end if;
   update public.document_versions set status = 'failed'
   where id = _version_id and firm_id = _firm_id
     and uploaded_by = auth.uid() and status = 'uploading';
@@ -262,3 +265,6 @@ using (
 
 comment on table public.document_versions is 'Immutable, firm-scoped revisions of logical legal document records.';
 comment on column public.documents.current_version_id is 'The latest successfully uploaded immutable document version.';
+
+-- Mutations must go through the validating, atomic RPCs above.
+revoke insert, update, delete on public.document_versions from authenticated;
