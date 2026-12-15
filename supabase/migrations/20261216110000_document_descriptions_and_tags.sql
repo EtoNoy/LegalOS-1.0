@@ -10,7 +10,7 @@ immutable
 set search_path = public
 as $
   select cardinality(_tags) <= 20
-    and coalesce((select bool_and(char_length(btrim(tag)) between 1 and 40) from unnest(_tags) as tag), true);
+    and coalesce((select bool_and(char_length(btrim(value)) between 1 and 40) from unnest(_tags) as item(value)), true);
 $;
 
 alter table public.documents
