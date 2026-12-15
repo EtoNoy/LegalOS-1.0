@@ -820,3 +820,103 @@ export const renameFirmDocumentFolder = createServerFn({ method: 'POST' })
       .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
     fail(result.error); return result.data;
   });
+
+
+export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ documentId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_versions')
+      .select('id,document_id,version_number,original_filename,mime_type,file_size,uploaded_by,uploaded_at,version_note,status')
+      .eq('firm_id', data.firmId).eq('document_id', data.documentId)
+      .order('version_number', { ascending: false }).limit(100);
+    fail(result.error);
+    const uploaderIds = [...new Set((result.data ?? []).map(version => version.uploaded_by))];
+    const profiles = uploaderIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', uploaderIds)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    const document = await context.supabase.from('documents')
+      .select('current_version_id').eq('id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
+    fail(document.error);
+    return (result.data ?? []).map(version => ({
+      ...version,
+      is_current: version.id === document.data?.current_version_id,
+      uploader_name: profileById.get(version.uploaded_by)?.full_name
+        || profileById.get(version.uploaded_by)?.email || 'Firm member',
+    }));
+  });
+
+export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    documentId: z.uuid(),
+    fileName: z.string().trim().min(1).max(255),
+    fileSize: z.number().int().positive().max(52428800),
+    versionNote: z.string().trim().max(1000).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const extension = data.fileName.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = legalDocumentMimeTypes[extension];
+    if (!mimeType) throw new Error('This file type is not permitted for secure document storage.');
+    const result = await context.supabase.rpc('create_document_version', {
+      _firm_id: data.firmId,
+      _document_id: data.documentId,
+      _filename: data.fileName,
+      _mime_type: mimeType,
+      _file_size: data.fileSize,
+      _version_note: data.versionNote ?? null,
+    });
+    fail(result.error);
+    return result.data;
+  });
+
+export const finalizeFirmDocumentVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('finalize_document_version', {
+      _firm_id: data.firmId, _version_id: data.versionId,
+    });
+    fail(result.error);
+    return result.data;
+  });
+
+export const failFirmDocumentVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('fail_document_version', {
+      _firm_id: data.firmId, _version_id: data.versionId,
+    });
+    fail(result.error);
+    return true;
+  });
+
+export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const version = await context.supabase.from('document_versions')
+      .select('storage_path,original_filename,status')
+      .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
+    fail(version.error);
+    if (!version.data || version.data.status !== 'available') throw new Error('This version is not available for download.');
+    const signed = await context.supabase.storage.from('legal-documents')
+      .createSignedUrl(version.data.storage_path, 60, { download: version.data.original_filename });
+    fail(signed.error);
+    if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
+  });
