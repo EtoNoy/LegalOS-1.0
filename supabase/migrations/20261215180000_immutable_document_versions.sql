@@ -1,4 +1,7 @@
 -- Immutable document version records. Existing stored files become version 1.
+alter table public.documents
+  add constraint documents_id_firm_unique unique (id, firm_id);
+
 create table if not exists public.document_versions (
   id uuid primary key default gen_random_uuid(),
   firm_id uuid not null references public.firms(id) on delete cascade,
