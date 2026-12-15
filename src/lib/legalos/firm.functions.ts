@@ -550,7 +550,6 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
 
     const documentId = crypto.randomUUID();
     const safeName = data.name.normalize('NFKC').replace(/[\\/\\u0000-\\u001f]/g, '_').replace(/\\.\\.+/g, '.').trim();
-    const storagePath = data.firmId + '/' + documentId + '/' + safeName;
     const result = await context.supabase.from('documents').insert({
       id: documentId,
       firm_id: data.firmId,
@@ -692,7 +691,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const result = await context.supabase.from('documents')
-      .select('id,name,category,status,client_id,matter_id,folder_id,created_at', { count: 'exact' })
+      .select('id,name,category,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
