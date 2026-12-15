@@ -146,6 +146,7 @@ export function DocumentsWorkspace() {
       const version = await createDocumentVersion({ data: {
         firmId, documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
       } });
+      if (!version) throw new Error('The new version record could not be created.');
       versionId = version.id;
       const { error } = await supabase.storage.from('legal-documents').upload(
         version.storage_path, file, { contentType: version.mime_type, upsert: false },
