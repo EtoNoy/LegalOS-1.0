@@ -123,7 +123,7 @@ The storage migration also adds non-negative file-size and MIME metadata fields 
 
 - The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
 - Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
-- A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove a failed version and any orphaned object. Automatic abandoned-upload reconciliation remains outstanding.
+- A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove any orphaned object while retaining the failed version record. Automatic abandoned-upload reconciliation remains outstanding.
 - Short-lived signed downloads are implemented for the current file and individual versions. In-browser preview is not implemented; do not create public URLs.
 - The migrations and policies require non-production cross-firm tests before real client files are enabled. Version mutation is routed through membership- and uploader-checked database functions; ordinary authenticated users cannot directly update or delete version rows.
 
