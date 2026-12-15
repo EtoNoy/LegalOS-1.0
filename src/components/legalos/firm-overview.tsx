@@ -6,7 +6,7 @@ import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Print
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
 import { getFirmEvents, getMattersWithoutFutureDate, getOverdueFirmEvents } from '@/lib/legalos/events.functions';
 import { getUrgentEnquiries } from '@/lib/legalos/intake.functions';
-import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, overdueEvents, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
+import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { PageHeading, SectionHeading, Status } from './primitives';
