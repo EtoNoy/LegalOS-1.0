@@ -109,12 +109,18 @@ begin
     or old.file_size is distinct from new.file_size
     or old.uploaded_by is distinct from new.uploaded_by
     or old.uploaded_at is distinct from new.uploaded_at
-    or old.version_note is distinct from new.version_note
-    or old.status <> 'uploading'
-    or new.status not in ('available','failed') then
+    or old.version_note is distinct from new.version_note then
     raise exception 'Document versions are immutable.';
   end if;
-  return new;
+  if old.status = 'uploading' and new.status in ('available','failed')
+    and old.storage_cleaned_at is not distinct from new.storage_cleaned_at then
+    return new;
+  end if;
+  if old.status = 'failed' and new.status = 'failed'
+    and old.storage_cleaned_at is null and new.storage_cleaned_at is not null then
+    return new;
+  end if;
+  raise exception 'Document versions are immutable.';
 end;
 $$;
 
@@ -316,11 +322,13 @@ begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
   end if;
-  delete from public.document_versions
+  update public.document_versions
+  set storage_cleaned_at = now()
   where id = _version_id
     and firm_id = _firm_id
     and uploaded_by = auth.uid()
-    and status = 'failed';
+    and status = 'failed'
+    and storage_cleaned_at is null;
   get diagnostics deleted_count = row_count;
   return deleted_count = 1;
 end;
