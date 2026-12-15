@@ -115,7 +115,6 @@ alter table public.documents
   add constraint documents_file_size_nonnegative_check
   check (file_size is null or file_size >= 0);
 
-comment on bucket is 'Private firm-scoped storage for legal documents; never expose objects through public URLs.';
 comment on column public.documents.storage_path is 'Exact private storage.objects path; access is mediated by firm membership policies.';
 comment on column public.documents.file_size is 'Uploaded object size in bytes, populated after a successful upload.';
 comment on column public.documents.mime_type is 'Validated MIME type of the uploaded document.';
