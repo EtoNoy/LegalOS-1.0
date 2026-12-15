@@ -21,7 +21,11 @@ create policy "Firm members can read document activity"
 on public.document_activity for select to authenticated
 using (public.is_firm_member(firm_id));
 
-revoke insert, update, delete on public.document_activity from anon, authenticated;
+revoke all on public.document_activity from anon;
+revoke insert, update, delete on public.document_activity from authenticated;
+grant select on public.document_activity to authenticated;
+revoke execute on function public.capture_document_version_activity() from public, anon, authenticated;
+revoke execute on function public.capture_document_details_activity() from public, anon, authenticated;
 
 create or replace function public.capture_document_version_activity()
 returns trigger
