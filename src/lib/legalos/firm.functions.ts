@@ -608,7 +608,7 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
     fail(signed.error);
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
     const logged = await context.supabase.rpc('record_document_download_link', {
-      _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
+      _firm_id: data.firmId, _document_id: data.documentId, _version_id: document.data.current_version_id,
     });
     fail(logged.error);
     return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
