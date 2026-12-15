@@ -944,12 +944,32 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
       : { data: [], error: null };
     fail(profiles.error);
     const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-    return (result.data ?? []).map(event => ({
-      ...event,
-      actor_name: event.actor_id
-        ? profileById.get(event.actor_id)?.full_name || profileById.get(event.actor_id)?.email || 'Firm member'
-        : 'Former member',
-    }));
+    return (result.data ?? []).map(event => {
+      const details = (event.details ?? {}) as Record<string, unknown>;
+      const labels: Record<string, string> = {
+        upload_started: 'Upload started',
+        version_uploaded: 'Version uploaded',
+        upload_failed: 'Upload failed',
+        document_details_updated: 'Filing details changed',
+        download_link_created: 'Secure download link created',
+        failed_file_removed: 'Failed file removed',
+      };
+      const fields = Array.isArray(details.changed_fields)
+        ? details.changed_fields.filter((field): field is string => typeof field === 'string').join(', ')
+        : '';
+      const summary = event.action === 'document_details_updated'
+        ? (fields ? `Changed: ${fields}` : 'Filing details updated')
+        : typeof details.filename === 'string' ? details.filename
+        : typeof details.meaning === 'string' ? details.meaning : '';
+      return {
+        ...event,
+        action_label: labels[event.action] ?? 'Document activity',
+        summary,
+        actor_name: event.actor_id
+          ? profileById.get(event.actor_id)?.full_name || profileById.get(event.actor_id)?.email || 'Firm member'
+          : 'Former member',
+      };
+    });
   });
 
 export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'POST' })
