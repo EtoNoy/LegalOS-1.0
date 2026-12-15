@@ -958,7 +958,7 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
     }
     const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
     fail(removed.error);
-    const deleted = await context.supabase.rpc('delete_failed_document_version', {
+    const deleted = await context.supabase.rpc('mark_failed_document_version_cleaned', {
       _firm_id: data.firmId, _version_id: data.versionId,
     });
     fail(deleted.error);
