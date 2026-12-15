@@ -561,12 +561,25 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
       client_id: clientId || null,
       matter_id: data.matterId || null,
       folder_id: data.folderId || null,
-      storage_path: storagePath,
-      file_size: data.fileSize,
-      mime_type: mimeType,
-    }).select('id,name,storage_path,file_size,mime_type').single();
+    }).select('id,name').single();
     fail(result.error);
-    return result.data;
+    const version = await context.supabase.rpc('create_document_version', {
+      _firm_id: data.firmId,
+      _document_id: documentId,
+      _filename: safeName,
+      _mime_type: mimeType,
+      _file_size: data.fileSize,
+      _version_note: null,
+    });
+    fail(version.error);
+    return {
+      id: result.data.id,
+      name: result.data.name,
+      storage_path: version.data.storage_path,
+      file_size: version.data.file_size,
+      mime_type: version.data.mime_type,
+      version_id: version.data.id,
+    };
   });
 
 
