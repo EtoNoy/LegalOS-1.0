@@ -1,7 +1,7 @@
 import { LayoutDashboard, Users, BriefcaseBusiness, ListTodo, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
 
 export const navigation = [
-  { title: 'Overview', path: '/', icon: LayoutDashboard, group: 'main' },
+  { title: 'Today', path: '/', icon: LayoutDashboard, group: 'main' },
   { title: 'Clients & CRM', path: '/clients', icon: Users, group: 'main' },
   { title: 'Matters', path: '/matters', icon: BriefcaseBusiness, group: 'main' },
   { title: 'Tasks & Follow-ups', path: '/tasks', icon: ListTodo, group: 'main' },

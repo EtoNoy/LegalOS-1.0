@@ -52,3 +52,15 @@ Request: `conflict_checks (id, firm_id, term, run_by, run_at, result_counts json
 ## 7. Calendar and notifications
 
 Request: `appointments` (title, start/end, location, matter_id, client_id, attendees) and `notifications` (user_id, kind, ref, read_at) with RLS per user. Email delivery and external calendars need a provider decision (Microsoft 365 or Google Workspace).
+
+## 8. Court dates and defence matter fields (highest priority)
+
+Why: the firm's dates currently live on a whiteboard. The calendar only shows task deadlines, so a missed court date is the biggest risk the software should remove. This supersedes the `matter_key_dates` idea in item 4 for defence work; keep one table, not two.
+
+Request:
+- `matter_events (id, firm_id, matter_id, kind ('mention','hearing','sentence','bail','trial','conference','filing_deadline','disclosure_due','other'), title text, starts_at timestamptz, ends_at timestamptz null, court text, location text, outcome text null, notes text, status ('scheduled','adjourned','completed','vacated') default 'scheduled', created_by uuid, created_at, updated_at)`. RLS: active firm members read; owners and solicitors write; respect matter ethical walls. Audit trigger like other tables. Index on `(firm_id, starts_at)`.
+- `matters`: add `court text`, `charges text`, `bail_status text ('none','bail','remand','n/a')`, `legal_aid_status text ('none','applied','granted','refused')`, `legal_aid_reference text`, `disclosure_status text ('not_requested','requested','part_received','received')`, `next_event_id uuid null` (or derive from `matter_events`).
+- `event_reminders (id, firm_id, event_id, user_id, remind_at timestamptz, channel ('email','sms','push'), sent_at null)` with defaults of 7 days, 1 day and morning-of, created automatically for the responsible member when an event is created.
+- A scheduled job (Supabase cron or edge function) that sends due reminders. Provider decision needed: email (Resend or Postmark) and SMS (Twilio or similar); check Australian data-residency and privacy requirements before sending client details.
+- Client appearance reminders: optional SMS or email to the client (name and date only, no charge detail) when the owner turns it on per matter.
+- Frontend then adds: events on the calendar and the Today screen (red when within 48 hours), "Next date" in the matter header, a Dates tab on each matter, and a "matters with no future date" warning.

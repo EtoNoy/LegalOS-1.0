@@ -41,7 +41,7 @@ export function FirmOverview() {
   ];
 
   return <>
-    <PageHeading title={firm.name} />
+    <PageHeading title="Today" subtitle={`${firm.name} · ${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
     {dashboard.isPending ? <p role="status">Loading your firm overview…</p> : dashboard.error ? <p role="alert">{dashboard.error.message}</p> : <>
       <div className="stats-row firm-overview-stats">
         {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
@@ -52,7 +52,7 @@ export function FirmOverview() {
       </div>
       <div className="dashboard-secondary">
         <section className="matter-section">
-          <SectionHeading title="Upcoming task deadlines" to="/tasks" />
+          <SectionHeading title="Due and upcoming" to="/tasks" />
           {dashboard.data?.tasks.length ? <div className="task-list">
             {dashboard.data.tasks.map(task => {
               const overdue = !!task.due_at && new Date(task.due_at).getTime() < Date.now();

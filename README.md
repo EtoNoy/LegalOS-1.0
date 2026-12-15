@@ -1,24 +1,34 @@
-# Screenshot Exact Match
+# LegalOS
 
-Implement exactly the screenshot and nothing else
+Practice management software for a solo criminal defence firm (Frontline Lawyers), with the aim of making it usable by other small firms later.
 
-This project was built with [Lovable](https://lovable.dev).
+Built with [Lovable](https://lovable.dev), TanStack Start, Supabase (auth, Postgres with row-level security, private storage) and Tailwind.
 
-## Build with Lovable
+## What it does today
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a5f03406-1cc0-4931-9cc0-4c13418587c2).
+- Today screen: tasks due and overdue, enquiries waiting for a reply, matters with no next action
+- CRM: enquiry pipeline, conflict and duplicate warnings, enquiry-to-client conversion
+- Clients, matters, tasks, communications log, calendar of task deadlines
+- Document centre with private storage and immutable versions
+- Invoices and payments (owners and solicitors only), audit history, ethical walls
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Reputation, Client Portal and Analytics are sample-data previews. They are hidden from the firm navigation and only show on their own sample routes.
+
+## Not safe for real client data yet
+
+See `SECURITY-REVIEW.md`. The migrations and row-level security policies still need to be run and tested against a test Supabase project, and the project region must be confirmed as Australian before any real client information is entered.
+
+## Planned next
+
+Court dates and key dates, defence matter fields, reminders, mobile quick-add and document scanning. See `roadmap.md` and `BACKEND-REQUESTS.md`.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev      # local dev server
+bun run test     # vitest
+bun run build
 ```
+
+Database changes go through Lovable, not hand-edited migrations (see `AGENTS.md`). Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
