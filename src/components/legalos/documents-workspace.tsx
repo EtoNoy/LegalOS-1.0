@@ -114,8 +114,57 @@ export function DocumentsWorkspace() {
   const createDocumentUpload = useServerFn(createFirmDocumentUpload);
   const markDocumentUploadFailed = useServerFn(markFirmDocumentUploadFailed);
   const createDocumentDownloadUrl = useServerFn(createFirmDocumentDownloadUrl);
+  const getDocumentVersions = useServerFn(getFirmDocumentVersions);
+  const createDocumentVersion = useServerFn(createFirmDocumentVersion);
+  const finalizeDocumentVersion = useServerFn(finalizeFirmDocumentVersion);
+  const failDocumentVersion = useServerFn(failFirmDocumentVersion);
+  const downloadDocumentVersionUrl = useServerFn(createFirmDocumentVersionDownloadUrl);
+  const [versionFileInput, setVersionFileInput] = useState<HTMLInputElement | null>(null);
+  const [versionUploadPending, setVersionUploadPending] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
+  const downloadDocumentVersion = async (versionId: string) => {
+    try {
+      const result = await downloadDocumentVersionUrl({ data: { firmId, versionId } });
+      const link = document.createElement('a');
+      link.href = result.signedUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.download = result.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The version could not be downloaded.');
+    }
+  };
+  const uploadNewDocumentVersion = async (file: File) => {
+    if (!selectedDoc) return;
+    setVersionUploadPending(true);
+    let versionId = '';
+    try {
+      const version = await createDocumentVersion({ data: {
+        firmId, documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
+      } });
+      versionId = version.id;
+      const { error } = await supabase.storage.from('legal-documents').upload(
+        version.storage_path, file, { contentType: version.mime_type, upsert: false },
+      );
+      if (error) throw new Error(error.message);
+      await finalizeDocumentVersion({ data: { firmId, versionId } });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      toast.success('New document version uploaded.');
+    } catch (error) {
+      if (versionId) {
+        try { await failDocumentVersion({ data: { firmId, versionId } }); } catch { /* preserve upload error */ }
+      }
+      toast.error(error instanceof Error ? error.message : 'The new version could not be uploaded.');
+    } finally {
+      setVersionUploadPending(false);
+      if (versionFileInput) versionFileInput.value = '';
+    }
+  };
   const downloadDocumentMutation = useMutation({
     mutationFn: () => createDocumentDownloadUrl({ data: { firmId, documentId: selectedDoc?.id ?? '' } }),
     onSuccess: result => {
@@ -253,6 +302,11 @@ export function DocumentsWorkspace() {
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
     const getDocumentPage = useServerFn(getFirmDocumentPage);
   const foldersQuery = useQuery({ queryKey: ['firm', firmId, 'document-folders'], queryFn: () => getDocumentFolders({ data: { firmId } }), enabled: !!firmId });
+  const documentVersionsQuery = useQuery({
+    queryKey: ['firm', firmId, 'document-versions', selectedDoc?.id],
+    queryFn: () => getDocumentVersions({ data: { firmId, documentId: selectedDoc?.id ?? '' } }),
+    enabled: !!firmId && !!selectedDoc?.id,
+  });
   const docsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'documents-library'],
     initialPageParam: 0,
@@ -936,6 +990,6 @@ export function DocumentsWorkspace() {
     <span className="document-related-file-icon"><FileText size={15}/></span><span className="document-related-file-main"><strong>{document.name}</strong><small>{getFolder(document)} · {pretty(document.status)}</small></span><time>{formatDocumentDate(document.created_at)}</time><Eye size={13}/>
   </button>)}</div> : <div className="document-related-empty">No other matter documents in the loaded records.</div>}
   {docsQuery.hasNextPage && <small className="document-related-loading-note">Additional document records may be available after loading older records.</small>}
-</section>}<div className="document-detail-panels"><section className="document-detail-panel"><div className="document-detail-panel-heading"><HardDrive size={17}/><div><strong>File availability</strong><span>Original document</span></div></div><span className="document-detail-state">{selectedDoc.status === 'upload_failed' ? 'Upload failed' : selectedDoc.storage_path ? 'Private file stored' : 'No file uploaded'}</span></section><section className="document-detail-panel"><div className="document-detail-panel-heading"><History size={17}/><div><strong>Version history</strong><span>Document revisions</span></div></div><span className="document-detail-state">No version records available</span></section></div><div className="heading-actions">{selectedDoc.storage_path && selectedDoc.status !== 'upload_failed' && <Button size="sm" disabled={downloadDocumentMutation.isPending} onClick={() => downloadDocumentMutation.mutate()}><Download size={14}/>{downloadDocumentMutation.isPending ? 'Preparing download…' : 'Download original'}</Button>}{selectedClient && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setMatterFilter('all'); setClientFilter(selectedClient.id); setSelectedDoc(null); }}>View client file</Button>}{selectedMatter && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setClientFilter(selectedMatter.client_id ?? 'all'); setMatterFilter(selectedMatter.id); setSelectedDoc(null); }}>View matter file</Button>}<Button variant="outline" onClick={() => { setEditDocumentName(selectedDoc.name); setEditDocumentCategory(selectedDoc.category ?? ''); setEditDocumentStatus(selectedDoc.status); setEditDocumentMatter(selectedDoc.matter_id ?? ''); setEditDocumentClient(selectedDoc.client_id ?? selectedClient?.id ?? ''); setEditDocumentFolderId(selectedDoc.folder_id ?? ''); updateDocumentMutation.reset(); setEditingDocument(true); }}>Edit filing details</Button><Button variant="outline" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}>Close details</Button></div></>}</div></div>}
+</section>}<div className="document-detail-panels"><section className="document-detail-panel"><div className="document-detail-panel-heading"><HardDrive size={17}/><div><strong>File availability</strong><span>Original document</span></div></div><span className="document-detail-state">{selectedDoc.status === 'upload_failed' ? 'Upload failed' : selectedDoc.storage_path ? 'Private file stored' : 'No file uploaded'}</span></section><section className="document-detail-panel"><div className="document-detail-panel-heading"><History size={17}/><div><strong>Version history</strong><span>{documentVersionsQuery.data?.length ?? 0} recorded versions</span></div></div><div className="document-version-list">{documentVersionsQuery.isLoading ? <span className="document-detail-state">Loading versions…</span> : documentVersionsQuery.isError ? <span className="document-detail-state">Version history could not be loaded.</span> : (documentVersionsQuery.data ?? []).length === 0 ? <span className="document-detail-state">No version records available</span> : (documentVersionsQuery.data ?? []).map(version => <div className="document-version-row" key={version.id}><div className="document-version-info"><strong>Version {version.version_number}{version.is_current ? ' · Current' : ''}</strong><span>{version.original_filename} · {formatDocumentFileSize(version.file_size ?? 0)}</span><span>{version.uploader_name} · {formatDocumentDate(version.uploaded_at)}</span>{version.version_note && <span>{version.version_note}</span>}<span className="document-detail-state">{pretty(version.status)}</span></div>{version.status === 'available' && <Button size="sm" variant="outline" onClick={() => void downloadDocumentVersion(version.id)}><Download size={13}/>Download</Button>}</div>)}</div><input ref={setVersionFileInput} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.txt,.csv,.eml,.jpg,.jpeg,.png,.tif,.tiff,.webp" hidden onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadNewDocumentVersion(file); }}/><div className="document-version-actions"><Button size="sm" variant="outline" disabled={versionUploadPending} onClick={() => versionFileInput?.click()}><UploadCloud size={14}/>{versionUploadPending ? 'Uploading version…' : 'Upload new version'}</Button></div></section></div><div className="heading-actions">{selectedDoc.storage_path && selectedDoc.status !== 'upload_failed' && <Button size="sm" disabled={downloadDocumentMutation.isPending} onClick={() => downloadDocumentMutation.mutate()}><Download size={14}/>{downloadDocumentMutation.isPending ? 'Preparing download…' : 'Download original'}</Button>}{selectedClient && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setMatterFilter('all'); setClientFilter(selectedClient.id); setSelectedDoc(null); }}>View client file</Button>}{selectedMatter && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setFolder('All documents'); setQuickView('all'); setStatusFilter('all'); setCategoryFilter('all'); setDateRange('all'); setRecentOnly(false); setClientFilter(selectedMatter.client_id ?? 'all'); setMatterFilter(selectedMatter.id); setSelectedDoc(null); }}>View matter file</Button>}<Button variant="outline" onClick={() => { setEditDocumentName(selectedDoc.name); setEditDocumentCategory(selectedDoc.category ?? ''); setEditDocumentStatus(selectedDoc.status); setEditDocumentMatter(selectedDoc.matter_id ?? ''); setEditDocumentClient(selectedDoc.client_id ?? selectedClient?.id ?? ''); setEditDocumentFolderId(selectedDoc.folder_id ?? ''); updateDocumentMutation.reset(); setEditingDocument(true); }}>Edit filing details</Button><Button variant="outline" onClick={() => { setSelectedDoc(null); setEditingDocument(false); }}>Close details</Button></div></>}</div></div>}
   </div>;
 }
