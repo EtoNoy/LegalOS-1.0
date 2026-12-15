@@ -419,3 +419,32 @@ Migration `20261215181100_secure_document_previews.sql` adds a dedicated audit e
 The version history now offers Preview for supported formats. The detail panel renders PDFs in an embedded viewer and images in a contained preview surface. The preview can be refreshed to obtain a new signed URL and closed without leaving the document. Preview-link creation appears in the activity history.
 
 This is a basic browser preview, not a full document viewer. Office formats, TIFF, page navigation, zoom, rotation, in-preview text search, annotation and watermarking remain future work. The migration depends on the document activity audit migration.
+
+
+## Matter-level confidentiality and ethical walls — implementation update
+
+A first matter-level access-control layer is now present in the codebase. The migration `20261215190000_matter_ethical_walls.sql` adds an opt-in restriction flag to matters and explicit user grants. Existing matters default to unrestricted, preserving the previous firm-wide access model until an owner changes the setting.
+
+When a matter is restricted:
+- Active firm owners retain access.
+- Other active members need an explicit matter grant.
+- The database applies restrictive RLS policies over matters, matter documents, document versions, document activity, matter folders, tasks, communications, invoices and invoice payments.
+- Private Storage object access is also checked against the parent document's matter access.
+- The privileged document-version and audit RPCs re-check matter access rather than relying only on client-side checks.
+- Owners can manage the restriction and authorised team members from the matter directory. Restricted matters are labelled in the directory.
+- Restriction and grant changes are written to a separate matter access activity table.
+
+The migration and interface are committed but are not applied to the live Supabase project from this workflow. Do not use this as a production security guarantee until the complete migration chain has been applied and tested with separate owner, authorised-member and unauthorised-member accounts.
+
+### Security validation still required
+
+- Test direct PostgREST reads and writes for every protected table using an unauthorised member.
+- Test Storage upload, list, preview, download, update and delete paths for restricted and unrestricted matters.
+- Test that an owner can always restore access, including when all other members have been removed.
+- Test moving a document, folder, task, communication or invoice into and out of a restricted matter.
+- Review generic firm audit-event visibility and any future tables that add a `matter_id`; they must inherit the same ethical wall.
+- Review secondary relationships (for example client-wide notes, client contacts and calendar items) before treating the ethical wall as comprehensive.
+- Confirm that membership suspension or revocation immediately removes access.
+- Test with at least two firms to confirm cross-firm isolation.
+
+This is an initial matter-level wall, not yet a full ethical-screening or conflict-management system. It does not yet provide temporary access, expiry dates, emergency/break-glass access, per-document overrides, approval workflows or a dedicated matter-access audit viewer.
