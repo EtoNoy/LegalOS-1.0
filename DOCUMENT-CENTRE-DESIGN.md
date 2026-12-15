@@ -1,6 +1,6 @@
 # LegalOS document centre — product and information architecture
 
-Status: product design specification and implementation tracker. Direct client/document relationships are now implemented in code and have a pending Supabase migration; secure storage, uploads, folder persistence and document permissions remain unimplemented.
+Status: product design specification and implementation tracker. Direct client filing, persistent folders, private storage bucket policies and a first upload path are implemented in code; all pending migrations must be applied and non-production security tests completed before real client files are used.
 
 ## Product objective
 
@@ -18,7 +18,7 @@ These are different concepts and must not share one field:
 - **Category / document type** answers what the document is: correspondence, court document, evidence, contract, costs disclosure, invoice, identity document, and so on.
 - **Status** answers where it is in its lifecycle: draft, received, under review, approved/final, archived.
 
-The current frontend uses the category value as its folder view. That is acceptable for a metadata-only prototype, but persistent folders should be a separate model before real storage is introduced.
+Persistent folders are implemented as a separate model. Categories remain independent document metadata.
 
 ### 2. Support three explicit filing scopes
 
@@ -96,7 +96,7 @@ The document detail view should make the current version unmistakable and provid
 8. Confirm the filing summary before upload.
 9. After storage is implemented, show upload progress and a clear success or failure state for each file.
 
-The current queue is a local preview only. Its per-file choices must be described as unsaved until a real upload workflow exists.
+The filing queue now creates firm-scoped document records and uploads file bytes to a private storage bucket. The bucket and RLS policies are provisioned by migration; upload must remain disabled in production until that migration has been applied and verified.
 
 
 
@@ -108,7 +108,24 @@ Documents now have an optional `folder_id`, protected by a firm-scoped foreign k
 
 The Document Centre now loads persistent folders, shows them separately from categories, supports nested folder creation and renaming, filters the library by a selected folder and its descendants, and allows a document's folder to be changed independently of its category. Bulk filing supports folder assignment only where the selected documents share a compatible destination. Filing manifests and document-register exports now include folder and category as separate fields.
 
-The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder deletion, moving existing folders between parents, real uploads, private object storage, preview/download, immutable versions and document-level permissions remain future work. The UI continues to disclose that storage is not connected.
+The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder creation, renaming, moving and guarded empty-folder deletion are implemented. Private object storage and the first upload path are introduced by `20261215170000_private_legal_document_storage.sql`; apply it after the folder migration. Preview/download, immutable versions and document-level permissions remain future work.
+
+
+## Private storage and initial upload path — implementation update
+
+Migration `20261215170000_private_legal_document_storage.sql` provisions a private `legal-documents` bucket with a 50 MiB per-object limit and a strict allow-list of common legal document, spreadsheet, presentation, email, text and image formats. It adds storage-object RLS policies that require an active firm membership and an exact matching document record. Object keys use the firm/document/filename layout; the document row must point to the exact object key. Public object access is disabled.
+
+The filing queue now calls a server function that validates firm membership, file extension, maximum size, client/matter ownership and folder destination before creating the document metadata row. The browser then uploads the bytes to the private bucket using the authenticated Supabase client. Failed uploads are marked `upload_failed` rather than appearing as successfully stored files. The UI refreshes the document register after successful uploads.
+
+The storage migration also adds non-negative file-size and MIME metadata fields and the missing folder-delete RLS policy required by the guarded empty-folder deletion operation. The storage bucket and policies are not active until the migration has been applied to the connected Supabase project. The code and migration being committed does not prove that the live database has been changed.
+
+### Security limits still outstanding
+
+- The initial implementation authorises reads and writes at firm-membership level; it does not yet provide matter-level ethical walls or per-document restricted access.
+- The initial upload uses the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
+- A failed upload leaves an explicit `upload_failed` metadata record for review. A retry/cleanup workflow is still required.
+- Secure download and preview endpoints are not yet implemented. Do not create public URLs.
+- The migration and policies require non-production cross-firm tests before real client files are enabled.
 
 ## Proposed data model (partially implemented)
 
@@ -249,10 +266,11 @@ The 14 December 2026 frontend pass:
 
 The following remain intentionally unavailable until the relevant backend capability exists:
 
-- Actual file upload, private object storage, preview, download and version history.
-- Persistent folder creation and hierarchical folder movement. Current category navigation is not a true folder tree.
-- Actual file upload, private object storage, preview, download and version history.
-- Persistent folder creation and hierarchical folder movement. Current category navigation is not a true folder tree.
+- In-browser preview and secure download workflows.
+- Immutable document versions and version history.
+- Per-document and per-folder role permissions beyond active firm membership.
+- Malware scanning, content inspection, OCR and full-text search.
+- Storage usage reporting, quotas and resumable large-file uploads.
 - Per-user favourites, recently opened history, private documents, trash/restore and saved custom views.
 - Full-text search, OCR, search-result excerpts/highlighting, email filing, document activity timeline, locking and access-control editing.
 
