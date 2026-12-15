@@ -652,6 +652,37 @@ export const moveFirmDocumentFolder = createServerFn({ method: 'POST' })
   });
 
 
+export const deleteFirmDocumentFolder = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ folderId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+
+    const folder = await context.supabase.from('document_folders')
+      .select('id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
+    fail(folder.error);
+    if (!folder.data) throw new Error('Folder not found in this firm.');
+
+    const [documents, children] = await Promise.all([
+      context.supabase.from('documents').select('id', { count: 'exact', head: true })
+        .eq('firm_id', data.firmId).eq('folder_id', data.folderId),
+      context.supabase.from('document_folders').select('id', { count: 'exact', head: true })
+        .eq('firm_id', data.firmId).eq('parent_id', data.folderId),
+    ]);
+    fail(documents.error);
+    fail(children.error);
+    if ((documents.count ?? 0) > 0) throw new Error('Move the documents out of this folder before deleting it.');
+    if ((children.count ?? 0) > 0) throw new Error('Move or delete the subfolders before deleting this folder.');
+
+    const result = await context.supabase.from('document_folders').delete()
+      .eq('id', data.folderId).eq('firm_id', data.firmId).select('id').single();
+    fail(result.error);
+    return result.data;
+  });
+
+
 export const renameFirmDocumentFolder = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ folderId: z.uuid(), name: z.string().trim().min(1).max(120) }).parse(input))
