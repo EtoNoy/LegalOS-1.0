@@ -23,18 +23,6 @@ alter table public.matter_access_grants enable row level security;
 revoke all on public.matter_access_grants from anon, authenticated;
 grant select on public.matter_access_grants to authenticated;
 
-drop policy if exists "Matter access grants visible to firm members" on public.matter_access_grants;
-create policy "Matter access grants visible to firm members"
-on public.matter_access_grants for select to authenticated
-using (
-  public.is_firm_member(firm_id)
-  and (
-    public.has_firm_role(firm_id, array['owner']::public.firm_role[])
-    or user_id = auth.uid()
-    or public.can_access_matter(matter_id)
-  )
-);
-
 create or replace function public.can_access_matter(_matter_id uuid)
 returns boolean
 language sql
@@ -77,6 +65,19 @@ as $$
 $$;
 
 revoke all on function public.can_access_matter(uuid) from public, anon;
+
+drop policy if exists "Matter access grants visible to firm members" on public.matter_access_grants;
+create policy "Matter access grants visible to firm members"
+on public.matter_access_grants for select to authenticated
+using (
+  public.is_firm_member(firm_id)
+  and (
+    public.has_firm_role(firm_id, array['owner']::public.firm_role[])
+    or user_id = auth.uid()
+    or public.can_access_matter(matter_id)
+  )
+);
+
 revoke all on function public.can_access_document(uuid, uuid) from public, anon;
 grant execute on function public.can_access_matter(uuid) to authenticated;
 grant execute on function public.can_access_document(uuid, uuid) to authenticated;
@@ -87,7 +88,7 @@ drop policy if exists "Matter ethical wall" on public.matters;
 create policy "Matter ethical wall"
 on public.matters as restrictive for all to authenticated
 using (public.can_access_matter(id))
-with check (public.is_firm_member(firm_id));
+with check (public.can_access_matter(id));
 
 drop policy if exists "Document ethical wall" on public.documents;
 create policy "Document ethical wall"
