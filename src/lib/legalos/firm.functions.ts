@@ -850,7 +850,7 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const result = await context.supabase.from('document_versions')
-      .select('id,document_id,version_number,original_filename,mime_type,file_size,uploaded_by,uploaded_at,version_note,status')
+      .select('id,document_id,version_number,original_filename,mime_type,file_size,uploaded_by,uploaded_at,version_note,status,storage_cleaned_at')
       .eq('firm_id', data.firmId).eq('document_id', data.documentId)
       .order('version_number', { ascending: false }).limit(100);
     fail(result.error);
