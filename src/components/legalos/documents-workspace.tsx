@@ -259,6 +259,7 @@ export function DocumentsWorkspace() {
   const updateDocumentMutation = useMutation({
     mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient, folderId: editDocumentFolderId } }),
     onSuccess: async (updated) => {
+      if (!updated) return;
       setSelectedDoc(updated as Doc);
       setEditingDocument(false);
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
