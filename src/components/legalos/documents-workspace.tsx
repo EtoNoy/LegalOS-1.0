@@ -247,6 +247,7 @@ export function DocumentsWorkspace() {
       setFileStatuses({});
       setShowUpload(false);
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      if (selectedDoc) await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
       toast.success(count + ' document' + (count === 1 ? '' : 's') + ' uploaded to private storage.');
     },
     onError: async error => {
@@ -261,6 +262,7 @@ export function DocumentsWorkspace() {
       setSelectedDoc(updated as Doc);
       setEditingDocument(false);
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', updated.id] });
     },
   });
   useEffect(() => {
