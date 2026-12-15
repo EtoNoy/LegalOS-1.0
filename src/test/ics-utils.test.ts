@@ -9,7 +9,7 @@ const event: FeedEvent = {
 
 describe('ics utils', () => {
   it('escapes special characters', () => {
-    expect(icsEscape('a,b;c\\d\ne')).toBe('a\\,b\;c\\\\d\\ne');
+    expect(icsEscape('a,b;c\\d\ne')).toBe('a\\,b\\;c\\\\d\\ne');
   });
 
   it('folds long lines at 75 octets without splitting characters', () => {

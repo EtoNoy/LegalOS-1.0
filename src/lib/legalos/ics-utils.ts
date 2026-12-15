@@ -6,7 +6,7 @@ export type FeedEvent = {
 };
 
 const icsDate = (value: Date) => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-export const icsEscape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\;').replace(/,/g, '\\,');
+export const icsEscape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
 
 /** Fold a content line at 75 octets (RFC 5545), without splitting a UTF-8 character. */
 export function foldLine(line: string) {
