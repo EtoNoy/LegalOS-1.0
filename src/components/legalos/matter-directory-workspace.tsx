@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { BriefcaseBusiness, Download, Eye, Search } from 'lucide-react';
+import { BriefcaseBusiness, Download, Eye, Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getFirmMatterDirectory } from '@/lib/legalos/firm.functions';
+import { getFirmMatterDirectory, getMembers, getMatterAccess, setMatterAccess } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -14,7 +14,7 @@ import { useGlobalSearchRequest } from '@/components/legalos/global-search-conte
 const PAGE_SIZE = 100;
 type MatterRecord = {
   id: string; client_id: string | null; reference: string | null; title: string;
-  practice_area: string | null; status: string; responsible_user_id: string | null;
+  practice_area: string | null; status: string; responsible_user_id: string | null; is_restricted: boolean;
   opened_on: string | null; created_at: string;
 };
 type ClientRecord = { id: string; name: string };
@@ -28,7 +28,7 @@ const dateLabel = (value: string | null) => {
 };
 
 export function MatterDirectoryWorkspace() {
-  const { firm, userId } = useFirm();
+  const { firm, userId, role } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState('');
@@ -96,7 +96,7 @@ export function MatterDirectoryWorkspace() {
     const selectedMatter = matters.find(matter => matter.id === selectedMatterId);
     if (selectedMatter?.client_id) return <div className="matter-directory-detail">
       <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>
-      <ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id}/>
+      <>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id}/></>
     </div>;
     return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div><div className="notice-band">This matter has no linked client record. A dedicated workspace requires a client relationship first.</div></div>;
   }
@@ -130,7 +130,7 @@ export function MatterDirectoryWorkspace() {
         <table className="data-table">
           <thead><tr><th>Matter</th><th>Client</th><th>Practice area</th><th>Responsible</th><th>Status</th><th>Opened</th><th/></tr></thead>
           <tbody>{visible.map(matter => <tr key={matter.id}>
-            <td><div className="table-name">{matter.title}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
+            <td><div className="table-name">{matter.title} {matter.is_restricted && <span className="status-pill status-pill-warning"><ShieldAlert size={12}/> Restricted</span>}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
             <td>{matter.client_id ? clients.get(matter.client_id) ?? 'Client unavailable' : 'No client linked'}</td>
             <td>{matter.practice_area || '—'}</td>
             <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
@@ -150,4 +150,69 @@ export function MatterDirectoryWorkspace() {
       {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load next 100 matters</Button>}
     </div>}
   </>;
+}
+
+
+function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: string }) {
+  const client = useQueryClient();
+  const getAccess = useServerFn(getMatterAccess);
+  const getTeam = useServerFn(getMembers);
+  const saveAccess = useServerFn(setMatterAccess);
+  const [restricted, setRestricted] = useState(false);
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const access = useQuery({
+    queryKey: ['firm', firmId, 'matter-access', matterId],
+    queryFn: () => getAccess({ data: { firmId, matterId } }),
+    enabled: !!firmId && !!matterId,
+  });
+  const team = useQuery({
+    queryKey: ['firm', firmId, 'members'],
+    queryFn: () => getTeam({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  useEffect(() => {
+    if (!access.data) return;
+    setRestricted(access.data.isRestricted);
+    setSelectedUsers(access.data.userIds);
+  }, [access.data]);
+  const save = useMutation({
+    mutationFn: () => saveAccess({ data: { firmId, matterId, restricted, userIds: restricted ? selectedUsers : [] } }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-access', matterId] });
+      await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
+    },
+  });
+  const activeMembers = (team.data ?? []).filter(member => member.status === 'active');
+  const dirty = !!access.data && (restricted !== access.data.isRestricted ||
+    [...selectedUsers].sort().join('|') !== [...access.data.userIds].sort().join('|'));
+  return <section className="matter-access-panel">
+    <div className="matter-access-heading">
+      <div><div className="eyebrow">CONFIDENTIALITY</div><h2><ShieldCheck size={17}/> Matter access</h2><p>Restrict this matter to selected team members and firm owners.</p></div>
+      {access.data?.isRestricted && <span className="status-pill status-pill-warning"><ShieldAlert size={12}/> Ethical wall active</span>}
+    </div>
+    {access.isPending || team.isPending ? <p className="muted-copy">Loading access settings…</p> : access.error || team.error ? <div className="notice-band" role="alert">{access.error?.message || team.error?.message}</div> : <>
+      <label className="inline-check matter-restriction-toggle">
+        <input type="checkbox" checked={restricted} onChange={event => setRestricted(event.target.checked)}/>
+        Restrict access to authorised members
+      </label>
+      {restricted && <div className="matter-access-members">
+        <p className="muted-copy">Firm owners always retain access. Select the other active members who can work on this matter.</p>
+        {activeMembers.map(member => <label key={member.user_id} className="matter-access-member">
+          <input type="checkbox" checked={selectedUsers.includes(member.user_id)}
+            onChange={event => setSelectedUsers(current => event.target.checked
+              ? [...current, member.user_id]
+              : current.filter(id => id !== member.user_id))}/>
+          <span><strong>{member.full_name || member.email || 'Team member'}</strong><small>{member.email || member.role} · {member.role}</small></span>
+        </label>)}
+      </div>}
+      <div className="matter-access-actions">
+        <span className="muted-copy">{restricted ? selectedUsers.length + ' authorised member(s), plus firm owners' : 'All active firm members can access this matter'}</span>
+        <Button size="sm" disabled={!dirty || save.isPending || (restricted && selectedUsers.length === 0)} onClick={() => save.mutate()}>
+          {save.isPending ? 'Saving…' : 'Save access'}
+        </Button>
+      </div>
+      {save.error && <p role="alert" className="error-text">{save.error.message}</p>}
+      {save.isSuccess && <p role="status" className="success-text">Matter access updated.</p>}
+    </>}
+  </section>;
 }
