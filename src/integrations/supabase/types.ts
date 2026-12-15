@@ -294,6 +294,7 @@ export type Database = {
           uploaded_at: string
           version_note: string | null
           status: string
+          storage_cleaned_at: string | null
         }
         Insert: {
           id?: string
@@ -308,6 +309,7 @@ export type Database = {
           uploaded_at?: string
           version_note?: string | null
           status?: string
+          storage_cleaned_at?: string | null
         }
         Update: {
           id?: string
