@@ -310,7 +310,7 @@ on public.documents for each row
 execute function public.validate_document_current_version();
 
 
-create or replace function public.delete_failed_document_version(_firm_id uuid, _version_id uuid)
+create or replace function public.mark_failed_document_version_cleaned(_firm_id uuid, _version_id uuid)
 returns boolean
 language plpgsql
 security definer
@@ -334,5 +334,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.delete_failed_document_version(uuid, uuid) from public, anon;
-grant execute on function public.delete_failed_document_version(uuid, uuid) to authenticated;
+revoke execute on function public.mark_failed_document_version_cleaned(uuid, uuid) from public, anon;
+grant execute on function public.mark_failed_document_version_cleaned(uuid, uuid) to authenticated;
