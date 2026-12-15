@@ -219,9 +219,6 @@ begin
   if not found then raise exception 'Matter not found in this firm.'; end if;
 
   if _restricted then
-    if coalesce(array_length(_user_ids, 1), 0) = 0 then
-      raise exception 'Choose at least one authorised team member before restricting this matter.';
-    end if;
     select count(distinct user_id) into selected_count
     from public.firm_memberships
     where firm_id = _firm_id
