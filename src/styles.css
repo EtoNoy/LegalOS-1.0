@@ -2033,3 +2033,13 @@
 .crm-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .conflict-heading { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
 .inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+
+
+/* Document version history */
+.document-version-list { display:grid; width:100%; gap:.55rem; }
+.document-version-row { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; width:100%; padding:.65rem 0; border-top:1px solid hsl(var(--border)); }
+.document-version-info { display:grid; min-width:0; gap:.2rem; }
+.document-version-info > strong { color:hsl(var(--foreground)); font-size:.72rem; font-weight:650; }
+.document-version-info > span:not(.document-detail-state) { overflow-wrap:anywhere; color:hsl(var(--muted-foreground)); font-size:.65rem; line-height:1.45; }
+.document-version-info .document-detail-state { justify-self:start; margin-top:.1rem; }
+.document-version-actions { display:flex; justify-content:flex-end; width:100%; padding-top:.25rem; }
