@@ -247,7 +247,7 @@ This section records the product research used for the first frontend redesign. 
 - **One working library, not a dashboard of cards.** The main experience is a persistent navigation rail beside a document register. The register owns search, filters, sorting, selection and list presentation.
 - **Matter-first navigation.** Client and matter destinations remain available in the left navigation. Selecting a matter changes the central workspace to that matter's records. A future matter workspace should bring its documents, email, versions and activity together.
 - **Task-oriented saved views.** Recently added, needs filing, needs review, final and archived are navigation destinations. These are filtered views over the same document records, not separate copies or duplicate folders.
-- **A contextual details panel.** Selecting a document opens a right-side panel, preserving the register and its current context. The panel is designed to become the home for preview, metadata, versions and activity.
+- **A contextual details panel.** Selecting a document opens a right-side panel, preserving the register and its current context. The panel now brings together metadata, immutable version history, secure PDF/image preview and recent activity.
 - **Adjustable list density.** Users can switch between comfortable and compact row spacing, because a lawyer reviewing a handful of files and a staff member processing hundreds need different information density.
 - **Visible operational limits.** Storage availability is stated once near the library. The details panel also identifies when a preview cannot be loaded. Unavailable functions are not represented as working controls.
 - **Search and filters remain explicit.** Search currently covers loaded document names, client names, matter names/references, categories, status and record IDs. Full-text and OCR search are future capabilities and must not be implied by the current search field.
@@ -261,7 +261,7 @@ The 14 December 2026 frontend pass:
 - Adds a recently-added view based on the document record's creation date (last 30 days); it is not a last-opened activity view.
 - Adds a compact/comfortable density control to the list.
 - Removes the redundant per-row View action; the document name opens the contextual details panel.
-- Changes document details from a centred modal to a right-side panel and introduces an explicitly unavailable preview stage.
+- Changes document details from a centred modal to a right-side panel and adds secure inline preview for supported PDF and image formats; advanced viewer tools remain future work.
 - Consolidates the storage warning and retains clear warnings in the filing flow.
 
 The following remain intentionally unavailable until the relevant backend capability exists:
@@ -380,7 +380,7 @@ The register now supports named saved views. A saved view captures the current s
 
 The document detail view now lists up to six other loaded documents associated with the same matter. Selecting a row opens that document's details directly. The list is sorted newest first and clearly indicates that it only covers currently loaded records when older pages remain.
 
-This provides a useful way to move around a matter's document set without pretending that the frontend has a real folder tree or document preview service.
+This provides a useful way to move around a matter's document set while keeping folder navigation metadata-backed and inline preview limited to supported PDF and image formats.
 
 
 ### Per-firm display preferences
