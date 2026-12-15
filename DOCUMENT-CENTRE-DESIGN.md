@@ -108,7 +108,7 @@ Documents now have an optional `folder_id`, protected by a firm-scoped foreign k
 
 The Document Centre now loads persistent folders, shows them separately from categories, supports nested folder creation and renaming, filters the library by a selected folder and its descendants, and allows a document's folder to be changed independently of its category. Bulk filing supports folder assignment only where the selected documents share a compatible destination. Filing manifests and document-register exports now include folder and category as separate fields.
 
-The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder creation, renaming, moving and guarded empty-folder deletion are implemented. Private object storage and the first upload path are introduced by `20261215170000_private_legal_document_storage.sql`; apply it after the folder migration. Preview/download, immutable versions and document-level permissions remain future work.
+The migration `20261215160000_add_document_folder_hierarchy.sql` must be applied after the earlier client-document relationship migration. Folder creation, renaming, moving and guarded empty-folder deletion are implemented. Private object storage and the first upload path are introduced by `20261215170000_private_legal_document_storage.sql`; apply it after the folder migration. Immutable versions and signed downloads are implemented in code; in-browser preview and document-level permissions remain future work.
 
 
 ## Private storage and initial upload path — implementation update
@@ -224,7 +224,7 @@ This is a metadata and relationship improvement only. It does not create an uplo
 4. Improve document detail presentation, current-version hierarchy and activity timeline placeholders without implying unavailable functionality.
 5. Improve bulk filing review and per-file queue summaries.
 6. Validate responsive behaviour, keyboard interaction, empty states and error states.
-7. The direct client relationship is implemented as a prerequisite; plan persistent folders, immutable versions, private storage and permission controls as separate backend phases after the filing experience is approved.
+7. The direct client relationship is implemented as a prerequisite; persistent folders, private storage, immutable versions and signed downloads are implemented in code; permission controls remain a separate backend phase.
 
 ## Acceptance criteria before real client files are enabled
 
