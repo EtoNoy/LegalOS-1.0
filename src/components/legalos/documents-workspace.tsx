@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; created_at: string };
@@ -50,6 +50,7 @@ export function DocumentsWorkspace() {
   const [newFolderName, setNewFolderName] = useState('');
   const [renamingFolderId, setRenamingFolderId] = useState('');
   const [renamedFolderName, setRenamedFolderName] = useState('');
+  const [moveFolderParentId, setMoveFolderParentId] = useState('');
   const [uploadFolderId, setUploadFolderId] = useState('');
   const [editDocumentFolderId, setEditDocumentFolderId] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
@@ -107,6 +108,7 @@ export function DocumentsWorkspace() {
   const updateDocument = useServerFn(updateFirmDocument);
   const createDocumentFolder = useServerFn(createFirmDocumentFolder);
   const renameDocumentFolder = useServerFn(renameFirmDocumentFolder);
+  const moveDocumentFolder = useServerFn(moveFirmDocumentFolder);
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const updateDocumentMutation = useMutation({
     mutationFn: () => updateDocument({ data: { firmId, documentId: selectedDoc?.id ?? '', name: editDocumentName, category: editDocumentCategory, status: editDocumentStatus, matterId: editDocumentMatter, clientId: editDocumentClient, folderId: editDocumentFolderId } }),
@@ -233,6 +235,17 @@ export function DocumentsWorkspace() {
   const renameFolderMutation = useMutation({
     mutationFn: () => renameDocumentFolder({ data: { firmId, folderId: renamingFolderId, name: renamedFolderName } }),
     onSuccess: async () => { setRenamingFolderId(''); setRenamedFolderName(''); await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder renamed.'); },
+    onError: error => toast.error(error.message),
+  });
+  const moveFolderMutation = useMutation({
+    mutationFn: () => moveDocumentFolder({ data: { firmId, folderId: renamingFolderId, parentId: moveFolderParentId } }),
+    onSuccess: async updated => {
+      setRenamingFolderId('');
+      setMoveFolderParentId('');
+      if (selectedFolderId === updated.id) setSelectedFolderId('');
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
+      toast.success('Folder moved.');
+    },
     onError: error => toast.error(error.message),
   });
   const createFolderMutation = useMutation({
@@ -593,7 +606,7 @@ export function DocumentsWorkspace() {
         <div className="document-folder-create-row"><Button size="sm" variant="outline" onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button></div>
         {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
         <button className={!selectedFolderId && folder === 'All documents' ? 'document-folder active' : 'document-folder'} aria-pressed={!selectedFolderId} onClick={() => { setSelectedFolderId(''); setFolder('All documents'); }}>All folders <span>{availableFolders.length}</span></button>
-        {availableFolders.map(item => <div className="document-client-tree-row" key={item.id}>{renamingFolderId === item.id ? <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Save</Button><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></form> : <><button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: 10 + getFolderPath(item.id).split(' / ').length * 12 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{folderDocumentCount(item.id)}</span></button><button type="button" className="document-client-expand" aria-label={'Rename ' + item.name} title="Rename folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); }}><Pencil size={12}/></button></>}</div>)}
+        {availableFolders.map(item => <div className="document-client-tree-row" key={item.id}>{renamingFolderId === item.id ? <div className="documents-client-controls document-folder-actions"><form onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Rename</Button></form><form onSubmit={event => { event.preventDefault(); moveFolderMutation.mutate(); }}><select className="select-field" aria-label="Move folder under" value={moveFolderParentId} onChange={event => setMoveFolderParentId(event.target.value)}><option value="">Root level</option>{availableFolders.filter(candidate => candidate.id !== item.id && !folderContains(candidate.id, item.id)).map(candidate => <option key={candidate.id} value={candidate.id}>{getFolderPath(candidate.id)}</option>)}</select><Button size="sm" type="submit" disabled={moveFolderMutation.isPending}>Move</Button></form><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></div> : <><button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: 10 + getFolderPath(item.id).split(' / ').length * 12 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{folderDocumentCount(item.id)}</span></button><button type="button" className="document-client-expand" aria-label={'Manage ' + item.name} title="Rename or move folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); setMoveFolderParentId(item.parent_id ?? ''); }}><Pencil size={12}/></button></>}</div>)}
         {!availableFolders.length && <p className="documents-client-empty">No folders in this filing destination.</p>}
         <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
         {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length}</span></button>)}</div>) }
