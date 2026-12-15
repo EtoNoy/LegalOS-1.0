@@ -598,7 +598,7 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
     fail(document.error);
     if (!document.data?.current_version_id) throw new Error('This document has no available file version.');
     const version = await context.supabase.from('document_versions')
-      .select('storage_path,original_filename,status')
+      .select('document_id,storage_path,original_filename,status')
       .eq('id', document.data.current_version_id)
       .eq('document_id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
@@ -607,6 +607,10 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
       .createSignedUrl(version.data.storage_path, 60, { download: version.data.original_filename });
     fail(signed.error);
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
+    const logged = await context.supabase.rpc('record_document_download_link', {
+      _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
+    });
+    fail(logged.error);
     return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
   });
 
@@ -921,6 +925,33 @@ export const failFirmDocumentVersion = createServerFn({ method: 'POST' })
     return true;
   });
 
+export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ documentId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_activity')
+      .select('id,document_id,version_id,actor_id,action,details,created_at')
+      .eq('firm_id', data.firmId).eq('document_id', data.documentId)
+      .order('created_at', { ascending: false }).limit(100);
+    fail(result.error);
+    const actorIds = [...new Set((result.data ?? []).map(event => event.actor_id).filter((id): id is string => !!id))];
+    const profiles = actorIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', actorIds)
+      : { data: [], error: null };
+    fail(profiles.error);
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    return (result.data ?? []).map(event => ({
+      ...event,
+      actor_name: event.actor_id
+        ? profileById.get(event.actor_id)?.full_name || profileById.get(event.actor_id)?.email || 'Firm member'
+        : 'Former member',
+    }));
+  });
+
 export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
@@ -938,6 +969,10 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
       .createSignedUrl(version.data.storage_path, 60, { download: version.data.original_filename });
     fail(signed.error);
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
+    const logged = await context.supabase.rpc('record_document_download_link', {
+      _firm_id: data.firmId, _document_id: data.documentId, _version_id: document.data.current_version_id,
+    });
+    fail(logged.error);
     return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
   });
 
@@ -963,5 +998,9 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
     });
     fail(deleted.error);
     if (!deleted.data) throw new Error('The failed version could not be removed.');
+    const logged = await context.supabase.rpc('record_failed_document_file_removal', {
+      _firm_id: data.firmId, _version_id: data.versionId,
+    });
+    fail(logged.error);
     return true;
   });
