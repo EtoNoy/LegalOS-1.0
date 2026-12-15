@@ -2137,3 +2137,34 @@
 @media(max-width:640px) {
   .matter-access-heading,.matter-access-actions { align-items:flex-start; flex-direction:column; }
 }
+
+
+.matter-access-history {
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid hsl(var(--border));
+}
+.matter-access-history h3 {
+  margin:0 0 8px;
+  color:hsl(var(--foreground));
+  font-size:10px;
+  font-weight:650;
+}
+.matter-access-history-list { display:grid; gap:0; }
+.matter-access-history-list article {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:8px 0;
+  border-top:1px solid hsl(var(--border)/.65);
+}
+.matter-access-history-list article:first-child { border-top:0; }
+.matter-access-history-list article > div { display:grid; gap:3px; }
+.matter-access-history-list strong { color:hsl(var(--foreground)); font-size:9px; font-weight:600; }
+.matter-access-history-list span,.matter-access-history-list small { color:hsl(var(--muted-foreground)); font-size:9px; line-height:1.45; }
+.matter-access-history-list small { flex:0 0 auto; text-align:right; }
+@media(max-width:640px) {
+  .matter-access-history-list article { flex-direction:column; gap:4px; }
+  .matter-access-history-list small { text-align:left; }
+}
