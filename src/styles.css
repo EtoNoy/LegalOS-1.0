@@ -2043,3 +2043,7 @@
 .document-version-info > span:not(.document-detail-state) { overflow-wrap:anywhere; color:hsl(var(--muted-foreground)); font-size:.65rem; line-height:1.45; }
 .document-version-info .document-detail-state { justify-self:start; margin-top:.1rem; }
 .document-version-actions { display:flex; justify-content:flex-end; width:100%; padding-top:.25rem; }
+
+.document-activity-panel .document-version-row { align-items:flex-start; }
+.document-activity-panel .document-version-info > strong { font-weight:650; }
+.document-activity-panel .document-version-info > span { line-height:1.5; }
