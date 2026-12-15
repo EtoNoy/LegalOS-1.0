@@ -10,7 +10,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
-import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { formatDocumentUploadFailure, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
@@ -222,40 +222,44 @@ export function DocumentsWorkspace() {
       const uploaded: string[] = [];
       const total = selectedFiles.length;
       for (const file of selectedFiles) {
-        setUploadProgress('Preparing ' + file.name);
-        const record = await createDocumentUpload({ data: {
-          firmId,
-          name: file.name,
-          category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
-          status: fileStatuses[fileQueueKey(file)] ?? 'received',
-          clientId: uploadScope === 'general' ? '' : uploadClient,
-          matterId: uploadScope === 'matter' ? uploadMatter : '',
-          folderId: uploadFolderId,
-          fileSize: file.size,
-        } });
-        if (!record?.storage_path || !record.id || !record.mime_type) {
-          throw new Error(file.name + ': the secure upload record could not be prepared.');
-        }
-        const { error } = await supabase.storage.from('legal-documents').upload(
-          record.storage_path,
-          file,
-          { contentType: record.mime_type, upsert: false },
-        );
-        if (error) {
-          try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
-          try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
-          setSelectedFiles(current => current.filter(item => item !== file));
-          throw new Error(file.name + ': ' + error.message);
-        }
         try {
-          await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
-        } catch (finalizeError) {
-          try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain finalization error */ }
-          throw finalizeError;
+          setUploadProgress('Preparing ' + file.name);
+          const record = await createDocumentUpload({ data: {
+            firmId,
+            name: file.name,
+            category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
+            status: fileStatuses[fileQueueKey(file)] ?? 'received',
+            clientId: uploadScope === 'general' ? '' : uploadClient,
+            matterId: uploadScope === 'matter' ? uploadMatter : '',
+            folderId: uploadFolderId,
+            fileSize: file.size,
+          } });
+          if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
+            throw new Error('The secure upload record could not be prepared.');
+          }
+          const { error } = await supabase.storage.from('legal-documents').upload(
+            record.storage_path,
+            file,
+            { contentType: record.mime_type, upsert: false },
+          );
+          if (error) {
+            try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
+            try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+            throw new Error(error.message);
+          }
+          try {
+            await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
+          } catch (finalizeError) {
+            try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
+            throw finalizeError;
+          }
+          uploaded.push(fileQueueKey(file));
+          setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
+          setUploadProgress(uploaded.length + ' of ' + total + ' uploaded');
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : 'An unexpected upload error occurred.';
+          throw new Error(formatDocumentUploadFailure(file.name, uploaded.length, total, reason));
         }
-        uploaded.push(fileQueueKey(file));
-        setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
-        setUploadProgress(uploaded.length + ' of ' + total + ' uploaded');
       }
       return uploaded.length;
     },

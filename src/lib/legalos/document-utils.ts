@@ -213,3 +213,14 @@ export function getNextDocumentOffset(offset: number, pageSize: number, total: n
   const nextOffset = offset + pageSize;
   return nextOffset < total ? nextOffset : null;
 }
+
+
+/** Reports partial batch progress while keeping failed and pending files available for retry. */
+export function formatDocumentUploadFailure(fileName: string, uploadedCount: number, totalCount: number, reason: string): string {
+  const safeTotal = Math.max(0, Math.floor(totalCount));
+  const safeUploaded = Math.max(0, Math.min(Math.floor(uploadedCount), safeTotal));
+  const progress = safeUploaded > 0
+    ? `${safeUploaded} of ${safeTotal} files uploaded successfully. `
+    : 'No files in this batch were uploaded successfully. ';
+  return `${progress}${fileName} failed: ${reason} The failed file and any remaining files are still in the filing queue; review the error and retry them.`;
+}
