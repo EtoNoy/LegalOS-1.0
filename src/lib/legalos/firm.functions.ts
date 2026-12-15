@@ -570,6 +570,23 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
   });
 
 
+export const markFirmDocumentUploadFailed = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ documentId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('documents')
+      .update({ status: 'upload_failed' })
+      .eq('id', data.documentId).eq('firm_id', data.firmId).eq('created_by', context.userId)
+      .select('id').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('The failed upload record could not be updated.');
+    return result.data;
+  });
+
+
 export const updateFirmDocument = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
