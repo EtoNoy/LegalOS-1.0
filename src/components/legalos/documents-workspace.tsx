@@ -241,6 +241,7 @@ export function DocumentsWorkspace() {
   const deleteFolderMutation = useMutation({
     mutationFn: (folderId: string) => deleteDocumentFolder({ data: { firmId, folderId } }),
     onSuccess: async deleted => {
+      if (!deleted) return;
       if (selectedFolderId === deleted.id) setSelectedFolderId('');
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
       toast.success('Empty folder deleted.');
@@ -250,6 +251,7 @@ export function DocumentsWorkspace() {
   const moveFolderMutation = useMutation({
     mutationFn: () => moveDocumentFolder({ data: { firmId, folderId: renamingFolderId, parentId: moveFolderParentId } }),
     onSuccess: async updated => {
+      if (!updated) return;
       setRenamingFolderId('');
       setMoveFolderParentId('');
       if (selectedFolderId === updated.id) setSelectedFolderId('');
