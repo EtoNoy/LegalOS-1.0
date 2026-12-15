@@ -182,7 +182,7 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
       await client.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
     },
   });
-  const activeMembers = (team.data ?? []).filter(member => member.status === 'active');
+  const activeMembers = (team.data ?? []).filter(member => member.status === 'active' && member.role !== 'owner');
   const dirty = !!access.data && (restricted !== access.data.isRestricted ||
     [...selectedUsers].sort().join('|') !== [...access.data.userIds].sort().join('|'));
   return <section className="matter-access-panel">
@@ -206,8 +206,8 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
         </label>)}
       </div>}
       <div className="matter-access-actions">
-        <span className="muted-copy">{restricted ? selectedUsers.length + ' authorised member(s), plus firm owners' : 'All active firm members can access this matter'}</span>
-        <Button size="sm" disabled={!dirty || save.isPending || (restricted && selectedUsers.length === 0)} onClick={() => save.mutate()}>
+        <span className="muted-copy">{restricted ? (selectedUsers.length ? selectedUsers.length + ' authorised member(s), plus firm owners' : 'Firm owners only') : 'All active firm members can access this matter'}</span>
+        <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? 'Saving…' : 'Save access'}
         </Button>
       </div>
