@@ -677,6 +677,15 @@ export type Database = {
           },
         ]
       }
+      matter_access_grants: {
+        Row: { id: string; firm_id: string; matter_id: string; user_id: string; granted_by: string | null; created_at: string }
+        Insert: { id?: string; firm_id: string; matter_id: string; user_id: string; granted_by?: string | null; created_at?: string }
+        Update: { id?: string; firm_id?: string; matter_id?: string; user_id?: string; granted_by?: string | null; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "matter_access_grants_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+          { foreignKeyName: "matter_access_grants_matter_firm_fk"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
+        ]
+      }
       matters: {
         Row: {
           client_id: string | null
@@ -684,6 +693,7 @@ export type Database = {
           created_by: string | null
           firm_id: string
           id: string
+          is_restricted: boolean
           opened_on: string | null
           practice_area: string | null
           reference: string | null
@@ -929,6 +939,9 @@ export type Database = {
         }
         Returns: boolean
       }
+      can_access_matter: { Args: { _matter_id: string }; Returns: boolean }
+      can_access_document: { Args: { _document_id: string; _firm_id: string }; Returns: boolean }
+      set_matter_access: { Args: { _firm_id: string; _matter_id: string; _restricted: boolean; _user_ids?: string[] }; Returns: undefined }
       is_firm_member: { Args: { _firm: string }; Returns: boolean }
       record_sign_in: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
