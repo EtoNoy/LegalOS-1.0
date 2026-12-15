@@ -400,3 +400,14 @@ The detail panel now retrieves version history and shows version number, current
 The migration must run after `20261215170000_private_legal_document_storage.sql`. Existing stored objects are backfilled as version 1. The current-version pointer remains null for records without a stored object. This code is not live until the migration has been applied.
 
 Outstanding: automated abandoned-upload reconciliation, resumable uploads, checksums, malware scanning, preview, audit events, ethical walls/per-document permissions and cross-firm security tests.
+
+
+## Document activity and audit history — implementation update
+
+Migration `20261215181000_document_activity_audit.sql` adds an append-only, firm-scoped activity table with read access limited by active firm membership. Authenticated users cannot directly insert, update or delete audit records.
+
+Database triggers record version upload initiation, successful version finalization, failed uploads and changes to document filing details (name, category, status, client, matter and folder). The secure download endpoints record creation of a short-lived signed download link; this is deliberately described as link creation, not proof that the recipient completed the download. Failed-file cleanup records the cleanup event while preserving the failed version record.
+
+The document detail panel now displays the latest 100 events with actor, timestamp, action and relevant summary. Activity is refreshed after uploads, revisions, filing changes, downloads and cleanup.
+
+This migration depends on the private-storage and immutable-version migrations being applied first. The audit history does not yet capture every possible administrative or storage action: folder changes, permission changes, document deletion, previews, failed download attempts and direct storage access outside the application are not comprehensively audited. Production use still requires independent security review and cross-firm access tests.
