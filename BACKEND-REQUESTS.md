@@ -67,3 +67,6 @@ Request:
 - A scheduled job (Supabase cron or edge function) that sends due reminders. Provider decision needed: email (Resend or Postmark) and SMS (Twilio or similar); check Australian data-residency and privacy requirements before sending client details.
 - Client appearance reminders: optional SMS or email to the client (name and date only, no charge detail) when the owner turns it on per matter.
 - Frontend then adds: events on the calendar and the Today screen (red when within 48 hours), "Next date" in the matter header, a Dates tab on each matter, and a "matters with no future date" warning.
+
+
+Update: the phone-reminder part of item 8 is done via a calendar feed (`20261215210000_calendar_feed.sql`). Only server-sent email/SMS reminders and client appearance reminders remain, and they need a provider.

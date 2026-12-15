@@ -137,7 +137,9 @@
 - [x] Create task deadlines directly from the selected calendar date.
 - [x] Add tested date-range and safe month-navigation helpers.
 - [x] Add first-class court events (mentions, hearings, sentence, bail, trial, disclosure and filing deadlines) with a Dates tab on each matter, defence fields (court, charges, bail, Legal Aid, disclosure), calendar display, Today screen section and a "no upcoming date" warning. Migration: `20261215200000_matter_events_and_defence_fields.sql` (must be applied to Supabase).
-- [ ] Add reminders for court dates (email/SMS/push), client appearance reminders and external calendar sync after a provider is chosen.
+- [x] Phone reminders: private per-user calendar link (`/api/calendar/<secret>.ics`, migration `20261215210000_calendar_feed.sql`) with alerts 1 week, 1 day and 2 hours before each court date. Only a hash of the secret is stored; suspended members and ethical walls are respected; notes, charges and outcomes are never included.
+- [x] Quick add button in the top bar: court date, task or phone scan (photos combined into one PDF on the device and filed to the matter in private storage).
+- [ ] Email/SMS/push reminders sent by LegalOS itself and client appearance reminders, after a provider is chosen. Google Calendar ignores alerts in subscribed feeds, so Android users rely on Google's own notification settings.
 
 
 ## Notifications and attention

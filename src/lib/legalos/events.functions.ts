@@ -162,3 +162,35 @@ export const updateMatterDefenceDetails = createServerFn({ method: 'POST' })
     fail(result.error);
     return result.data;
   });
+
+/** Whether the signed-in member already has an active private calendar link (the link itself is never retrievable). */
+export const getCalendarFeedStatus = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const result = await context.supabase.from('calendar_feed_tokens').select('created_at')
+      .eq('firm_id', data.firmId).eq('user_id', context.userId).is('revoked_at', null).order('created_at', { ascending: false }).limit(1);
+    fail(result.error);
+    return { active: !!result.data?.length, createdAt: result.data?.[0]?.created_at ?? null };
+  });
+
+/** Creates a new private link and revokes any previous one. The secret is returned once. */
+export const createCalendarFeedLink = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const result = await context.supabase.rpc('create_calendar_feed_token', { _firm: data.firmId });
+    fail(result.error);
+    return { token: result.data as string };
+  });
+
+export const revokeCalendarFeedLink = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('revoke_calendar_feed_token', { _firm: data.firmId });
+    fail(result.error);
+    return { revoked: true };
+  });

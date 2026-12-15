@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { Modal, PageHeading, SectionHeading, Status } from './primitives';
+import { CalendarFeedButton } from './calendar-feed';
 
 type TaskRow = {
   id: string;
@@ -256,10 +257,11 @@ export function FirmCalendar() {
 
   return <>
     <PageHeading title="Calendar">
+      <CalendarFeedButton/>
       <Button size="sm" variant="outline" asChild><Link to="/tasks"><ListTodo size={14}/> Task manager</Link></Button>
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
-    <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Reminders and external calendar sync are not connected yet.</div>
+    <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Use Phone reminders to get alerts in your phone’s calendar.</div>
     <div className="stats-row firm-calendar-stats">
       <div className="stat"><div className="stat-label">Overdue deadlines</div><div className="stat-number">{overdueCount}</div></div>
       <div className="stat"><div className="stat-label">Due today</div><div className="stat-number">{dueTodayCount}</div></div>

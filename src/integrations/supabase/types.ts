@@ -167,6 +167,34 @@ export type Database = {
           },
         ]
       }
+      calendar_feed_tokens: {
+        Row: {
+          created_at: string
+          firm_id: string
+          id: string
+          revoked_at: string | null
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          firm_id: string
+          id?: string
+          revoked_at?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          firm_id?: string
+          id?: string
+          revoked_at?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           client_type: string
@@ -998,6 +1026,30 @@ export type Database = {
           _role: Database["public"]["Enums"]["firm_role"]
         }
         Returns: string
+      }
+      create_calendar_feed_token: {
+        Args: { _firm: string }
+        Returns: string
+      }
+      revoke_calendar_feed_token: {
+        Args: { _firm: string }
+        Returns: undefined
+      }
+      calendar_feed_events: {
+        Args: { _token: string }
+        Returns: {
+          id: string
+          kind: string
+          title: string
+          starts_at: string
+          ends_at: string | null
+          court: string | null
+          location: string | null
+          updated_at: string
+          matter_title: string | null
+          matter_reference: string | null
+          client_name: string | null
+        }[]
       }
       create_firm: {
         Args: { _contact_email?: string; _name: string; _phone?: string }
