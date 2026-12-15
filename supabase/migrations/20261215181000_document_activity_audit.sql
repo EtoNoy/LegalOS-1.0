@@ -24,8 +24,6 @@ using (public.is_firm_member(firm_id));
 revoke all on public.document_activity from anon;
 revoke insert, update, delete on public.document_activity from authenticated;
 grant select on public.document_activity to authenticated;
-revoke execute on function public.capture_document_version_activity() from public, anon, authenticated;
-revoke execute on function public.capture_document_details_activity() from public, anon, authenticated;
 
 create or replace function public.capture_document_version_activity()
 returns trigger
@@ -151,3 +149,6 @@ revoke execute on function public.record_failed_document_file_removal(uuid, uuid
 grant execute on function public.record_failed_document_file_removal(uuid, uuid) to authenticated;
 
 comment on table public.document_activity is 'Append-only firm-scoped audit history for document uploads, revisions, filing changes, download-link creation and failed-file cleanup.';
+
+revoke execute on function public.capture_document_version_activity() from public, anon, authenticated;
+revoke execute on function public.capture_document_details_activity() from public, anon, authenticated;
