@@ -857,6 +857,10 @@ export type Database = {
         Args: { _contact_email?: string; _name: string; _phone?: string }
         Returns: string
       }
+      delete_failed_document_version: {
+        Args: { _firm_id: string; _version_id: string }
+        Returns: boolean
+      }
       create_document_version: {
         Args: { _file_size: number; _filename: string; _firm_id: string; _document_id: string; _mime_type: string; _version_note?: string | null }
         Returns: Database["public"]["Tables"]["document_versions"]["Row"]
