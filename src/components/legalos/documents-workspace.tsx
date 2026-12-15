@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, createFirmDocumentVersionDownloadUrl, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
@@ -155,9 +155,16 @@ export function DocumentsWorkspace() {
           { contentType: record.mime_type, upsert: false },
         );
         if (error) {
+          try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
           try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
           setSelectedFiles(current => current.filter(item => item !== file));
           throw new Error(file.name + ': ' + error.message);
+        }
+        try {
+          await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
+        } catch (finalizeError) {
+          try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain finalization error */ }
+          throw finalizeError;
         }
         uploaded.push(fileQueueKey(file));
         setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
