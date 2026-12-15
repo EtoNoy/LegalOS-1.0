@@ -188,6 +188,12 @@ begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
   end if;
+  if not exists (
+    select 1 from storage.objects
+    where bucket_id = 'legal-documents' and name = v.storage_path
+  ) then
+    raise exception 'The uploaded file is not present in private storage.';
+  end if;
   update public.document_versions set status = 'available' where id = v.id returning * into v;
   update public.documents set
     current_version_id = v.id,
