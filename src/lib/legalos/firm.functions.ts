@@ -562,6 +562,7 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
       folder_id: data.folderId || null,
     }).select('id,name').single();
     fail(result.error);
+    if (!result.data) throw new Error('The document record could not be created.');
     const version = await context.supabase.rpc('create_document_version', {
       _firm_id: data.firmId,
       _document_id: documentId,
@@ -571,6 +572,7 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
       _version_note: null,
     });
     fail(version.error);
+    if (!version.data) throw new Error('The document version record could not be created.');
     return {
       id: result.data.id,
       name: result.data.name,
