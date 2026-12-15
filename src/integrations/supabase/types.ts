@@ -709,6 +709,7 @@ export type Database = {
           created_by?: string | null
           firm_id: string
           id?: string
+          is_restricted?: boolean
           opened_on?: string | null
           practice_area?: string | null
           reference?: string | null
@@ -723,6 +724,7 @@ export type Database = {
           created_by?: string | null
           firm_id?: string
           id?: string
+          is_restricted?: boolean
           opened_on?: string | null
           practice_area?: string | null
           reference?: string | null
