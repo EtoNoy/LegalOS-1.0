@@ -961,7 +961,7 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const version = await context.supabase.from('document_versions')
-      .select('storage_path,original_filename,status')
+      .select('document_id,storage_path,original_filename,status')
       .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
     if (!version.data || version.data.status !== 'available') throw new Error('This version is not available for download.');
@@ -970,7 +970,7 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
     fail(signed.error);
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
     const logged = await context.supabase.rpc('record_document_download_link', {
-      _firm_id: data.firmId, _document_id: data.documentId, _version_id: document.data.current_version_id,
+      _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
     });
     fail(logged.error);
     return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
