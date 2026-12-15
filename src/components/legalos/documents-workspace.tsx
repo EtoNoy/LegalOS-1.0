@@ -157,11 +157,14 @@ export function DocumentsWorkspace() {
       if (error) throw new Error(error.message);
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
       toast.success('New document version uploaded.');
     } catch (error) {
       if (versionId) {
         try { await failDocumentVersion({ data: { firmId, versionId } }); } catch { /* preserve upload error */ }
+        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
+        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
       }
       toast.error(error instanceof Error ? error.message : 'The new version could not be uploaded.');
     } finally {
@@ -172,7 +175,10 @@ export function DocumentsWorkspace() {
   const cleanupVersionMutation = useMutation({
     mutationFn: (versionId: string) => cleanupDocumentVersion({ data: { firmId, versionId } }),
     onSuccess: async () => {
-      if (selectedDoc) await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
+      if (selectedDoc) {
+        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
+        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
+      }
       toast.success('Failed upload removed.');
     },
     onError: error => toast.error(error.message),
@@ -188,6 +194,7 @@ export function DocumentsWorkspace() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      void queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc?.id] });
     },
     onError: error => toast.error(error.message),
   });
