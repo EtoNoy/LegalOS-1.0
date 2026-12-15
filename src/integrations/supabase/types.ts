@@ -914,6 +914,10 @@ export type Database = {
         Args: { _document_id: string; _firm_id: string; _version_id: string }
         Returns: undefined
       }
+      record_document_preview_link: {
+        Args: { _document_id: string; _firm_id: string; _version_id: string }
+        Returns: undefined
+      }
       record_failed_document_file_removal: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined
