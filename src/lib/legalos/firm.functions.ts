@@ -132,7 +132,7 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
       if (ids.length) matterOrFilter = `${matterTextFilter},client_id.in.(${ids.join(',')})`;
     }
     let matterQuery = context.supabase.from('matters')
-      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at', { count: 'exact' })
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at,is_restricted', { count: 'exact' })
       .eq('firm_id', data.firmId);
     if (matterOrFilter) matterQuery = matterQuery.or(matterOrFilter);
     if (data.status) matterQuery = matterQuery.eq('status', data.status);
@@ -1050,5 +1050,42 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
       _firm_id: data.firmId, _version_id: data.versionId,
     });
     fail(logged.error);
+    return true;
+  });
+
+
+export const getMatterAccess = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const owner = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(owner.error);
+    if (!owner.data) throw new Error('Only active firm owners can manage matter access.');
+    const matter = await context.supabase.from('matters')
+      .select('id,is_restricted').eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+    fail(matter.error);
+    if (!matter.data) throw new Error('Matter not found in this firm.');
+    const grants = await context.supabase.from('matter_access_grants')
+      .select('user_id').eq('matter_id', data.matterId).eq('firm_id', data.firmId);
+    fail(grants.error);
+    return { isRestricted: matter.data.is_restricted, userIds: (grants.data ?? []).map(row => row.user_id) };
+  });
+
+export const setMatterAccess = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    matterId: z.uuid(),
+    restricted: z.boolean(),
+    userIds: z.array(z.uuid()).max(200).default([]),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('set_matter_access', {
+      _firm_id: data.firmId,
+      _matter_id: data.matterId,
+      _restricted: data.restricted,
+      _user_ids: data.userIds,
+    });
+    fail(result.error);
     return true;
   });
