@@ -286,10 +286,12 @@ export type Database = {
           client_id: string | null
           created_at: string
           created_by: string | null
+          file_size: number | null
           firm_id: string
           folder_id: string | null
           id: string
           matter_id: string | null
+          mime_type: string | null
           name: string
           status: string
           storage_path: string | null
@@ -301,10 +303,12 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          file_size?: number | null
           firm_id: string
           folder_id?: string | null
           id?: string
           matter_id?: string | null
+          mime_type?: string | null
           name: string
           status?: string
           storage_path?: string | null
@@ -315,10 +319,12 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          file_size?: number | null
           firm_id?: string
           folder_id?: string | null
           id?: string
           matter_id?: string | null
+          mime_type?: string | null
           name?: string
           status?: string
           storage_path?: string | null
