@@ -49,6 +49,39 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     });
   });
 
+/** All past scheduled court dates without an outcome. This is deliberately independent of the Today screen's short upcoming window. */
+export const getOverdueFirmEvents = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const events = await context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
+      .eq('firm_id', data.firmId).eq('status', 'scheduled').lt('starts_at', new Date().toISOString())
+      .order('starts_at', { ascending: false }).limit(500);
+    fail(events.error);
+    const rows = events.data ?? [];
+    const matterIds = [...new Set(rows.map(row => row.matter_id))];
+    const matters = matterIds.length
+      ? await context.supabase.from('matters').select('id,title,reference,client_id').eq('firm_id', data.firmId).in('id', matterIds)
+      : { data: [], error: null };
+    fail(matters.error);
+    const clientIds = [...new Set((matters.data ?? []).map(matter => matter.client_id).filter((id): id is string => !!id))];
+    const clients = clientIds.length
+      ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
+      : { data: [], error: null };
+    fail(clients.error);
+    const clientById = new Map((clients.data ?? []).map(client => [client.id, client.name]));
+    const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
+    const enriched = rows.map(row => {
+      const matter = matterById.get(row.matter_id);
+      return { ...row, matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null };
+    });
+    return { events: enriched, total: events.count ?? rows.length };
+  });
+
 /** Active matters that have no future court date or deadline, so nothing is left without a next date. */
 export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
