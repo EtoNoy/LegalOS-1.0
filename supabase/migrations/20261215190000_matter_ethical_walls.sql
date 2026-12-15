@@ -191,7 +191,7 @@ revoke all on public.matter_access_activity from anon, authenticated;
 grant select on public.matter_access_activity to authenticated;
 create policy "Matter access activity visible to authorised members"
 on public.matter_access_activity for select to authenticated
-using (public.is_firm_member(firm_id) and public.can_access_matter(matter_id));
+using (public.has_firm_role(firm_id, array['owner']::public.firm_role[]));
 
 create or replace function public.set_matter_access(
   _firm_id uuid,
