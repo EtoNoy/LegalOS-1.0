@@ -141,7 +141,7 @@ returns public.document_versions
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   target public.documents%rowtype;
   next_number integer;
@@ -181,7 +181,7 @@ returns public.document_versions
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v public.document_versions%rowtype;
 begin
@@ -218,7 +218,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
