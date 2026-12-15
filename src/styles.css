@@ -2047,3 +2047,8 @@
 .document-activity-panel .document-version-row { align-items:flex-start; }
 .document-activity-panel .document-version-info > strong { font-weight:650; }
 .document-activity-panel .document-version-info > span { line-height:1.5; }
+
+.document-version-row-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.35rem; }
+.document-preview-panel { min-width:0; }
+.document-inline-preview { display:block; width:100%; height:min(68vh, 720px); min-height:360px; border:1px solid hsl(var(--border)); border-radius:8px; background:#fff; }
+.document-inline-image-preview { display:block; max-width:100%; max-height:68vh; margin:0 auto; object-fit:contain; border-radius:8px; }
