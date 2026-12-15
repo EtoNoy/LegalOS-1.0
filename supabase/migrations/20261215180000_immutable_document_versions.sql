@@ -50,15 +50,15 @@ where v.document_id = d.id
   and v.version_number = 1
   and d.current_version_id is null;
 
+-- Composite uniqueness supports the firm-scoped current-version foreign key.
+create unique index if not exists document_versions_id_firm_unique
+  on public.document_versions (id, firm_id);
+
 alter table public.documents
   add constraint documents_current_version_firm_fk
   foreign key (current_version_id, firm_id)
   references public.document_versions(id, firm_id)
   deferrable initially deferred;
-
--- Composite uniqueness supports the firm-scoped current-version foreign key.
-create unique index if not exists document_versions_id_firm_unique
-  on public.document_versions (id, firm_id);
 
 alter table public.document_versions enable row level security;
 
