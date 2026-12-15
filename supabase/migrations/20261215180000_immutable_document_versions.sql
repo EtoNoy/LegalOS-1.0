@@ -268,3 +268,29 @@ comment on column public.documents.current_version_id is 'The latest successfull
 
 -- Mutations must go through the validating, atomic RPCs above.
 revoke insert, update, delete on public.document_versions from authenticated;
+
+create or replace function public.validate_document_current_version()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.current_version_id is null then return new; end if;
+  if not exists (
+    select 1 from public.document_versions v
+    where v.id = new.current_version_id
+      and v.document_id = new.id
+      and v.firm_id = new.firm_id
+      and v.status = 'available'
+  ) then
+    raise exception 'The current version must be an available version of this document.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists documents_validate_current_version on public.documents;
+create trigger documents_validate_current_version
+before insert or update of current_version_id, firm_id
+on public.documents for each row
+execute function public.validate_document_current_version();
