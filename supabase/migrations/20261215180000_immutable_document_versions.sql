@@ -32,13 +32,14 @@ insert into public.document_versions (
   mime_type, file_size, uploaded_by, uploaded_at, status
 )
 select d.firm_id, d.id, 1, d.storage_path, d.name,
-       d.mime_type, d.file_size, coalesce(d.created_by, fm.user_id),
+       d.mime_type, d.file_size, coalesce(u.id, fm.user_id),
        d.created_at, 'available'
 from public.documents d
+left join auth.users u on u.id = d.created_by
 join lateral (
   select user_id from public.firm_memberships
-  where firm_id = d.firm_id and status = 'active'
-  order by created_at asc limit 1
+  where firm_id = d.firm_id
+  order by (status = 'active') desc, created_at asc limit 1
 ) fm on true
 where d.storage_path is not null
   and not exists (
@@ -267,7 +268,7 @@ comment on table public.document_versions is 'Immutable, firm-scoped revisions o
 comment on column public.documents.current_version_id is 'The latest successfully uploaded immutable document version.';
 
 -- Mutations must go through the validating, atomic RPCs above.
-revoke insert, update, delete on public.document_versions from authenticated;
+revoke insert, update, delete on public.document_versions from anon, authenticated;
 
 create or replace function public.validate_document_current_version()
 returns trigger
