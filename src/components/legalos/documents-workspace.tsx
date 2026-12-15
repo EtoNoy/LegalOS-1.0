@@ -990,8 +990,8 @@ export function DocumentsWorkspace() {
             </label>
             {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading matters…' : 'Load next 100 matters'}</Button>}
           </>}
-          <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
-          <label className="field-label">Tags (optional)<input className="field" value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
+          <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} maxLength={2000} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
+          <label className="field-label">Tags (optional)<input className="field" value={uploadTags} maxLength={900} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
         </div>
         <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
           <UploadCloud size={25}/>
@@ -1032,6 +1032,8 @@ export function DocumentsWorkspace() {
           <span><Folder size={13}/>{selectedUploadFolder ? getFolderPath(selectedUploadFolder.id) : 'No physical folder selected'}</span>
           <span><Tag size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
+          {uploadDescription.trim() && <span><FileText size={13}/>{'Description: ' + uploadDescription.trim()}</span>}
+          {parseDocumentTags(uploadTags).length > 0 && <span><Tag size={13}/>{'Tags: ' + parseDocumentTags(uploadTags).join(', ')}</span>}
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
