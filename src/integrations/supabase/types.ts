@@ -330,6 +330,41 @@ export type Database = {
           { foreignKeyName: "document_versions_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
         ]
       }
+      document_activity: {
+        Row: {
+          id: string
+          firm_id: string
+          document_id: string
+          version_id: string | null
+          actor_id: string | null
+          action: string
+          details: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          firm_id: string
+          document_id: string
+          version_id?: string | null
+          actor_id?: string | null
+          action: string
+          details?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          firm_id?: string
+          document_id?: string
+          version_id?: string | null
+          actor_id?: string | null
+          action?: string
+          details?: Json
+          created_at?: string
+        }
+        Relationships: [
+          { foreignKeyName: "document_activity_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+        ]
+      }
       documents: {
         Row: {
           category: string | null
@@ -872,6 +907,14 @@ export type Database = {
         Returns: Database["public"]["Tables"]["document_versions"]["Row"]
       }
       fail_document_version: {
+        Args: { _firm_id: string; _version_id: string }
+        Returns: undefined
+      }
+      record_document_download_link: {
+        Args: { _document_id: string; _firm_id: string; _version_id: string }
+        Returns: undefined
+      }
+      record_failed_document_file_removal: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined
       }
