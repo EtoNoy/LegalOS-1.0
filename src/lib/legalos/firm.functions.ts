@@ -939,3 +939,28 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
     if (!signed.data?.signedUrl) throw new Error('A secure download link could not be created.');
     return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
   });
+
+
+export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const version = await context.supabase.from('document_versions')
+      .select('storage_path,status,uploaded_by')
+      .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
+    fail(version.error);
+    if (!version.data || version.data.status !== 'failed' || version.data.uploaded_by !== context.userId) {
+      throw new Error('Only your own failed upload can be cleaned up.');
+    }
+    const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
+    fail(removed.error);
+    const deleted = await context.supabase.rpc('delete_failed_document_version', {
+      _firm_id: data.firmId, _version_id: data.versionId,
+    });
+    fail(deleted.error);
+    if (!deleted.data) throw new Error('The failed version could not be removed.');
+    return true;
+  });
