@@ -727,13 +727,20 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const partyFilter = buildSearchOrFilter(['name', 'notes'], data.term);
     if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
     const [clients, enquiries, matters, communications, parties] = await Promise.all([
-      context.supabase.from('clients').select('id,name,email,phone,client_type,status').eq('firm_id', data.firmId).or(people).order('name').limit(25),
-      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at').eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).limit(25),
-      context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status').eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).limit(25),
-      context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at').eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).limit(25),
-      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes').eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('clients').select('id,name,email,phone,client_type,status', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
+      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at', { count: 'exact' }).eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status', { count: 'exact' }).eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at', { count: 'exact' }).eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).limit(25),
+      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).limit(25),
     ]);
     fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
+    const capped = [
+      ['clients', clients.count], ['enquiries', enquiries.count], ['matters', matters.count],
+      ['communications', communications.count], ['matter parties', parties.count],
+    ].filter(([, count]) => (count ?? 0) > 100).map(([label]) => label);
+    if (capped.length) {
+      throw new Error(`Conflict search found more than 100 matches in ${capped.join(', ')}. No partial result has been treated as complete. Refine the search term and run the check again.`);
+    }
     const partyMatterIds = Array.from(new Set((parties.data ?? []).map(row => row.matter_id)));
     const partyMatters = partyMatterIds.length
       ? await context.supabase.from('matters').select('id,client_id,reference,title').eq('firm_id', data.firmId).in('id', partyMatterIds)
