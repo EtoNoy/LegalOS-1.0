@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
@@ -83,6 +83,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateInput());
+  const paymentRequestKeys = useRef(new Map<string, { signature: string; key: string }>());
   const [timeEntryOpen, setTimeEntryOpen] = useState(false);
   const [editingTimeEntryId, setEditingTimeEntryId] = useState('');
   const [timeDescription, setTimeDescription] = useState('');
@@ -173,8 +174,19 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onError: error => toast.error(error.message),
   });
   const paymentMutation = useMutation({
-    mutationFn: () => addPayment({ data: { firmId, invoiceId: paymentInvoice, amountCents: Math.round(Number(paymentAmount) * 100), method: paymentMethod as 'bank_transfer' | 'card' | 'cash' | 'cheque' | 'other', paidOn: paymentDate } }),
-    onSuccess: async () => { await refresh(); setPaymentOpen(false); setPaymentAmount(''); toast.success('Payment recorded.'); },
+    mutationFn: () => {
+      const amountCents = Math.round(Number(paymentAmount) * 100);
+      const method = paymentMethod as 'bank_transfer' | 'card' | 'cash' | 'cheque' | 'other';
+      const signature = JSON.stringify([paymentInvoice, amountCents, method, paymentDate]);
+      const previous = paymentRequestKeys.current.get(paymentInvoice);
+      const idempotencyKey = previous?.signature === signature ? previous.key : crypto.randomUUID();
+      paymentRequestKeys.current.set(paymentInvoice, { signature, key: idempotencyKey });
+      return addPayment({ data: { firmId, invoiceId: paymentInvoice, amountCents, method, paidOn: paymentDate, idempotencyKey } });
+    },
+    onSuccess: async () => {
+      paymentRequestKeys.current.delete(paymentInvoice);
+      await refresh(); setPaymentOpen(false); setPaymentAmount(''); toast.success('Payment recorded.');
+    },
     onError: error => toast.error(error.message),
   });
   const timeEntryMutation = useMutation({

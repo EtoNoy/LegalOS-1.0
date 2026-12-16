@@ -16,6 +16,17 @@ describe('Invoice payment idempotency', () => {
     expect(migration).toContain('idempotency_key = _idempotency_key');
   });
 
+  it('routes matter-workspace payments through the same atomic idempotent RPC', () => {
+    const crm = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
+    const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
+    expect(crm).toContain("paymentRpc('record_invoice_payment'");
+    expect(crm).toContain('_idempotency_key: data.idempotencyKey');
+    expect(crm).toContain("data.method === 'card' ? 'card_external' : data.method");
+    expect(crm).not.toContain("from('payments').insert");
+    expect(matterWorkspace).toContain('paymentRequestKeys.current.get(paymentInvoice)');
+    expect(matterWorkspace).toContain('idempotencyKey }');
+  });
+
   it('returns the original payment for a repeated identical request', () => {
     expect(migration).toContain('return existing_payment.id');
     expect(migration).toContain('already used for different payment details');

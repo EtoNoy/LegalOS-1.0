@@ -584,42 +584,27 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmIdSchema.extend({
     invoiceId: z.uuid(),
-    amountCents: z.number().int().positive().max(100000000000),
+    amountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     method: z.enum(['bank_transfer', 'card', 'cash', 'cheque', 'other']),
-    paidOn: z.iso.date().optional(),
+    paidOn: z.iso.date(),
+    idempotencyKey: z.uuid(),
   }).parse(input))
   .handler(async ({ data, context }) => {
-    const permission = await context.supabase.rpc('has_firm_role', {
-      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    const paymentRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await paymentRpc('record_invoice_payment', {
+      _firm_id: data.firmId,
+      _invoice_id: data.invoiceId,
+      _amount_cents: data.amountCents,
+      _method: data.method === 'card' ? 'card_external' : data.method,
+      _paid_on: data.paidOn,
+      _idempotency_key: data.idempotencyKey,
     });
-    fail(permission.error);
-    if (!permission.data) throw new Error('Only firm owners and solicitors can record payments.');
-    const invoice = await context.supabase.from('invoices')
-      .select('id,amount_cents,status').eq('id', data.invoiceId)
-      .eq('firm_id', data.firmId).maybeSingle();
-    fail(invoice.error);
-    if (!invoice.data) throw new Error('Invoice not found in this firm.');
-    const existing = await context.supabase.from('payments')
-      .select('amount_cents').eq('invoice_id', data.invoiceId).eq('firm_id', data.firmId);
-    fail(existing.error);
-    const paidSoFar = (existing.data ?? []).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
-    const outstanding = Number(invoice.data.amount_cents) - paidSoFar;
-    if (data.amountCents > outstanding) throw new Error('Payment exceeds the outstanding invoice balance.');
-    const payment = await context.supabase.from('payments').insert({
-      firm_id: data.firmId, invoice_id: data.invoiceId,
-      amount_cents: data.amountCents, method: data.method,
-      paid_on: data.paidOn || new Date().toISOString().slice(0, 10),
-    }).select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at').single();
-    fail(payment.error);
-    const totalPaid = paidSoFar + data.amountCents;
-    const nextStatus = totalPaid >= Number(invoice.data.amount_cents) ? 'paid' : 'partially_paid';
-    const update = await context.supabase.from('invoices').update({ status: nextStatus })
-      .eq('id', data.invoiceId).eq('firm_id', data.firmId);
-    fail(update.error);
-    return { payment: payment.data, status: nextStatus, outstandingCents: Number(invoice.data.amount_cents) - totalPaid };
+    fail(result.error);
+    return { id: result.data as string };
   });
-
-
 
 
 export const getCrmAssignees = createServerFn({ method: 'GET' })
