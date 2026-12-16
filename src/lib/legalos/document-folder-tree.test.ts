@@ -9,7 +9,7 @@ import {
 } from './document-utils';
 
 const folder = (id: string, parent_id: string | null, scope = 'client', client_id: string | null = 'client-1', matter_id: string | null = null) => ({
-  id, parent_id, scope, client_id, matter_id,
+  id, name: id, parent_id, scope, client_id, matter_id,
 });
 
 describe('document folder hierarchy', () => {
