@@ -14,6 +14,14 @@ describe('calendar date helpers', () => {
     ]);
   });
 
+  it('supports a Sunday-first calendar week and month grid', () => {
+    expect(getCalendarWeekDates(new Date(2026, 11, 13), 'sunday').map(calendarDateKey)).toEqual([
+      '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19',
+    ]);
+    expect(calendarDateKey(getCalendarMonthGrid(new Date(2026, 11, 13), 'sunday')[0]!)).toBe('2026-11-29');
+    expect(calendarDateKey(getCalendarDateRange(new Date(2026, 11, 13), 'week', 'sunday').start)).toBe('2026-12-13');
+  });
+
   it('builds a 42-day month grid that includes every day in the selected month', () => {
     const dates = getCalendarMonthGrid(new Date(2026, 11, 13));
     expect(dates).toHaveLength(42);
