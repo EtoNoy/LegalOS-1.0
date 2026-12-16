@@ -16,8 +16,9 @@ describe('Document Centre server-side search', () => {
 
     expect(searchHandler).toContain("searchRpc('search_firm_documents'");
     expect(searchHandler).toContain('_search: data.search?.trim() ?? \'\'');
-    expect(searchHandler).toContain('_offset: data.offset');
+    expect(searchHandler).toContain('_before_created_at: data.before?.createdAt ?? null');
+    expect(searchHandler).toContain('_before_id: data.before?.id ?? null');
     expect(searchHandler).toContain('_limit: data.limit');
-    expect(searchHandler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
+    expect(searchHandler).toContain('nextCursor: payload.nextCursor ?? null');
   });
 });
