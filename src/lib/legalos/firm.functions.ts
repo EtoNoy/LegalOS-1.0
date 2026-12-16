@@ -219,11 +219,10 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
     const documentSearchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: { records: Tables<'documents'>[]; total: number } | null; error: { message: string } | null }>;
+    ) => Promise<{ data: { records: Tables<'documents'>[]; total: number; nextCursor?: { createdAt: string; id: string } | null } | null; error: { message: string } | null }>;
     const documentsBySearch = await documentSearchRpc('search_firm_documents', {
       _firm_id: data.firmId,
       _search: data.query,
-      _offset: 0,
       _limit: 4,
     });
     fail(documentsBySearch.error);

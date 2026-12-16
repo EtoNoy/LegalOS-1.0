@@ -17,6 +17,7 @@ describe('Global workspace search', () => {
     expect(searchHandler).toContain("documentSearchRpc('search_firm_documents'");
     expect(searchHandler).toContain('_search: data.query');
     expect(searchHandler).toContain('_limit: 4');
+    expect(searchHandler).not.toContain('_offset');
     expect(searchHandler).toContain('...uniqueById(matchingDocuments)');
     expect(searchHandler).not.toContain("from('document_folders')");
   });
