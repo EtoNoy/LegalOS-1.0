@@ -7,6 +7,7 @@ const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/set
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
+const calendar = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-calendar.tsx'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -77,6 +78,10 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Reduce motion');
     expect(source).toContain('Higher contrast');
     expect(source).toContain('Calendar now uses your selected week start and default view.');
+    expect(calendar).toContain('getCalendarWeekDates(cursor, weekStart)');
+    expect(calendar).toContain('getCalendarMonthGrid(cursor, weekStart)');
+    expect(calendar).toContain('const dateLocale = dateFormat === \'mm/dd/yyyy\' ? \'en-US\'');
+    expect(calendar).toContain('setDateFormat(preferences.dateFormat)');
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
