@@ -140,8 +140,10 @@ function PersonalSettings() {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PersonalPreferenceState>;
+        const storedTheme = localStorage.getItem('legalos-theme');
         setPreferences({
           ...defaultPersonalPreferences, ...parsed,
+          theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme ?? 'system',
           notifications: { ...defaultPersonalPreferences.notifications, ...parsed.notifications },
         });
       } else setPreferences(defaultPersonalPreferences);
@@ -152,14 +154,14 @@ function PersonalSettings() {
   }, [storageKey]);
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); setSaved(true); }
+    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); localStorage.setItem('legalos-theme', preferences.theme); setSaved(true); }
     catch { setSaved(false); }
   }, [loaded, preferences, storageKey]);
   useEffect(() => {
     if (!loaded) return;
     const apply = (dark: boolean) => {
       document.documentElement.classList.toggle('dark', dark);
-      window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark } }));
+      window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark, source: 'settings' } }));
     };
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const update = () => apply(preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches));
@@ -167,6 +169,16 @@ function PersonalSettings() {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, [loaded, preferences.theme]);
+  useEffect(() => {
+    const syncFromHeader = (event: Event) => {
+      const detail = (event as CustomEvent<{ dark?: boolean; source?: string }>).detail;
+      if (detail?.source === 'workspace' && typeof detail.dark === 'boolean') {
+        setPreferences(current => ({ ...current, theme: detail.dark ? 'dark' : 'light' }));
+      }
+    };
+    window.addEventListener('legalos-theme-change', syncFromHeader);
+    return () => window.removeEventListener('legalos-theme-change', syncFromHeader);
+  }, []);
   useEffect(() => {
     if (!loaded) return;
     document.documentElement.dataset.accent = preferences.accent;
