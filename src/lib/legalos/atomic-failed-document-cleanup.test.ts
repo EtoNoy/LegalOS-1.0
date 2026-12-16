@@ -35,7 +35,7 @@ describe('Atomic failed document cleanup', () => {
     expect(handler).toContain("storage.from('legal-documents').remove([version.data.storage_path])");
     expect(handler).toContain(".select('storage_path,status,uploaded_by,storage_cleaned_at')");
     expect(handler).toContain('if (!version.data.storage_cleaned_at)');
-    expect(handler).toContain("rpc('complete_failed_document_version_cleanup'");
+    expect(handler).toContain("cleanupRpc('complete_failed_document_version_cleanup'");
     expect(handler).not.toContain("rpc('mark_failed_document_version_cleaned'");
     expect(handler).not.toContain("rpc('record_failed_document_file_removal'");
   });
