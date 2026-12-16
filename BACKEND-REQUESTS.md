@@ -1,6 +1,6 @@
-# Backend requests for Lovable
+# Backend requests and database implementation notes
 
-Per `AGENTS.md`, schema and storage changes are made through Lovable, not by hand. Each item below is a ready-to-send request with the frontend work it unlocks. Nothing here is implemented yet.
+Database changes are maintained as SQL migrations in `supabase/migrations/`. Apply each migration to the Supabase project before relying on its corresponding feature. The user has chosen to maintain migrations directly rather than spend Lovable credits.
 
 ## 1. Enquiry to client link (atomic conversion)
 
@@ -30,7 +30,8 @@ Request:
 Request:
 - `time_entries (id, firm_id, matter_id, user_id, entry_date, minutes int, description, rate_cents, billable bool, invoice_id uuid null, created_at)` with RLS: members read/write own, owners and solicitors read all.
 - `invoice_lines (id, firm_id, invoice_id, kind ('fee','disbursement'), description, quantity, unit_cents, time_entry_id null)`.
-- The current Billing workspace is a read-only ledger: it lists invoice and payment rows but has no payment-entry UI or `recordInvoicePayment` operation. When payment entry is designed, implement it as one atomic database transaction/RPC that locks the invoice, validates the amount against the remaining balance, inserts the payment and updates invoice status. Reject overpayments unless an explicit reviewed workflow is designed; do not silently permit concurrent payments to exceed the invoice total.
+- Invoice payment entry is implemented in the application through `record_invoice_payment` in migration `20261216130000_atomic_invoice_payment_recording.sql`. The RPC checks active owner/solicitor role, locks the invoice row, recomputes recorded payments, rejects overpayments, inserts the payment and updates invoice status in one transaction. Direct authenticated insert/update privileges on `payments` are revoked so the RPC is the only normal application write path. Apply this migration before using the workflow.
+- This is an ordinary invoice ledger only. It does not receive, hold, reconcile or transfer client trust money. Trust accounting needs a separate design reviewed against the applicable state legal-profession rules.
 - Trust accounting must not be built as ordinary tables. It needs a separate design reviewed against the applicable state legal-profession rules (trust ledgers, receipts, reconciliations, authorised signatories). Do not present any trust feature as compliant until reviewed.
 
 ## 4. Matter detail and key dates

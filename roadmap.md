@@ -84,7 +84,7 @@
 # Priority 4 — Matter visibility and billing workflow
 - [x] Add a unified recent matter activity feed combining recorded communications, tasks, document-register entries, invoices and payments.
 - [x] Sort matter events newest-first and limit the feed to the latest 15 events for a readable client workspace.
-- [ ] Design and implement invoice-payment recording through one atomic database transaction/RPC. The current Billing workspace is a read-only ledger; there is no payment-entry UI yet.
+- [x] Add invoice-payment recording through one atomic database RPC that locks the invoice, validates the remaining balance and records the payment plus invoice status together. Apply `20261216130000_atomic_invoice_payment_recording.sql` before using this workflow in the live database.
 - [ ] Add a durable enquiry-to-client relationship and atomic conversion only after the database schema change is approved.
 
 

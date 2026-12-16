@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
@@ -47,12 +48,18 @@ function statusLabel(invoice: Invoice, paid: number) {
 export function BillingWorkspace() {
   const { firm, role } = useFirm();
   const get = useServerFn(getFirmRecords);
+  const recordPayment = useServerFn(recordInvoicePayment);
+  const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [view, setView] = useState<'invoices' | 'payments'>('invoices');
   const [selected, setSelected] = useState<Invoice | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentNotice, setPaymentNotice] = useState('');
 
   const invoicesQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'invoices'],
@@ -125,6 +132,32 @@ export function BillingWorkspace() {
     return [invoice?.number ?? '', invoice ? getClientName(invoice) : '', payment.method ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
   });
   const selectedPayments = selected ? payments.filter(payment => payment.invoice_id === selected.id).sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime()) : [];
+  const paymentMutation = useMutation({
+    mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string }) => recordPayment({ data: { firmId, ...input } }),
+    onSuccess: async () => {
+      setPaymentAmount('');
+      setPaymentNotice('Payment recorded.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'payments'] }),
+      ]);
+    },
+  });
+  const submitPayment = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected) return;
+    const parsed = Number(paymentAmount);
+    const cents = Math.round(parsed * 100);
+    if (!Number.isFinite(parsed) || !Number.isSafeInteger(cents) || cents <= 0 || Math.abs(parsed * 100 - cents) > 0.000001) {
+      setPaymentNotice('Enter a valid payment amount to the nearest cent.');
+      return;
+    }
+    if (cents > getBalance(selected)) {
+      setPaymentNotice('The payment cannot exceed the current outstanding balance.');
+      return;
+    }
+    paymentMutation.mutate({ invoiceId: selected.id, amountCents: cents, method: paymentMethod, paidOn: paymentDate });
+  };
 
   if (!firm) return <FirmOnboarding/>;
 
@@ -160,10 +193,11 @@ export function BillingWorkspace() {
         </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2></div>}
       </div>
       <div className="billing-footnote"><CalendarClock size={14}/><span>Payment processing and trust accounting are not enabled. This screen is a firm ledger view, not a trust-account reconciliation tool.</span></div>
-      {selected && <Modal title={selected.number} onClose={() => setSelected(null)} wide>
+      {selected && <Modal title={selected.number} onClose={() => { setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
         <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Created</dt><dd>{dateLabel(selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
+        {getBalance(selected) > 0 && !['draft', 'void'].includes(selected.status) && <section className="billing-payment-history"><div className="section-heading"><div><h2>Record a payment</h2><p className="muted-copy">Record money received against this invoice. This does not process a card payment.</p></div></div><form className="form-stack" onSubmit={submitPayment}><label>Amount received<input className="field" type="number" inputMode="decimal" min="0.01" max={(getBalance(selected) / 100).toFixed(2)} step="0.01" required value={paymentAmount} onChange={event => { setPaymentAmount(event.target.value); setPaymentNotice(''); }} placeholder={`Up to ${(getBalance(selected) / 100).toFixed(2)}`}/></label><label>Payment method<select className="select-field" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card_external">Card (processed externally)</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Date received<input className="field" type="date" required value={paymentDate} max={new Date().toISOString().slice(0, 10)} onChange={event => setPaymentDate(event.target.value)}/></label><div className="flex flex-wrap items-center gap-3"><Button disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Recording…' : 'Record payment'}</Button><span className="muted-copy">Remaining: {money(getBalance(selected), selected.currency)}</span></div>{paymentNotice && <p role="status" className="notice-band">{paymentNotice}</p>}{paymentMutation.error && <p role="alert" className="notice-band">{paymentMutation.error.message}</p>}</form></section>}
         <div className="billing-payment-history"><div className="section-heading"><div><h2>Payment history</h2></div></div>{selectedPayments.length ? selectedPayments.map(payment => <div className="billing-payment-row" key={payment.id}><span className="billing-payment-icon"><CheckCircle2 size={15}/></span><div><strong>{money(payment.amount_cents, selected.currency)}</strong><small>{dateLabel(payment.paid_on)} · {payment.method || 'Method not specified'}</small></div><span className="billing-payment-reference">{payment.id.slice(0, 8)}</span></div>) : <p className="sample-note">No payments recorded.</p>}</div>
       </Modal>}
     </>}
