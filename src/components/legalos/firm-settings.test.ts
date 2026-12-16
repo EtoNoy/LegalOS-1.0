@@ -47,6 +47,8 @@ describe('Firm settings workspace', () => {
 
   it('does not present planned settings as functioning controls', () => {
     expect(source).toContain('Planned capability');
+    expect(source).toContain('LegalOS already supports firm-specific enquiry pipelines');
+    expect(source).toContain('Open Clients & CRM');
     expect(source).toContain('not a trust accounting system');
     expect(source).toContain('not yet a firm-wide security policy editor');
   });
