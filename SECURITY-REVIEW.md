@@ -124,3 +124,12 @@ The existing document details trigger omitted description and tag updates even t
 Version history now exposes storage object paths to the browser only for an uploading version owned by the current user, where the path is required to resume that upload. Available historical versions and other users' pending versions do not receive their storage path from the version-history endpoint; preview and download continue through authenticated server functions and Storage RLS. The document list still contains the current logical document's existing storage-path metadata, so this is a reduction in historical path exposure, not a claim that all object keys are hidden from clients.
 
 Document description and tag edits are now included in the document activity audit by field name only. Their values are not copied into audit event details. These changes are defined in forward-only migrations and are not proof of live Supabase schema state.
+
+
+## Atomic enquiry conversion and durable client links — 16 December 2026
+
+The enquiry conversion path now uses a firm-scoped `enquiries.client_id` foreign key and the `convert_enquiry_to_client` SECURITY DEFINER RPC. The function requires an authenticated active firm member, locks the enquiry row before checking its state, verifies that a linked client belongs to the same firm, and checks owner/solicitor authority before opening an optional matter. Creating or linking the client, recording the source enquiry as an internal note, opening the matter, and marking the enquiry converted happen in one database transaction. Row locking makes concurrent retries idempotent.
+
+The application also rejects attempts to create a new enquiry already marked converted or to change an unconverted enquiry to converted through the ordinary edit endpoint. The conversion action is the only application workflow that establishes the client relationship and converted state. The CRM now exposes a direct link from a converted enquiry to its client.
+
+Migration `20261217190000_atomic_enquiry_conversion.sql` is committed but has not been applied or verified against the connected Supabase project. Before production use, apply it to a non-production database and test concurrent retries, cross-firm client IDs, staff attempts to open matters, transaction rollback, and legacy ambiguous conversion notes. Existing converted enquiries without an unambiguous historical note remain unlinked and require manual review; the migration deliberately does not guess their client.

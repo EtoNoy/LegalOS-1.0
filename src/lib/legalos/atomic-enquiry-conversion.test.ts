@@ -36,6 +36,11 @@ describe('Atomic enquiry conversion', () => {
     ]) expect(migration).toContain(fragment);
   });
 
+  it('prevents ordinary enquiry creation and editing from bypassing the conversion workflow', () => {
+    expect(source).toContain("if (data.status === 'converted') throw new Error('Create the enquiry first");
+    expect(source).toContain("Use the Convert action to create or link a client");
+  });
+
   it('routes the application conversion through the atomic RPC rather than multiple client writes', () => {
     expect(source).toContain("rpc('convert_enquiry_to_client'");
     expect(source).not.toContain("subject: 'Converted from enquiry'");
