@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216120000_document_version_ethical_wall_rpc_hardening.sql'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063503_document_version_ethical_wall_rpc_hardening.sql'), 'utf8');
 
 describe('Document version privileged RPC ethical-wall enforcement', () => {
   it.each(['create_document_version', 'finalize_document_version', 'fail_document_version', 'mark_failed_document_version_cleaned'])('%s checks and serializes access to the parent matter', name => {
