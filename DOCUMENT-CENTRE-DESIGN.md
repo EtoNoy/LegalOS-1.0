@@ -493,3 +493,6 @@ Folder-tree counting and filtering are now indexed from the loaded document/fold
 
 
 The expanded/collapsed folder navigation state is saved per firm on the current device, alongside the existing local display preferences. It is not a shared firm-wide preference and does not sync across devices. Folder counts and selected-folder descendant filters are memoized from the current accessible document/folder data; counts remain provisional until the unfiltered document register has fully loaded.
+
+
+The current folder's root-to-current breadcrumb is now shown in the library toolbar. Each ancestor is a navigation target, and opening one applies its actual firm/client/matter destination filter. The breadcrumb uses inline navigation semantics so it remains valid inside the toolbar's supporting text.
