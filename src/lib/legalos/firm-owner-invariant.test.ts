@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217230000_prevent_last_active_owner_removal.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063912_prevent_last_active_owner_removal.sql'),
   'utf8',
 );
 
