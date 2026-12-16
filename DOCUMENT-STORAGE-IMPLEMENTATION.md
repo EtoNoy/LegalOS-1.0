@@ -98,3 +98,10 @@ The Document Centre now calls `search_firm_documents` for one database-side sear
 The function is SECURITY INVOKER, requires an authenticated active firm member, scopes all candidates to the selected firm and explicitly applies `can_access_document` before returning results. Existing table RLS remains in force. It returns a stable, newest-first page and a total count from the same matched set. Search treats SQL LIKE metacharacters as literal input. Results remain metadata-only: this does not search PDF, Word, image or other file contents, and it does not add OCR.
 
 Migration: `20261217140000_server_side_document_search.sql`. This is a repository migration only; it has not been verified against the connected Supabase project.
+
+
+## Document search indexes — 16 December 2026
+
+The database-backed metadata search is supported by PostgreSQL trigram GIN indexes for document names, descriptions and categories, client names, matter titles and references, and folder names. These indexes are intended to support the substring `ILIKE '%term%'` matching used by the search RPC. They do not index file contents or tags, and actual query plans should be checked against representative firm data before production sizing decisions.
+
+Migration: `20261217150000_document_search_trigram_indexes.sql`. It enables the `pg_trgm` extension in the Supabase `extensions` schema when not already enabled and creates the indexes. The migration is committed but not verified as applied to the connected project.
