@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
-import { buildSearchOrFilter, nextMatterReference } from '@/lib/legalos/crm-utils';
+import { buildSearchOrFilter, nextMatterReference, normalizePracticeAreas, pipelineMatchesPracticeArea } from '@/lib/legalos/crm-utils';
 
 const firmIdSchema = z.object({ firmId: z.uuid() });
 const optionalEmail = z.union([z.literal(''), z.email()]).optional();
@@ -113,7 +113,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
     const availablePipelines = pipelinesResult.data ?? [];
     const chosenPipeline = data.pipeline_id
       ? availablePipelines.find(pipeline => pipeline.id === data.pipeline_id)
-      : availablePipelines.find(pipeline => data.practice_area && pipeline.applies_to_practice_areas.includes(data.practice_area))
+      : availablePipelines.find(pipeline => pipeline.applies_to_practice_areas.length > 0 && pipelineMatchesPracticeArea(data.practice_area, pipeline.applies_to_practice_areas))
         ?? availablePipelines.find(pipeline => pipeline.is_default);
     if (!chosenPipeline) throw new Error('Choose an active pipeline for this enquiry, or ask a firm owner to configure one.');
     const entryStage = await context.supabase.from('crm_pipeline_stages')
@@ -911,7 +911,7 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
     if (pipelineId) {
       const existing = await context.supabase.from('crm_pipelines').update({
         name: data.name, description: data.description || null,
-        applies_to_practice_areas: data.applies_to_practice_areas,
+        applies_to_practice_areas: practiceAreas,
         is_active: data.is_active, updated_at: new Date().toISOString(),
       }).eq('id', pipelineId).eq('firm_id', data.firmId).select('id').maybeSingle();
       fail(existing.error);

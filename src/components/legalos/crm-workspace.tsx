@@ -96,7 +96,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
     enabled: !!firmId,
   });
   const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
-  const selected = pipelines.find(pipeline => pipeline.id === editingId) ?? null;
+  const selected = pipelines.find(pipeline => pipeline.id === editingId) ?? null;\n  const knownPracticeAreas = [...new Set(pipelines.flatMap(pipeline => pipeline.applies_to_practice_areas))].sort((a, b) => a.localeCompare(b));
 
   useEffect(() => {
     if (creating) return;
@@ -177,7 +177,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
           <form className="form-stack" onSubmit={event => { event.preventDefault(); saveMutation.mutate(); }}>
             <label>Pipeline name<input className="field" required maxLength={120} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Conveyancing intake"/></label>
             <label>Description<input className="field" maxLength={500} value={description} onChange={event => setDescription(event.target.value)} placeholder="What this workflow is used for"/></label>
-            <label>Practice areas<input className="field" value={practiceAreas} onChange={event => setPracticeAreas(event.target.value)} placeholder="Comma-separated; leave blank for all areas"/><span className="muted-copy">This records the intended practice-area scope. Automatic enquiry routing is a separate workflow step.</span></label>
+            <label>Practice areas<input className="field" list="crm-practice-area-options" value={practiceAreas} onChange={event => setPracticeAreas(event.target.value)} placeholder="Comma-separated; leave blank for all areas"/><datalist id="crm-practice-area-options">{knownPracticeAreas.map(area => <option key={area} value={area}/>)}</datalist><span className="muted-copy">Enter one or more comma-separated areas. New enquiries automatically enter the first active pipeline whose scope matches; otherwise they use the firm default. Matching ignores capitalisation and extra spaces.</span></label>
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={isDefault} onChange={event => setIsDefault(event.target.checked)}/> Default pipeline</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={isActive} onChange={event => setIsActive(event.target.checked)}/> Active</label>

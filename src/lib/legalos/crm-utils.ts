@@ -168,3 +168,33 @@ export function nextMatterReference(existing: Array<string | null>, year = new D
   }, 0);
   return `${year}-${String(highest + 1).padStart(3, '0')}`;
 }
+
+
+/** Canonicalise a firm's practice-area labels without changing their display casing. */
+export function normalizePracticeAreaKey(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+}
+
+/** Remove blank and case/spacing-equivalent practice-area labels while preserving first-seen order. */
+export function normalizePracticeAreas(values: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    const label = (value ?? '').trim().replace(/\\s+/g, ' ');
+    const key = normalizePracticeAreaKey(label);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(label);
+  }
+  return result;
+}
+
+/** An empty pipeline scope means all practice areas; otherwise match labels case-insensitively. */
+export function pipelineMatchesPracticeArea(
+  practiceArea: string | null | undefined,
+  configuredAreas: string[],
+): boolean {
+  if (configuredAreas.length === 0) return true;
+  const key = normalizePracticeAreaKey(practiceArea);
+  return !!key && configuredAreas.some(area => normalizePracticeAreaKey(area) === key);
+}
