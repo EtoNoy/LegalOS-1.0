@@ -24,7 +24,7 @@ Settings should be the control centre for how a legal practice configures LegalO
 - Regional preferences: timezone, date format and calendar week start.
 - Notifications: categories, channels, reminder lead times and quiet hours.
 - Work preferences: default landing page, calendar view, list density, saved filters and editor behaviour.
-- Accessibility: reduced motion, contrast and keyboard preferences.
+- Accessibility: user-controlled reduced motion and higher contrast are now persisted locally and applied to the workspace root; system reduced-motion support remains respected. Keyboard focus visibility is strengthened in high-contrast mode.
 
 ## Current implementation
 
