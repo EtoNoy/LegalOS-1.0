@@ -8,7 +8,7 @@ import { useFirm } from './firm-context';
 import { addMatterParty, deleteMatterParty, getMatterParties } from '@/lib/legalos/parties.functions';
 import { PARTY_ROLES, PARTY_ROLE_LABELS, partyRoleLabel, type PartyRole } from '@/lib/legalos/party-utils';
 
-export function MatterParties({ matterId }: { matterId: string }) {
+export function MatterParties({ matterId, onChanged }: { matterId: string; onChanged?: () => void | Promise<void> }) {
   const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -23,18 +23,18 @@ export function MatterParties({ matterId }: { matterId: string }) {
   const query = useQuery({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId });
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, name, role: partyRole, notes } }),
-    onSuccess: async () => { setName(''); setNotes(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); },
+    onSuccess: async () => { setName(''); setNotes(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const del = useMutation({
     mutationFn: (id: string) => remove({ data: { firmId, id } }),
-    onSuccess: async () => { toast.success('Removed.'); await queryClient.invalidateQueries({ queryKey }); },
+    onSuccess: async () => { toast.success('Removed.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
 
   return <section className="profile-section matter-parties-section">
-    <div className="section-heading"><div><h2>People</h2><p>Co-accused, witnesses, the complainant, prosecutor and police. Everyone listed here is searched by the conflict check.</p></div></div>
+    <div className="section-heading"><div><h2>People & related information</h2><p>Record people connected to this matter: co-accused, witnesses, complainants, family members, friends and support contacts. These records also appear in the client’s Related Information section and are included in conflict checks.</p></div></div>
     <form className="filter-bar" onSubmit={submit}>
       <input className="field" required maxLength={200} placeholder="Full name" aria-label="Name" value={name} onChange={event => setName(event.target.value)}/>
       <select className="select-field" aria-label="Role" value={partyRole} onChange={event => setPartyRole(event.target.value as PartyRole)}>{PARTY_ROLES.map(value => <option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}</select>

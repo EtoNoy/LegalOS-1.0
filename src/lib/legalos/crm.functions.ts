@@ -207,6 +207,34 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
   });
 
 
+
+export const getMatterCreationClients = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const [clientsResult, mattersResult] = await Promise.all([
+      context.supabase.from('clients').select('id,name,email').eq('firm_id', data.firmId).order('name').limit(5000),
+      context.supabase.from('matters').select('id,client_id,title,reference,status,created_at')
+        .eq('firm_id', data.firmId).not('client_id', 'is', null)
+        .order('created_at', { ascending: false }).limit(5000),
+    ]);
+    fail(clientsResult.error);
+    fail(mattersResult.error);
+    const byClient = new Map<string, Array<{id:string;title:string;reference:string|null;status:string}>>();
+    for (const matter of mattersResult.data ?? []) {
+      if (!matter.client_id) continue;
+      const rows = byClient.get(matter.client_id) ?? [];
+      rows.push({ id: matter.id, title: matter.title, reference: matter.reference, status: matter.status });
+      byClient.set(matter.client_id, rows);
+    }
+    return (clientsResult.data ?? []).map(client => ({
+      ...client,
+      existingMatters: byClient.get(client.id) ?? [],
+    }));
+  });
+
 const clientProfileInput = firmIdSchema.extend({ clientId: z.uuid() });
 
 export const getClientProfile = createServerFn({ method: 'GET' })
@@ -479,6 +507,7 @@ const matterInput = firmIdSchema.extend({
   bailStatus: z.enum(['n/a','bail','remand','none']).optional(),
   legalAidStatus: z.enum(['none','applied','granted','refused']).optional(),
   legalAidReference: z.string().trim().max(120).optional(),
+  confirmExistingMatter: z.boolean().default(false),
 });
 
 export const createClientMatter = createServerFn({ method: 'POST' })
@@ -494,6 +523,13 @@ export const createClientMatter = createServerFn({ method: 'POST' })
       .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
     fail(client.error);
     if (!client.data) throw new Error('Client not found in this firm.');
+    const existingMatters = await context.supabase.from('matters')
+      .select('id,title,reference,status').eq('firm_id', data.firmId).eq('client_id', data.clientId)
+      .order('created_at', { ascending: false }).limit(50);
+    fail(existingMatters.error);
+    if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter) {
+      throw new Error('This client already has a matter. Review the existing matter list and explicitly confirm that this is a separate matter before continuing.');
+    }
     if (data.responsibleUserId) {
       const member = await context.supabase.from('firm_memberships').select('user_id,role')
         .eq('firm_id', data.firmId).eq('user_id', data.responsibleUserId).eq('status', 'active').maybeSingle();

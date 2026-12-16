@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { BriefcaseBusiness, Download, Eye, Search, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { BriefcaseBusiness, Download, Eye, Plus, Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getFirmMatterDirectory, getMembers, getMatterAccess, getMatterAccessActivity, setMatterAccess } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { PageHeading, Status } from '@/components/legalos/primitives';
+import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
+import { createClientMatter, getMatterCreationClients, suggestMatterReference } from '@/lib/legalos/crm.functions';
 
 const PAGE_SIZE = 100;
 type MatterRecord = {
@@ -17,7 +18,7 @@ type MatterRecord = {
   practice_area: string | null; status: string; responsible_user_id: string | null; is_restricted: boolean;
   opened_on: string | null; created_at: string;
 };
-type ClientRecord = { id: string; name: string };
+type ClientRecord = { id: string; name: string; email: string | null; existingMatters: Array<{ id: string; title: string; reference: string | null; status: string }> };
 type MemberRecord = { user_id: string; role: string; full_name: string | null; email: string | null };
 
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
@@ -29,16 +30,35 @@ const dateLabel = (value: string | null) => {
 
 export function MatterDirectoryWorkspace() {
   const { firm, userId, role } = useFirm();
+  const queryClient = useQueryClient();
+  const canCreateMatter = role === 'owner' || role === 'solicitor';
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
+  const getClients = useServerFn(getMatterCreationClients);
+  const createMatter = useServerFn(createClientMatter);
+  const suggestReference = useServerFn(suggestMatterReference);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [responsibleFilter, setResponsibleFilter] = useState('all');
   const [openOnly, setOpenOnly] = useState(true);
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
   const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>('overview');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createClientId, setCreateClientId] = useState('');
+  const [createTitle, setCreateTitle] = useState('');
+  const [createReference, setCreateReference] = useState('');
+  const [createPracticeArea, setCreatePracticeArea] = useState('');
+  const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
+  const clientChoicesQuery = useQuery({
+    queryKey: ['firm', firmId, 'matter-creation-clients'],
+    queryFn: () => getClients({ data: { firmId } }),
+    enabled: !!firmId && canCreateMatter,
+  });
+  const clientChoices = (clientChoicesQuery.data ?? []) as ClientRecord[];
+  const selectedClient = clientChoices.find(client => client.id === createClientId);
+
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
   const query = useInfiniteQuery({
     queryKey: ['firm', firmId, 'matter-directory', serverSearch, statusFilter, responsibleFilter, openOnly],
@@ -49,6 +69,22 @@ export function MatterDirectoryWorkspace() {
     placeholderData: previous => previous,
   });
 
+  const createMatterMutation = useMutation({
+    mutationFn: () => {
+      if (!createClientId) throw new Error('Select a client before creating a matter.');
+      if (selectedClient?.existingMatters.length && !duplicateConfirmed) throw new Error('Review the existing matters and confirm that this is a separate matter.');
+      return createMatter({ data: { firmId, clientId: createClientId, title: createTitle, reference: createReference, practiceArea: createPracticeArea, status: 'new', responsibleUserId: userId ?? '', confirmExistingMatter: duplicateConfirmed } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] });
+      setCreateOpen(false); setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
+    },
+  });
+  const openCreateModal = () => {
+    setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
+    setCreateOpen(true);
+  };
   const pages = query.data?.pages ?? [];
   const matters = pages.flatMap(page => page.matters) as MatterRecord[];
   useEffect(() => {
@@ -106,8 +142,27 @@ export function MatterDirectoryWorkspace() {
 
   return <>
     <PageHeading title="Matters" subtitle={firm.name}>
+      {canCreateMatter && <Button size="sm" onClick={openCreateModal}><Plus size={14}/> Create matter</Button>}
       <Button size="sm" variant="outline" onClick={exportVisible} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
     </PageHeading>
+    {createOpen && <Modal title="Create a matter" onClose={() => setCreateOpen(false)} wide>
+      <form className="form-stack" onSubmit={event => { event.preventDefault(); createMatterMutation.mutate(); }}>
+        <p className="muted-copy">Every matter must belong to an existing client. Select the client first; you cannot create an unlinked matter here.</p>
+        {clientChoicesQuery.isPending ? <p role="status">Loading clients…</p> : clientChoicesQuery.error ? <div className="notice-band" role="alert">{clientChoicesQuery.error.message}</div> : <label>Client<select required className="select-field" value={createClientId} onChange={event => { setCreateClientId(event.target.value); setDuplicateConfirmed(false); }}><option value="">Select an existing client</option>{clientChoices.map(client => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}</select></label>}
+        {selectedClient?.existingMatters.length ? <div className="notice-band" role="group" aria-label="Existing matters confirmation">
+          <strong>{selectedClient.name} already has {selectedClient.existingMatters.length} matter{selectedClient.existingMatters.length === 1 ? '' : 's'}.</strong>
+          <p>Check whether this work belongs in an existing matter. Only continue if this is a genuinely separate legal engagement.</p>
+          <ul className="mt-2 list-disc pl-5">{selectedClient.existingMatters.slice(0, 8).map(matter => <li key={matter.id}>{matter.title}{matter.reference ? ' · ' + matter.reference : ''} · {titleCase(matter.status)}</li>)}</ul>
+          <label className="inline-check mt-3"><input type="checkbox" checked={duplicateConfirmed} onChange={event => setDuplicateConfirmed(event.target.checked)}/> I have reviewed the existing matters and understand this will create an additional matter for this client.</label>
+        </div> : null}
+        <label>Matter name<input className="field" required maxLength={200} value={createTitle} onChange={event => setCreateTitle(event.target.value)} placeholder="e.g. Police interview and charge matter"/></label>
+        <label>Matter reference<input className="field" maxLength={80} value={createReference} onChange={event => setCreateReference(event.target.value)} placeholder="Optional matter number"/></label>
+        <label>Practice area<input className="field" maxLength={120} value={createPracticeArea} onChange={event => setCreatePracticeArea(event.target.value)} placeholder="e.g. Criminal defence"/></label>
+        {createMatterMutation.error && <div role="alert" className="notice-band">{createMatterMutation.error.message}</div>}
+        {createMatterMutation.isSuccess && <p role="status" className="success-text">Matter created.</p>}
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={!createClientId || !createTitle.trim() || createMatterMutation.isPending || (!!selectedClient?.existingMatters.length && !duplicateConfirmed)}>{createMatterMutation.isPending ? 'Creating…' : selectedClient?.existingMatters.length ? 'Create additional matter' : 'Create matter'}</Button></div>
+      </form>
+    </Modal>}
     <div className="stats-row matter-directory-stats">
       <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div></div>
       <div className="stat"><div className="stat-label">Open matters</div><div className="stat-number">{pages[0]?.counts?.open ?? 0}</div></div>

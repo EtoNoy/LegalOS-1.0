@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync('src/lib/legalos/crm.functions.ts', 'utf8');
 const component = readFileSync('src/components/legalos/client-matter-workspace.tsx', 'utf8');
+const directory = readFileSync('src/components/legalos/matter-directory-workspace.tsx', 'utf8');
+const parties = readFileSync('src/components/legalos/matter-parties.tsx', 'utf8');
+const roles = readFileSync('src/lib/legalos/party-utils.ts', 'utf8');
+const migration = readFileSync('supabase/migrations/20261219100000_matter_related_people_roles.sql', 'utf8');
 
 describe('criminal matter profile fields', () => {
   it('loads the persisted defence details into the client matter workspace', () => {
@@ -34,7 +38,7 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain('if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error)');
   });
 
-  it('preserves defence metadata when older quick-edit callers omit those fields', () => {
+  it('surfaces related people in the client profile and links them to their matter', () => {\n    expect(component).toContain('Related Information');\n    expect(component).toContain('partyRoleLabel(person.role)');\n    expect(component).toContain("setActiveMatterTab('people')");\n    expect(parties).toContain('family members, friends and support contacts');\n    expect(roles).toContain("family_member: 'Family member'");\n    expect(migration).toContain("'other_contact'");\n  });\n\n  it('requires a client and explicit confirmation before opening an additional matter', () => {\n    expect(directory).toContain('Select an existing client');\n    expect(directory).toContain('Create additional matter');\n    expect(directory).toContain('confirmExistingMatter: duplicateConfirmed');\n    expect(source).toContain('confirmExistingMatter: z.boolean().default(false)');\n    expect(source).toContain('if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter)');\n    expect(component).toContain('confirmExistingMatter: matterDuplicateConfirmed');\n  });\n\n  it('preserves defence metadata when older quick-edit callers omit those fields', () => {
     expect(source).toContain("if (data.court !== undefined) updatePayload['court']");
     expect(source).toContain("if (data.charges !== undefined) updatePayload['charges']");
     expect(source).toContain("if (data.bailStatus !== undefined) updatePayload['bail_status']");

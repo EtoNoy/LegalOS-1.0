@@ -15,6 +15,7 @@ import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
+import { partyRoleLabel } from '@/lib/legalos/party-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null; opened_on: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; completed_at: string | null; created_at: string; assignee_id: string | null };
@@ -73,6 +74,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
   const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
+  const [matterDuplicateConfirmed, setMatterDuplicateConfirmed] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
   const suggestReference = useServerFn(suggestMatterReference);
@@ -180,7 +182,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const memberLabel = (id: string) => { const member = members.find(item => item.user_id === id); return id === userId ? 'You' : member?.full_name || member?.email || member?.role || 'Firm member'; };
 
   const matterMutation = useMutation({
-    mutationFn: () => createMatter({ data: { firmId, clientId, title: matterTitle, reference, practiceArea, status, responsibleUserId: assignee, court: matterCourt, charges: matterCharges, bailStatus: matterBailStatus, legalAidStatus: matterLegalAidStatus, legalAidReference: matterLegalAidReference } }),
+    mutationFn: () => createMatter({ data: { firmId, clientId, title: matterTitle, reference, practiceArea, status, responsibleUserId: assignee, court: matterCourt, charges: matterCharges, bailStatus: matterBailStatus, legalAidStatus: matterLegalAidStatus, legalAidReference: matterLegalAidReference, confirmExistingMatter: matterDuplicateConfirmed } }),
     onSuccess: async () => { await refresh(); setMatterOpen(false); setMatterTitle(''); setReference(''); setPracticeArea(''); setMatterCourt(''); setMatterCharges(''); setMatterBailStatus('n/a'); setMatterLegalAidStatus('none'); setMatterLegalAidReference(''); setAssignee(''); setStatus('new'); toast.success('Matter opened.'); },
     onError: error => toast.error(error.message),
   });
@@ -256,7 +258,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onSuccess: refresh,
     onError: error => toast.error(error.message),
   });
-  const submitMatter = (event: FormEvent) => { event.preventDefault(); matterMutation.mutate(); };
+  const submitMatter = (event: FormEvent) => { event.preventDefault(); if (matters.length > 0 && !matterDuplicateConfirmed) { toast.error('Review the existing matters and confirm that this is a separate matter.'); return; } matterMutation.mutate(); };
   const submitEditMatter = (event: FormEvent) => { event.preventDefault(); editMatterMutation.mutate(); };
   const openMatterEditor = () => { if (!focusedMatter) return; setEditMatterTitle(focusedMatter.title); setEditMatterReference(focusedMatter.reference ?? ''); setEditMatterPracticeArea(focusedMatter.practice_area ?? ''); setEditMatterStatus(focusedMatter.status as (typeof statuses)[number]); setEditMatterAssignee(focusedMatter.responsible_user_id ?? ''); setEditMatterCourt(focusedMatter.court ?? ''); setEditMatterCharges(focusedMatter.charges ?? ''); setEditMatterBailStatus(focusedMatter.bail_status as typeof editMatterBailStatus); setEditMatterLegalAidStatus(focusedMatter.legal_aid_status as typeof editMatterLegalAidStatus); setEditMatterLegalAidReference(focusedMatter.legal_aid_reference ?? ''); setEditMatterOpen(true); };
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
@@ -268,7 +270,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;
 
   return <section className="profile-section client-matter-workspace">
-    <div className="section-heading"><div><h2>{activeMatterId ? 'Matter workspace' : 'Matters & work'}</h2><p>{activeMatterId ? 'A focused workspace for this matter’s legal work, documents, deadlines and billing.' : `${matters.length} matter ${matters.length === 1 ? 'record' : 'records'} · manage legal work and responsibility.`}</p></div><div className="heading-actions">{activeMatterId && !initialMatterId && <Button size="sm" variant="ghost" onClick={() => { setOpenedMatterId(''); setActiveMatterTab('overview'); }}><ArrowLeft size={14}/> Back to matters</Button>}{canManage && activeMatterId && <Button size="sm" variant="outline" onClick={openMatterEditor}><Pencil size={14}/> Edit matter</Button>}{canManage && !activeMatterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div></div>
+    <div className="section-heading"><div><h2>{activeMatterId ? 'Matter workspace' : 'Matters & work'}</h2><p>{activeMatterId ? 'A focused workspace for this matter’s legal work, documents, deadlines and billing.' : `${matters.length} matter ${matters.length === 1 ? 'record' : 'records'} · manage legal work and responsibility.`}</p></div><div className="heading-actions">{activeMatterId && !initialMatterId && <Button size="sm" variant="ghost" onClick={() => { setOpenedMatterId(''); setActiveMatterTab('overview'); }}><ArrowLeft size={14}/> Back to matters</Button>}{canManage && activeMatterId && <Button size="sm" variant="outline" onClick={openMatterEditor}><Pencil size={14}/> Edit matter</Button>}{canManage && !activeMatterId && <Button size="sm" onClick={() => { setMatterDuplicateConfirmed(false); setMatterOpen(true); }}><Plus size={14}/> Open matter</Button>}</div></div>
     {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>COURT</span><strong>{focusedMatter.court || 'Not set'}</strong></div><div><span>BAIL</span><strong>{focusedMatter.bail_status === 'n/a' ? 'Not applicable / not recorded' : focusedMatter.bail_status.replaceAll('_', ' ')}</strong></div><div><span>LEGAL AID</span><strong>{focusedMatter.legal_aid_status.replaceAll('_', ' ')}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>DOCUMENT RECORDS</span><strong>{focusedDocuments.length}</strong></div><div><span>OUTSTANDING INVOICES</span><strong>{paymentTotalsReady && !paymentTotalsQuery.isError ? aud(focusedOutstandingCents) : '—'}</strong></div></div>}
     {activeMatterId && focusedMatter && activeMatterTab === 'overview' && <section className="profile-section matter-case-snapshot">
       <div className="section-heading"><div><h2>Case snapshot</h2><p>Core defence details at a glance. Confirm important information against filed source documents.</p></div></div>
@@ -280,6 +282,19 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         <div><span className="muted-copy text-xs font-semibold uppercase tracking-wide">Matter opened</span><p className="mt-1">{dateLabel(focusedMatter.opened_on)}</p></div>
       </div>
     </section>}
+    {!activeMatterId && <section className="profile-section client-related-information">
+      <div className="section-heading"><div><h2>Related Information</h2><p>People connected to this client through their matters, including witnesses, family members, co-accused and support contacts. Matter access restrictions continue to apply.</p></div></div>
+      {!preparationAvailability.parties ? <p className="muted-copy">The related-people register is unavailable until the matter-parties database migration is applied.</p> : matterParties.length ? <div className="task-list mt-3">{matterParties.map(person => {
+        const relatedMatter = matters.find(item => item.id === person.matter_id);
+        return <article className="task-item" key={person.id}>
+          <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>
+            <p className="muted-copy">{relatedMatter?.title ?? 'Matter unavailable'}{relatedMatter?.reference ? ' · ' + relatedMatter.reference : ''}</p>
+            {person.notes && <p className="muted-copy">{person.notes}</p>}
+          </div>
+          {relatedMatter && <Button size="sm" variant="outline" onClick={() => { setOpenedMatterId(relatedMatter.id); setActiveMatterTab('people'); }}>Open matter</Button>}
+        </article>;
+      })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}
+    </section>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
       {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
@@ -289,7 +304,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         <BriefcaseBusiness size={22}/>
         <h2>{activeMatterId ? 'Matter unavailable' : 'No matters yet'}</h2>
         <p>{activeMatterId ? 'This matter could not be found in the selected client workspace. Return to the matter directory and refresh the record list.' : 'Create a matter to connect legal work, tasks and documents to this client.'}</p>
-        {canManage && !activeMatterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open first matter</Button>}
+        {canManage && !activeMatterId && <Button size="sm" onClick={() => { setMatterDuplicateConfirmed(false); setMatterOpen(true); }}><Plus size={14}/> Open first matter</Button>}
       </div>
     ) : (
       <>
@@ -379,7 +394,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         </section>}
         {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
-        {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId}/>}
+        {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId} onChanged={refresh}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && (preparationAvailability.disclosure ? <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Disclosure register unavailable</h2><p className="muted-copy">Apply the disclosure-register database migration before using this section.</p></div>)}
         {activeMatterId && activeMatterTab === 'evidence' && (preparationAvailability.evidence && preparationAvailability.custody ? <MatterEvidence matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Evidence register unavailable</h2><p className="muted-copy">Apply the evidence-register and custody-history database migrations before using this section.</p></div>)}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">
@@ -459,6 +474,12 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>Cancel</Button><Button type="submit" disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Saving…' : 'Record payment'}</Button></div>
     </form></Modal>}
     {matterOpen && <Modal title={`Open matter for ${profile.data.client.name}`} onClose={() => setMatterOpen(false)} wide><form className="form-stack" onSubmit={submitMatter}>
+      {matters.length > 0 && <div className="notice-band" role="group" aria-label="Existing matters confirmation">
+        <strong>This client already has {matters.length} matter{matters.length === 1 ? '' : 's'}.</strong>
+        <p>Before opening another matter, check that it is genuinely a separate legal engagement and not work that belongs in an existing matter.</p>
+        <ul className="mt-2 list-disc pl-5">{matters.slice(0, 8).map(existing => <li key={existing.id}>{existing.title}{existing.reference ? ' · ' + existing.reference : ''} · {existing.status.replaceAll('_', ' ')}</li>)}</ul>
+        <label className="inline-check mt-3"><input type="checkbox" checked={matterDuplicateConfirmed} onChange={event => setMatterDuplicateConfirmed(event.target.checked)}/> I have reviewed these matters and understand this will create an additional matter for this client.</label>
+      </div>}
       <label>Matter name<input className="field" required maxLength={200} value={matterTitle} onChange={event => setMatterTitle(event.target.value)} placeholder="e.g. Sale of residential property"/></label>
       <label>Matter number<input className="field" maxLength={80} value={reference} onChange={event => setReference(event.target.value)} placeholder="e.g. 2026-001"/></label>
       <label>Practice area<input className="field" maxLength={120} value={practiceArea} onChange={event => setPracticeArea(event.target.value)} placeholder="e.g. Criminal defence"/></label>
@@ -468,7 +489,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <label>Legal aid reference<input className="field" maxLength={120} value={matterLegalAidReference} onChange={event => setMatterLegalAidReference(event.target.value)} placeholder="Application or grant reference"/></label>
       <label>Responsible solicitor<select className="select-field" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Assign to me</option>{members.filter(member => member.role === 'owner' || member.role === 'solicitor').map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <label>Initial status<select className="select-field" value={status} onChange={event => setStatus(event.target.value as (typeof statuses)[number])}>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-      <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={matterMutation.isPending}>{matterMutation.isPending ? 'Opening…' : 'Open matter'}</Button></div>
+      <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={matterMutation.isPending || (matters.length > 0 && !matterDuplicateConfirmed)}>{matterMutation.isPending ? 'Opening…' : matters.length > 0 ? 'Open additional matter' : 'Open matter'}</Button></div>
     </form></Modal>}
     {taskOpen && <Modal title="Add matter task" onClose={() => setTaskOpen(false)}><form className="form-stack" onSubmit={submitTask}>
       <label>Matter<select required className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
