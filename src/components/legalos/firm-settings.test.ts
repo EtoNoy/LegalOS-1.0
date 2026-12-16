@@ -136,7 +136,7 @@ describe('Firm settings workspace', () => {
     expect(source).toContain("{active==='personal'&&<PersonalSettings/>}");
     expect(source).toContain('function PersonalSettings()');
     expect(source).not.toContain('function OtherSettings');
-    expect(source).toContain('Enquiry pipelines');
+    expect(source).toContain('<FirmConfigurationSettings section="practice"/>');
   });
 
   it('describes the new settings workspace in route metadata', () => {
