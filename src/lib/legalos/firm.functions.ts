@@ -989,6 +989,32 @@ export const recordFirmDocumentVersionChecksum = createServerFn({ method: 'POST'
     return true;
   });
 
+export const findFirmDocumentDuplicates = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    contentSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    excludeDocumentId: z.uuid().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const duplicateRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: Array<{
+      document_id: string;
+      document_name: string;
+      matter_id: string | null;
+      client_id: string | null;
+      created_at: string;
+    }> | null; error: { message: string } | null }>;
+    const result = await duplicateRpc('find_accessible_document_duplicates', {
+      _firm_id: data.firmId,
+      _content_sha256: data.contentSha256,
+      _exclude_document_id: data.excludeDocumentId ?? null,
+    });
+    fail(result.error);
+    return result.data ?? [];
+  });
+
 export const finalizeFirmDocumentVersion = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))

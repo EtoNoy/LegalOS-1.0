@@ -45,6 +45,8 @@ Apply these migrations in timestamp order after the foundational schema migratio
 14. `20261216220000_atomic_failed_document_cleanup.sql`
 15. `20261216230000_harden_document_download_audit_rpc.sql`
 16. `20261217090000_prevent_stale_document_version_finalization.sql`
+17. `20261217100000_document_version_checksums.sql`
+18. `20261217110000_accessible_document_duplicate_detection.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
