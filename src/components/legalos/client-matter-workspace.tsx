@@ -11,6 +11,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference, addMatterTimeEntry, updateMatterTimeEntry, deleteMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
+import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
@@ -36,6 +37,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const canManage = role === 'owner' || role === 'solicitor';
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getClientProfile);
+  const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
   const createMatter = useServerFn(createClientMatter);
   const updateMatter = useServerFn(updateClientMatter);
   const createTask = useServerFn(addMatterTask);
@@ -113,19 +115,27 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
   const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
+  const invoiceIds = invoices.map(invoice => invoice.id).sort();
+  const paymentTotalsQuery = useQuery({
+    queryKey: ['crm', firmId, 'matter-invoice-payment-totals', invoiceIds],
+    queryFn: () => getPaymentTotals({ data: { firmId, invoiceIds } }),
+    enabled: !!firmId && canManage && invoiceIds.length > 0,
+  });
+  const paidByInvoice = new Map((paymentTotalsQuery.data ?? []).map(row => [row.invoice_id, Number(row.paid_cents)]));
+  const paymentTotalsReady = invoiceIds.length === 0 || paymentTotalsQuery.isSuccess;
   const selectedPaymentInvoice = invoices.find(invoice => invoice.id === paymentInvoice);
-  const selectedPaymentBalanceCents = selectedPaymentInvoice
-    ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - payments.filter(payment => payment.invoice_id === selectedPaymentInvoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0))
+  const selectedPaymentBalanceCents = selectedPaymentInvoice && paymentTotalsReady
+    ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - (paidByInvoice.get(selectedPaymentInvoice.id) ?? 0))
     : 0;
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
   const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
   const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
-  const focusedOutstandingCents = focusedInvoices.reduce((total, invoice) => {
-    const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
+  const focusedOutstandingCents = paymentTotalsReady ? focusedInvoices.reduce((total, invoice) => {
+    const paid = paidByInvoice.get(invoice.id) ?? 0;
     return total + Math.max(0, Number(invoice.amount_cents) - paid);
-  }, 0);
+  }, 0) : 0;
   const matterActivity = [
     ...communications.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
     ...tasks.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `task-${item.id}`, at: item.created_at, title: `Task: ${item.title}`, detail: `${item.completed ? 'Completed' : 'Open'} · ${item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date'}`, kind: 'task' })),
@@ -352,14 +362,16 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {canManage && (!activeMatterId || activeMatterTab === 'billing') && <section className="profile-section matter-billing-section">
       <div className="section-heading"><div><h2>{activeMatterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{activeMatterId ? 'Invoices and payments associated with this matter.' : 'Billing records attached to this client’s matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(activeMatterId || ''); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).length ? <div className="profile-list">{invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).map(invoice => {
-        const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
+        const paid = paidByInvoice.get(invoice.id) ?? 0;
         const balance = Math.max(0, Number(invoice.amount_cents) - paid);
         const displayStatus = invoice.status !== 'draft' && balance > 0 && invoice.due_on && invoice.due_on < localDateInput() ? 'overdue' : invoice.status;
         return <article className="matter-invoice-card" key={invoice.id}>
           <div className="matter-invoice-heading"><div><strong>{invoice.number}</strong><span>{workspaceMatters.find(matter => matter.id === invoice.matter_id)?.title ?? 'Matter'} · Due {dateLabel(invoice.due_on)}</span></div><span className={'invoice-status ' + displayStatus}>{displayStatus.replaceAll('_',' ')}</span></div>
           <div className="invoice-amount-grid"><div><small>Invoice total</small><strong>{aud(Number(invoice.amount_cents), invoice.currency)}</strong></div><div><small>Paid</small><strong>{aud(paid, invoice.currency)}</strong></div><div><small>Outstanding</small><strong>{aud(balance, invoice.currency)}</strong></div></div>
           {payments.filter(payment => payment.invoice_id === invoice.id).length > 0 && <div className="invoice-payment-history">{payments.filter(payment => payment.invoice_id === invoice.id).map(payment => <div key={payment.id}><span>{dateLabel(payment.paid_on)} · {(payment.method ?? 'Payment').replaceAll('_',' ')}</span><strong>{aud(Number(payment.amount_cents), invoice.currency)}</strong></div>)}</div>}
-          {balance > 0 && <div className="invoice-actions"><Button size="sm" variant="outline" onClick={() => { setPaymentInvoice(invoice.id); setPaymentAmount((balance / 100).toFixed(2)); setPaymentOpen(true); }}><Wallet size={14}/> Record payment</Button></div>}
+          {!paymentTotalsReady && <p className="muted-copy" role="status">Loading complete payment totals…</p>}
+          {paymentTotalsQuery.isError && <p className="text-sm text-destructive" role="alert">Payment totals could not be verified. Refresh before recording a payment.</p>}
+          {paymentTotalsReady && !paymentTotalsQuery.isError && balance > 0 && <div className="invoice-actions"><Button size="sm" variant="outline" onClick={() => { setPaymentInvoice(invoice.id); setPaymentAmount((balance / 100).toFixed(2)); setPaymentOpen(true); }}><Wallet size={14}/> Record payment</Button></div>}
         </article>;
       })}</div> : <div className="empty-state compact"><Receipt size={20}/><p>No invoices have been created for these matters.</p></div>}
       <p className="sample-note">This records invoices and payments inside LegalOS. It does not yet send invoices, take card payments or connect to accounting software.</p>

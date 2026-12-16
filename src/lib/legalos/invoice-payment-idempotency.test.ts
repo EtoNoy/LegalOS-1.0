@@ -16,6 +16,14 @@ describe('Invoice payment idempotency', () => {
     expect(migration).toContain('idempotency_key = _idempotency_key');
   });
 
+  it('uses complete database payment aggregates for matter invoice balances', () => {
+    const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
+    expect(matterWorkspace).toContain("getPaymentTotals({ data: { firmId, invoiceIds } })");
+    expect(matterWorkspace).toContain('paidByInvoice.get(invoice.id)');
+    expect(matterWorkspace).toContain('paymentTotalsReady && !paymentTotalsQuery.isError && balance > 0');
+    expect(matterWorkspace).not.toContain('payments.filter(payment => payment.invoice_id === invoice.id).reduce');
+  });
+
   it('routes matter-workspace payments through the same atomic idempotent RPC', () => {
     const crm = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
     const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
