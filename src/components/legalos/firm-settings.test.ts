@@ -6,6 +6,7 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -71,6 +72,10 @@ describe('Firm settings workspace', () => {
     expect(source).toContain("document.documentElement.classList.toggle('high-contrast', preferences.highContrast)");
     expect(source).toContain('Reduce motion');
     expect(source).toContain('Higher contrast');
+    expect(styles).toContain(':root.reduce-motion *');
+    expect(styles).toContain(':root.high-contrast');
+    expect(styles).toContain(':root.dark.high-contrast');
+    expect(source).toContain('Preferences could not be saved in this browser. Check storage permissions.');
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
