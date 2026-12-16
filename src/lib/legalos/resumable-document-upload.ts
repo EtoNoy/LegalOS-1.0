@@ -7,6 +7,10 @@ const RETRY_DELAYS = [0, 3000, 5000, 10000, 20000];
 
 type UploadProgress = (uploaded: number, total: number) => void;
 
+class PermanentUploadError extends Error {
+  constructor(message: string) { super(message); this.name = 'PermanentUploadError'; }
+}
+
 export class ResumableUploadPausedError extends Error {
   constructor(message: string) { super(message); this.name = 'ResumableUploadPausedError'; }
 }
@@ -85,7 +89,7 @@ async function getUploadOffset(url: string, accessToken: string): Promise<number
   if (!response.ok) throw new Error('The saved upload could not be resumed (HTTP ' + response.status + ').');
   const offset = Number(response.headers.get('Upload-Offset'));
   if (!Number.isSafeInteger(offset) || offset < 0) {
-    throw new Error('Secure storage returned an invalid upload position.');
+    throw new PermanentUploadError('Secure storage returned an invalid upload position.');
   }
   return offset;
 }
@@ -175,7 +179,7 @@ export async function uploadLegalDocument(
 
         if (response.status === 404 || response.status === 410) {
           clearSavedUpload(fingerprint);
-          throw new Error('The resumable upload expired. Start the upload again.');
+          throw new PermanentUploadError('The resumable upload expired. Start the upload again.');
         }
 
         if (response.status === 409 || response.status >= 500 || response.status === 429) {
@@ -191,12 +195,10 @@ export async function uploadLegalDocument(
         }
 
         const message = await response.text().catch(() => '');
-        throw new Error(message || ('Secure upload failed (HTTP ' + response.status + ').'));
+        throw new PermanentUploadError(message || ('Secure upload failed (HTTP ' + response.status + ').'));
       } catch (uploadError) {
         lastError = uploadError;
-        if (uploadError instanceof Error && !(uploadError instanceof TypeError)) {
-          if (uploadError.message.includes('expired') || uploadError.message.includes('invalid upload position') || uploadError.message.includes('Secure upload failed')) throw uploadError;
-        }
+        if (uploadError instanceof PermanentUploadError) throw uploadError;
         if (attempt === RETRY_DELAYS.length - 1) break;
         try {
           const resumedOffset = await getUploadOffset(uploadUrl, accessToken);
