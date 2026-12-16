@@ -63,7 +63,11 @@ export function FirmCalendar() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(`legalos-preferences:${userId ?? 'local'}`);
-      if (!raw) return;
+      if (!raw) {
+        setWeekStart('monday');
+        setView('week');
+        return;
+      }
       const preferences = JSON.parse(raw) as { weekStart?: unknown; calendarView?: unknown };
       if (preferences.weekStart === 'monday' || preferences.weekStart === 'sunday') setWeekStart(preferences.weekStart);
       if (preferences.calendarView === 'day' || preferences.calendarView === 'week' || preferences.calendarView === 'month' || preferences.calendarView === 'agenda') setView(preferences.calendarView);
