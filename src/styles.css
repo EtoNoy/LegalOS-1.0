@@ -2330,3 +2330,18 @@
   .matter-preparation-section .muted-copy,
   .matter-preparation-section .sample-note { color: #444 !important; }
 }
+
+
+/* Document detail controls remain usable on narrow screens. */
+@media(max-width:680px) {
+  .document-version-row { flex-direction:column; align-items:stretch; gap:.55rem; }
+  .document-version-row-actions { justify-content:flex-start; width:100%; }
+  .document-version-row-actions > button { flex:1 1 auto; }
+  .document-detail-panel-heading { flex-wrap:wrap; width:100%; }
+  .document-preview-panel .document-detail-panel-heading > div:last-child { width:100%; justify-content:flex-start; }
+  .document-inline-preview { min-height:280px; height:58vh; }
+}
+@media(max-width:390px) {
+  .document-version-row-actions { display:grid; grid-template-columns:1fr; }
+  .document-version-row-actions > button { width:100%; }
+}
