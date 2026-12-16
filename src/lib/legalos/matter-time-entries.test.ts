@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217200000_matter_time_entries.sql'), 'utf8');
-const correctionMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217210000_matter_time_entry_corrections.sql'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063856_matter_time_entries.sql'), 'utf8');
+const correctionMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063900_matter_time_entry_corrections.sql'), 'utf8');
 const source = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
 const ui = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
 
