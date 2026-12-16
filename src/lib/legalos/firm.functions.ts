@@ -677,6 +677,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   .inputValidator((input) => firmInput.extend({
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(100),
+    search: z.string().trim().max(100).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
@@ -684,9 +685,51 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const result = await context.supabase.from('documents')
+    let query = context.supabase.from('documents')
       .select('id,name,category,description,tags,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at', { count: 'exact' })
-      .eq('firm_id', data.firmId)
+      .eq('firm_id', data.firmId);
+
+    const term = data.search?.trim() ?? '';
+    if (term.length >= 2) {
+      const documentFilter = buildSearchOrFilter(['name', 'description', 'category'], term);
+      const clientFilter = buildSearchOrFilter(['name'], term);
+      const matterFilter = buildSearchOrFilter(['title', 'reference'], term);
+      const [matchingClients, matchingMatters, matchingTaggedDocuments] = await Promise.all([
+        clientFilter
+          ? context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(100)
+          : Promise.resolve({ data: [], error: null }),
+        matterFilter
+          ? context.supabase.from('matters').select('id').eq('firm_id', data.firmId).or(matterFilter).limit(100)
+          : Promise.resolve({ data: [], error: null }),
+        term.length <= 40
+          ? context.supabase.from('documents').select('id').eq('firm_id', data.firmId).contains('tags', [term]).limit(100)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      fail(matchingClients.error);
+      fail(matchingMatters.error);
+      fail(matchingTaggedDocuments.error);
+
+      const conditions = [
+        documentFilter,
+        (matchingClients.data ?? []).length
+          ? `client_id.in.(${(matchingClients.data ?? []).map(row => row.id).join(',')})`
+          : null,
+        (matchingMatters.data ?? []).length
+          ? `matter_id.in.(${(matchingMatters.data ?? []).map(row => row.id).join(',')})`
+          : null,
+        (matchingTaggedDocuments.data ?? []).length
+          ? `id.in.(${(matchingTaggedDocuments.data ?? []).map(row => row.id).join(',')})`
+          : null,
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term)
+          ? `id.eq.${term}`
+          : null,
+      ].filter((condition): condition is string => !!condition);
+
+      if (conditions.length) query = query.or(conditions.join(','));
+      else query = query.eq('id', '00000000-0000-0000-0000-000000000000');
+    }
+
+    const result = await query
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
