@@ -18,8 +18,8 @@ describe('privacy-aware firm member directory', () => {
   it('uses the protected roster function instead of relying on cross-user profile reads', () => {
     const ownerDirectory = functions.slice(functions.indexOf('export const getMembers ='), functions.indexOf('export const addMember ='));
     const taskDirectory = functions.slice(functions.indexOf('export const getFirmTaskWorkspace'), functions.indexOf('export const createFirmTask'));
-    expect(ownerDirectory).toContain("rpc('get_firm_member_directory'");
-    expect(taskDirectory).toContain("rpc('get_firm_member_directory'");
+    expect(ownerDirectory).toContain('loadFirmMemberDirectory(context.supabase, data.firmId)');
+    expect(taskDirectory).toContain('loadFirmMemberDirectory(context.supabase, data.firmId)');
     expect(ownerDirectory).not.toContain("from('profiles')");
     expect(taskDirectory).not.toContain("from('profiles')");
   });
