@@ -31,6 +31,11 @@ describe('Document history pagination', () => {
     expect(ui).toContain('documentActivityQuery.fetchNextPage');
     expect(ui).toContain('Load older versions');
     expect(ui).toContain('Load older activity');
+    expect(ui).toContain('Retry loading older versions');
+    expect(ui).toContain('Retry loading older activity');
+    expect(ui).toContain('Your existing history is still available.');
+    expect(ui).toContain('versions loaded');
+    expect(ui).toContain('events loaded');
     expect(ui).toContain('documentVersionsQuery.data?.pages[0]?.total');
     expect(ui).toContain('documentActivityQuery.data?.pages[0]?.total');
   });
