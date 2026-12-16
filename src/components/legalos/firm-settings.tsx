@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Activity, ArrowRight, BriefcaseBusiness, Building2, Check, ChevronRight, CreditCard, FileText, LockKeyhole, Moon, Plug, Search, Settings2, ShieldCheck, SlidersHorizontal, Star, Sun, Users, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { addMember, changeMember, createFirm, getFirmSettings, getMembers, getMembershipHistory, saveFirm, updateProfile } from '@/lib/legalos/firm.functions';
+import { addMember, changeMember, createFirm, getFirmSettings, getMembers, getMembershipHistory, getUserPreferences, saveUserPreferences, saveFirm, updateProfile } from '@/lib/legalos/firm.functions';
 import { useFirm } from './firm-context';
 import { IntakeSettings } from './intake-settings';
 import { FirmConfigurationSettings, FirmSettingsHistory } from './firm-configuration-settings';
@@ -160,44 +160,61 @@ function PersonalSettings() {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const storageKey = `legalos-preferences:${userId ?? 'local'}`;
+  const getPreferences = useServerFn(getUserPreferences);
+  const savePreferences = useServerFn(saveUserPreferences);
+  const preferencesQuery = useQuery({
+    queryKey: ['user-preferences', userId],
+    queryFn: () => getPreferences(),
+    enabled: !!userId,
+  });
+  const preferencesMutation = useMutation({
+    mutationFn: (value: PersonalPreferenceState) => savePreferences({ data: value }),
+    onSuccess: () => { setSaved(true); setSaveError(false); },
+    onError: () => { setSaved(false); setSaveError(true); },
+  });
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersonalPreferenceState>;
-        const storedTheme = localStorage.getItem('legalos-theme');
-        setPreferences({
-          ...defaultPersonalPreferences, ...parsed,
-          theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
-          accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
-          density: parsed.density === 'compact' ? 'compact' : 'comfortable',
-          weekStart: parsed.weekStart === 'sunday' ? 'sunday' : 'monday',
-          calendarView: parsed.calendarView === 'day' || parsed.calendarView === 'month' || parsed.calendarView === 'agenda' ? parsed.calendarView : 'week',
-          dateFormat: parsed.dateFormat === 'yyyy-mm-dd' || parsed.dateFormat === 'mm/dd/yyyy' ? parsed.dateFormat : 'dd/mm/yyyy',
-          reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : false,
-          highContrast: typeof parsed.highContrast === 'boolean' ? parsed.highContrast : false,
-          notifications: {
-            tasks: typeof parsed.notifications?.tasks === 'boolean' ? parsed.notifications.tasks : true,
-            court: typeof parsed.notifications?.court === 'boolean' ? parsed.notifications.court : true,
-            enquiries: typeof parsed.notifications?.enquiries === 'boolean' ? parsed.notifications.enquiries : true,
-            billing: typeof parsed.notifications?.billing === 'boolean' ? parsed.notifications.billing : true,
-            documents: typeof parsed.notifications?.documents === 'boolean' ? parsed.notifications.documents : true,
-          },
-        });
-      } else {
-        const storedTheme = localStorage.getItem('legalos-theme');
-        setPreferences({ ...defaultPersonalPreferences, theme: storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system' });
+    if (!userId || !preferencesQuery.isSuccess) return;
+    if (preferencesQuery.data) {
+      setPreferences(preferencesQuery.data);
+    } else {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<PersonalPreferenceState>;
+          const storedTheme = localStorage.getItem('legalos-theme');
+          setPreferences({
+            ...defaultPersonalPreferences, ...parsed,
+            theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
+            accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
+            density: parsed.density === 'compact' ? 'compact' : 'comfortable',
+            weekStart: parsed.weekStart === 'sunday' ? 'sunday' : 'monday',
+            calendarView: parsed.calendarView === 'day' || parsed.calendarView === 'month' || parsed.calendarView === 'agenda' ? parsed.calendarView : 'week',
+            dateFormat: parsed.dateFormat === 'yyyy-mm-dd' || parsed.dateFormat === 'mm/dd/yyyy' ? parsed.dateFormat : 'dd/mm/yyyy',
+            reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : false,
+            highContrast: typeof parsed.highContrast === 'boolean' ? parsed.highContrast : false,
+            notifications: {
+              tasks: typeof parsed.notifications?.tasks === 'boolean' ? parsed.notifications.tasks : true,
+              court: typeof parsed.notifications?.court === 'boolean' ? parsed.notifications.court : true,
+              enquiries: typeof parsed.notifications?.enquiries === 'boolean' ? parsed.notifications.enquiries : true,
+              billing: typeof parsed.notifications?.billing === 'boolean' ? parsed.notifications.billing : true,
+              documents: typeof parsed.notifications?.documents === 'boolean' ? parsed.notifications.documents : true,
+            },
+          });
+        } else {
+          const storedTheme = localStorage.getItem('legalos-theme');
+          setPreferences({ ...defaultPersonalPreferences, theme: storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system' });
+        }
+      } catch {
+        setPreferences(defaultPersonalPreferences);
       }
-    } catch {
-      setPreferences(defaultPersonalPreferences);
     }
     setLoaded(true);
-  }, [storageKey]);
+  }, [userId, preferencesQuery.isSuccess, preferencesQuery.data, storageKey]);
   useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); localStorage.setItem('legalos-theme', preferences.theme); setSaved(true); setSaveError(false); }
-    catch { setSaved(false); setSaveError(true); }
-  }, [loaded, preferences, storageKey]);
+    if (!loaded || !userId) return;
+    const timeout = window.setTimeout(() => preferencesMutation.mutate(preferences), 500);
+    return () => window.clearTimeout(timeout);
+  }, [loaded, userId, preferences]);
   useEffect(() => {
     if (!loaded) return;
     const apply = (dark: boolean) => {
@@ -254,13 +271,13 @@ function PersonalSettings() {
       <p className="mt-4 text-xs leading-5 text-muted-foreground">Your display name is saved to your authenticated LegalOS profile and follows you between firms. Email changes must be completed through the account authentication provider; professional signatures and qualifications will be added separately.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
-      <SectionHeading title="Appearance & personalisation" subtitle="These preferences apply to this browser and this signed-in user, not to the entire firm."/>
+      <SectionHeading title="Appearance & personalisation" subtitle="These preferences follow your account across browsers and devices. They do not change other members' workspaces."/>
       <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Accent colour</h3><p>Change the highlight colour used across the workspace.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>update('accent',option.key)} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
-      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved on this device.':saveError?'Preferences could not be saved in this browser. Check storage permissions.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
+      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved to your account.':saveError?'Preferences could not be saved to your account. Check your connection and try again.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Regional & calendar preferences" subtitle="Use consistent dates and working-week conventions throughout your own workspace."/>
