@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowRight, BriefcaseBusiness, CircleAlert, CreditCard, ListTodo, Printer, Users, UserRoundPlus } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
-import { getFirmEvents, getMattersWithoutFutureDate } from '@/lib/legalos/events.functions';
+import { getFirmEvents, getMattersWithoutFutureDate, getOverdueFirmEvents } from '@/lib/legalos/events.functions';
 import { getUrgentEnquiries } from '@/lib/legalos/intake.functions';
-import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, overdueEvents, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
+import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { PageHeading, SectionHeading, Status } from './primitives';
@@ -31,9 +31,20 @@ export function FirmOverview() {
 
   const loadEvents = useServerFn(getFirmEvents);
   const loadNoDate = useServerFn(getMattersWithoutFutureDate);
+  const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
   const events = useQuery({
     queryKey: ['firm', firmId, 'events', 'today'],
     queryFn: () => loadEvents({ data: { firmId, from: new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString() } }),
+    enabled: !!firmId,
+    refetchInterval: 5 * 60 * 1000,
+  });
+  const overdueQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'unresolved-past-court-dates'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadOverdueEvents({ data: { firmId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: lastPage => lastPage.offset + lastPage.events.length < lastPage.total
+      ? lastPage.offset + lastPage.events.length
+      : undefined,
     enabled: !!firmId,
     refetchInterval: 5 * 60 * 1000,
   });
@@ -45,7 +56,8 @@ export function FirmOverview() {
   const now = new Date();
   const eventRows = events.data ?? [];
   const soon = upcomingEvents(eventRows, now).slice(0, 8);
-  const missed = overdueEvents(eventRows, now);
+  const missed = overdueQuery.data?.pages.flatMap(page => page.events) ?? [];
+  const overdueTotal = overdueQuery.data?.pages[0]?.total ?? 0;
 
   const counts = dashboard.data?.counts;
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
@@ -76,14 +88,22 @@ export function FirmOverview() {
         </article>)}
       </div>
     </section>}
-    {(soon.length > 0 || missed.length > 0 || events.error) && <section className="matter-section mb-8">
-      <SectionHeading title="Court dates and deadlines" subtitle="Next three weeks. Red means within 48 hours." to="/calendar" action="Calendar" />
-      {events.error && <p role="alert" className="text-destructive">{events.error.message}</p>}
+    {(overdueQuery.isPending || overdueQuery.error || overdueTotal > 0) && <section className="matter-section mb-8">
+      <SectionHeading title="Unresolved past court dates" subtitle="These remain here until an outcome is recorded or the date is otherwise resolved." to="/court-list" action="Court list" />
+      {overdueQuery.error && <p role="alert" className="text-destructive">{overdueQuery.error.message}</p>}
+      {overdueQuery.isPending && !overdueQuery.data && <p role="status">Checking unresolved past court dates…</p>}
       <div className="task-list">
         {missed.map(event => <article className="task-item" key={event.id}>
-          <div className="min-w-0 flex-1"><h3>{event.title}</h3><p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_title}</p><small className="text-destructive font-medium">{formatEventWhen(event.starts_at, now)} · Outcome not recorded</small></div>
+          <div className="min-w-0 flex-1"><h3>{event.title} <small className="muted-copy">· {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></h3><p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_reference ? `${event.matter_reference} · ` : ''}{event.matter_title}{event.court ? ` · ${event.court}` : ''}</p><small className="text-destructive font-medium">{formatEventWhen(event.starts_at, now)} · Outcome not recorded</small></div>
           <Status value="Overdue" />
         </article>)}
+      </div>
+      {overdueTotal > missed.length && <div className="live-records-pagination"><span>Showing {missed.length} of {overdueTotal} unresolved past court dates.</span><Button size="sm" variant="outline" disabled={overdueQuery.isFetchingNextPage} onClick={() => overdueQuery.fetchNextPage()}>{overdueQuery.isFetchingNextPage ? 'Loading…' : 'Load more unresolved dates'}</Button></div>}
+    </section>}
+    {(soon.length > 0 || events.error) && <section className="matter-section mb-8">
+      <SectionHeading title="Upcoming court dates and deadlines" subtitle="Next three weeks. Red means within 48 hours." to="/calendar" action="Calendar" />
+      {events.error && <p role="alert" className="text-destructive">{events.error.message}</p>}
+      <div className="task-list">
         {soon.map(event => {
           const urgent = eventUrgency(event.starts_at, now) === 'urgent';
           return <article className="task-item" key={event.id}>

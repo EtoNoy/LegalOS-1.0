@@ -32,13 +32,14 @@ describe('event utils', () => {
 
   it('flags past scheduled events that still need an outcome, but not adjourned dates', () => {
     const events = [
-      { id: 'a', starts_at: at(-30), status: 'scheduled' },
+      { id: 'a', starts_at: new Date(now.getTime() - 180 * 24 * 3600 * 1000).toISOString(), status: 'scheduled' },
       { id: 'b', starts_at: at(-2), status: 'scheduled' },
       { id: 'c', starts_at: at(-2), status: 'completed' },
       { id: 'd', starts_at: at(-2), status: 'adjourned' },
       { id: 'e', starts_at: at(4), status: 'scheduled' },
     ];
     expect(overdueEvents(events, now).map(event => event.id)).toEqual(['a', 'b']);
+    expect((now.getTime() - new Date(overdueEvents(events, now)[0].starts_at).getTime()) / (24 * 3600 * 1000)).toBeGreaterThan(14);
   });
 
   it('finds the next scheduled date for a matter', () => {
