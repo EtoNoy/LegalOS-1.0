@@ -10,11 +10,11 @@ import { QuickAdd } from './quick-add';
 import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { getFirmDashboard, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
+import { getFirmDashboard, getUserPreferences, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
 import { GlobalSearchContext, type GlobalSearchRequest, type SearchDestination } from './global-search-context';
 
 export function Workspace({ children }: { children: ReactNode }) {
-  const { firm, firms, profile, switchFirm } = useFirm();
+  const { firm, firms, profile, userId, switchFirm } = useFirm();
   const navigate = useNavigate(); const queryClient = useQueryClient();
   const signOut = async () => { await queryClient.cancelQueries(); queryClient.clear(); const result = await supabase.auth.signOut(); if (result.error) return; await navigate({ to: '/auth', replace: true }); };
   const pathname = useRouterState({ select: state => state.location.pathname });
@@ -46,6 +46,28 @@ export function Workspace({ children }: { children: ReactNode }) {
   const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
   const settledQuery = debouncedSearch.toLowerCase();
+  const getPersonalPreferences = useServerFn(getUserPreferences);
+  const personalPreferencesQuery = useQuery({
+    queryKey: ['user-preferences', userId],
+    queryFn: () => getPersonalPreferences(),
+    enabled: !!userId,
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    const preferences = personalPreferencesQuery.data;
+    if (!preferences) return;
+    try {
+      localStorage.setItem(`legalos-preferences:${userId}`, JSON.stringify(preferences));
+      localStorage.setItem('legalos-theme', preferences.theme);
+    } catch { /* The account preference remains available from the server. */ }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkMode = preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches);
+    setDark(darkMode);
+    document.documentElement.dataset['accent'] = preferences.accent;
+    document.documentElement.dataset['density'] = preferences.density;
+    document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
+    document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
+  }, [personalPreferencesQuery.data, userId]);
   const getSearchResults = useServerFn(searchFirmWorkspace);
   const getDashboard = useServerFn(getFirmDashboard);
   const liveSearch = useQuery({
