@@ -5,6 +5,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
+import { wouldCreateDocumentFolderCycle } from './document-utils';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import type { Tables } from '@/integrations/supabase/types';
 const firmInput = z.object({ firmId: z.uuid() });
@@ -858,6 +859,15 @@ export const moveFirmDocumentFolder = createServerFn({ method: 'POST' })
       if (!parent.data) throw new Error('Choose a parent folder belonging to this firm.');
       if (parent.data.scope !== folder.data.scope || parent.data.client_id !== folder.data.client_id || parent.data.matter_id !== folder.data.matter_id) {
         throw new Error('A folder can only be moved under another folder in the same filing destination.');
+      }
+    }
+
+    if (data.parentId) {
+      const folderTree = await context.supabase.from('document_folders')
+        .select('id,parent_id').eq('firm_id', data.firmId);
+      fail(folderTree.error);
+      if (wouldCreateDocumentFolderCycle(folderTree.data ?? [], data.folderId, data.parentId)) {
+        throw new Error('This move would create a circular folder structure. Choose a folder outside this folder and its descendants.');
       }
     }
 

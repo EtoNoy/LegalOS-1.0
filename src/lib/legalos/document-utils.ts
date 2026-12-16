@@ -7,6 +7,23 @@ export type DocumentFolderDestination = {
   matter_id: string | null;
 };
 
+export function wouldCreateDocumentFolderCycle<T extends Pick<DocumentFolderDestination, 'id' | 'parent_id'>>(
+  folders: T[],
+  folderId: string,
+  proposedParentId: string | null,
+): boolean {
+  if (!proposedParentId) return false;
+  const byId = new Map(folders.map(folder => [folder.id, folder]));
+  const visited = new Set<string>();
+  let currentId: string | null = proposedParentId;
+  while (currentId) {
+    if (currentId === folderId || visited.has(currentId)) return true;
+    visited.add(currentId);
+    currentId = byId.get(currentId)?.parent_id ?? null;
+  }
+  return false;
+}
+
 export function canNestDocumentFolder(folder: DocumentFolderDestination, parent: DocumentFolderDestination | null): boolean {
   return !parent || (
     folder.id !== parent.id &&

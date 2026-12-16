@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   buildDocumentFolderPathMap,
   getDocumentFolderBreadcrumbs,
+  wouldCreateDocumentFolderCycle,
   countDocumentsInFolderTrees,
   getDocumentFolderDescendantIds,
   canNestDocumentFolder,
@@ -68,6 +69,15 @@ describe('document folder hierarchy', () => {
     expect(counts.get('client-grandchild')).toBe(1);
     expect(counts.get('matter-root')).toBe(1);
     expect(counts.get('other-client')).toBe(0);
+  });
+
+  it('prevents moving a folder into itself, a descendant, or a malformed cycle', () => {
+    expect(wouldCreateDocumentFolderCycle(folders, 'client-root', 'client-root')).toBe(true);
+    expect(wouldCreateDocumentFolderCycle(folders, 'client-root', 'client-grandchild')).toBe(true);
+    expect(wouldCreateDocumentFolderCycle(folders, 'client-grandchild', 'client-root')).toBe(false);
+    expect(wouldCreateDocumentFolderCycle(folders, 'client-grandchild', null)).toBe(false);
+    const cyclic = [folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a')];
+    expect(wouldCreateDocumentFolderCycle(cyclic, 'unrelated', 'cycle-a')).toBe(true);
   });
 
   it('returns root-to-current breadcrumbs and safely stops malformed cycles', () => {
