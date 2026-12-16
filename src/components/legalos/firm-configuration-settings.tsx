@@ -148,7 +148,7 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
     const merged = { ...definition.defaults, ...safeStored };
     setValues(merged);
     setSavedSnapshot(JSON.stringify(merged));
-  }, [query.data, section]);
+  }, [query.data, section, definition.defaults]);
   const dirty = JSON.stringify(values) !== savedSnapshot;
   const mutation = useMutation({
     mutationFn: () => saveSettings({ data: { firmId, section, value: values } }),
@@ -168,10 +168,10 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
           {definition.fields.map(field => <label key={field.key} className={`block space-y-1.5 text-sm ${field.type === 'textarea' ? 'md:col-span-2' : ''}`}>
             <span className="font-medium">{field.label}</span>
             <span className="block text-xs leading-5 text-muted-foreground">{field.description}</span>
-            {field.type === 'textarea' ? <textarea className="field min-h-24 w-full" rows={4} maxLength={12000} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/> :
-              field.type === 'select' ? <select className="select-field w-full" value={String(values[field.key] ?? '')} onChange={event => update(field.key, event.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> :
-              field.type === 'checkbox' ? <span className="flex items-center gap-2 pt-2"><input type="checkbox" checked={Boolean(values[field.key])} onChange={event => update(field.key, event.target.checked)}/><span className="text-xs text-muted-foreground">Enabled in the recorded firm policy</span></span> :
-              <input className="field w-full" maxLength={2000} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/>}
+            {field.type === 'textarea' ? <textarea className="field min-h-24 w-full" rows={4} maxLength={12000} disabled={mutation.isPending} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/> :
+              field.type === 'select' ? <select className="select-field w-full" disabled={mutation.isPending} value={String(values[field.key] ?? '')} onChange={event => update(field.key, event.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> :
+              field.type === 'checkbox' ? <span className="flex items-center gap-2 pt-2"><input type="checkbox" disabled={mutation.isPending} checked={Boolean(values[field.key])} onChange={event => update(field.key, event.target.checked)}/><span className="text-xs text-muted-foreground">Enabled in the recorded firm policy</span></span> :
+              <input className="field w-full" disabled={mutation.isPending} maxLength={2000} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/>}
           </label>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
