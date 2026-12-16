@@ -61,8 +61,8 @@ The current firm role set is owner, solicitor and staff. The role guide is expla
 The owner-only configuration foundation is now implemented in the main branch.
 
 - A firm-scoped `firm_settings` record stores separate JSON configuration sections for branding, practice, workflows, billing, client experience, security and documents.
-- A dedicated `firm_settings_history` table records the actor, section, previous value, new value and timestamp for every save.
-- Reads and writes are exposed through authenticated server functions and owner-checked database RPCs. Direct table access is revoked from ordinary authenticated and anonymous clients; the RPC validates the active owner role and limits each JSON section to 64 KB.
+- A dedicated `firm_settings_history` table records the actor identity snapshot, section, previous value, new value and timestamp through a private database trigger. The trigger is not directly executable by API roles.
+- Reads and writes are exposed through authenticated server functions and SECURITY INVOKER database RPCs. Row-level policies validate the active owner role for every table read/write; the configuration table has no delete permission. The audit trigger runs in a non-exposed private schema, while history is read-only to authenticated owners. Each JSON section is limited to 64 KB.
 - Settings forms now provide editable fields, save states, loading and error states for all seven configuration sections.
 - The Audit & compliance category displays the latest 100 configuration changes. Team membership history remains separate and owner-only.
 - Firm profile, team membership, client intake, personal preferences and the integrations directory retain their existing behaviour. The profile now includes firm branding and correspondence settings.
