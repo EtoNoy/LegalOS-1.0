@@ -114,7 +114,7 @@ export function FirmOverview() {
               <p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_reference ? `${event.matter_reference} · ` : ''}{event.matter_title}{event.court ? ` · ${event.court}` : ''}</p>
               <small className={urgent ? 'text-destructive font-medium' : 'muted-copy'}>{formatEventWhen(event.starts_at, now)}</small>
             </div>
-            <Status value={urgent ? 'Within 48h' : 'Scheduled'} />
+            <div className="flex flex-wrap items-center gap-2"><Status value={urgent ? 'Within 48h' : 'Scheduled'} /><Button size="sm" variant="outline" onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}>Open matter <ArrowRight size={13}/></Button></div>
           </article>;
         })}
       </div>

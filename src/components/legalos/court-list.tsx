@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,8 @@ import { courtListRange, groupEventsByDay, type CourtListRange } from '@/lib/leg
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { PageHeading } from './primitives';
+
+const PAGE_SIZE = 100;
 
 const RANGES: { id: CourtListRange; label: string }[] = [
   { id: 'this-week', label: 'This week' },
@@ -24,25 +26,32 @@ export function CourtList() {
   const [rangeId, setRangeId] = useState<CourtListRange>('this-week');
   const [includeDone, setIncludeDone] = useState(false);
   const range = useMemo(() => courtListRange(rangeId), [rangeId]);
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['firm', firmId, 'events', 'court-list', range.from.toISOString(), range.to.toISOString()],
-    queryFn: () => loadEvents({ data: { firmId, from: range.from.toISOString(), to: range.to.toISOString() } }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadEvents({ data: { firmId, from: range.from.toISOString(), to: range.to.toISOString(), offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: lastPage => lastPage.offset + lastPage.events.length < lastPage.total
+      ? lastPage.offset + lastPage.events.length
+      : undefined,
     enabled: !!firmId,
   });
   if (!firm) return <FirmOnboarding />;
-  const events = (query.data ?? []).filter(event => includeDone || isActiveEvent(event));
+  const allEvents = query.data?.pages.flatMap(page => page.events) ?? [];
+  const totalEvents = query.data?.pages[0]?.total ?? 0;
+  const events = allEvents.filter(event => includeDone || isActiveEvent(event));
   const days = groupEventsByDay(events);
   const fmt = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-AU', options);
   const rangeLabel = `${fmt(range.from, { day: 'numeric', month: 'short' })} – ${fmt(new Date(range.to.getTime() - 1), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   return <>
     <PageHeading title="Court list" subtitle={`${firm.name} · ${rangeLabel}`}>
-      <Button size="sm" onClick={() => window.print()}><Printer size={14}/> Print</Button>
+      <Button size="sm" disabled={query.isPending || query.hasNextPage || query.isFetchingNextPage} onClick={() => window.print()}><Printer size={14}/> Print complete list</Button>
     </PageHeading>
     <div className="filter-bar court-list-controls">
       <select className="select-field" aria-label="Range" value={rangeId} onChange={event => setRangeId(event.target.value as CourtListRange)}>{RANGES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
       <label className="firm-calendar-completed"><input type="checkbox" checked={includeDone} onChange={event => setIncludeDone(event.target.checked)}/> Include completed, adjourned and vacated</label>
     </div>
+    {query.hasNextPage && <div className="notice-band mb-4"><span>Loaded {allEvents.length} of {totalEvents} court dates. Load the remaining dates before printing so the court list is complete.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 court dates'}</Button></div>}
     {query.isPending ? <p role="status">Loading court dates…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : days.length === 0
       ? <div className="empty-state compact"><h2>No court dates in this range</h2><p>Dates added to matters appear here automatically.</p></div>
       : days.map(day => <section className="court-list-day" key={day.key}>
