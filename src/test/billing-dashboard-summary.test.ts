@@ -38,5 +38,7 @@ describe('Firm billing dashboard summary', () => {
     expect(workspace).toContain("['firm', firmId, 'billing-summary']");
     expect(workspace).toContain('billingSummaryQuery.data?.outstandingCents');
     expect(workspace).toContain('billingSummaryQuery.data?.overdueCents');
+    expect(workspace).toContain("billingSummaryQuery.isError ? 'Unavailable'");
+    expect(workspace).toContain('Payments loaded');
     expect(workspace).toContain("invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] })");
   });
