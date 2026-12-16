@@ -23,6 +23,8 @@ describe('firm dashboard attention centre', () => {
     expect(workspace).toContain('Past court dates · outcome needed');
     expect(workspace).toContain('dashboard.counts.unresolvedCourtDates');
     expect(workspace).toContain('pastCourtDateNotifications.map');
+    expect(workspace).toContain('Enquiries needing follow-up');
+    expect(workspace).toContain('dashboard.counts.staleEnquiries');
     expect(workspace).toContain('New enquiries <span>{dashboard.counts.newEnquiries}</span>');
   });
 });
