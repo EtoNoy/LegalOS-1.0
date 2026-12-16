@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ClipboardList, Plus, ShieldCheck } from 'lucide-react';
+import { ClipboardList, Plus, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from './firm-context';
@@ -25,6 +25,8 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const queryKey = ['firm', firmId, 'matter-evidence', matterId];
   const query = useQuery({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId && !!matterId });
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
   const [title, setTitle] = useState('');
   const [exhibit, setExhibit] = useState('');
   const [type, setType] = useState<(typeof EVIDENCE_TYPES)[number]>('document');
@@ -43,7 +45,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const refresh = async () => queryClient.invalidateQueries({ queryKey });
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, title, exhibitReference: exhibit, evidenceType: type, sourceName: source, sourceReference, obtainedOn: obtainedOn || null, documentId: documentId || null, description } }),
-    onSuccess: async () => { toast.success('Evidence item added.'); setAdding(false); setTitle(''); setExhibit(''); setSource(''); setSourceReference(''); setDescription(''); setDocumentId(''); await refresh(); },
+    onSuccess: async () => { toast.success('Evidence item added.'); setAdding(false); setTitle(''); setExhibit(''); setSource(''); setSourceReference(''); setDescription(''); setDocumentId(''); setObtainedOn(''); await refresh(); },
     onError: error => toast.error(error.message),
   });
   const amend = useMutation({
@@ -60,6 +62,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
   const submitCustody = (event: FormEvent) => { event.preventDefault(); custody.mutate(); };
   const items = (query.data?.items ?? []) as Evidence[];
+  const visibleItems = items.filter(item => (typeFilter === 'all' || item.evidence_type === typeFilter) && (!search.trim() || [item.title, item.exhibit_reference, item.source_name, item.source_reference, item.description].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))));
 
   return <section className="profile-section matter-evidence-section">
     <div className="section-heading"><div><h2>Evidence register</h2><p>Index exhibits and record handling history. Store original files in the secure Document Centre and link them here.</p></div><Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> Add evidence</Button></div>
@@ -69,6 +72,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
         <div className="stat"><div className="stat-label">Exhibit references</div><div className="stat-number">{items.filter(item => !!item.exhibit_reference).length}</div></div>
         <div className="stat"><div className="stat-label">Handling events</div><div className="stat-number">{events.length}</div></div>
       </div>
+      <div className="filter-bar mt-4"><div className="relative min-w-0 flex-1"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 muted-copy"/><input className="field pl-9" aria-label="Search evidence" placeholder="Search exhibit, description or source…" value={search} onChange={event => setSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter evidence type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)}><option value="all">All evidence types</option>{EVIDENCE_TYPES.map(value => <option key={value} value={value}>{evidenceTypeLabel(value)}</option>)}</select></div>
       {adding && <form className="form-stack mt-4" onSubmit={submit}>
         <label>Evidence description<input className="field" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. CCTV from station entrance"/></label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -82,11 +86,12 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
         <label>Notes<textarea className="field" rows={3} maxLength={4000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Description, condition, location or relevance…"/></label>
         <div className="heading-actions"><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save evidence item'}</Button><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button></div>
       </form>}
-      {items.length ? <div className="task-list mt-4">{items.map(item => <article className="task-item items-start" key={item.id}>
+      {visibleItems.length ? <div className="task-list mt-4">{visibleItems.map(item => <article className="task-item items-start" key={item.id}>
         <div className="min-w-0 flex-1">
           <h3>{item.exhibit_reference ? <><strong>{item.exhibit_reference}</strong> · </> : null}{item.title}</h3>
           <p className="muted-copy">{evidenceTypeLabel(item.evidence_type)}{item.source_name ? ' · Source: ' + item.source_name : ''}{item.source_reference ? ' · Ref: ' + item.source_reference : ''}{item.obtained_on ? ' · Obtained ' + item.obtained_on : ''}</p>
           {item.description && <p className="muted-copy">{item.description}</p>}
+          {itemEvents(item.id)[0] && <p className="muted-copy mt-1">Latest handling: {custodyEventLabel(itemEvents(item.id)[0].event_type)} · {new Date(itemEvents(item.id)[0].occurred_at).toLocaleString('en-AU')}{itemEvents(item.id)[0].to_person ? ' · With ' + itemEvents(item.id)[0].to_person : ''}{itemEvents(item.id)[0].location ? ' · ' + itemEvents(item.id)[0].location : ''}</p>}
           <label className="text-xs muted-copy block mt-2">Linked document<select className="select-field mt-1" value={item.document_id ?? ''} disabled={amend.isPending} onChange={event => amend.mutate({ ...item, documentId: event.target.value })}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
           <div className="mt-3 rounded-md border p-3">
             <div className="flex items-center justify-between gap-2"><strong className="text-sm"><ShieldCheck size={14} className="inline mr-1"/> Handling history ({itemEvents(item.id).length})</strong><Button size="sm" variant="outline" onClick={() => setCustodyFor(custodyFor === item.id ? '' : item.id)}><Plus size={13}/> Record event</Button></div>
@@ -100,7 +105,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
             {itemEvents(item.id).length ? <ol className="mt-3 space-y-2">{itemEvents(item.id).map(event => <li className="border-l-2 pl-3 text-sm" key={event.id}><strong>{custodyEventLabel(event.event_type)}</strong><p className="muted-copy">{new Date(event.occurred_at).toLocaleString('en-AU')}{event.from_person ? ' · From ' + event.from_person : ''}{event.to_person ? ' · To ' + event.to_person : ''}{event.location ? ' · ' + event.location : ''}</p>{event.notes && <p className="muted-copy">{event.notes}</p>}</li>)}</ol> : <p className="muted-copy mt-2">No handling events recorded yet.</p>}
           </div>
         </div>
-      </article>)}</div> : <div className="empty-state compact"><ClipboardList size={20}/><h3>No evidence recorded</h3><p>Add evidence as it is received, then record each transfer, inspection or storage event.</p></div>}
+      </article>)}</div> : <div className="empty-state compact"><ClipboardList size={20}/><h3>{items.length ? 'No matching evidence' : 'No evidence recorded'}</h3><p>{items.length ? 'Try a different search or evidence type.' : 'Add evidence as it is received, then record each transfer, inspection or storage event.'}</p></div>}
     </>}
   </section>;
 }

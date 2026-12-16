@@ -9,7 +9,7 @@ create table if not exists public.matter_evidence_items (
   source_name text,
   source_reference text,
   obtained_on date,
-  received_by uuid references auth.users(id) on delete set null,
+  received_by uuid default auth.uid() references auth.users(id) on delete set null,
   document_id uuid,
   description text,
   created_by uuid default auth.uid(),
