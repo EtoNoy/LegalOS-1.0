@@ -1,40 +1,91 @@
-# LegalOS
+# Legal document storage and lifecycle
 
-Practice management software for a solo criminal defence firm (Frontline Lawyers), with the aim of making it usable by other small firms later.
+This document describes the implementation currently present in the repository. It replaces the earlier metadata-only design notes, which no longer describe the live code.
 
-Built with [Lovable](https://lovable.dev), TanStack Start, Supabase (auth, Postgres with row-level security, private storage) and Tailwind.
+## Current implementation
 
-## What it does today
+- The private Supabase Storage bucket is named `legal-documents`.
+- `documents` stores the logical filing record: firm, client, matter, folder, category, description, tags and workflow status.
+- `document_versions` stores immutable file revisions. A successful upload becomes the current version; a new revision receives a new storage path rather than overwriting the previous file.
+- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
+- Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset. If a session expires between the resume check and a chunk request, the uploader creates one replacement session and restarts safely from byte zero; a second expiry is surfaced for manual recovery.
+- A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
+- Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
+- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
+- Version history and document activity are shown in the document detail view.
+- Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
+- Storage policies resolve every object through its immutable `document_versions` row rather than the mutable `documents.storage_path` pointer. Reads require an available version; creation and resumable updates require the initiating uploader's pending version; failed-file cleanup is restricted to that uploader. Every operation also checks active firm membership and matter-level access.
 
-- Today screen: court dates, urgent enquiries, tasks due and overdue, enquiries waiting for a reply, matters with no next date
-- Court dates, People on a matter, defence checklists, printable court list, phone reminders via a private calendar link, Quick add (including phone scans), opt-in website enquiry form
-- CRM: enquiry pipeline, conflict and duplicate warnings, enquiry-to-client conversion
-- Clients, matters, tasks, communications log, calendar of task deadlines
-- Document centre with private storage and immutable versions
-- Invoices and payments (owners and solicitors only), audit history, ethical walls
+## Important implementation boundaries
 
-Reputation, Client Portal and Analytics are sample-data previews. They are hidden from the firm navigation and only show on their own sample routes.
+- Initial filing uses `create_document_with_initial_version`, a SECURITY DEFINER RPC that validates firm membership, matter access, client/matter/folder relationships, file size, extension/MIME pairing and tags, then creates the logical document and first pending immutable version in one transaction. If either insert fails, both roll back.
+- The app's upload limit is 50 MiB per file. This is an application limit, not a statement about the Supabase project's overall storage quota.
+- Resumable upload URLs are browser-local and temporary. They are not shared between devices or browsers. A user must reselect the original file to resume.
+- The browser validates file signatures for supported PDF, Office, image, RTF and text formats before upload. Each completed version records a client-computed SHA-256 digest, write-once while the version is uploading. Uploads compare that digest against available versions and warn about exact-content matches. The lookup is firm-scoped and returns only documents the current user can access; records behind ethical walls are omitted without exposing their existence or counts. Duplicate detection is advisory and does not block intentional repeat filing. Older versions without a recorded checksum are not detected until re-uploaded or otherwise backfilled. The digest is client-computed, not independent server verification, malware scanning or server-side content sanitisation. OCR, document text indexing, automatic redaction, retention scheduler and legal hold workflow are not implemented yet.
+- The Supabase project's actual region and Australian data-residency status have not been verified. Do not upload real client files until the firm confirms the project's region, applicable privacy obligations, backup/retention arrangements and contractual terms.
+- A successful application build does not prove that the required migrations have been applied to the connected Supabase project. Confirm live schema and storage policies before real use.
 
-## Not safe for real client data yet
+## Key migrations already in the repository
 
-See `SECURITY-REVIEW.md`. The migrations and row-level security policies still need to be run and tested against a test Supabase project, and the project region must be confirmed as Australian before any real client information is entered.
+Apply these migrations in timestamp order after the foundational schema migrations:
 
-## Current development priorities
+1. `20261215150000_add_direct_client_document_filing.sql`
+2. `20261215160000_add_document_folder_hierarchy.sql`
+3. `20261215170000_private_legal_document_storage.sql`
+4. `20261215180000_immutable_document_versions.sql`
+5. `20261215181000_document_activity_audit.sql`
+6. `20261215181100_secure_document_previews.sql`
+7. `20261215190000_matter_ethical_walls.sql`
+8. `20261216110000_document_descriptions_and_tags.sql`
+9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
+10. `20261216170000_atomic_document_upload_creation.sql`
+11. `20261216180000_harden_atomic_document_upload_metadata.sql`
+12. `20261216200000_align_storage_policies_with_document_versions.sql`
+13. `20261216210000_remove_legacy_document_storage_policies.sql`
+14. `20261216220000_atomic_failed_document_cleanup.sql`
+15. `20261216230000_harden_document_download_audit_rpc.sql`
+16. `20261217090000_prevent_stale_document_version_finalization.sql`
+17. `20261217100000_document_version_checksums.sql`
+18. `20261217110000_accessible_document_duplicate_detection.sql`
+19. `20261217120000_document_version_history_index.sql`
 
-The core practice workflows are in place. Current development is focused on making the Document Centre dependable at scale: document integrity, retrieval, search, upload recovery, auditability and security verification. OCR and full-text document-content search are not yet implemented. See `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md` for scope and outstanding requirements.
+This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
-## Development
+## Before using real client documents
 
-```sh
-bun install
-bun run dev      # local dev server
-bun run test     # vitest
-bun run build
-```
+- Confirm the Supabase project region and whether it meets the firm's Australian data-residency and privacy requirements.
+- Verify the private bucket, object-size limit and all storage policies in a non-production project.
+- Test cross-firm isolation, suspended-member access, uploader ownership, matter ethical walls and signed-link expiry.
+- Test small uploads, large TUS uploads, interruption/reselection, expired TUS sessions, failed upload cleanup, version replacement, preview and download.
+- Verify that a failed or interrupted upload is never presented as an available current version.
+- Decide and document backup, retention, deletion, legal hold, breach response and access-review procedures.
+- Consider server-side malware scanning and deeper content inspection before making uploaded files available to other members. Browser-side signature checks and client-computed checksums can be bypassed or falsified by a modified client; they are not server-side content verification or a security substitute.
 
-GitHub is the source of truth for application code and forward-only Supabase migrations. Review and apply migrations to a non-production Supabase project first; a committed migration is not evidence that it has been applied. Follow `AGENTS.md` for schema, generated types, security and testing rules. Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
+## Not yet implemented
+
+- Malware scanning and file-content validation.
+- OCR and searchable document contents.
+- Retention schedules, legal holds and automated disposition.
+- Firm-configurable storage quotas and usage reporting.
+- Verified Australian data residency.
 
 
-## Invoice payment request idempotency
+## Version fingerprints and duplicate candidates — 16 December 2026
 
-The payment-recording workflow now accepts a firm-scoped idempotency key. A unique partial index and transaction-scoped advisory lock serialize repeated submissions. If a browser retries the same payment after an uncertain network response, the database returns the original payment ID instead of creating another ledger entry. Reusing a key with different invoice, amount, method or payment date is rejected. The browser retains a key per invoice across retries and discards it when the payment details change. This protects application-level retries; it does not replace reconciliation against the firm's bank records.
+Each document version can store a SHA-256 digest in `document_versions.content_sha256`. The browser calculates the digest using Web Crypto after the file has been uploaded, and an authenticated RPC records it while the version is still in the uploading state. The database allows the digest to be set once and prevents later changes.
+
+**Important limitation:** the digest is calculated by the client. The server does not independently download the stored object and recompute the hash. A modified client could submit a false digest. The UI therefore labels it as client-calculated and not server-verified. It is a comparison fingerprint, not proof of authenticity, malware scanning, or trusted chain of custody.
+
+The Document Centre displays the full recorded SHA-256 digest in version history. Older versions created before checksum support remain without a digest unless they are re-uploaded or a separately verified backfill is introduced.
+
+The duplicate-candidate RPC compares exact recorded digests and returns only documents the caller is permitted to access. It applies firm membership and the matter ethical wall before returning document names or identifiers. It returns at most ten accessible matches and does not reveal hidden-match counts. The UI warning is advisory and never blocks filing. Documents without recorded checksums cannot yet be detected by this comparison.
+
+## Version history and folder retrieval performance
+
+- Version history is indexed by firm, document and descending version number to support the version panel's query order.
+- Folder-tree retrieval uses deterministic 1,000-row pages instead of relying on one PostgREST response. It supports up to 20,000 folders and fails explicitly if a larger tree is detected rather than silently returning a partial folder structure.
+- Document search now retrieves up to 1,000 matching client, matter and folder identifiers per related-record category before building its document filter. This is a higher bound than the earlier 100-row cap, but remains bounded; very large firms may need a dedicated database search RPC to remove that limit.
+
+## Recent migrations
+
+The history index migration `20261217120000_document_version_history_index.sql` follows the checksum and duplicate-detection migrations. All migrations listed in this document are repository changes only. Their presence on GitHub does not establish that they have been applied to the connected Supabase project.
