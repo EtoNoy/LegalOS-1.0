@@ -719,12 +719,16 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       const documentFilter = buildSearchOrFilter(['name', 'description', 'category'], term);
       const clientFilter = buildSearchOrFilter(['name'], term);
       const matterFilter = buildSearchOrFilter(['title', 'reference'], term);
-      const [matchingClients, matchingMatters, matchingTaggedDocuments] = await Promise.all([
+      const folderFilter = buildSearchOrFilter(['name'], term);
+      const [matchingClients, matchingMatters, matchingFolders, matchingTaggedDocuments] = await Promise.all([
         clientFilter
           ? context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(100)
           : Promise.resolve({ data: [], error: null }),
         matterFilter
           ? context.supabase.from('matters').select('id').eq('firm_id', data.firmId).or(matterFilter).limit(100)
+          : Promise.resolve({ data: [], error: null }),
+        folderFilter
+          ? context.supabase.from('document_folders').select('id').eq('firm_id', data.firmId).or(folderFilter).limit(100)
           : Promise.resolve({ data: [], error: null }),
         term.length <= 40
           ? context.supabase.from('documents').select('id').eq('firm_id', data.firmId).contains('tags', [term]).limit(100)
@@ -732,6 +736,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       ]);
       fail(matchingClients.error);
       fail(matchingMatters.error);
+      fail(matchingFolders.error);
       fail(matchingTaggedDocuments.error);
 
       const conditions = [
@@ -741,6 +746,9 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
           : null,
         (matchingMatters.data ?? []).length
           ? `matter_id.in.(${(matchingMatters.data ?? []).map(row => row.id).join(',')})`
+          : null,
+        (matchingFolders.data ?? []).length
+          ? `folder_id.in.(${(matchingFolders.data ?? []).map(row => row.id).join(',')})`
           : null,
         (matchingTaggedDocuments.data ?? []).length
           ? `id.in.(${(matchingTaggedDocuments.data ?? []).map(row => row.id).join(',')})`
