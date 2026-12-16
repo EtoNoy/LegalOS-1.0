@@ -905,6 +905,7 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
     const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
     fail(permission.error);
     if (!permission.data) throw new Error('Only firm owners can configure CRM pipelines.');
+    const practiceAreas = normalizePracticeAreas(data.applies_to_practice_areas);
     if (data.stages.filter(stage => stage.is_entry_stage).length !== 1) throw new Error('A pipeline must have exactly one starting stage.');
     if (data.stages.filter(stage => stage.stage_type === 'won' || stage.stage_type === 'lost').length > 4) throw new Error('A pipeline can have at most four outcome stages.');
     let pipelineId = data.id;
@@ -919,7 +920,7 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
     } else {
       const created = await context.supabase.from('crm_pipelines').insert({
         firm_id: data.firmId, name: data.name, description: data.description || null,
-        applies_to_practice_areas: data.applies_to_practice_areas,
+        applies_to_practice_areas: practiceAreas,
         is_active: data.is_active, created_by: context.userId,
       }).select('id').single();
       fail(created.error);
