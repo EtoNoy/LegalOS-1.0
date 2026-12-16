@@ -79,6 +79,10 @@ describe('document integrity review feedback', () => {
     expect(workspace).toContain('if (includeMatters)');
     expect(workspace).toContain('loadAllRelationshipRecords(needsMatterRelationshipReview)');
     expect(workspace).toContain("const reviewKey = needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'");
+    expect(workspace).toContain('const documentIntegrityReviewComplete =');
+    expect(workspace).toContain('const matterRelationshipReviewComplete =');
+    expect(workspace).toContain("setRelationshipReviewRequestedFor('matter-relationships')");
+    expect(workspace).not.toContain('setRelationshipReviewRequested(');
   });
 });
 
