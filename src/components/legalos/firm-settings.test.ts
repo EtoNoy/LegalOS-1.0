@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
 const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261219120000_firm_settings_configuration.sql'), 'utf8');
+const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261219130000_firm_settings_history_actor_identity.sql'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
@@ -111,6 +112,16 @@ describe('Firm settings workspace', () => {
     }
     expect(source).toContain('<FirmSettingsHistory/>');
     expect(configuration).toContain('Configuration change history');
+  });
+
+  it('shows useful live status on the overview and identifies actors in configuration history', () => {
+    expect(source).toContain('Active team members');
+    expect(source).toContain('Firm configuration');
+    expect(source).toContain('configurationSections');
+    expect(configuration).toContain('actor_name');
+    expect(configuration).toContain('Changed:');
+    expect(historyMigration).toContain("'actor_name'");
+    expect(historyMigration).toContain('left join public.profiles');
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
