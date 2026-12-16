@@ -19,6 +19,9 @@ describe('Document activity history index', () => {
     );
     expect(handler).toContain(".eq('firm_id', data.firmId).eq('document_id', data.documentId)");
     expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
-    expect(handler).toContain('.range(data.offset, data.offset + data.limit - 1)');
+    expect(handler).toContain('created_at.lt.');
+    expect(handler).toContain('id.lt.');
+    expect(handler).toContain('nextCursor');
+    expect(handler).not.toContain('.range(');
   });
 });
