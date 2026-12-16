@@ -33,3 +33,6 @@ bun run build
 ```
 
 GitHub is the source of truth for application code and forward-only Supabase migrations. Review and apply migrations to a non-production Supabase project first; a committed migration is not evidence that it has been applied. Follow `AGENTS.md` for schema, generated types, security and testing rules. Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
+
+- Matter-level time recording with billable flags, ethical-wall-aware access and an audited work history.
+- Atomic enquiry-to-client conversion with durable links, safe retries and optional matter opening.

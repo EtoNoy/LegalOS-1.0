@@ -201,3 +201,8 @@ Migration: `20261217190000_atomic_enquiry_conversion.sql`. It is committed to th
 Matter workspaces now include a dedicated time tab. Firm members can record a work description, duration, work date and billable/non-billable flag. Entries are scoped to the matter and firm, visible only to members who can access the matter, and the database prevents future-dated entries using the Australia/Sydney business date. Users can update or delete their own entries; owners and solicitors can manage entries for the firm. This is time capture only: it does not set hourly rates, calculate fees, generate invoice lines or perform trust accounting.
 
 Migration: `20261217200000_matter_time_entries.sql`. It is committed but not verified as applied to the connected Supabase project.
+
+
+## Conflict search completeness — 16 December 2026
+
+Conflict search now counts all matches across clients, enquiries, matters, communications and matter parties. It refuses to present results as complete if any category exceeds the 100-record retrieval boundary, instructing the user to refine the search instead of silently hiding matches. Regression coverage: `conflict-search-completeness.test.ts`.

@@ -143,3 +143,7 @@ Migration `20261217200000_matter_time_entries.sql` is committed but has not been
 
 
 Matter time-entry safeguards were tightened: a database trigger rejects future-dated entries even when a caller bypasses the application RPC, and the time-entry audit trigger now records duration, date, billable state and whether the description changed without duplicating the description text into the audit log.
+
+## Conflict-search completeness — 16 December 2026
+
+The conflict-search server function now requests exact counts for clients, enquiries, matters, communications and matter parties. It returns up to 100 records per category and fails the entire search if any category has more than 100 matches. It does not display a truncated subset as though it were a complete result. The response remains firm-scoped, uses the authenticated Supabase client, and is marked `private, no-store`. This reduces silent truncation risk; it does not replace a lawyer's full conflict assessment or guarantee that every spelling, alias or relationship has been identified.
