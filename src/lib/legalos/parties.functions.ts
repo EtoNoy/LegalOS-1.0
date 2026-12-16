@@ -39,6 +39,32 @@ export const addMatterParty = createServerFn({ method: 'POST' })
     return result.data;
   });
 
+export const updateMatterParty = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    id: z.uuid(),
+    name: z.string().trim().min(1, 'Enter a name.').max(200),
+    role: z.enum(PARTY_ROLES),
+    email: z.string().trim().email('Enter a valid email address.').max(254).or(z.literal('')).optional(),
+    phone: z.string().trim().max(40, 'Phone number is too long.').optional(),
+    notes: z.string().trim().max(2000).transform(value => value || null).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId, _roles: ['owner', 'solicitor'],
+    });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only firm owners and solicitors can edit related people.');
+    const recordsDb = context.supabase as any;
+    const result = await recordsDb.from('matter_parties').update({
+      name: data.name, role: data.role, email: data.email || null,
+      phone: data.phone?.trim() || null, notes: data.notes ?? null,
+    }).eq('id', data.id).eq('firm_id', data.firmId).select('id').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('Person not found or you do not have permission to edit this matter.');
+    return result.data;
+  });
+
 export const deleteMatterParty = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ id: z.uuid() }).parse(input))

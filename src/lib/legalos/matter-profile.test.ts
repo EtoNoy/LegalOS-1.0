@@ -49,6 +49,8 @@ describe('criminal matter profile fields', () => {
     expect(migration).toContain('add column if not exists phone');
     expect(source).toContain(".select('id,matter_id,name,role,notes,email,phone')");
     expect(parties).toContain('email, phone');
+    expect(parties).toContain('updateMatterParty');
+    expect(server).toContain("Only firm owners and solicitors can edit related people.");
     expect(component).toContain('mailto:${person.email}');
   });
 
