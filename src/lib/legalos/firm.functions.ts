@@ -893,7 +893,7 @@ export const getFirmDocumentSavedViews = createServerFn({ method: 'GET' })
       .select('id,name,filters,updated_at')
       .eq('firm_id', data.firmId)
       .order('updated_at', { ascending: false })
-      .order('name', { ascending: true });
+      .order('name', { ascending: true }).limit(50);
     fail(result.error);
     return (result.data ?? []).map(view => ({
       id: view.id,
@@ -914,6 +914,17 @@ export const saveFirmDocumentSavedView = createServerFn({ method: 'POST' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const ownedView = await context.supabase.from('document_saved_views')
+      .select('id').eq('id', data.id).eq('firm_id', data.firmId)
+      .eq('user_id', context.userId).maybeSingle();
+    fail(ownedView.error);
+    if (!ownedView.data) {
+      const count = await context.supabase.from('document_saved_views')
+        .select('id', { count: 'exact', head: true })
+        .eq('firm_id', data.firmId).eq('user_id', context.userId);
+      fail(count.error);
+      if ((count.count ?? 0) >= 50) throw new Error('You can save up to 50 document views. Delete an existing view before creating another.');
+    }
     const result = await context.supabase.from('document_saved_views').upsert({
       id: data.id,
       firm_id: data.firmId,
