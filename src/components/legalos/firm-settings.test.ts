@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
+const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
+
+describe('Firm settings workspace', () => {
+  it('organises firm administration and personal preferences into distinct categories', () => {
+    for (const section of ['Firm profile', 'Team & access', 'Practice configuration', 'Workflows & automation', 'Billing & finance', 'Client experience', 'Integrations', 'Security & privacy', 'Documents & data', 'Audit & compliance', 'My preferences']) {
+      expect(source).toContain(section);
+    }
+  });
+
+  it('keeps firm administration owner-gated while preserving personal preferences for other members', () => {
+    expect(source).toContain("const owner = role === 'owner'");
+    expect(source).toContain("const locked=!owner&&item.key!=='personal'");
+    expect(source).toContain('Owner access required');
+  });
+
+  it('retains the existing server-backed firm profile and membership operations', () => {
+    expect(source).toContain('useServerFn(saveFirm)');
+    expect(source).toContain('useServerFn(getMembers)');
+    expect(source).toContain('useServerFn(addMember)');
+    expect(source).toContain('useServerFn(changeMember)');
+    expect(source).toContain("queryKey:['firm',id,'members']");
+  });
+
+  it('places website intake and a clearly non-live reputation configuration in client experience', () => {
+    expect(source).toContain('<IntakeSettings/>');
+    expect(source).toContain('Reputation & reviews');
+    expect(source).toContain('Not connected · Setup required');
+    expect(source).toContain('sample ratings and fictional requests');
+    expect(source).not.toContain('4.9 / 5');
+    expect(source).not.toContain('Emma Thompson');
+  });
+
+  it('does not present planned settings as functioning controls', () => {
+    expect(source).toContain('Planned capability');
+    expect(source).toContain('not a trust accounting system');
+    expect(source).toContain('not yet a firm-wide security policy editor');
+  });
+
+  it('describes the new settings workspace in route metadata', () => {
+    expect(route).toContain('Configure firm identity, team access, workflows, client experience and security.');
+  });
+});
