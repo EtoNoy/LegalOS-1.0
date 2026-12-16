@@ -84,7 +84,7 @@ export function DocumentsWorkspace() {
   const [expandedPersistentFolderIds, setExpandedPersistentFolderIds] = useState<string[]>([]);
   const [clientSearch, setClientSearch] = useState('');
   const [expandedClientIds, setExpandedClientIds] = useState<string[]>([]);
-  const [relationshipReviewRequested, setRelationshipReviewRequested] = useState(false);
+  const [relationshipReviewRequestedFor, setRelationshipReviewRequestedFor] = useState('');
   const [relationshipReviewLoading, setRelationshipReviewLoading] = useState(false);
   const [relationshipReviewError, setRelationshipReviewError] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
@@ -642,7 +642,8 @@ export function DocumentsWorkspace() {
   const sidebarMatters = matters.filter(matter => [matter.title, matter.reference ?? '', clients.find(client => client.id === matter.client_id)?.name ?? ''].join(' ').toLowerCase().includes(matterSearch.trim().toLowerCase()));
   const getClientMatters = (clientId: string) => matters.filter(matter => matter.client_id === clientId);
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
-  const relationshipReviewComplete = !mattersQuery.isPending && !docsQuery.isPending && !mattersQuery.hasNextPage && !docsQuery.hasNextPage && !mattersQuery.isError && !docsQuery.isError;
+  const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
+  const relationshipReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError && (!needsMatterRelationshipReview || (!mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError));
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
       const client = getClient(doc);
@@ -748,21 +749,23 @@ export function DocumentsWorkspace() {
     else if (target?.scope === 'matter') { setClientFilter(target.client_id ?? 'all'); setMatterFilter(target.matter_id ?? 'all'); }
     setSearch(''); setFolder('All documents'); setSelectedFolderId(folderId); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all');
   };
-  const loadAllRelationshipRecords = async () => {
+  const loadAllRelationshipRecords = async (includeMatters: boolean) => {
     setRelationshipReviewLoading(true);
     setRelationshipReviewError('');
     try {
-      let hasMoreMatters = mattersQuery.hasNextPage;
-      if (mattersQuery.isError) {
-        const refreshed = await mattersQuery.refetch();
-        if (refreshed.isError) throw refreshed.error ?? new Error('The matter directory could not be refreshed.');
-        const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
-        hasMoreMatters = !!lastPage && lastPage.length === 100;
-      }
-      if (hasMoreMatters) {
-        let result = await mattersQuery.fetchNextPage();
-        while (result.hasNextPage && !result.isError) result = await mattersQuery.fetchNextPage();
-        if (result.isError) throw result.error ?? new Error('The full matter directory could not be loaded.');
+      if (includeMatters) {
+        let hasMoreMatters = mattersQuery.hasNextPage;
+        if (mattersQuery.isError) {
+          const refreshed = await mattersQuery.refetch();
+          if (refreshed.isError) throw refreshed.error ?? new Error('The matter directory could not be refreshed.');
+          const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
+          hasMoreMatters = !!lastPage && lastPage.length === 100;
+        }
+        if (hasMoreMatters) {
+          let result = await mattersQuery.fetchNextPage();
+          while (result.hasNextPage && !result.isError) result = await mattersQuery.fetchNextPage();
+          if (result.isError) throw result.error ?? new Error('The full matter directory could not be loaded.');
+        }
       }
       let hasMoreDocuments = docsQuery.hasNextPage;
       if (docsQuery.isError) {
@@ -785,14 +788,15 @@ export function DocumentsWorkspace() {
   useEffect(() => {
     const isRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file';
     if (!isRelationshipReview) {
-      if (relationshipReviewRequested) setRelationshipReviewRequested(false);
+      if (relationshipReviewRequestedFor) setRelationshipReviewRequestedFor('');
       if (relationshipReviewError) setRelationshipReviewError('');
       return;
     }
-    if (relationshipReviewComplete || relationshipReviewRequested || docsQuery.isPending || mattersQuery.isPending || docsQuery.isFetchingNextPage || mattersQuery.isFetchingNextPage) return;
-    setRelationshipReviewRequested(true);
-    void loadAllRelationshipRecords();
-  }, [quickView, relationshipReviewComplete, relationshipReviewRequested, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
+    const reviewKey = needsMatterRelationshipReview ? 'matter-relationships' : 'document-files';
+    if (relationshipReviewComplete || relationshipReviewRequestedFor === reviewKey || relationshipReviewLoading || docsQuery.isPending || (needsMatterRelationshipReview && mattersQuery.isPending) || docsQuery.isFetchingNextPage || (needsMatterRelationshipReview && mattersQuery.isFetchingNextPage)) return;
+    setRelationshipReviewRequestedFor(reviewKey);
+    void loadAllRelationshipRecords(needsMatterRelationshipReview);
+  }, [quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => { setSelectedFiles([]); setUploadProgress(''); setUploadFolderId(''); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
@@ -963,7 +967,7 @@ export function DocumentsWorkspace() {
         <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
          <div className="documents-side-title documents-side-subtitle">RECORD CHECKS</div>
          {(quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file') && !relationshipReviewComplete && <div className="documents-client-empty" role={relationshipReviewError ? 'alert' : 'status'}>
-           {relationshipReviewLoading ? <span>Checking all accessible matters and documents… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequested(true); void loadAllRelationshipRecords(); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
+           {relationshipReviewLoading ? <span>Checking all accessible {needsMatterRelationshipReview ? 'matters and documents' : 'documents'}… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor(needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'); void loadAllRelationshipRecords(needsMatterRelationshipReview); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
          </div>}
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
          <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{relationshipReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
