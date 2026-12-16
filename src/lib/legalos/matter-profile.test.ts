@@ -17,6 +17,16 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain("z.enum(['none','applied','granted','refused'])");
   });
 
+  it('loads disclosure, evidence and custody records into the matter activity feed', () => {
+    expect(source).toContain("from('matter_disclosure_items')");
+    expect(source).toContain("from('matter_evidence_items')");
+    expect(source).toContain("from('matter_evidence_custody_events')");
+    expect(source).toContain('evidenceCustodyEvents');
+    expect(component).toContain('Disclosure: ${item.title}');
+    expect(component).toContain('Evidence registered:');
+    expect(component).toContain('Evidence handling:');
+  });
+
   it('preserves defence metadata when older quick-edit callers omit those fields', () => {
     expect(source).toContain("if (data.court !== undefined) updatePayload['court']");
     expect(source).toContain("if (data.charges !== undefined) updatePayload['charges']");
