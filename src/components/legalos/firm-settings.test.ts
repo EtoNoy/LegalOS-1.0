@@ -121,7 +121,13 @@ describe('Firm settings workspace', () => {
     expect(configuration).toContain('actor_name');
     expect(configuration).toContain('Changed:');
     expect(historyMigration).toContain("'actor_name'");
-    expect(historyMigration).toContain('left join public.profiles');
+    expect(historyMigration).toContain('security invoker');
+    expect(historyMigration).toContain("set search_path = ''");
+    expect(migration).toContain('private.capture_firm_settings_history');
+    expect(migration).toContain('firm_settings_capture_history');
+    expect(migration).toContain('firm_settings_owner_update');
+    expect(migration).toContain('security invoker');
+    expect(migration).toContain("revoke all on schema private from public, anon, authenticated");
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
