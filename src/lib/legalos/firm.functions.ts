@@ -371,25 +371,17 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     let overdueInvoices = 0;
     let outstandingCents = 0;
     let overdueCents = 0;
-    const today = new Date().toISOString().slice(0, 10);
     if (canViewBilling.data) {
-      const invoiceResult = await context.supabase.from('invoices')
-        .select('id,amount_cents,status,due_on').eq('firm_id', data.firmId).not('status', 'in', '("draft","paid","void")').limit(500);
-      fail(invoiceResult.error);
-      const invoices = invoiceResult.data ?? [];
-      const invoiceIds = invoices.map(invoice => invoice.id);
-      const paymentResult = invoiceIds.length
-        ? await context.supabase.from('payments').select('invoice_id,amount_cents').eq('firm_id', data.firmId).in('invoice_id', invoiceIds).limit(5000)
-        : { data: [] as Array<{ invoice_id: string; amount_cents: number }>, error: null };
-      fail(paymentResult.error);
-      const paidByInvoice = new Map<string, number>();
-      for (const payment of paymentResult.data ?? []) paidByInvoice.set(payment.invoice_id, (paidByInvoice.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents));
-      for (const invoice of invoices) {
-        const balance = Number(invoice.amount_cents) - (paidByInvoice.get(invoice.id) ?? 0);
-        if (balance <= 0) continue;
-        outstandingInvoices += 1;
-        outstandingCents += balance;
-        if (invoice.due_on && invoice.due_on < today) { overdueInvoices += 1; overdueCents += balance; }
+      // Aggregate in Postgres so the dashboard remains exact regardless of the
+      // number of invoices or payments; never infer ledger totals from a page.
+      const summary = await context.supabase.rpc('get_firm_billing_summary', { _firm_id: data.firmId });
+      fail(summary.error);
+      const totals = Array.isArray(summary.data) ? summary.data[0] : summary.data;
+      if (totals) {
+        outstandingInvoices = Number(totals.outstanding_invoices ?? 0);
+        overdueInvoices = Number(totals.overdue_invoices ?? 0);
+        outstandingCents = Number(totals.outstanding_cents ?? 0);
+        overdueCents = Number(totals.overdue_cents ?? 0);
       }
     }
 
