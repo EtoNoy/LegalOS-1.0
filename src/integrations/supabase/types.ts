@@ -1073,6 +1073,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_matters_without_future_date: {
+        Args: { _firm_id: string }
+        Returns: { id: string; title: string; reference: string | null; status: string }[]
+      }
       get_invoice_payment_totals: {
         Args: { _firm_id: string; _invoice_ids: string[] }
         Returns: { invoice_id: string; paid_cents: number }[]

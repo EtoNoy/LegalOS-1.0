@@ -61,17 +61,9 @@ export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
   .inputValidator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
-    fail(access.error);
-    if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const [matters, future] = await Promise.all([
-      context.supabase.from('matters').select('id,title,reference,status').eq('firm_id', data.firmId).neq('status', 'closed').order('created_at', { ascending: true }).limit(500),
-      context.supabase.from('matter_events').select('matter_id').eq('firm_id', data.firmId).eq('status', 'scheduled').gte('starts_at', new Date().toISOString()).limit(2000),
-    ]);
-    fail(matters.error);
-    fail(future.error);
-    const withDate = new Set((future.data ?? []).map(row => row.matter_id));
-    return (matters.data ?? []).filter(matter => !withDate.has(matter.id));
+    const result = await context.supabase.rpc('get_matters_without_future_date', { _firm_id: data.firmId });
+    fail(result.error);
+    return result.data ?? [];
   });
 
 /** Dates and defence details for one matter. */
