@@ -28,6 +28,7 @@ type TimeEntry = { id: string; matter_id: string; user_id: string; description: 
 type DisclosureActivity = { id: string; matter_id: string; title: string; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; created_at: string };
 type EvidenceActivity = { id: string; matter_id: string; title: string; exhibit_reference: string | null; evidence_type: string; obtained_on: string | null; document_id: string | null; created_at: string };
 type MatterPartyActivity = { id: string; matter_id: string; name: string; role: string; notes: string | null };
+type PreparationAvailability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean };
 type CustodyActivity = { id: string; matter_id: string; evidence_id: string; event_type: string; occurred_at: string; to_person: string | null; location: string | null; notes: string | null };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -136,6 +137,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
   const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
   const matterParties = ((profile.data as { matterParties?: MatterPartyActivity[] } | undefined)?.matterParties ?? []) as MatterPartyActivity[];
+  const preparationAvailability = ((profile.data as { preparationAvailability?: PreparationAvailability } | undefined)?.preparationAvailability ?? { disclosure: true, evidence: true, custody: true, parties: true }) as PreparationAvailability;
   const evidenceCustodyEvents = ((profile.data as { evidenceCustodyEvents?: CustodyActivity[] } | undefined)?.evidenceCustodyEvents ?? []) as CustodyActivity[];
   const invoiceIds = invoices.map(invoice => invoice.id).sort();
   const paymentTotalsQuery = useQuery({
@@ -375,7 +377,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>No time has been recorded for this matter.</p></div>}
         </section>}
-        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} onNavigate={tab => setActiveMatterTab(tab)}/>}
+        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/>}
