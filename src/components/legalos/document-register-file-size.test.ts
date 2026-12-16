@@ -15,7 +15,9 @@ describe('Document register file-size visibility', () => {
   });
 
   it('supports sorting by stored file size without treating unknown sizes as zero', () => {
-    expect(source).toContain("if (sortBy === 'size') return (a.file_size ?? -1) - (b.file_size ?? -1) || a.name.localeCompare(b.name);");
+    expect(source).toContain("if (a.file_size == null) return 1;");
+    expect(source).toContain("if (b.file_size == null) return -1;");
+    expect(source).toContain("return a.file_size - b.file_size || a.name.localeCompare(b.name);");
     expect(source).toContain('<option value="size">File size</option>');
   });
 
