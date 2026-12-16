@@ -501,14 +501,20 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
       fail(member.error);
       if (!member.data || !['owner', 'solicitor'].includes(member.data.role)) throw new Error('The responsible person must be an active firm owner or solicitor.');
     }
-    const result = await context.supabase.from('matters').update({
+    const updatePayload: Record<string, unknown> = {
       title: data.title, reference: data.reference || null,
       practice_area: data.practiceArea || null, status: data.status,
       responsible_user_id: data.responsibleUserId || null,
-      court: data.court || null, charges: data.charges || null,
-      bail_status: data.bailStatus ?? 'n/a', legal_aid_status: data.legalAidStatus ?? 'none',
-      legal_aid_reference: data.legalAidReference || null,
-    }).eq('id', data.matterId).eq('firm_id', data.firmId)
+    };
+    // Older callers (e.g. quick status/assignee changes) omit these fields.
+    // Preserve existing defence metadata unless the editor explicitly submitted it.
+    if (data.court !== undefined) updatePayload['court'] = data.court || null;
+    if (data.charges !== undefined) updatePayload['charges'] = data.charges || null;
+    if (data.bailStatus !== undefined) updatePayload['bail_status'] = data.bailStatus;
+    if (data.legalAidStatus !== undefined) updatePayload['legal_aid_status'] = data.legalAidStatus;
+    if (data.legalAidReference !== undefined) updatePayload['legal_aid_reference'] = data.legalAidReference || null;
+    const result = await context.supabase.from('matters').update(updatePayload)
+      .eq('id', data.matterId).eq('firm_id', data.firmId)
       .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('Matter not found or you do not have permission to update it.');
