@@ -37,6 +37,18 @@ export const createFirm = createServerFn({ method: 'POST' }).middleware([attachF
 export const saveFirm = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ name: z.string().trim().min(1).max(200), email: z.string().trim().max(254), phone: z.string().trim().max(50), address: z.string().trim().max(1000) }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.from('firms').update({ name: data.name, contact_email: data.email, phone: data.phone, address: data.address }).eq('id',data.firmId).select('id').single(); fail(result.error); return result.data;
 });
+export const updateProfile = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => z.object({ fullName: z.string().trim().min(1).max(120) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.from('profiles')
+      .update({ full_name: data.fullName })
+      .eq('id', context.userId)
+      .select('id')
+      .single();
+    fail(result.error);
+    return result.data;
+  });
 export const getMembers = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.parse(input))
