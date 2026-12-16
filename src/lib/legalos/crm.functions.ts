@@ -832,11 +832,12 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const partyFilter = buildSearchOrFilter(['name', 'notes', 'email', 'phone'], data.term);
     if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
     const loadParties = async () => {
-      const current = await context.supabase.from('matter_parties').select('id,matter_id,name,role,notes,email,phone', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99);
+      const recordsDb = context.supabase as any;
+      const current = await recordsDb.from('matter_parties').select('id,matter_id,name,role,notes,email,phone', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99);
       if (!isMissingColumn(current.error)) return current;
       const legacyFilter = buildSearchOrFilter(['name', 'notes'], data.term);
       if (!legacyFilter) return current;
-      return await context.supabase.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(legacyFilter).order('created_at', { ascending: false }).range(0, 99);
+      return await recordsDb.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(legacyFilter).order('created_at', { ascending: false }).range(0, 99);
     };
     const [clients, enquiries, matters, communications, parties] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,phone,client_type,status', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
