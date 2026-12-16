@@ -30,9 +30,82 @@ create trigger matter_time_entries_updated_at before update on public.matter_tim
 drop trigger if exists matter_time_entries_lock_firm on public.matter_time_entries;
 create trigger matter_time_entries_lock_firm before update on public.matter_time_entries
   for each row execute function public.lock_firm_id();
+create or replace function public.validate_matter_time_entry_date()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if new.work_date > (now() at time zone 'Australia/Sydney')::date then
+    raise exception 'Time entries cannot be dated in the future.';
+  end if;
+  return new;
+end;
+$;
+revoke execute on function public.validate_matter_time_entry_date() from public, anon, authenticated;
+
+drop trigger if exists matter_time_entries_validate_date on public.matter_time_entries;
+create trigger matter_time_entries_validate_date
+  before insert or update of work_date on public.matter_time_entries
+  for each row execute function public.validate_matter_time_entry_date();
+
+create or replace function public.capture_matter_time_entry_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  entry_firm_id uuid;
+  entry_id uuid;
+  old_snapshot jsonb := null;
+  new_snapshot jsonb := null;
+begin
+  if tg_op = 'DELETE' then
+    entry_firm_id := old.firm_id;
+    entry_id := old.id;
+    old_snapshot := jsonb_build_object(
+      'matter_id', old.matter_id, 'user_id', old.user_id,
+      'duration_minutes', old.duration_minutes, 'work_date', old.work_date,
+      'billable', old.billable
+    );
+  else
+    entry_firm_id := new.firm_id;
+    entry_id := new.id;
+    if tg_op = 'UPDATE' then
+      old_snapshot := jsonb_build_object(
+        'matter_id', old.matter_id, 'user_id', old.user_id,
+        'duration_minutes', old.duration_minutes, 'work_date', old.work_date,
+        'billable', old.billable
+      );
+    end if;
+  end if;
+
+  if tg_op <> 'DELETE' then
+    new_snapshot := jsonb_build_object(
+      'matter_id', new.matter_id, 'user_id', new.user_id,
+      'duration_minutes', new.duration_minutes, 'work_date', new.work_date,
+      'billable', new.billable,
+      'description_changed', case when tg_op = 'UPDATE' then old.description is distinct from new.description else false end
+    );
+  end if;
+
+  insert into public.audit_events (
+    firm_id, actor_id, action, table_name, record_id, old_data, new_data
+  ) values (
+    entry_firm_id, auth.uid(), lower(tg_op), 'matter_time_entries',
+    entry_id::text, old_snapshot, new_snapshot
+  );
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$;
+revoke execute on function public.capture_matter_time_entry_activity() from public, anon, authenticated;
+
 drop trigger if exists audit_matter_time_entries on public.matter_time_entries;
 create trigger audit_matter_time_entries after insert or update or delete on public.matter_time_entries
-  for each row execute function public.write_audit_event();
+  for each row execute function public.capture_matter_time_entry_activity();
 
 drop policy if exists "Members read accessible matter time" on public.matter_time_entries;
 create policy "Members read accessible matter time"

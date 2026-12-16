@@ -12,7 +12,7 @@ describe('Matter time recording', () => {
     expect(migration).toContain('char_length(btrim(description)) between 1 and 1000');
     expect(migration).toContain('foreign key (matter_id, firm_id)');
     expect(migration).toContain('matter_time_entries_history_idx');
-    expect(migration).toContain('billable boolean not null default true');
+    expect(migration).toContain('billable boolean not null default true');\n    expect(migration).toContain('description_changed');\n    expect(migration).toContain('public.capture_matter_time_entry_activity');\n    expect(migration).not.toContain('execute function public.write_audit_event()');
   });
 
   it('applies firm membership, own-entry and ethical-wall access policies', () => {
