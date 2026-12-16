@@ -29,7 +29,7 @@ describe('Document register export', () => {
     ]);
     expect(csv).toContain('"Matter reference","File size (bytes)","Date added"');
     expect(csv).toContain('"MAT-01","1048576","2026-12-16"');
-    expect(csv).toContain('"legacy.pdf","","Other"');
+    expect(csv).toContain('"legacy.pdf","","","Other"');
   });
 });
 
