@@ -126,6 +126,9 @@ describe('Firm settings workspace', () => {
     expect(migration).toContain('private.capture_firm_settings_history');
     expect(migration).toContain('firm_settings_capture_history');
     expect(migration).toContain('firm_settings_owner_update');
+    expect(migration).toContain('grant update (branding, practice, workflows');
+    expect(migration).toContain('new.updated_by := auth.uid()');
+    expect(migration).toContain('private.capture_firm_settings_history');
     expect(migration).toContain('security invoker');
     expect(migration).toContain("revoke all on schema private from public, anon, authenticated");
   });
@@ -154,6 +157,9 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('function PersonalSettings()');
     expect(source).not.toContain('function OtherSettings');
     expect(source).toContain('<FirmConfigurationSettings section="practice"/>');
+    expect(source).toContain('Access boundaries');
+    expect(source).toContain('Granular permissions are not enabled');
+    expect(source).not.toContain('function Placeholder');
   });
 
   it('describes the new settings workspace in route metadata', () => {
