@@ -59,6 +59,49 @@ export const getMembers = createServerFn({ method: 'GET' })
     if (!permission.data) throw new Error('Only active firm owners can manage members.');
     return loadFirmMemberDirectory(context.supabase, data.firmId);
   });
+export const getMembershipHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can view membership history.');
+    const [events, directory] = await Promise.all([
+      context.supabase.from('audit_events')
+        .select('id,actor_id,action,old_data,new_data,created_at')
+        .eq('firm_id', data.firmId)
+        .eq('table_name', 'firm_memberships')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(30),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
+    ]);
+    fail(events.error);
+    const profileById = new Map(directory.map(member => [member.user_id, member]));
+    const asRecord = (value: unknown): Record<string, unknown> =>
+      value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    return (events.data ?? []).map(event => {
+      const oldData = asRecord(event.old_data);
+      const newData = asRecord(event.new_data);
+      const targetId = String(newData['user_id'] ?? oldData['user_id'] ?? '');
+      const target = targetId ? profileById.get(targetId) : undefined;
+      const changes = [
+        oldData['role'] !== newData['role'] && newData['role'] ? `Role: ${String(oldData['role'] ?? 'none')} → ${String(newData['role'])}` : '',
+        oldData['status'] !== newData['status'] && newData['status'] ? `Status: ${String(oldData['status'] ?? 'none')} → ${String(newData['status'])}` : '',
+      ].filter(Boolean);
+      return {
+        id: event.id,
+        created_at: event.created_at,
+        action_label: event.action === 'insert' ? 'Member added' : event.action === 'delete' ? 'Membership removed' : 'Membership updated',
+        target_name: target?.full_name || target?.email || 'Former or unavailable member',
+        actor_name: event.actor_id ? profileById.get(event.actor_id)?.full_name || 'Former member' : 'System',
+        summary: event.action === 'insert'
+          ? `Added as ${String(newData['role'] ?? 'member')}`
+          : event.action === 'delete' ? 'Membership record removed' : changes.join(' · ') || 'Membership details changed',
+      };
+    });
+  });
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
 });
