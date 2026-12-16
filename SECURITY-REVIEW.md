@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: server-side document metadata search and invoice payment idempotency (`9549525`)
+Latest reviewed change: server-side document metadata search, trigram search indexes and stable library pagination (`ecb939f`)
 
 ## Change made in this review
 
@@ -102,3 +102,8 @@ The earlier migrations, including `20261215200000_matter_events_and_defence_fiel
 The document page now uses the `search_firm_documents` SECURITY INVOKER RPC. It checks the authenticated caller and active firm membership, scopes all records to the supplied firm, and applies `can_access_document` before matching or returning a document. The search includes document metadata, tags, related client names, matter titles/references and folder names. It removes the former 1,000-row related-record lookup cap and calculates the page total and records from one matched set. LIKE wildcard characters are escaped so user input is treated literally.
 
 This improves metadata-search completeness; it is not OCR or file-content search. The migration `20261217140000_server_side_document_search.sql` is committed but has not been applied or verified against the external Supabase project. The SQL function has not yet been exercised against the live Supabase runtime or an adversarial two-firm/ethical-wall database test.
+
+
+## Document search and pagination indexes — 16 December 2026
+
+The metadata search RPC uses SECURITY INVOKER and checks active membership, firm scope and `can_access_document` for every candidate. The accompanying trigram indexes accelerate substring matches for document, client, matter and folder metadata; composite indexes support deterministic firm-scoped document and folder page ordering. These indexes are defined in forward-only migrations and are not evidence of live database state. The migrations have not been verified as applied to the connected Supabase project, and representative query plans have not yet been measured on production-scale data.
