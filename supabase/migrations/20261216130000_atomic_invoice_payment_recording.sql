@@ -75,7 +75,8 @@ $$;
 -- Prevent clients from bypassing the locked-balance RPC with direct table writes.
 drop policy if exists "Lawyers create" on public.payments;
 drop policy if exists "Lawyers update" on public.payments;
-revoke insert, update on public.payments from authenticated;
+drop policy if exists "Owners delete" on public.payments;
+revoke insert, update, delete on public.payments from authenticated;
 
 revoke all on function public.record_invoice_payment(uuid, uuid, bigint, text, date) from public, anon;
 grant execute on function public.record_invoice_payment(uuid, uuid, bigint, text, date) to authenticated;
