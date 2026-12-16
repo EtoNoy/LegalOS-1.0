@@ -162,6 +162,8 @@ describe('document folder move safeguards', () => {
     expect(workspace).toContain('expandedPersistentFolderIds.includes(item.id)');
     expect(workspace).toContain('Expand all');
     expect(workspace).toContain('Collapse all');
+    expect(workspace).toContain('legalos:document-folder-tree:v1:');
+    expect(workspace).toContain('expandedFoldersLoadedFirmId !== firmId');
     expect(workspace).toContain('availableFolderParentIds');
     expect(workspace).toContain('doc.folder_id === selectedFolderId || selectedFolderDescendantIds.has');
     expect(workspace).toContain('useMemo(() => getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds)');
