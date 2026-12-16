@@ -816,6 +816,15 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
       if (clientId && clientId !== matter.data.client_id) throw new Error('The matter does not belong to the selected client.');
       clientId = matter.data.client_id ?? '';
     }
+    if (data.parentId) {
+      const parent = await context.supabase.from('document_folders').select('id,scope,client_id,matter_id')
+        .eq('id', data.parentId).eq('firm_id', data.firmId).maybeSingle();
+      fail(parent.error);
+      if (!parent.data) throw new Error('Choose a parent folder belonging to this firm.');
+      if (parent.data.scope !== data.scope || parent.data.client_id !== (clientId || null) || parent.data.matter_id !== (data.scope === 'matter' ? data.matterId || null : null)) {
+        throw new Error('A new folder must use the same filing destination as its parent. Choose a matching parent folder or create it at the root of this destination.');
+      }
+    }
     const result = await context.supabase.from('document_folders').insert({
       firm_id: data.firmId, name: data.name, scope: data.scope,
       client_id: clientId || null, matter_id: data.scope === 'matter' ? data.matterId || null : null,

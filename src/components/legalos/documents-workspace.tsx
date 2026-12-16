@@ -564,8 +564,11 @@ export function DocumentsWorkspace() {
   });
   const createFolderMutation = useMutation({
     mutationFn: () => {
-      const scope = matterFilter !== 'all' ? 'matter' as const : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' as const : 'firm' as const;
-      return createDocumentFolder({ data: { firmId, name: newFolderName, scope, clientId: scope === 'client' ? clientFilter : scope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '', matterId: scope === 'matter' ? matterFilter : '', parentId: selectedFolderId || '' } });
+      const parent = documentFolders.find(item => item.id === selectedFolderId);
+      const scope = parent?.scope ?? (matterFilter !== 'all' ? 'matter' as const : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' as const : 'firm' as const);
+      const clientId = parent?.client_id ?? (scope === 'client' ? clientFilter : scope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');
+      const matterId = parent?.matter_id ?? (scope === 'matter' ? matterFilter : '');
+      return createDocumentFolder({ data: { firmId, name: newFolderName, scope, clientId, matterId, parentId: selectedFolderId || '' } });
     },
     onSuccess: async created => { setNewFolderName(''); setShowCreateFolder(false); if (created?.id) setSelectedFolderId(created.id); await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder created.'); },
     onError: error => toast.error(error.message),

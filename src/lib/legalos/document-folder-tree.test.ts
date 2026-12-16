@@ -72,6 +72,19 @@ describe('document folder move safeguards', () => {
     expect(migration).toContain('A folder cannot be nested inside itself or one of its descendants.');
   });
 
+  it('creates subfolders using the selected parent folder destination rather than unrelated page filters', () => {
+    const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+    const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+    expect(workspace).toContain("const parent = documentFolders.find(item => item.id === selectedFolderId)");
+    expect(workspace).toContain("const scope = parent?.scope ??");
+    expect(workspace).toContain("const clientId = parent?.client_id ??");
+    const handler = server.slice(server.indexOf('export const createFirmDocumentFolder'), server.indexOf('export const moveFirmDocumentFolder'));
+    expect(handler).toContain("select('id,scope,client_id,matter_id')");
+    expect(handler).toContain('parent.data.scope !== data.scope');
+    expect(handler).toContain('parent.data.client_id !== (clientId || null)');
+    expect(handler).toContain('parent.data.matter_id !==');
+  });
+
   it('offers only compatible, non-descendant folders in the move selector', () => {
     expect(workspace).toContain('compatibleFolderParents(item.id).map');
     expect(workspace).toContain('getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds)');
