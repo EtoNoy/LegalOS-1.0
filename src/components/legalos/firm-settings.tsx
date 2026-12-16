@@ -173,7 +173,7 @@ function PersonalSettings() {
     onError: () => { setSaved(false); setSaveError(true); },
   });
   useEffect(() => {
-    if (!userId || !preferencesQuery.isSuccess) return;
+    if (!userId || (!preferencesQuery.isSuccess && !preferencesQuery.isError)) return;
     if (preferencesQuery.data) {
       setPreferences(preferencesQuery.data);
     } else {
@@ -209,7 +209,8 @@ function PersonalSettings() {
       }
     }
     setLoaded(true);
-  }, [userId, preferencesQuery.isSuccess, preferencesQuery.data, storageKey]);
+    if (preferencesQuery.isError) setSaveError(true);
+  }, [userId, preferencesQuery.isSuccess, preferencesQuery.isError, preferencesQuery.data, storageKey]);
   useEffect(() => {
     if (!loaded || !userId) return;
     const timeout = window.setTimeout(() => preferencesMutation.mutate(preferences), 500);
