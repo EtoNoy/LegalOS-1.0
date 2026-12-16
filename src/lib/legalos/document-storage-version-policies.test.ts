@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261216200000_align_storage_policies_with_document_versions.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063620_align_storage_policies_with_document_versions.sql'),
   'utf8',
 );
 const cleanupMigration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261216220000_atomic_failed_document_cleanup.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063627_atomic_failed_document_cleanup.sql'),
   'utf8',
 );
 
