@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const migration = readFileSync('supabase/migrations/20261218100000_task_completion_timestamps.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261216063920_task_completion_timestamps.sql', 'utf8');
 const workspace = readFileSync('src/components/legalos/task-workspace.tsx', 'utf8');
 const functions = readFileSync('src/lib/legalos/firm.functions.ts', 'utf8');
 const crmFunctions = readFileSync('src/lib/legalos/crm.functions.ts', 'utf8');
