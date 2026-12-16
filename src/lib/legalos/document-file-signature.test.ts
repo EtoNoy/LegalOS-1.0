@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { validateDocumentFileSignature } from './document-file-signature';
-const file = (name: string, bytes: number[], type: string) => new File([new Uint8Array(bytes)], name, { type });
+
+// Bun's DOM File shim does not consistently expose Blob.arrayBuffer(). Keep
+// the fixture explicit so these tests exercise our parser, not the test DOM.
+const file = (name: string, bytes: number[], type: string) => ({
+  name,
+  size: bytes.length,
+  lastModified: 1,
+  type,
+  slice: (start = 0, end = bytes.length) => {
+    const selected = Uint8Array.from(bytes.slice(start, end));
+    return { arrayBuffer: async () => selected.buffer };
+  },
+}) as unknown as File;
+
 describe('validateDocumentFileSignature', () => {
   it('accepts a PDF with a PDF signature', async () => {
     await expect(validateDocumentFileSignature(file('brief.pdf', [0x25,0x50,0x44,0x46,0x2d,0x31], 'application/pdf'), 'application/pdf')).resolves.toBeUndefined();
