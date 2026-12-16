@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -40,7 +40,6 @@ type SavedDocumentViewFilters = {
   recentOnly: boolean; dateRange: DocumentDateRange; filingScope: 'all' | 'unlinked' | 'client' | 'matter';
 };
 type SavedDocumentView = { id: string; name: string; filters: SavedDocumentViewFilters; updatedAt: string };
-const getSavedDocumentViewStorageKey = (firmId: string) => `legalos:document-saved-views:v1:${firmId}`;
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -105,8 +104,6 @@ export function DocumentsWorkspace() {
   const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [visibleDocumentColumns, setVisibleDocumentColumns] = useState<Record<DocumentColumnKey, boolean>>(defaultDocumentColumns);
   const [displayPreferencesLoadedFirmId, setDisplayPreferencesLoadedFirmId] = useState('');
-  const [savedDocumentViews, setSavedDocumentViews] = useState<SavedDocumentView[]>([]);
-  const [savedViewsLoadedFirmId, setSavedViewsLoadedFirmId] = useState('');
   const [activeSavedViewId, setActiveSavedViewId] = useState('');
   const [showSaveDocumentView, setShowSaveDocumentView] = useState(false);
   const [newSavedDocumentViewName, setNewSavedDocumentViewName] = useState('');
@@ -458,32 +455,38 @@ export function DocumentsWorkspace() {
     } catch { /* Folder navigation preferences are optional. */ }
   }, [firmId, expandedFoldersLoadedFirmId, expandedPersistentFolderIds]);
 
-  useEffect(() => {
-    if (!firmId) return;
-    try {
-      const raw = window.localStorage.getItem(getSavedDocumentViewStorageKey(firmId));
-      const parsed = raw ? JSON.parse(raw) : [];
-      const valid = Array.isArray(parsed) ? parsed.filter((view): view is SavedDocumentView =>
-        !!view && typeof view.id === 'string' && typeof view.name === 'string' && !!view.filters &&
-        typeof view.filters === 'object' && typeof view.filters.search === 'string' &&
-        typeof view.filters.folder === 'string' && typeof view.filters.clientFilter === 'string' &&
-        typeof view.filters.matterFilter === 'string' && typeof view.filters.statusFilter === 'string' &&
-        typeof view.filters.categoryFilter === 'string' && typeof view.filters.sortBy === 'string' &&
-        typeof view.filters.quickView === 'string' && typeof view.filters.recentOnly === 'boolean' &&
-        typeof view.filters.dateRange === 'string' && typeof view.filters.filingScope === 'string'
-      ) : [];
-      setSavedDocumentViews(valid.map(view => ({ ...view, filters: { ...view.filters, folderId: typeof view.filters.folderId === 'string' ? view.filters.folderId : '' } })));
-    } catch { setSavedDocumentViews([]); }
-    setActiveSavedViewId('');
-    setSavedViewsLoadedFirmId(firmId);
-  }, [firmId]);
-  useEffect(() => {
-    if (!firmId || savedViewsLoadedFirmId !== firmId) return;
-    try { window.localStorage.setItem(getSavedDocumentViewStorageKey(firmId), JSON.stringify(savedDocumentViews)); } catch { /* Local preferences are optional. */ }
-  }, [firmId, savedViewsLoadedFirmId, savedDocumentViews]);
   const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
     const getDocumentPage = useServerFn(getFirmDocumentPage);
+  const getDocumentSavedViews = useServerFn(getFirmDocumentSavedViews);
+  const saveDocumentSavedView = useServerFn(saveFirmDocumentSavedView);
+  const deleteDocumentSavedView = useServerFn(deleteFirmDocumentSavedView);
+  const savedDocumentViewsQuery = useQuery({
+    queryKey: ['firm', firmId, 'document-saved-views'],
+    queryFn: () => getDocumentSavedViews({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  const savedDocumentViews: SavedDocumentView[] = savedDocumentViewsQuery.data ?? [];
+  const saveDocumentSavedViewMutation = useMutation({
+    mutationFn: (view: SavedDocumentView) => saveDocumentSavedView({ data: { firmId, ...view } }),
+    onSuccess: async (view) => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-saved-views'] });
+      setActiveSavedViewId(view.id);
+      setNewSavedDocumentViewName('');
+      setShowSaveDocumentView(false);
+      toast.success('Saved document view synced to your account.');
+    },
+    onError: (error) => toast.error(error.message || 'The saved view could not be saved.'),
+  });
+  const deleteDocumentSavedViewMutation = useMutation({
+    mutationFn: (viewId: string) => deleteDocumentSavedView({ data: { firmId, viewId } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-saved-views'] });
+      setActiveSavedViewId('');
+      toast.success('Saved view deleted.');
+    },
+    onError: (error) => toast.error(error.message || 'The saved view could not be deleted.'),
+  });
   const foldersQuery = useQuery({ queryKey: ['firm', firmId, 'document-folders'], queryFn: () => getDocumentFolders({ data: { firmId } }), enabled: !!firmId });
   const documentVersionsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'document-versions', selectedDoc?.id],
@@ -751,19 +754,24 @@ export function DocumentsWorkspace() {
     const name = newSavedDocumentViewName.trim();
     if (!name) return;
     const existing = savedDocumentViews.find(view => view.name.toLowerCase() === name.toLowerCase());
-    const id = existing?.id ?? `view-${Date.now()}`;
-    const nextView: SavedDocumentView = { id, name, filters: currentSavedViewFilters, updatedAt: new Date().toISOString() };
-    setSavedDocumentViews(current => existing ? current.map(view => view.id === id ? nextView : view) : [...current, nextView]);
-    setActiveSavedViewId(id); setNewSavedDocumentViewName(''); setShowSaveDocumentView(false);
+    saveDocumentSavedViewMutation.mutate({
+      id: existing?.id ?? crypto.randomUUID(),
+      name,
+      filters: currentSavedViewFilters,
+      updatedAt: new Date().toISOString(),
+    });
   };
   const updateActiveDocumentView = () => {
     if (!activeSavedView) return;
-    setSavedDocumentViews(current => current.map(view => view.id === activeSavedView.id ? { ...view, filters: currentSavedViewFilters, updatedAt: new Date().toISOString() } : view));
+    saveDocumentSavedViewMutation.mutate({
+      ...activeSavedView,
+      filters: currentSavedViewFilters,
+      updatedAt: new Date().toISOString(),
+    });
   };
   const deleteActiveDocumentView = () => {
     if (!activeSavedView) return;
-    setSavedDocumentViews(current => current.filter(view => view.id !== activeSavedView.id));
-    setActiveSavedViewId('');
+    deleteDocumentSavedViewMutation.mutate(activeSavedView.id);
   };
   const resetLibraryFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
   const selectLibraryView = (view: DocumentQuickView) => { resetLibraryFilters(); setQuickView(view); };
