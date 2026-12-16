@@ -39,7 +39,7 @@ describe('Matter time recording', () => {
     expect(source).toContain('export const updateMatterTimeEntry');
     expect(source).toContain("rpc('update_matter_time_entry'");
     expect(source).toContain("rpc('delete_matter_time_entry'");
-    expect(source).toContain("eq('matter_id', data.matterId)");
+    expect(correctionMigration).toContain('where id = _entry_id and firm_id = _firm_id and matter_id = _matter_id');
     expect(ui).toContain('updateTimeEntry({ data: { ...input, entryId: editingTimeEntryId } })');
     expect(ui).toContain("window.confirm('Remove this time entry?");
     expect(ui).toContain('Correct matter time');
