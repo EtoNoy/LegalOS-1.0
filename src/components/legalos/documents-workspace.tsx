@@ -86,6 +86,8 @@ export function DocumentsWorkspace() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileCategories, setFileCategories] = useState<Record<string, string>>({});
   const [fileStatuses, setFileStatuses] = useState<Record<string, string>>({});
+  const [fileDescriptions, setFileDescriptions] = useState<Record<string, string>>({});
+  const [fileTags, setFileTags] = useState<Record<string, string>>({});
   const [isDropActive, setIsDropActive] = useState(false);
   const [uploadScope, setUploadScope] = useState<'general' | 'client' | 'matter'>('general');
   const [uploadFolder, setUploadFolder] = useState('Other');
@@ -297,8 +299,8 @@ export function DocumentsWorkspace() {
             matterId: uploadScope === 'matter' ? uploadMatter : '',
             folderId: uploadFolderId,
             fileSize: file.size,
-            description: uploadDescription.trim(),
-            tags: parseDocumentTags(uploadTags),
+            description: (fileDescriptions[queueKey] ?? uploadDescription).trim(),
+            tags: parseDocumentTags(fileTags[queueKey] ?? uploadTags),
           } });
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
@@ -760,8 +762,8 @@ export function DocumentsWorkspace() {
       matter: uploadScope === 'matter' ? selectedUploadMatter?.reference ? selectedUploadMatter.reference + ' · ' + selectedUploadMatter.title : selectedUploadMatter?.title ?? '' : '',
       category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
       status: fileStatuses[fileQueueKey(file)] ?? 'received',
-      description: uploadDescription.trim(),
-      tags: uploadTags.trim(),
+      description: (fileDescriptions[fileQueueKey(file)] ?? uploadDescription).trim(),
+      tags: (fileTags[fileQueueKey(file)] ?? uploadTags).trim(),
     })));
     const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
@@ -1067,8 +1069,8 @@ export function DocumentsWorkspace() {
             </label>
             {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading matters…' : 'Load next 100 matters'}</Button>}
           </>}
-          <label className="field-label">Description (optional)<textarea className="field document-description" value={uploadDescription} maxLength={2000} onChange={event => setUploadDescription(event.target.value)} placeholder="Briefly describe this filing batch…"/></label>
-          <label className="field-label">Tags (optional)<input className="field" value={uploadTags} maxLength={900} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
+          <label className="field-label">Default description (optional)<textarea className="field document-description" value={uploadDescription} maxLength={2000} onChange={event => setUploadDescription(event.target.value)} placeholder="Used for files without an individual description…"/></label>
+          <label className="field-label">Default tags (optional)<input className="field" value={uploadTags} maxLength={900} onChange={event => setUploadTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label>
         </div>
         <label className={isDropActive ? "document-dropzone drag-active" : "document-dropzone"} onDragOver={event => { event.preventDefault(); setIsDropActive(true); }} onDragLeave={() => setIsDropActive(false)} onDrop={event => { event.preventDefault(); setIsDropActive(false); addFilesToQueue(event.dataTransfer.files); }}>
           <UploadCloud size={25}/>
@@ -1077,7 +1079,7 @@ export function DocumentsWorkspace() {
           <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="outline" onClick={() => setFileCategories(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [fileQueueKey(file), uploadFolder])) }))}>Apply default category to all</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); }}>Clear queue</Button></div>
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="outline" onClick={() => setFileCategories(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [fileQueueKey(file), uploadFolder])) }))}>Apply default category to all</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setFileDescriptions({}); setFileTags({}); }}>Clear queue</Button></div>
           {zeroByteFiles.length > 0 && <div className="notice-band" role="alert"><ShieldCheck size={15}/><span>{zeroByteFiles.length} selected file{zeroByteFiles.length === 1 ? ' has' : 's have'} a size of zero bytes. Check that {zeroByteFiles.length === 1 ? 'it is' : 'they are'} not empty before filing.</span></div>}
           {repeatedQueueNames.length > 0 && <div className="notice-band" role="status"><FileText size={15}/><span>{repeatedQueueNames.length} filename{repeatedQueueNames.length === 1 ? '' : 's'} appears more than once in this queue. Check that these are different intended versions.</span></div>}
           {selectedFiles.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
@@ -1086,7 +1088,11 @@ export function DocumentsWorkspace() {
               <label>Category<select className="select-field" value={fileCategories[fileQueueKey(file)] ?? uploadFolder} onChange={event => setFileCategories(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{allFolders.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
               <label>Status<select className="select-field" value={fileStatuses[fileQueueKey(file)] ?? 'received'} onChange={event => setFileStatuses(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{['draft','received','reviewed','final','archived'].map(value => <option key={value} value={value}>{pretty(value)}</option>)}</select></label>
             </div>
-            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
+            <div className="document-selected-file-fields document-selected-file-metadata">
+              <label>Description<textarea className="field document-description" value={fileDescriptions[fileQueueKey(file)] ?? uploadDescription} maxLength={2000} onChange={event => setFileDescriptions(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))} placeholder="Description for this file…"/></label>
+              <label>Tags<input className="field" value={fileTags[fileQueueKey(file)] ?? uploadTags} maxLength={900} onChange={event => setFileTags(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))} placeholder="e.g. urgent, subpoena, disclosure"/></label>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); setFileDescriptions(current => { const next = { ...current }; delete next[key]; return next; }); setFileTags(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
           </div>)}
         </div>}
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
