@@ -93,9 +93,10 @@ export function FirmCalendar() {
     enabled: !!firmId,
   });
   const courtEvents = eventsQuery.data ?? [];
-  const courtConflicts = findCourtDateConflicts(courtEvents);
+  const visibleCourtEvents = courtEvents.filter(event => staff === 'all' || event.responsible_user_id === staff);
+  const courtConflicts = findCourtDateConflicts(courtEvents).filter(conflict => staff === 'all' || conflict.responsibleUserId === staff);
   const conflictEventIds = new Set(courtConflicts.flatMap(conflict => [conflict.first.id, conflict.second.id]));
-  const eventsForDate = (date: Date) => courtEvents.filter(event => taskDateKey(event.starts_at) === calendarDateKey(date));
+  const eventsForDate = (date: Date) => visibleCourtEvents.filter(event => taskDateKey(event.starts_at) === calendarDateKey(date));
   const renderEvent = (event: (typeof courtEvents)[number], compact = false) => {
     const urgent = isActiveEvent(event) && eventUrgency(event.starts_at) === 'urgent';
     const conflict = conflictEventIds.has(event.id);
@@ -301,7 +302,7 @@ export function FirmCalendar() {
         </section>;
       })}</div>}
       {view === 'day' && <section className="firm-calendar-agenda"><SectionHeading title={dateTitle(selectedDay)} subtitle={selectedDayTasks.length + ' deadline task' + (selectedDayTasks.length === 1 ? '' : 's')}/>{eventsForDate(selectedDay).map(event => renderEvent(event))}{selectedDayTasks.length ? selectedDayTasks.map(task => renderTask(task)) : eventsForDate(selectedDay).length ? null : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines on this day</h2><p>Tasks without due dates will not appear in the calendar.</p><Button size="sm" variant="outline" asChild><Link to="/tasks">Open task manager</Link></Button></div>}</section>}
-      {view === 'agenda' && <section className="firm-calendar-agenda"><SectionHeading title="Monthly agenda" subtitle={rangeTasks.length + ' deadline tasks in this month'}/>{courtEvents.filter(event => { const d = new Date(event.starts_at); return d.getMonth() === cursor.getMonth() && d.getFullYear() === cursor.getFullYear(); }).map(event => <div className="firm-calendar-agenda-item" key={event.id}><time>{dateTitle(new Date(event.starts_at), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderEvent(event)}</div>)}{rangeTasks.length ? <div className="firm-calendar-agenda-list">{rangeTasks.map(task => <div className="firm-calendar-agenda-item" key={task.id}><time>{dateTitle(new Date(task.due_at ?? ''), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderTask(task)}</div>)}</div> : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines this month</h2><p>Change the month or check the task manager for tasks without due dates.</p></div>}</section>}
+      {view === 'agenda' && <section className="firm-calendar-agenda"><SectionHeading title="Monthly agenda" subtitle={rangeTasks.length + ' deadline tasks in this month'}/>{visibleCourtEvents.filter(event => { const d = new Date(event.starts_at); return d.getMonth() === cursor.getMonth() && d.getFullYear() === cursor.getFullYear(); }).map(event => <div className="firm-calendar-agenda-item" key={event.id}><time>{dateTitle(new Date(event.starts_at), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderEvent(event)}</div>)}{rangeTasks.length ? <div className="firm-calendar-agenda-list">{rangeTasks.map(task => <div className="firm-calendar-agenda-item" key={task.id}><time>{dateTitle(new Date(task.due_at ?? ''), { weekday: 'short', day: 'numeric', month: 'short' })}</time>{renderTask(task)}</div>)}</div> : <div className="empty-state"><Clock3 size={24}/><h2>No task deadlines this month</h2><p>Change the month or check the task manager for tasks without due dates.</p></div>}</section>}
       <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} firm tasks · Calendar shows tasks with due dates{query.hasNextPage ? ' · more tasks available' : ''}</span>{query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button>}</div>
     </>}
     {showCreate && <Modal title="Add task deadline" onClose={() => !createMutation.isPending && setShowCreate(false)}>
