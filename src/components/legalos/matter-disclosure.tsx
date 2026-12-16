@@ -1,0 +1,94 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { FileText, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { useFirm } from './firm-context';
+import { createMatterDisclosure, deleteMatterDisclosure, getMatterDisclosure, updateMatterDisclosure } from '@/lib/legalos/disclosure.functions';
+
+const SOURCES = ['prosecution', 'police', 'court', 'other'] as const;
+const STATUSES = ['requested', 'part_received', 'received', 'not_available', 'not_required'] as const;
+const sourceLabel = (value: string) => ({ prosecution: 'Prosecution', police: 'Police', court: 'Court', other: 'Other' }[value] ?? value);
+const statusLabel = (value: string) => ({ requested: 'Requested', part_received: 'Part received', received: 'Received', not_available: 'Not available', not_required: 'Not required' }[value] ?? value);
+type Disclosure = { id: string; title: string; description: string | null; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; notes: string | null };
+type DocumentOption = { id: string; name: string; category: string | null };
+
+export function MatterDisclosure({ matterId, documents }: { matterId: string; documents: DocumentOption[] }) {
+  const { firm, role } = useFirm();
+  const firmId = firm?.id ?? '';
+  const canManage = role === 'owner' || role === 'solicitor';
+  const queryClient = useQueryClient();
+  const load = useServerFn(getMatterDisclosure);
+  const add = useServerFn(createMatterDisclosure);
+  const update = useServerFn(updateMatterDisclosure);
+  const remove = useServerFn(deleteMatterDisclosure);
+  const queryKey = ['firm', firmId, 'matter-disclosure', matterId];
+  const query = useQuery({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId && !!matterId });
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [source, setSource] = useState<(typeof SOURCES)[number]>('prosecution');
+  const [requestedOn, setRequestedOn] = useState(new Date().toLocaleDateString('en-CA'));
+  const [dueOn, setDueOn] = useState('');
+  const [notes, setNotes] = useState('');
+  const [documentId, setDocumentId] = useState('');
+  const invalidate = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client'] })]); };
+  const create = useMutation({
+    mutationFn: () => add({ data: { firmId, matterId, title, description, source, requestedOn, dueOn: dueOn || null, receivedOn: null, status: 'requested', documentId: documentId || null, notes } }),
+    onSuccess: async () => { toast.success('Disclosure item added.'); setAdding(false); setTitle(''); setDescription(''); setDueOn(''); setNotes(''); setDocumentId(''); await invalidate(); },
+    onError: error => toast.error(error.message),
+  });
+  const change = useMutation({
+    mutationFn: (item: Disclosure & { patch: { status?: typeof STATUSES[number]; documentId?: string | null; receivedOn?: string | null } }) => update({ data: { firmId, matterId, id: item.id, ...item.patch } }),
+    onSuccess: invalidate,
+    onError: error => toast.error(error.message),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => remove({ data: { firmId, matterId, id } }),
+    onSuccess: async () => { toast.success('Disclosure record removed.'); await invalidate(); },
+    onError: error => toast.error(error.message),
+  });
+  const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
+  const today = new Date().toISOString().slice(0, 10);
+  const overdue = (item: Disclosure) => item.status === 'requested' && !!item.due_on && item.due_on < today;
+  const receivedCount = (query.data ?? []).filter(item => item.status === 'received').length;
+  const openCount = (query.data ?? []).filter(item => ['requested', 'part_received'].includes(item.status)).length;
+
+  return <section className="profile-section matter-disclosure-section">
+    <div className="section-heading"><div><h2>Disclosure register</h2><p>Track each request and production separately. Link a received item to its filed document.</p></div><Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> Add disclosure item</Button></div>
+    {query.isPending ? <p role="status">Loading disclosure register…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : <>
+      <div className="stats-row">
+        <div className="stat"><div className="stat-label">Items tracked</div><div className="stat-number">{query.data.length}</div></div>
+        <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-number">{openCount}</div></div>
+        <div className="stat"><div className="stat-label">Received</div><div className="stat-number">{receivedCount}</div></div>
+        <div className="stat"><div className="stat-label">Overdue</div><div className="stat-number">{query.data.filter(overdue).length}</div></div>
+      </div>
+      {adding && <form className="form-stack mt-4" onSubmit={submit}>
+        <label>What was requested?<input className="field" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Body-worn camera footage"/></label>
+        <label>Details<textarea className="field" rows={2} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Scope, date range, exhibit reference…"/></label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label>Source<select className="select-field" value={source} onChange={event => setSource(event.target.value as typeof source)}>{SOURCES.map(value => <option key={value} value={value}>{sourceLabel(value)}</option>)}</select></label>
+          <label>Requested on<input className="field" type="date" required value={requestedOn} onChange={event => setRequestedOn(event.target.value)}/></label>
+          <label>Due date<input className="field" type="date" min={requestedOn} value={dueOn} onChange={event => setDueOn(event.target.value)}/></label>
+          <label>Related document<select className="select-field" value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
+        </div>
+        <label>Notes<textarea className="field" rows={2} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></label>
+        <div className="heading-actions"><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save request'}</Button><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button></div>
+      </form>}
+      {query.data.length ? <div className="task-list mt-4">{query.data.map(item => <article className="task-item" key={item.id}>
+        <div className="min-w-0 flex-1">
+          <h3>{item.title} <small className="muted-copy">· {sourceLabel(item.source)}</small></h3>
+          {item.description && <p className="muted-copy">{item.description}</p>}
+          <small className={overdue(item) ? 'text-destructive font-medium' : 'muted-copy'}>Requested {item.requested_on}{item.due_on ? ' · Due ' + item.due_on : ''}{item.received_on ? ' · Received ' + item.received_on : ''}{overdue(item) ? ' · OVERDUE' : ''}</small>
+          {item.document_id && <p className="muted-copy mt-1"><FileText size={13} className="inline"/> {documents.find(doc => doc.id === item.document_id)?.name ?? 'Linked document'}</p>}
+          {item.notes && <p className="muted-copy mt-1">{item.notes}</p>}
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            <select className="select-field w-auto" aria-label={'Disclosure status for ' + item.title} value={item.status} disabled={change.isPending} onChange={event => change.mutate({ ...item, patch: { status: event.target.value as typeof STATUSES[number], receivedOn: event.target.value === 'received' ? (item.received_on || today) : item.received_on } })}>{STATUSES.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}</select>
+            {canManage && <Button size="sm" variant="ghost" aria-label={'Remove ' + item.title} onClick={() => { if (window.confirm('Remove this disclosure record? The audit history will retain the change.')) del.mutate(item.id); }}><Trash2 size={13}/></Button>}
+          </div>
+        </div>
+      </article>)}</div> : <div className="empty-state compact"><FileText size={20}/><h3>No disclosure items yet</h3><p>Record each request for material so the team can see what is still outstanding.</p></div>}
+    </>}
+  </section>;
+}
