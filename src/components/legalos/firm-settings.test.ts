@@ -8,6 +8,7 @@ const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261
 const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115043_firm_settings_history_actor_identity.sql'), 'utf8');
 const securityHardening = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115216_supabase_security_performance_hardening.sql'), 'utf8');
 const definerHardening = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115737_definer_search_path_hardening.sql'), 'utf8');
+const postgrestMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216120019_postgrest_jwt_role_claim_jsonpath.sql'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
@@ -146,6 +147,11 @@ describe('Firm settings workspace', () => {
     expect(securityHardening).toContain('Firm owners create CRM pipelines');
     expect(definerHardening).toContain('set search_path = pg_catalog, public, pg_temp');
     expect(definerHardening.split('alter function public.').length - 1).toBe(27);
+  });
+
+  it('uses the current PostgREST JSONPath syntax for the top-level JWT role claim', () => {
+    expect(postgrestMigration).toContain("alter role authenticator set pgrst.jwt_role_claim_key = '$.role'");
+    expect(postgrestMigration).toContain("notify pgrst, 'reload config'");
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
