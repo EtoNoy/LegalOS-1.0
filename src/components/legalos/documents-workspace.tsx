@@ -21,17 +21,18 @@ type Matter = { id: string; client_id: string | null; title: string; reference: 
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
 const pretty = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
-type DocumentColumnKey = 'client' | 'matter' | 'folder' | 'category' | 'status' | 'dateAdded';
+type DocumentColumnKey = 'client' | 'matter' | 'folder' | 'category' | 'status' | 'fileSize' | 'dateAdded';
 const documentColumnOptions: { key: DocumentColumnKey; label: string }[] = [
   { key: 'client', label: 'Client' },
   { key: 'matter', label: 'Matter' },
   { key: 'folder', label: 'Folder' },
   { key: 'category', label: 'Category' },
   { key: 'status', label: 'Status' },
+  { key: 'fileSize', label: 'File size' },
   { key: 'dateAdded', label: 'Date added' },
 ];
 const defaultDocumentColumns: Record<DocumentColumnKey, boolean> = {
-  client: true, matter: true, folder: true, category: true, status: true, dateAdded: true,
+  client: true, matter: true, folder: true, category: true, status: true, fileSize: true, dateAdded: true,
 };
 type SavedDocumentViewFilters = {
   search: string; folder: string; folderId?: string; clientFilter: string; matterFilter: string;
@@ -692,6 +693,7 @@ export function DocumentsWorkspace() {
       if (sortBy === 'matter') return (getMatter(a.matter_id)?.title ?? 'No matter linked').localeCompare(getMatter(b.matter_id)?.title ?? 'No matter linked') || a.name.localeCompare(b.name);
       if (sortBy === 'category') return getFolder(a).localeCompare(getFolder(b)) || a.name.localeCompare(b.name);
       if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
+      if (sortBy === 'size') return (a.file_size ?? -1) - (b.file_size ?? -1) || a.name.localeCompare(b.name);
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
   }, [docs, clients, matters, documentFolders, relationshipReviewComplete, search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
@@ -1075,7 +1077,7 @@ export function DocumentsWorkspace() {
           <label><BriefcaseBusiness size={13}/><span>Matter</span><select className="select-field" value={matterFilter} onChange={event => setMatterFilter(event.target.value)}><option value="all">All matters</option>{visibleMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
           <label><span>Added</span><select className="select-field" value={dateRange} onChange={event => setDateRange(event.target.value as DocumentDateRange)}><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
           <label><Tag size={13}/><span>Category</span><select className="select-field" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}</select></label>
-          <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option><option value="matter">Matter</option><option value="category">Category</option><option value="status">Status</option></select></label>
+          <label><ArrowDownUp size={13}/><span>Sort</span><select className="select-field" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="client">Client</option><option value="matter">Matter</option><option value="category">Category</option><option value="status">Status</option><option value="size">File size</option></select></label>
           {(search || recentOnly || folder !== 'All documents' || selectedFolderId || clientFilter !== 'all' || matterFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || quickView !== 'all' || dateRange !== 'all' || filingScope !== 'all') && <button className="documents-clear-filters" onClick={clearFilters}>Clear filters</button>}
         </div>
         <div className="documents-saved-views">
@@ -1105,7 +1107,7 @@ export function DocumentsWorkspace() {
             {documentViewMode === 'list' ? (
               <div className="table-wrap documents-list-view">
                 <table className="data-table">
-                  <thead><tr><th aria-label="Selection"/><th>Document</th>{visibleDocumentColumns.client && <th>Client</th>}{visibleDocumentColumns.matter && <th>Matter</th>}{visibleDocumentColumns.folder && <th>Folder</th>}{visibleDocumentColumns.category && <th>Category</th>}{visibleDocumentColumns.status && <th>Status</th>}{visibleDocumentColumns.dateAdded && <th>Date added</th>}</tr></thead>
+                  <thead><tr><th aria-label="Selection"/><th>Document</th>{visibleDocumentColumns.client && <th>Client</th>}{visibleDocumentColumns.matter && <th>Matter</th>}{visibleDocumentColumns.folder && <th>Folder</th>}{visibleDocumentColumns.category && <th>Category</th>}{visibleDocumentColumns.status && <th>Status</th>}{visibleDocumentColumns.fileSize && <th>File size</th>}{visibleDocumentColumns.dateAdded && <th>Date added</th>}</tr></thead>
                   <tbody>{page.items.map(doc => {
                     const client = getClient(doc);
                     const matter = getMatter(doc.matter_id);
@@ -1115,7 +1117,9 @@ export function DocumentsWorkspace() {
                       {visibleDocumentColumns.client && <td>{client?.name ?? (matter ? 'Client record unavailable' : 'General firm filing')}</td>}
                       {visibleDocumentColumns.matter && <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>}
                       {visibleDocumentColumns.folder && <td>{doc.folder_id ? getFolderPath(doc.folder_id) : '—'}</td>}{visibleDocumentColumns.category && <td>{getFolder(doc)}</td>}
-                      {visibleDocumentColumns.status && <td><span className="status status-neutral">{pretty(doc.status)}</span></td>}
+                      {visibleDocumentColumns.status && <td><span className="status status-neutral">{pretty(doc.status)}</span>
+                           <span>{doc.file_size == null ? 'Size unavailable' : formatDocumentFileSize(doc.file_size)}</span></td>}
+                      {visibleDocumentColumns.fileSize && <td className="mono">{doc.file_size == null ? '—' : formatDocumentFileSize(doc.file_size)}</td>}
                       {visibleDocumentColumns.dateAdded && <td className="mono">{formatDocumentDate(doc.created_at)}</td>}
                       
                     </tr>;
