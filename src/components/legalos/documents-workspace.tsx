@@ -10,6 +10,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
+import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; created_at: string };
@@ -172,10 +173,7 @@ export function DocumentsWorkspace() {
       } });
       if (!version) throw new Error('The new version record could not be created.');
       versionId = version.id;
-      const { error } = await supabase.storage.from('legal-documents').upload(
-        version.storage_path, file, { contentType: version.mime_type ?? undefined, upsert: false },
-      );
-      if (error) throw new Error(error.message);
+      await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
@@ -241,15 +239,15 @@ export function DocumentsWorkspace() {
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
           }
-          const { error } = await supabase.storage.from('legal-documents').upload(
-            record.storage_path,
-            file,
-            { contentType: record.mime_type, upsert: false },
-          );
-          if (error) {
+          try {
+            await uploadLegalDocument(file, record.storage_path, record.mime_type, (uploadedBytes, totalBytes) => {
+              const percent = totalBytes > 0 ? Math.floor((uploadedBytes / totalBytes) * 100) : 0;
+              setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
+            });
+          } catch (uploadError) {
             try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
             try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
-            throw new Error(error.message);
+            throw uploadError;
           }
           try {
             await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
