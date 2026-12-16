@@ -21,7 +21,7 @@ Current implementation:
 - Initial filing uses `create_document_with_initial_version` to create the logical document and first pending version in one database transaction. If either operation fails, both records roll back.
 - Uploads are limited to 50 MiB and an extension/MIME allowlist. Files up to 6 MiB use standard upload; larger files use TUS resumable uploads with confirmed progress and browser-local resume state.
 - Version history, document activity, short-lived signed previews (60 seconds) and authorised downloads are implemented.
-- RLS, storage policies and version RPCs enforce active firm membership, uploader ownership for pending writes and matter ethical-wall access.
+- Version-aware storage policies resolve every object against `document_versions`: only available versions can be read, only the initiating uploader can create or continue a pending upload, and failed-file cleanup is limited to that uploader. Firm membership and matter ethical-wall access are checked at the storage boundary.
 
 Required migrations for the current document workflow:
 1. `20261215150000_add_direct_client_document_filing.sql`
@@ -34,6 +34,8 @@ Required migrations for the current document workflow:
 8. `20261216110000_document_descriptions_and_tags.sql`
 9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
 10. `20261216170000_atomic_document_upload_creation.sql`
+11. `20261216180000_harden_atomic_document_upload_metadata.sql`
+12. `20261216200000_align_storage_policies_with_document_versions.sql`
 
 Remaining work:
 - Malware scanning and file-content validation before a file becomes available.
