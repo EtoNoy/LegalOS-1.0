@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -59,6 +59,19 @@ export function FirmCalendar() {
   const loadEvents = useServerFn(getFirmEvents);
   const queryClient = useQueryClient();
   const [view, setView] = useState<CalendarView>('week');
+  const [weekStart, setWeekStart] = useState<'monday' | 'sunday'>('monday');
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`legalos-preferences:${userId ?? 'local'}`);
+      if (!raw) return;
+      const preferences = JSON.parse(raw) as { weekStart?: unknown; calendarView?: unknown };
+      if (preferences.weekStart === 'monday' || preferences.weekStart === 'sunday') setWeekStart(preferences.weekStart);
+      if (preferences.calendarView === 'day' || preferences.calendarView === 'week' || preferences.calendarView === 'month' || preferences.calendarView === 'agenda') setView(preferences.calendarView);
+    } catch {
+      setWeekStart('monday');
+      setView('week');
+    }
+  }, [userId]);
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => calendarDateKey(new Date()));
   const [staff, setStaff] = useState('all');
@@ -218,9 +231,9 @@ export function FirmCalendar() {
     const key = calendarDateKey(date);
     return visibleTasks.filter(task => taskDateKey(task.due_at) === key);
   };
-  const weekDates = getCalendarWeekDates(cursor);
-  const monthDates = getCalendarMonthGrid(cursor);
-  const range = getCalendarDateRange(cursor, view);
+  const weekDates = getCalendarWeekDates(cursor, weekStart);
+  const monthDates = getCalendarMonthGrid(cursor, weekStart);
+  const range = getCalendarDateRange(cursor, view, weekStart);
   const rangeTasks = visibleTasks.filter(task => {
     const time = new Date(task.due_at ?? '').getTime();
     return time >= range.start.getTime() && time < range.end.getTime();
@@ -300,7 +313,7 @@ export function FirmCalendar() {
           <div className="firm-calendar-day-tasks">{eventsForDate(date).map(event => renderEvent(event, true))}{dayTasks.length ? dayTasks.slice(0, 5).map(task => renderTask(task, true)) : eventsForDate(date).length ? null : <span className="firm-calendar-empty">No deadlines</span>}{dayTasks.length > 5 && <button className="firm-calendar-more" onClick={() => { setSelectedDate(key); setCursor(date); setView('day'); }}>+{dayTasks.length - 5} more</button>}</div>
         </section>;
       })}</div>}
-      {view === 'month' && <div className="firm-calendar-month-grid">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <div className="firm-calendar-weekday" key={day}>{day}</div>)}{monthDates.map(date => {
+      {view === 'month' && <div className="firm-calendar-month-grid">{(weekStart === 'monday' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(day => <div className="firm-calendar-weekday" key={day}>{day}</div>)}{monthDates.map(date => {
         const key = calendarDateKey(date);
         const dayTasks = tasksForDate(date);
         return <section className={'firm-calendar-month-day ' + (date.getMonth() !== cursor.getMonth() ? 'outside ' : '') + (key === todayKey ? 'today' : '')} key={key}>
