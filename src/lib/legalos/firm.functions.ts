@@ -11,6 +11,33 @@ import type { Tables } from '@/integrations/supabase/types';
 const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
 const status = z.enum(['active', 'suspended', 'revoked']);
+export type FirmSettingsValue = string | boolean;
+export type FirmSettingsSectionData = Record<string, FirmSettingsValue>;
+export type FirmSettingsData = {
+  branding: FirmSettingsSectionData;
+  practice: FirmSettingsSectionData;
+  workflows: FirmSettingsSectionData;
+  billing: FirmSettingsSectionData;
+  client_experience: FirmSettingsSectionData;
+  security: FirmSettingsSectionData;
+  documents: FirmSettingsSectionData;
+  updated_at: string | null;
+};
+export type FirmSettingsSaveResult = {
+  section: string;
+  value: FirmSettingsSectionData;
+  updated_at: string;
+};
+export type FirmSettingsHistoryEntry = {
+  id: number;
+  section: string;
+  actor_id: string | null;
+  actor_name: string;
+  previous_value: FirmSettingsSectionData;
+  new_value: FirmSettingsSectionData;
+  created_at: string;
+};
+
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
 function failDocumentFolderWrite(error: { code?: string; message: string } | null) {
   if (error?.code === '23505') throw new Error('A folder with this name already exists at this level. Choose a different name.');
@@ -57,29 +84,30 @@ export const getFirmSettings = createServerFn({ method: 'GET' })
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
+    ) => Promise<{ data: FirmSettingsData | null; error: { message: string } | null }>;
     const result = await rpc('get_firm_settings', { _firm: data.firmId });
     fail(result.error);
-    return result.data ?? {};
+    return result.data ?? { branding: {}, practice: {}, workflows: {}, billing: {}, client_experience: {}, security: {}, documents: {}, updated_at: null };
   });
 
 export const saveFirmSettings = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     section: z.enum(['branding','practice','workflows','billing','client_experience','security','documents']),
-    value: z.record(z.string(), z.unknown()),
+    value: z.record(z.string(), z.union([z.string(), z.boolean()])),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    ) => Promise<{ data: FirmSettingsSaveResult | null; error: { message: string } | null }>;
     const result = await rpc('save_firm_settings', {
       _firm: data.firmId,
       _section: data.section,
       _value: data.value,
     });
     fail(result.error);
+    if (!result.data) throw new Error('Firm settings could not be saved.');
     return result.data;
   });
 
@@ -91,7 +119,7 @@ export const getFirmSettingsHistory = createServerFn({ method: 'GET' })
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: Array<Record<string, unknown>> | null; error: { message: string } | null }>;
+    ) => Promise<{ data: FirmSettingsHistoryEntry[] | null; error: { message: string } | null }>;
     const result = await rpc('get_firm_settings_history', { _firm: data.firmId });
     fail(result.error);
     return result.data ?? [];
