@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: invoice payment idempotency and document storage integrity/retrieval improvements (`3a4f49e`)
+Latest reviewed change: server-side document metadata search and invoice payment idempotency (`9549525`)
 
 ## Change made in this review
 
@@ -95,3 +95,10 @@ The earlier migrations, including `20261215200000_matter_events_and_defence_fiel
 ## Public enquiry form and matter people
 
 `20261215220000_matter_parties_and_public_enquiries.sql` adds `matter_parties` (same firm RLS, ethical wall and audit pattern as other matter records) and `firms.public_intake_enabled` (default off; only owners can change it through the existing firms update policy). `submit_public_enquiry` is SECURITY DEFINER and callable by `anon`; it never exposes data (it returns only true), validates every field, silently ignores a filled honeypot, refuses when the owner has not enabled the form, caps website enquiries at 20 per firm per hour and quietly accepts repeats from the same email or phone within 10 minutes. `public_intake_firm` returns only the firm name and phone, and only when enabled. Verified on a scratch database for the disabled and enabled states, bad input, the rate limit, staff being unable to switch it on, and `anon` having no direct table access. Residual risks: the 20 per hour cap can be used to fill the quota (a denial of service on the form, not a data leak); `/api/enquiry` allows any origin by design so a website can post to it; the form text asks visitors not to include sensitive details but cannot enforce it. Consider adding a captcha if abuse appears.
+
+
+## Server-side Document Centre search — 16 December 2026
+
+The document page now uses the `search_firm_documents` SECURITY INVOKER RPC. It checks the authenticated caller and active firm membership, scopes all records to the supplied firm, and applies `can_access_document` before matching or returning a document. The search includes document metadata, tags, related client names, matter titles/references and folder names. It removes the former 1,000-row related-record lookup cap and calculates the page total and records from one matched set. LIKE wildcard characters are escaped so user input is treated literally.
+
+This improves metadata-search completeness; it is not OCR or file-content search. The migration `20261217140000_server_side_document_search.sql` is committed but has not been applied or verified against the external Supabase project. The SQL function has not yet been exercised against the live Supabase runtime or an adversarial two-firm/ethical-wall database test.

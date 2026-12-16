@@ -14,9 +14,10 @@ describe('Document Centre server-side search', () => {
       source.indexOf('export const getFirmDocumentFolders'),
     );
 
-    expect(searchHandler).toContain("from('document_folders').select('id').eq('firm_id', data.firmId).or(folderFilter)");
-    expect(searchHandler).toContain('folder_id.in.(');
-    expect(searchHandler).toContain(".eq('firm_id', data.firmId)");
-    expect(searchHandler).toContain(".range(data.offset, data.offset + data.limit - 1)");
+    expect(searchHandler).toContain("searchRpc('search_firm_documents'");
+    expect(searchHandler).toContain('_search: data.search?.trim() ?? \'\'');
+    expect(searchHandler).toContain('_offset: data.offset');
+    expect(searchHandler).toContain('_limit: data.limit');
+    expect(searchHandler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
   });
 });

@@ -89,3 +89,12 @@ The duplicate-candidate RPC compares exact recorded digests and returns only doc
 ## Recent migrations
 
 The history index migration `20261217120000_document_version_history_index.sql` follows the checksum and duplicate-detection migrations. All migrations listed in this document are repository changes only. Their presence on GitHub does not establish that they have been applied to the connected Supabase project.
+
+
+## Server-side metadata search — 16 December 2026
+
+The Document Centre now calls `search_firm_documents` for one database-side search across document names, descriptions, categories, tags, related client names, matter titles/references and filing-folder names. The query no longer fetches up to 1,000 related client, matter and folder IDs into application memory, so matching documents are not silently excluded merely because a related-record result exceeded that cap.
+
+The function is SECURITY INVOKER, requires an authenticated active firm member, scopes all candidates to the selected firm and explicitly applies `can_access_document` before returning results. Existing table RLS remains in force. It returns a stable, newest-first page and a total count from the same matched set. Search treats SQL LIKE metacharacters as literal input. Results remain metadata-only: this does not search PDF, Word, image or other file contents, and it does not add OCR.
+
+Migration: `20261217140000_server_side_document_search.sql`. This is a repository migration only; it has not been verified against the connected Supabase project.
