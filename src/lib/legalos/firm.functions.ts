@@ -1111,15 +1111,11 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
     }
     const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
     fail(removed.error);
-    const deleted = await context.supabase.rpc('mark_failed_document_version_cleaned', {
+    const completed = await context.supabase.rpc('complete_failed_document_version_cleanup', {
       _firm_id: data.firmId, _version_id: data.versionId,
     });
-    fail(deleted.error);
-    if (!deleted.data) throw new Error('The failed version could not be removed.');
-    const logged = await context.supabase.rpc('record_failed_document_file_removal', {
-      _firm_id: data.firmId, _version_id: data.versionId,
-    });
-    fail(logged.error);
+    fail(completed.error);
+    if (!completed.data) throw new Error('The failed version could not be removed.');
     return true;
   });
 
