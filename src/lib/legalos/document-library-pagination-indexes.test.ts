@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217160000_document_library_pagination_indexes.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063716_document_library_pagination_indexes.sql'),
   'utf8',
 );
 
