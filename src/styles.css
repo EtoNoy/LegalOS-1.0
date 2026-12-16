@@ -2366,3 +2366,26 @@
 .settings-accent-choice span { width:22px; height:22px; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .12); }
 .settings-accent-choice small { color:var(--muted-foreground); font-size:9px; }
 @media(max-width:620px) { .settings-preference-row { align-items:flex-start; flex-direction:column; gap:10px; } }
+
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+:root.high-contrast {
+  --foreground: oklch(0.12 0 0);
+  --muted-foreground: oklch(0.30 0 0);
+  --border: oklch(0.48 0 0);
+  --ring: oklch(0.25 0 0);
+}
+:root.dark.high-contrast {
+  --foreground: oklch(0.99 0 0);
+  --muted-foreground: oklch(0.82 0 0);
+  --border: oklch(0.68 0 0);
+  --ring: oklch(0.94 0 0);
+}
+:root.high-contrast :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
