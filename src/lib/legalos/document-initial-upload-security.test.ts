@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261216170000_atomic_document_upload_creation.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063532_atomic_document_upload_creation.sql'),
   'utf8',
 );
 
