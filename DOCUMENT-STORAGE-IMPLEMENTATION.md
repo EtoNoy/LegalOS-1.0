@@ -14,7 +14,7 @@ This document describes the implementation currently present in the repository. 
 - Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
 - Version history and document activity are shown in the document detail view.
 - Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
-- Storage policies require an uploading version owned by the authenticated uploader for writes, and an available version plus active firm membership for reads. Matter ethical-wall checks are also applied by the version RPCs and document access policies.
+- Storage policies resolve every object through its immutable `document_versions` row rather than the mutable `documents.storage_path` pointer. Reads require an available version; creation and resumable updates require the initiating uploader's pending version; failed-file cleanup is restricted to that uploader. Every operation also checks active firm membership and matter-level access.
 
 ## Important implementation boundaries
 
@@ -39,6 +39,8 @@ Apply these migrations in timestamp order after the foundational schema migratio
 8. `20261216110000_document_descriptions_and_tags.sql`
 9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
 10. `20261216170000_atomic_document_upload_creation.sql`
+11. `20261216180000_harden_atomic_document_upload_metadata.sql`
+12. `20261216200000_align_storage_policies_with_document_versions.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
