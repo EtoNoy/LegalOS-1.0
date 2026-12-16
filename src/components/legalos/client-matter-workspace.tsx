@@ -65,7 +65,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterLegalAidReference, setEditMatterLegalAidReference] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'disclosure' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
