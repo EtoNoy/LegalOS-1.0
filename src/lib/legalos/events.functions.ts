@@ -82,17 +82,20 @@ export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
 /** Dates and defence details for one matter. */
 export const getMatterDates = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
+  .inputValidator((input) => firmInput.extend({ matterId: z.uuid(), offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const [events, matter] = await Promise.all([
-      context.supabase.from('matter_events').select(eventColumns).eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('starts_at', { ascending: true }).limit(500),
+      context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+        .order('starts_at', { ascending: false }).order('id', { ascending: false })
+        .range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters').select('id,court,charges,bail_status,legal_aid_status,legal_aid_reference,disclosure_status').eq('firm_id', data.firmId).eq('id', data.matterId).maybeSingle(),
     ]);
     fail(events.error);
     fail(matter.error);
     if (!matter.data) throw new Error('Matter not found.');
-    return { events: events.data ?? [], matter: matter.data };
+    return { events: events.data ?? [], matter: matter.data, total: events.count ?? 0, offset: data.offset, limit: data.limit };
   });
 
 const eventFields = z.object({

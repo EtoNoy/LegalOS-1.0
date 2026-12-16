@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CalendarPlus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,7 +51,13 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const [details, setDetails] = useState({ court: '', charges: '', bailStatus: 'n/a', legalAidStatus: 'none', legalAidReference: '', disclosureStatus: 'not_requested' });
   const [outcomeFor, setOutcomeFor] = useState<{ id: string; status: 'completed' | 'vacated'; outcome: string } | null>(null);
 
-  const query = useQuery({ queryKey: ['firm', firmId, 'matter-dates', matterId], queryFn: () => loadDates({ data: { firmId, matterId } }), enabled: !!firmId });
+  const query = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'matter-dates', matterId],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadDates({ data: { firmId, matterId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: lastPage => lastPage.offset + lastPage.events.length < lastPage.total ? lastPage.offset + lastPage.events.length : undefined,
+    enabled: !!firmId,
+  });
   const fail = (error: Error) => toast.error(error.message);
 
   const create = useMutation({
@@ -81,9 +87,11 @@ export function MatterDates({ matterId }: { matterId: string }) {
   });
 
   if (query.isPending) return <div className="notice-band" role="status">Loading dates…</div>;
-  if (query.error || !query.data) return <div className="notice-band" role="alert">{query.error?.message ?? 'Dates unavailable.'}</div>;
+  if (query.error || !query.data?.pages.length) return <div className="notice-band" role="alert">{query.error?.message ?? 'Dates unavailable.'}</div>;
 
-  const { events, matter } = query.data;
+  const events = query.data.pages.flatMap(page => page.events).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id.localeCompare(b.id));
+  const matter = query.data.pages[0]!.matter;
+  const totalEvents = query.data.pages[0]!.total;
   const now = new Date();
   const open = events.filter(event => isActiveEvent(event));
   const history = events.filter(event => !isActiveEvent(event));
@@ -94,7 +102,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const label = (map: Record<string, string>, key: string) => map[key] ?? key;
 
   return <section className="profile-section matter-dates-section">
-    <div className="section-heading"><div><h2>Dates</h2><p>Court dates and deadlines for this matter. Every date here also appears on the Today screen and the calendar.</p></div><div className="heading-actions"><Button size="sm" onClick={() => openDraft()}><CalendarPlus size={14}/> Add date</Button></div></div>
+    <div className="section-heading"><div><h2>Dates</h2><p>Court dates and deadlines for this matter. Every date here also appears on the Today screen and the calendar. Showing {events.length} of {totalEvents} records.</p></div><div className="heading-actions"><Button size="sm" onClick={() => openDraft()}><CalendarPlus size={14}/> Add date</Button></div></div>
 
     <div className="matter-focus-summary">
       <div><span>COURT</span><strong>{matter.court || 'Not set'}</strong></div>
@@ -128,6 +136,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
       })}
     </div>
 
+    {query.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading more dates…' : 'Load next 100 dates'}</Button></div>}
     {history.length > 0 && <>
       <div className="section-heading mt-6"><div><h2>History</h2><p>Completed, adjourned and vacated dates.</p></div></div>
       <div className="task-list">
