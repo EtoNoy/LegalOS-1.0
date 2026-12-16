@@ -1755,6 +1755,11 @@
 .document-folder-create-row { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; margin:.25rem 0; }
 .document-folder-create-row > button { min-height:27px; }
 .document-client-expand-spacer { flex:0 0 25px; width:25px; height:29px; }
+.documents-folder-breadcrumbs { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.35rem; }
+.documents-folder-breadcrumbs > span { display:inline-flex; align-items:center; gap:.35rem; }
+.documents-folder-breadcrumbs button { padding:0; border:0; background:transparent; color:hsl(var(--primary)); font:inherit; cursor:pointer; }
+.documents-folder-breadcrumbs button:hover { text-decoration:underline; }
+.documents-folder-breadcrumbs button[aria-current='location'] { color:hsl(var(--foreground)); font-weight:650; cursor:default; text-decoration:none; }
 .document-detail-location-link { display:inline-flex; align-items:center; gap:5px; padding:0; border:0; background:transparent; color:hsl(var(--primary)); font:inherit; font-weight:650; text-align:left; cursor:pointer; }
 .document-detail-location-link:hover { text-decoration:underline; }
 .document-client-expand {
