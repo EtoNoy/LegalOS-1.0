@@ -737,7 +737,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const capped = [
       ['clients', clients.count], ['enquiries', enquiries.count], ['matters', matters.count],
       ['communications', communications.count], ['matter parties', parties.count],
-    ].filter(([, count]) => (count ?? 0) > 100).map(([label]) => label);
+    ].filter(([, count]) => Number(count ?? 0) > 100).map(([label]) => label);
     if (capped.length) {
       throw new Error(`Conflict search found more than 100 matches in ${capped.join(', ')}. No partial result has been treated as complete. Refine the search term and run the check again.`);
     }

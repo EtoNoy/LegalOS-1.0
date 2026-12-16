@@ -12,7 +12,7 @@ describe('Conflict search completeness', () => {
     expect((handler.match(/count: 'exact'/g) ?? []).length).toBe(5);
     expect((handler.match(/\.range\(0, 99\)/g) ?? []).length).toBe(5);
     expect(handler).toContain("['matter parties', parties.count]");
-    expect(handler).toContain('(count ?? 0) > 100');
+    expect(handler).toContain('Number(count ?? 0) > 100');
     expect(handler).toContain('No partial result has been treated as complete');
   });
 
