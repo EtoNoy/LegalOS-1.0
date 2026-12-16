@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/integrations/supabase/client';
+import { validateDocumentFileSignature } from './document-file-signature';
 
 const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
 const CHUNK_SIZE = 6 * 1024 * 1024;
@@ -109,6 +110,7 @@ export async function uploadLegalDocument(
   contentType: string,
   onProgress?: UploadProgress,
 ): Promise<void> {
+  await validateDocumentFileSignature(file, contentType);
   if (file.size <= RESUMABLE_THRESHOLD) {
     const { error } = await supabase.storage.from('legal-documents').upload(
       storagePath,
