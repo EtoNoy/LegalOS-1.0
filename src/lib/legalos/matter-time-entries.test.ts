@@ -32,6 +32,16 @@ describe('Matter time recording', () => {
     expect(source).toContain("rpc('record_matter_time_entry'");
   });
 
+  it('supports permission-checked corrections and audited removal through the authenticated server functions', () => {
+    expect(source).toContain('export const updateMatterTimeEntry');
+    expect(source).toContain("from('matter_time_entries').update");
+    expect(source).toContain("from('matter_time_entries').delete");
+    expect(source).toContain("eq('matter_id', data.matterId)");
+    expect(ui).toContain('updateTimeEntry({ data: { ...input, entryId: editingTimeEntryId } })');
+    expect(ui).toContain("window.confirm('Remove this time entry?");
+    expect(ui).toContain('Correct matter time');
+  });
+
   it('shows a dedicated time tab and keeps time separate from invoice totals', () => {
     expect(ui).toContain("id: 'time', label: 'Time'");
     expect(ui).toContain('duration_minutes');

@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Wallet } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/legalos/primitives';
 import { MatterDates } from '@/components/legalos/matter-dates';
 import { MatterParties } from '@/components/legalos/matter-parties';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference, addMatterTimeEntry } from '@/lib/legalos/crm.functions';
+import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference, addMatterTimeEntry, updateMatterTimeEntry, deleteMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 
@@ -44,6 +44,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const createInvoice = useServerFn(createMatterInvoice);
   const addPayment = useServerFn(recordInvoicePayment);
   const addTimeEntry = useServerFn(addMatterTimeEntry);
+  const updateTimeEntry = useServerFn(updateMatterTimeEntry);
+  const deleteTimeEntry = useServerFn(deleteMatterTimeEntry);
   const [openedMatterId, setOpenedMatterId] = useState('');
   const [editMatterOpen, setEditMatterOpen] = useState(false);
   const [editMatterTitle, setEditMatterTitle] = useState('');
@@ -82,6 +84,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateInput());
   const [timeEntryOpen, setTimeEntryOpen] = useState(false);
+  const [editingTimeEntryId, setEditingTimeEntryId] = useState('');
   const [timeDescription, setTimeDescription] = useState('');
   const [timeDuration, setTimeDuration] = useState('30');
   const [timeDate, setTimeDate] = useState(localDateInput());
@@ -177,13 +180,24 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const timeEntryMutation = useMutation({
     mutationFn: () => {
       if (!activeMatterId) throw new Error('Open a matter before recording time.');
-      return addTimeEntry({ data: { firmId, matterId: activeMatterId, description: timeDescription, durationMinutes: Number(timeDuration), workDate: timeDate, billable: timeBillable } });
+      const input = { firmId, matterId: activeMatterId, description: timeDescription, durationMinutes: Number(timeDuration), workDate: timeDate, billable: timeBillable };
+      return editingTimeEntryId
+        ? updateTimeEntry({ data: { ...input, entryId: editingTimeEntryId } })
+        : addTimeEntry({ data: input });
     },
     onSuccess: async () => {
       await refresh();
-      setTimeEntryOpen(false); setTimeDescription(''); setTimeDuration('30'); setTimeDate(localDateInput()); setTimeBillable(true);
-      toast.success('Time entry recorded.');
+      setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(localDateInput()); setTimeBillable(true);
+      toast.success(editingTimeEntryId ? 'Time entry corrected.' : 'Time entry recorded.');
     },
+    onError: error => toast.error(error.message),
+  });
+  const deleteTimeMutation = useMutation({
+    mutationFn: (entry: TimeEntry) => {
+      if (!activeMatterId) throw new Error('Open a matter before removing time.');
+      return deleteTimeEntry({ data: { firmId, matterId: activeMatterId, entryId: entry.id } });
+    },
+    onSuccess: async () => { await refresh(); toast.success('Time entry removed.'); },
     onError: error => toast.error(error.message),
   });
   const taskCompletion = useMutation({
@@ -286,7 +300,19 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </div>
             <div className="profile-list">{focusedTimeEntries.map(entry => <article className="matter-invoice-card" key={entry.id}>
               <div className="matter-invoice-heading"><div><strong>{entry.description}</strong><span>{dateLabel(entry.work_date)} · {memberLabel(entry.user_id)}</span></div><span className={'invoice-status ' + (entry.billable ? 'partially_paid' : 'draft')}>{entry.billable ? 'Billable' : 'Non-billable'}</span></div>
-              <div className="text-sm font-medium tabular-nums">{Math.floor(entry.duration_minutes / 60)}h {entry.duration_minutes % 60}m</div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm font-medium tabular-nums">{Math.floor(entry.duration_minutes / 60)}h {entry.duration_minutes % 60}m</div>
+                <div className="heading-actions">
+                  {(entry.user_id === userId || canManage) && <Button size="sm" variant="outline" onClick={() => {
+                    setEditingTimeEntryId(entry.id); setTimeDescription(entry.description);
+                    setTimeDuration(String(entry.duration_minutes)); setTimeDate(entry.work_date);
+                    setTimeBillable(entry.billable); setTimeEntryOpen(true);
+                  }}><Pencil size={13}/> Correct</Button>}
+                  {(entry.user_id === userId || canManage) && <Button size="sm" variant="ghost" disabled={deleteTimeMutation.isPending} onClick={() => {
+                    if (window.confirm('Remove this time entry? The change will be recorded in the matter audit history.')) deleteTimeMutation.mutate(entry);
+                  }} aria-label="Remove time entry"><Trash2 size={13}/></Button>}
+                </div>
+              </div>
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>No time has been recorded for this matter.</p></div>}
         </section>}
@@ -329,14 +355,14 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {activeMatterId && activeMatterTab === 'billing' && !canManage && <div className="notice-band">Billing records are restricted to firm owners and solicitors.</div>}
 
 
-    {timeEntryOpen && activeMatterId && <Modal title="Record matter time" onClose={() => setTimeEntryOpen(false)}>
+    {timeEntryOpen && activeMatterId && <Modal title={editingTimeEntryId ? "Correct matter time" : "Record matter time"} onClose={() => { if (!timeEntryMutation.isPending) { setTimeEntryOpen(false); setEditingTimeEntryId(""); } }}>
       <form className="form-stack" onSubmit={event => { event.preventDefault(); timeEntryMutation.mutate(); }}>
         <label>Work description<textarea className="field" required maxLength={1000} rows={3} value={timeDescription} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work completed"/></label>
         <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} onChange={event => setTimeDuration(event.target.value)}/></label>
         <label>Work date<input className="field" type="date" required max={localDateInput()} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="inline-check"><input type="checkbox" checked={timeBillable} onChange={event => setTimeBillable(event.target.checked)}/> Billable work</label>
-        <p className="sample-note">This records duration and billable status only. It does not calculate fees or add time to an invoice.</p>
-        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTimeEntryOpen(false)}>Cancel</Button><Button type="submit" disabled={timeEntryMutation.isPending}>{timeEntryMutation.isPending ? 'Saving…' : 'Save time entry'}</Button></div>
+        <p className="sample-note">Corrections are permission-checked and added to the matter audit history. Time is not automatically added to an invoice.</p>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTimeEntryOpen(false)}>Cancel</Button><Button type="submit" disabled={timeEntryMutation.isPending}>{timeEntryMutation.isPending ? 'Saving…' : editingTimeEntryId ? 'Save correction' : 'Save time entry'}</Button></div>
       </form>
     </Modal>}
     {editMatterOpen && focusedMatter && <Modal title="Edit matter details" onClose={() => setEditMatterOpen(false)} wide>
