@@ -48,21 +48,21 @@ begin
   -- Do not rely on the TypeScript wrapper for file-type validation: this RPC
   -- is directly executable by authenticated clients.
   if not (
-    (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) in ('jpg', 'jpeg') and _mime_type = 'image/jpeg')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'png' and _mime_type = 'image/png')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) in ('tif', 'tiff') and _mime_type = 'image/tiff')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'webp' and _mime_type = 'image/webp')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'pdf' and _mime_type = 'application/pdf')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'doc' and _mime_type = 'application/msword')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'docx' and _mime_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'xls' and _mime_type = 'application/vnd.ms-excel')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'xlsx' and _mime_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'ppt' and _mime_type = 'application/vnd.ms-powerpoint')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'pptx' and _mime_type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'rtf' and _mime_type = 'application/rtf')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'txt' and _mime_type = 'text/plain')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'csv' and _mime_type = 'text/csv')
-    or (lower(regexp_replace(coalesce(_filename, ''), '^.*\\.', '')) = 'eml' and _mime_type = 'message/rfc822')
+    (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) in ('jpg', 'jpeg') and _mime_type = 'image/jpeg')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'png' and _mime_type = 'image/png')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) in ('tif', 'tiff') and _mime_type = 'image/tiff')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'webp' and _mime_type = 'image/webp')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'pdf' and _mime_type = 'application/pdf')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'doc' and _mime_type = 'application/msword')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'docx' and _mime_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'xls' and _mime_type = 'application/vnd.ms-excel')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'xlsx' and _mime_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'ppt' and _mime_type = 'application/vnd.ms-powerpoint')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'pptx' and _mime_type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'rtf' and _mime_type = 'application/rtf')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'txt' and _mime_type = 'text/plain')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'csv' and _mime_type = 'text/csv')
+    or (lower(split_part(coalesce(_filename, ''), '.', array_length(string_to_array(coalesce(_filename, ''), '.'), 1))) = 'eml' and _mime_type = 'message/rfc822')
   ) then
     raise exception 'This file type is not permitted for secure document storage.';
   end if;
