@@ -70,7 +70,7 @@ begin
     raise exception 'This file type is not permitted for secure document storage.';
   end if;
   if _tags is null then _tags := array[]::text[]; end if;
-  if exists (select 1 from unnest(_tags) as tags(tag) where length(btrim(tag)) not between 1 and 40) then
+  if exists (select 1 from unnest(_tags) as tags(tag) where tag is null or length(btrim(tag)) not between 1 and 40) then
     raise exception 'Each document tag must be between 1 and 40 characters.';
   end if;
   if cardinality(_tags) > 20 then raise exception 'A maximum of 20 document tags is allowed.'; end if;
