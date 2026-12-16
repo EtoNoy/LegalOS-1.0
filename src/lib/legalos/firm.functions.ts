@@ -865,6 +865,88 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
   });
 
 
+
+const documentSavedViewFiltersSchema = z.object({
+  search: z.string().max(100),
+  folder: z.string().max(100),
+  folderId: z.string().uuid().or(z.literal('')).optional(),
+  clientFilter: z.string().max(100),
+  matterFilter: z.string().max(100),
+  statusFilter: z.string().max(40),
+  categoryFilter: z.string().max(100),
+  sortBy: z.string().max(40),
+  quickView: z.enum(['all','review','final','archived','uncategorised','no-matter','needs-filing','unfiled','missing-client','orphaned-matter','no-file']),
+  recentOnly: z.boolean(),
+  dateRange: z.string().max(40),
+  filingScope: z.enum(['all','unlinked','client','matter']),
+});
+
+export const getFirmDocumentSavedViews = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_saved_views')
+      .select('id,name,filters,updated_at')
+      .eq('firm_id', data.firmId)
+      .order('updated_at', { ascending: false })
+      .order('name', { ascending: true });
+    fail(result.error);
+    return (result.data ?? []).map(view => ({
+      id: view.id,
+      name: view.name,
+      filters: view.filters as unknown as z.infer<typeof documentSavedViewFiltersSchema>,
+      updatedAt: view.updated_at,
+    }));
+  });
+
+export const saveFirmDocumentSavedView = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    id: z.uuid(),
+    name: z.string().trim().min(1).max(80),
+    filters: documentSavedViewFiltersSchema,
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_saved_views').upsert({
+      id: data.id,
+      firm_id: data.firmId,
+      user_id: context.userId,
+      name: data.name,
+      filters: data.filters,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'id' }).select('id,name,filters,updated_at').single();
+    if (result.error?.code === '23505') throw new Error('A saved view with this name already exists. Choose another name.');
+    fail(result.error);
+    return {
+      id: result.data.id,
+      name: result.data.name,
+      filters: result.data.filters as unknown as z.infer<typeof documentSavedViewFiltersSchema>,
+      updatedAt: result.data.updated_at,
+    };
+  });
+
+export const deleteFirmDocumentSavedView = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ viewId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('document_saved_views')
+      .delete().eq('id', data.viewId).eq('firm_id', data.firmId).eq('user_id', context.userId)
+      .select('id').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('This saved view could not be found.');
+    return result.data.id;
+  });
+
 export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
