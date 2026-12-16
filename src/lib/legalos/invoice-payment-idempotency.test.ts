@@ -23,8 +23,8 @@ describe('Invoice payment idempotency', () => {
 
   it('keeps the key stable across retries and resets it when payment details change', () => {
     expect(functions).toContain('_idempotency_key: data.idempotencyKey');
-    expect(workspace).toContain('paymentRequestKey.current ??= crypto.randomUUID()');
-    expect(workspace).toContain('paymentRequestKey.current = null');
+    expect(workspace).toContain('paymentRequestKeys.current.get(selected.id) ?? crypto.randomUUID()');
+    expect(workspace).toContain('paymentRequestKeys.current.delete(selected.id)');
     expect(workspace).toContain('idempotencyKey: paymentRequestKey.current');
   });
 });
