@@ -19,7 +19,7 @@ describe('account-synced document saved views', () => {
 
   it('enforces row ownership for every database operation', () => {
     expect(migration).toContain('alter table public.document_saved_views enable row level security');
-    expect(migration.match(/user_id = \(select auth\.uid\(\)\)/g)).toHaveLength(4);
+    expect(migration.match(/user_id = \(select auth\.uid\(\)\)/g)).toHaveLength(5);
     expect(migration).toContain('grant select, insert, update, delete on public.document_saved_views to authenticated');
   });
 
