@@ -201,7 +201,7 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
     const escaped = data.query.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
     const pattern = `%${escaped}%`;
     const documentSearchFilter = buildSearchOrFilter(['name', 'description', 'category'], data.query);
-    const [clientsByName, clientsByEmail, clientsByPhone, enquiriesByName, enquiriesByEmail, enquiriesByPhone, mattersByTitle, mattersByReference, documentsByMetadata, documentsByTag, tasksByTitle, activityBySubject, activityByBody] = await Promise.all([
+    const [clientsByName, clientsByEmail, clientsByPhone, enquiriesByName, enquiriesByEmail, enquiriesByPhone, mattersByTitle, mattersByReference, documentsByMetadata, documentsByTag, matchingFolders, tasksByTitle, activityBySubject, activityByBody] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('email', pattern).order('created_at', { ascending: false }).limit(4),
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('phone', pattern).order('created_at', { ascending: false }).limit(4),
@@ -211,21 +211,31 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
       context.supabase.from('matters').select('id,title,reference,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('title', pattern).order('created_at', { ascending: false }).limit(4),
       context.supabase.from('matters').select('id,title,reference,practice_area,status,created_at').eq('firm_id', data.firmId).ilike('reference', pattern).order('created_at', { ascending: false }).limit(4),
       documentSearchFilter
-        ? context.supabase.from('documents').select('id,name,category,description,tags,matter_id,created_at').eq('firm_id', data.firmId).or(documentSearchFilter).order('created_at', { ascending: false }).limit(4)
-        : context.supabase.from('documents').select('id,name,category,description,tags,matter_id,created_at').eq('firm_id', data.firmId).eq('id', '00000000-0000-0000-0000-000000000000'),
-      context.supabase.from('documents').select('id,name,category,description,tags,matter_id,created_at').eq('firm_id', data.firmId).contains('tags', [data.query]).order('created_at', { ascending: false }).limit(4),
+        ? context.supabase.from('documents').select('id,name,category,description,tags,matter_id,folder_id,created_at').eq('firm_id', data.firmId).or(documentSearchFilter).order('created_at', { ascending: false }).limit(4)
+        : context.supabase.from('documents').select('id,name,category,description,tags,matter_id,folder_id,created_at').eq('firm_id', data.firmId).eq('id', '00000000-0000-0000-0000-000000000000'),
+      context.supabase.from('documents').select('id,name,category,description,tags,matter_id,folder_id,created_at').eq('firm_id', data.firmId).contains('tags', [data.query]).order('created_at', { ascending: false }).limit(4),
+      context.supabase.from('document_folders').select('id').eq('firm_id', data.firmId).ilike('name', pattern).limit(8),
       context.supabase.from('tasks').select('id,title,matter_id,completed,due_at,created_at').eq('firm_id', data.firmId).ilike('title', pattern).order('created_at', { ascending: false }).limit(4),
       context.supabase.from('communications').select('id,subject,body,channel,occurred_at,matter_id').eq('firm_id', data.firmId).ilike('subject', pattern).order('occurred_at', { ascending: false }).limit(4),
       context.supabase.from('communications').select('id,subject,body,channel,occurred_at,matter_id').eq('firm_id', data.firmId).ilike('body', pattern).order('occurred_at', { ascending: false }).limit(4),
     ]);
-    for (const result of [clientsByName, clientsByEmail, clientsByPhone, enquiriesByName, enquiriesByEmail, enquiriesByPhone, mattersByTitle, mattersByReference, documentsByMetadata, documentsByTag, tasksByTitle, activityBySubject, activityByBody]) fail(result.error);
+    for (const result of [clientsByName, clientsByEmail, clientsByPhone, enquiriesByName, enquiriesByEmail, enquiriesByPhone, mattersByTitle, mattersByReference, documentsByMetadata, documentsByTag, matchingFolders, tasksByTitle, activityBySubject, activityByBody]) fail(result.error);
+
+    const matchingFolderIds = (matchingFolders.data ?? []).map(folder => folder.id);
+    const documentsByFolder = matchingFolderIds.length
+      ? await context.supabase.from('documents')
+        .select('id,name,category,description,tags,matter_id,folder_id,created_at')
+        .eq('firm_id', data.firmId).in('folder_id', matchingFolderIds)
+        .order('created_at', { ascending: false }).limit(4)
+      : { data: [], error: null };
+    fail(documentsByFolder.error);
 
     const uniqueById = <T extends { id: string }>(items: T[]) => [...new Map(items.map(item => [item.id, item] as const)).values()];
     return [
       ...uniqueById([...(clientsByName.data ?? []), ...(clientsByEmail.data ?? []), ...(clientsByPhone.data ?? [])]).map(item => ({ id: item.id, kind: 'Client' as const, title: item.name, detail: item.email || 'Client record', destination: 'clients' as const })),
       ...uniqueById([...(enquiriesByName.data ?? []), ...(enquiriesByEmail.data ?? []), ...(enquiriesByPhone.data ?? [])]).map(item => ({ id: item.id, kind: 'Enquiry' as const, title: item.name, detail: item.practice_area || item.status.replaceAll('_', ' '), destination: 'clients' as const })),
       ...uniqueById([...(mattersByTitle.data ?? []), ...(mattersByReference.data ?? [])]).map(item => ({ id: item.id, kind: 'Matter' as const, title: item.title, detail: [item.reference, item.practice_area, item.status.replaceAll('_', ' ')].filter(Boolean).join(' · '), destination: 'matters' as const })),
-      ...uniqueById([...(documentsByMetadata.data ?? []), ...(documentsByTag.data ?? [])]).map(item => ({ id: item.id, kind: 'Document' as const, title: item.name, detail: [item.category || 'Uncategorised document', item.description, (item.tags ?? []).join(', ')].filter(Boolean).join(' · '), destination: 'documents' as const })),
+      ...uniqueById([...(documentsByMetadata.data ?? []), ...(documentsByTag.data ?? []), ...(documentsByFolder.data ?? [])]).map(item => ({ id: item.id, kind: 'Document' as const, title: item.name, detail: [item.category || 'Uncategorised document', item.description, (item.tags ?? []).join(', ')].filter(Boolean).join(' · '), destination: 'documents' as const })),
       ...(tasksByTitle.data ?? []).map(item => ({ id: item.id, kind: 'Task' as const, title: item.title, detail: item.completed ? 'Completed task' : item.due_at ? `Open task · Due ${item.due_at.slice(0, 10)}` : 'Open task', destination: 'tasks' as const })),
       ...uniqueById([...(activityBySubject.data ?? []), ...(activityByBody.data ?? [])]).map(item => ({ id: item.id, kind: 'Activity' as const, title: item.subject || item.channel.replaceAll('_', ' '), detail: [`Client activity · ${item.occurred_at.slice(0, 10)}`, item.body?.slice(0, 90)].filter(Boolean).join(' · '), destination: 'communications' as const })),
     ].slice(0, 24);
