@@ -199,9 +199,9 @@ export function FirmSettingsHistory() {
   return <div className="space-y-4">
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Configuration change history" subtitle="Owner-only history of changes saved through the Settings workspace."/>
-      {query.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading configuration history…</p> : query.error ? <p role="alert" className="mt-4 text-sm text-destructive">{query.error.message}</p> : rows.length ? <div className="mt-4 divide-y divide-border">{rows.map((row: Record<string, unknown>) => {
-        const previousValue = row.previous_value && typeof row.previous_value === 'object' ? row.previous_value as Record<string, unknown> : {};
-        const newValue = row.new_value && typeof row.new_value === 'object' ? row.new_value as Record<string, unknown> : {};
+      {query.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading configuration history…</p> : query.error ? <p role="alert" className="mt-4 text-sm text-destructive">{query.error.message}</p> : rows.length ? <div className="mt-4 divide-y divide-border">{rows.map(row => {
+        const previousValue = row.previous_value;
+        const newValue = row.new_value;
         const changedFields = [...new Set([...Object.keys(previousValue), ...Object.keys(newValue)])].filter(key => JSON.stringify(previousValue[key]) !== JSON.stringify(newValue[key]));
         const changedSummary = changedFields.length ? `Changed: ${changedFields.slice(0, 4).join(', ')}${changedFields.length > 4 ? ` +${changedFields.length - 4} more` : ''}` : 'Configuration recorded';
         return <div key={String(row.id)} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
