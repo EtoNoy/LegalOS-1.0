@@ -39,7 +39,7 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain('preparationAvailability');
     expect(source).toContain('if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error)');
     expect(source).toContain('partyContactDetails: !isMissingColumn(partiesResult.error)');
-    expect(source).toContain('Email and phone fields will appear after the related-person contact migration is applied.');
+    expect(component).toContain('Email and phone fields will appear after the related-person contact migration is applied.');
   });
 
   it('surfaces related people in the client profile and links them to their matter', () => {
