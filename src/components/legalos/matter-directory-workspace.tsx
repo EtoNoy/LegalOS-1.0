@@ -66,7 +66,7 @@ export function MatterDirectoryWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.isPlaceholderData, query.hasNextPage, query.isFetchingNextPage, matters, query.fetchNextPage, clearSearchRequest, openOnly, responsibleFilter, statusFilter]);
+  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, searchRequest?.tab, query.isPending, query.isPlaceholderData, query.hasNextPage, query.isFetchingNextPage, matters, query.fetchNextPage, clearSearchRequest, openOnly, responsibleFilter, statusFilter]);
   const total = pages[0]?.total ?? 0;
   const clients = useMemo(() => new Map(pages.flatMap(page => page.clients).map(client => [client.id, client.name] as const)), [pages]);
   const members = useMemo(() => new Map((pages[0]?.members ?? []).map((member: MemberRecord) => [member.user_id, member.full_name || member.email || member.role] as const)), [pages]);

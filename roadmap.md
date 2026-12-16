@@ -29,6 +29,7 @@
 - [x] Allow authorised active firm members to complete and reopen tasks from the queue.
 - [x] Keep task creation in the existing matter workflow so tasks remain associated with legal work.
 - [ ] Verify task queue against a test firm with multiple matters and members.
+- [x] Keep unresolved past court dates on Today independent of the normal 14-day calendar lookback, with exact counts, paginated history and one-click navigation into the matter Dates tab.
 - [ ] Add task assignment display using an approved firm-member directory.
 - [x] Support standalone/general tasks with an optional matter association; assign new tasks to the creating member.
 - [x] Add a one-click enquiry follow-up task action with an optional due date; assign it to the current member.
