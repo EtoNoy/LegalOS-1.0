@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: server-side document metadata search, trigram search indexes and stable library pagination (`ecb939f`)
+Latest reviewed change: complete, paginated document version and activity histories (`d13d791`)
 
 ## Change made in this review
 
@@ -107,3 +107,8 @@ This improves metadata-search completeness; it is not OCR or file-content search
 ## Document search and pagination indexes — 16 December 2026
 
 The metadata search RPC uses SECURITY INVOKER and checks active membership, firm scope and `can_access_document` for every candidate. The accompanying trigram indexes accelerate substring matches for document, client, matter and folder metadata; composite indexes support deterministic firm-scoped document and folder page ordering. These indexes are defined in forward-only migrations and are not evidence of live database state. The migrations have not been verified as applied to the connected Supabase project, and representative query plans have not yet been measured on production-scale data.
+
+
+## Document history pagination — 16 December 2026
+
+Version history and document activity endpoints now return bounded 50-row pages with exact totals and private, no-store response headers. The Document Centre can explicitly load older history rather than silently stopping at 100 entries. Activity pages use deterministic timestamp/ID ordering and a matching composite index. Access continues through the authenticated Supabase client and RLS, including the restrictive document ethical-wall policy. The supporting activity index migration is committed but not verified as applied to the connected Supabase project.

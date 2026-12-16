@@ -915,7 +915,9 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     }));
     const total = result.count ?? 0;
     return { records, total, nextOffset: getNextDocumentOffset(data.offset, data.limit, total) };
-  });export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
+  });
+
+export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     documentId: z.uuid(),
@@ -1060,7 +1062,9 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
     });
     const total = result.count ?? 0;
     return { records, total, nextOffset: getNextDocumentOffset(data.offset, data.limit, total) };
-  });export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POST' })
+  });
+
+export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {

@@ -52,6 +52,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 21. `20261217140000_server_side_document_search.sql`
 22. `20261217150000_document_search_trigram_indexes.sql`
 23. `20261217160000_document_library_pagination_indexes.sql`
+24. `20261217170000_document_activity_history_index.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
