@@ -12,6 +12,8 @@ describe('Conflict search completeness', () => {
     expect((handler.match(/count: 'exact'/g) ?? []).length).toBe(5);
     expect((handler.match(/\.range\(0, 99\)/g) ?? []).length).toBe(5);
     expect(handler).toContain("['matter parties', parties.count]");
+    expect(handler).toContain("buildSearchOrFilter(['name', 'notes', 'email', 'phone'], data.term)");
+    expect(handler).toContain("select('id,matter_id,name,role,notes,email,phone'");
     expect(handler).toContain('Number(count ?? 0) > 100');
     expect(handler).toContain('No partial result has been treated as complete');
   });
