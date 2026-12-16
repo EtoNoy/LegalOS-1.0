@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const migration = readFileSync('supabase/migrations/20261218110000_privacy_aware_firm_member_directory.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261216063925_privacy_aware_firm_member_directory.sql', 'utf8');
 const functions = readFileSync('src/lib/legalos/firm.functions.ts', 'utf8');
 
 describe('privacy-aware firm member directory', () => {
