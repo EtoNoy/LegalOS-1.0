@@ -1117,8 +1117,7 @@ export function DocumentsWorkspace() {
                       {visibleDocumentColumns.client && <td>{client?.name ?? (matter ? 'Client record unavailable' : 'General firm filing')}</td>}
                       {visibleDocumentColumns.matter && <td>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : '—'}</td>}
                       {visibleDocumentColumns.folder && <td>{doc.folder_id ? getFolderPath(doc.folder_id) : '—'}</td>}{visibleDocumentColumns.category && <td>{getFolder(doc)}</td>}
-                      {visibleDocumentColumns.status && <td><span className="status status-neutral">{pretty(doc.status)}</span>
-                           <span>{doc.file_size == null ? 'Size unavailable' : formatDocumentFileSize(doc.file_size)}</span></td>}
+                      {visibleDocumentColumns.status && <td><span className="status status-neutral">{pretty(doc.status)}</span></td>}
                       {visibleDocumentColumns.fileSize && <td className="mono">{doc.file_size == null ? '—' : formatDocumentFileSize(doc.file_size)}</td>}
                       {visibleDocumentColumns.dateAdded && <td className="mono">{formatDocumentDate(doc.created_at)}</td>}
                       
@@ -1143,6 +1142,7 @@ export function DocumentsWorkspace() {
                         </div>
                         <div className="document-card-footer">
                           <span className="status status-neutral">{pretty(doc.status)}</span>
+                          <span>{doc.file_size == null ? 'Size unavailable' : formatDocumentFileSize(doc.file_size)}</span>
                           <time>{formatDocumentDate(doc.created_at)}</time>
                         </div>
                         <button className="document-open-button" onClick={() => { setEditingDocument(false); setPreviewedDocument(null); setSelectedDoc(doc); }}><Eye size={13}/> View details</button>
