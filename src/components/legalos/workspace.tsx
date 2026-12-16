@@ -1,17 +1,32 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
 import { Search, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, Bell, Moon, Sun, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { clients, matters, navigation } from '@/lib/legalos/data';
 import { Modal } from './primitives';
 import { QuickAdd } from './quick-add';
 import { useFirm } from './firm-context';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { getFirmDashboard, getUserPreferences, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
+import { getFirmDashboard, getUserPreferences, saveUserPreferences, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
 import { GlobalSearchContext, type GlobalSearchRequest, type SearchDestination } from './global-search-context';
+
+type WorkspacePreferences = NonNullable<Awaited<ReturnType<typeof getUserPreferences>>>;
+const defaultWorkspacePreferences: WorkspacePreferences = {
+  theme: 'system',
+  accent: 'terracotta',
+  density: 'comfortable',
+  timezone: 'Australia/Sydney',
+  weekStart: 'monday',
+  calendarView: 'week',
+  dateFormat: 'dd/mm/yyyy',
+  notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
+  reducedMotion: false,
+  highContrast: false,
+};
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { firm, firms, profile, userId, switchFirm } = useFirm();
@@ -42,11 +57,19 @@ export function Workspace({ children }: { children: ReactNode }) {
   useEffect(() => { const syncTheme = (event: Event) => { const value = (event as CustomEvent<{ dark?: boolean }>).detail?.dark; if (typeof value === 'boolean') setDark(value); }; window.addEventListener('legalos-theme-change', syncTheme); return () => window.removeEventListener('legalos-theme-change', syncTheme); }, []);
   useEffect(() => { setMobileOpen(false); setSearch(''); setNotifications(false); }, [pathname]);
   useEffect(() => { const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250); return () => window.clearTimeout(timeout); }, [search]);
-  const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark: value, source: 'workspace' } })); };
+  const toggleTheme = () => { const theme = dark ? 'light' : 'dark'; const value = theme === 'dark'; setDark(value); localStorage.setItem('legalos-theme', theme); window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark: value, source: 'workspace' } })); savePersonalPreferencesMutation.mutate({ ...(personalPreferencesQuery.data ?? defaultWorkspacePreferences), theme }); };
   const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
   const settledQuery = debouncedSearch.toLowerCase();
   const getPersonalPreferences = useServerFn(getUserPreferences);
+  const savePersonalPreferences = useServerFn(saveUserPreferences);
+  const savePersonalPreferencesMutation = useMutation({
+    mutationFn: (value: WorkspacePreferences) => savePersonalPreferences({ data: value }),
+    onSuccess: (_result, value) => {
+      queryClient.setQueryData(['user-preferences', userId], value);
+    },
+    onError: () => toast.error('Your theme change could not be synced to your account.'),
+  });
   const personalPreferencesQuery = useQuery({
     queryKey: ['user-preferences', userId],
     queryFn: () => getPersonalPreferences(),
