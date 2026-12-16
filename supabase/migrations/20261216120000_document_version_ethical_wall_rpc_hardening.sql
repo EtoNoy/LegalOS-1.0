@@ -1,6 +1,8 @@
--- Privileged document-version RPCs must enforce matter ethical walls themselves.
--- SECURITY DEFINER functions bypass table RLS, so membership checks alone are insufficient.
-
+-- Serialize document-version mutations with owner changes to matter access.
+-- SECURITY DEFINER functions bypass ordinary table RLS. They must re-check access
+-- and hold a shared lock on the matter while finalising a version. set_matter_access
+-- takes FOR UPDATE on the same matter row, so the two operations cannot race.
+ 
 create or replace function public.create_document_version(
   _firm_id uuid,
   _document_id uuid,
@@ -23,20 +25,31 @@ begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
   end if;
+
   select * into target from public.documents
     where id = _document_id and firm_id = _firm_id
     for update;
   if not found then raise exception 'Document not found in this firm.'; end if;
+
+  if target.matter_id is not null then
+    perform 1 from public.matters
+    where id = target.matter_id and firm_id = _firm_id
+    for share;
+    if not found then raise exception 'Matter not found in this firm.'; end if;
+  end if;
+
   if not public.can_access_document(_document_id, _firm_id) then
     raise exception 'You do not have access to this matter document.';
   end if;
   if _file_size is null or _file_size <= 0 or _file_size > 52428800 then
     raise exception 'File size must be between 1 byte and 50 MiB.';
   end if;
+
   clean_name := regexp_replace(normalize(_filename, NFKC), '[[:cntrl:]]', '_', 'g');
   clean_name := replace(replace(clean_name, '/', '_'), chr(92), '_');
   clean_name := regexp_replace(clean_name, '\.\.+', '.', 'g');
   if clean_name = '' then raise exception 'A valid filename is required.'; end if;
+
   select coalesce(max(version_number), 0) + 1 into next_number
     from public.document_versions where document_id = _document_id;
   insert into public.document_versions (
@@ -59,18 +72,37 @@ set search_path = public
 as $$
 declare
   v public.document_versions%rowtype;
+  target public.documents%rowtype;
 begin
+  -- Read first, then acquire locks in the same document -> matter -> version
+  -- order used by version creation. Re-read after waiting to catch state changes.
+  select * into v from public.document_versions
+    where id = _version_id and firm_id = _firm_id and uploaded_by = auth.uid();
+  if not found or v.status <> 'uploading' then
+    raise exception 'This document upload is no longer pending.';
+  end if;
+
+  select * into target from public.documents
+    where id = v.document_id and firm_id = _firm_id
+    for update;
+  if not found then raise exception 'Document not found in this firm.'; end if;
+
+  if target.matter_id is not null then
+    perform 1 from public.matters
+    where id = target.matter_id and firm_id = _firm_id
+    for share;
+    if not found then raise exception 'Matter not found in this firm.'; end if;
+  end if;
+
   select * into v from public.document_versions
     where id = _version_id and firm_id = _firm_id and uploaded_by = auth.uid()
     for update;
   if not found or v.status <> 'uploading' then
     raise exception 'This document upload is no longer pending.';
   end if;
-  if not public.is_firm_member(_firm_id) then
-    raise exception 'Your firm membership is no longer active.';
-  end if;
-  if not public.can_access_document(v.document_id, _firm_id) then
-    raise exception 'You no longer have access to this matter document.';
+  if not public.is_firm_member(_firm_id)
+    or not public.can_access_document(v.document_id, _firm_id) then
+    raise exception 'Document access is restricted or your firm membership is no longer active.';
   end if;
   if not exists (
     select 1 from storage.objects
@@ -78,6 +110,7 @@ begin
   ) then
     raise exception 'The uploaded file is not present in private storage.';
   end if;
+
   update public.document_versions set status = 'available' where id = v.id returning * into v;
   update public.documents set
     current_version_id = v.id,
@@ -99,10 +132,29 @@ set search_path = public
 as $$
 declare
   v public.document_versions%rowtype;
+  target public.documents%rowtype;
 begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
   end if;
+
+  select * into v from public.document_versions
+  where id = _version_id and firm_id = _firm_id
+    and uploaded_by = auth.uid() and status = 'uploading';
+  if not found then return; end if;
+
+  select * into target from public.documents
+    where id = v.document_id and firm_id = _firm_id
+    for update;
+  if not found then raise exception 'Document not found in this firm.'; end if;
+
+  if target.matter_id is not null then
+    perform 1 from public.matters
+    where id = target.matter_id and firm_id = _firm_id
+    for share;
+    if not found then raise exception 'Matter not found in this firm.'; end if;
+  end if;
+
   select * into v from public.document_versions
   where id = _version_id and firm_id = _firm_id
     and uploaded_by = auth.uid() and status = 'uploading'
@@ -123,19 +175,39 @@ set search_path = public
 as $$
 declare
   v public.document_versions%rowtype;
+  target public.documents%rowtype;
 begin
   if not public.is_firm_member(_firm_id) then
     raise exception 'Your firm membership is no longer active.';
   end if;
+
+  select * into v from public.document_versions
+  where id = _version_id and firm_id = _firm_id
+    and uploaded_by = auth.uid() and status = 'failed'
+    and storage_cleaned_at is null;
+  if not found then return false; end if;
+
+  select * into target from public.documents
+    where id = v.document_id and firm_id = _firm_id
+    for update;
+  if not found then return false; end if;
+
+  if target.matter_id is not null then
+    perform 1 from public.matters
+    where id = target.matter_id and firm_id = _firm_id
+    for share;
+    if not found then return false; end if;
+  end if;
+
   select * into v from public.document_versions
   where id = _version_id and firm_id = _firm_id
     and uploaded_by = auth.uid() and status = 'failed'
     and storage_cleaned_at is null
   for update;
-  if not found then return false; end if;
-  if not public.can_access_document(v.document_id, _firm_id) then
-    raise exception 'You no longer have access to this matter document.';
+  if not found or not public.can_access_document(v.document_id, _firm_id) then
+    return false;
   end if;
+
   update public.document_versions set storage_cleaned_at = now() where id = v.id;
   return true;
 end;
