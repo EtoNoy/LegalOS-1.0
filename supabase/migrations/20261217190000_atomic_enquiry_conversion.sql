@@ -88,8 +88,12 @@ begin
   if enquiry_row.status = 'converted' then
     raise exception 'This enquiry is already marked converted without a durable client link. Review its previous conversion before retrying.';
   end if;
-  if _client_mode not in ('create', 'link') then
+  if _client_mode is null or _client_mode not in ('create', 'link') then
     raise exception 'Choose whether to create a client or link an existing client.';
+  end if;
+
+  if length(coalesce(_matter_title, '')) > 200 or length(coalesce(_matter_practice_area, '')) > 120 then
+    raise exception 'Matter details exceed the permitted length.';
   end if;
 
   if nullif(btrim(_matter_title), '') is not null
@@ -100,6 +104,7 @@ begin
   if _client_mode = 'create' then
     if nullif(btrim(_client_name), '') is null
        or length(btrim(_client_name)) > 200
+       or _client_type is null
        or _client_type not in ('individual', 'business')
        or length(coalesce(_client_email, '')) > 254
        or length(coalesce(_client_phone, '')) > 50 then
