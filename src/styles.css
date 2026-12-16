@@ -2345,3 +2345,24 @@
   .document-version-row-actions { display:grid; grid-template-columns:1fr; }
   .document-version-row-actions > button { width:100%; }
 }
+
+
+/* Personal workspace appearance preferences */
+:root[data-accent="slate"] { --primary: oklch(0.49 0.035 255); --primary-foreground: oklch(0.99 0.005 255); --accent: oklch(0.92 0.018 255); --chart-fill: oklch(0.49 0.035 255 / 0.08); }
+:root[data-accent="forest"] { --primary: oklch(0.48 0.085 155); --primary-foreground: oklch(0.99 0.005 155); --accent: oklch(0.92 0.035 155); --chart-fill: oklch(0.48 0.085 155 / 0.08); }
+:root[data-accent="ocean"] { --primary: oklch(0.51 0.095 225); --primary-foreground: oklch(0.99 0.005 225); --accent: oklch(0.92 0.03 225); --chart-fill: oklch(0.51 0.095 225 / 0.08); }
+:root.dark[data-accent="slate"] { --primary: oklch(0.72 0.045 255); --primary-foreground: oklch(0.16 0.004 255); --accent: oklch(0.28 0.025 255); --chart-fill: oklch(0.72 0.045 255 / 0.08); }
+:root.dark[data-accent="forest"] { --primary: oklch(0.72 0.09 155); --primary-foreground: oklch(0.16 0.004 155); --accent: oklch(0.27 0.035 155); --chart-fill: oklch(0.72 0.09 155 / 0.08); }
+:root.dark[data-accent="ocean"] { --primary: oklch(0.73 0.09 225); --primary-foreground: oklch(0.16 0.004 225); --accent: oklch(0.27 0.035 225); --chart-fill: oklch(0.73 0.09 225 / 0.08); }
+:root[data-density="compact"] .nav-link { min-height: 33px; }
+:root[data-density="compact"] .data-table td { padding-top: 8px; padding-bottom: 8px; }
+:root[data-density="compact"] .data-table th { padding-top: 8px; padding-bottom: 8px; }
+.settings-preference-row { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:17px 0; border-bottom:1px solid var(--border); }
+.settings-preference-row:last-of-type { border-bottom:0; }
+.settings-preference-row h3 { font-size:13px; font-weight:550; }
+.settings-preference-row p { margin-top:4px; color:var(--muted-foreground); font-size:11px; line-height:1.5; }
+.settings-accent-choice { display:flex; flex-direction:column; align-items:center; gap:5px; padding:5px 7px; border:1px solid transparent; border-radius:8px; }
+.settings-accent-choice[data-selected="true"] { border-color:var(--primary); background:var(--accent); }
+.settings-accent-choice span { width:22px; height:22px; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .12); }
+.settings-accent-choice small { color:var(--muted-foreground); font-size:9px; }
+@media(max-width:620px) { .settings-preference-row { align-items:flex-start; flex-direction:column; gap:10px; } }
