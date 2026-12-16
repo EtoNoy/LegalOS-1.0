@@ -11,7 +11,7 @@ This document describes the implementation currently present in the repository. 
 - Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
 - Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer.
-- Failed uploads remain distinguishable from available files. Owners/solicitors can remove eligible failed uploads through the cleanup action.
+- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
 - Version history and document activity are shown in the document detail view.
 - Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
 - Storage policies require an uploading version owned by the authenticated uploader for writes, and an available version plus active firm membership for reads. Matter ethical-wall checks are also applied by the version RPCs and document access policies.

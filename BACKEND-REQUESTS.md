@@ -12,18 +12,37 @@ Request:
 - Add an RPC `convert_enquiry(_firm uuid, _enquiry uuid, _client uuid, _new_client jsonb, _matter jsonb)` that, in one transaction, locks the enquiry row, rejects if already converted, creates or verifies the client, optionally opens the matter (owner/solicitor only), sets `status='converted'`, `client_id`, `converted_at`, `converted_by`.
 - Frontend then replaces the server function body with one `rpc` call and shows the linked client on converted enquiries.
 
-## 2. Document storage
+## 2. Document storage (implemented with remaining gaps)
 
-Current state: document records are metadata only; `documents.storage_path` is never set. The filing panel is a preview.
+Current implementation:
+- Private Supabase Storage bucket: `legal-documents`; files are never publicly readable.
+- `documents` stores the logical filing record, including client, matter, folder, category, description, tags and workflow status.
+- `document_versions` stores immutable revisions. Each upload gets a unique storage path; finalisation makes the uploaded version available and updates the current-version pointer.
+- Initial filing uses `create_document_with_initial_version` to create the logical document and first pending version in one database transaction. If either operation fails, both records roll back.
+- Uploads are limited to 50 MiB and an extension/MIME allowlist. Files up to 6 MiB use standard upload; larger files use TUS resumable uploads with confirmed progress and browser-local resume state.
+- Version history, document activity, short-lived signed previews (60 seconds) and authorised downloads are implemented.
+- RLS, storage policies and version RPCs enforce active firm membership, uploader ownership for pending writes and matter ethical-wall access.
 
-Request:
-- Private storage bucket `firm-documents`; object path `<firm_id>/<document_id>/<version>-<filename>`.
-- Storage policies on `storage.objects`: select/insert allowed when `bucket_id = 'firm-documents'` and `public.is_firm_member(((storage.foldername(name))[1])::uuid)`; delete owners only. No public access.
-- Add to `documents`: `client_id uuid` (composite FK to clients), `description text`, `tags text[] default '{}'`, `size_bytes bigint`, `mime_type text`, `sha256 text`, `deleted_at timestamptz`.
-- New table `document_versions (id, firm_id, document_id, version int, storage_path, size_bytes, sha256, uploaded_by, created_at)` with unique `(document_id, version)`, RLS as for documents, insert-only (no update/delete policy).
-- New table `document_access_log (id, firm_id, document_id, user_id, action, created_at)` written on download/preview.
-- Confirm the project region meets Australian data-residency requirements before real client files are uploaded.
-- Frontend then implements upload with progress, per-file filing to client/matter/folder/category, versions, previews and signed-URL downloads.
+Required migrations for the current document workflow:
+1. `20261215150000_add_direct_client_document_filing.sql`
+2. `20261215160000_add_document_folder_hierarchy.sql`
+3. `20261215170000_private_legal_document_storage.sql`
+4. `20261215180000_immutable_document_versions.sql`
+5. `20261215181000_document_activity_audit.sql`
+6. `20261215181100_secure_document_previews.sql`
+7. `20261215190000_matter_ethical_walls.sql`
+8. `20261216110000_document_descriptions_and_tags.sql`
+9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
+10. `20261216170000_atomic_document_upload_creation.sql`
+
+Remaining work:
+- Malware scanning and file-content validation before a file becomes available.
+- OCR and searchable document contents; current search covers document metadata, tags and related client/matter details, not the text inside files.
+- Retention schedules, legal holds, automatic deletion/disposition and firm-configurable storage quotas.
+- Verified Australian data residency, backup and recovery arrangements.
+- Recovery and reconciliation for expired TUS sessions and abandoned pending uploads.
+
+The migration files being committed does not mean they have been applied to the connected Supabase project. Confirm the live schema, bucket and policies before real client documents are uploaded. See `DOCUMENT-STORAGE-IMPLEMENTATION.md` for the detailed implementation boundaries and pre-production checks.
 
 ## 3. Time recording and billing
 
@@ -36,9 +55,9 @@ Request:
 
 ## 4. Matter detail and key dates
 
-Request:
-- `matters`: add `description text`, `court_reference text`, `closed_on date`, `billing_type text`.
-- `matter_parties (id, firm_id, matter_id, name, role ('client','opposing','related','witness','other'), contact jsonb)` so conflict searches cover opposing and related parties. The conflict check currently finds them only where names appear in titles or communications.
+Remaining schema work:
+- `matters`: add `description text`, `court_reference text`, `closed_on date`, `billing_type text` where product design confirms the fields are needed.
+- `matter_parties` is implemented, with a People tab for co-accused, witnesses, complainants, prosecutors, police and experts. Confirm conflict-check coverage against these parties as part of the security test plan.
 - `matter_key_dates (id, firm_id, matter_id, date, label, kind ('limitation','court','filing','settlement','other'), reminder_days int[], completed bool)`.
 - `tasks`: add `priority text`, `recurrence jsonb`.
 
@@ -56,7 +75,7 @@ Request: `appointments` (title, start/end, location, matter_id, client_id, atten
 
 ## 8. Court dates and defence matter fields (implemented)
 
-The court-date workflow is implemented in the application. These are operational database requirements, not an outstanding Lovable request.
+The court-date workflow is implemented in the application. These are operational database requirements, not outstanding schema requests.
 
 ### Implemented behaviour
 - `matter_events` stores mentions, hearings, sentence, bail, trial, conference, filing deadlines and disclosure deadlines, with start/end times, court, location, notes, outcome and status.
@@ -92,5 +111,5 @@ The migration files being committed does not mean they have been applied to the 
 - Uploads are limited to 50 MiB and an allowlist of document/image formats. Files up to 6 MiB use standard storage upload; larger files use TUS resumable upload with confirmed progress and browser-local resume state.
 - Finalisation checks object existence before making a version available and updating the current-version pointer. Preview links expire after 60 seconds; document version history and activity are visible in the detail panel.
 - Storage policies and version RPCs enforce active firm membership, uploader ownership for pending writes and matter ethical-wall access. See `DOCUMENT-STORAGE-IMPLEMENTATION.md` for the exact implementation boundary and migration list.
-- Remaining: the initial document row and first version row are separate database operations, so a version-creation failure can leave a metadata-only record. Atomic creation should be added through the approved Lovable-managed database workflow (see `AGENTS.md`). Malware scanning, OCR, retention/legal holds, quota reporting and verified Australian data residency remain outstanding.
+- Initial document filing and first-version creation are now atomic through `create_document_with_initial_version`. Malware scanning, OCR, retention/legal holds, quota reporting and verified Australian data residency remain outstanding.
 - Do not assume the repository migrations are applied to the live Supabase project. Verify storage policies and cross-firm/ethical-wall behaviour in a non-production project before real client files are used.
