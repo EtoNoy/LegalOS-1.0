@@ -113,13 +113,101 @@ function ClientExperience() {
   return <div className="space-y-5"><div className="rounded-xl border border-border p-5"><SectionHeading title="Website enquiries" subtitle="Control whether prospective clients can submit an enquiry directly into your firm pipeline."/><IntakeSettings/></div><div className="rounded-xl border border-border p-5"><div className="flex items-start gap-3"><Star size={19}/><div><h3 className="font-medium">Reputation & reviews</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">The previous Reviews page used sample ratings and fictional requests. Live review monitoring and requests are not connected, so those figures must not be treated as firm performance.</p><span className="mt-3 inline-flex rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground">Not connected · Setup required</span></div></div><div className="mt-4 border-t border-border pt-4"><p className="text-sm font-medium">Planned controls</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Google Business Profile connection, voluntary review requests, response tracking, consent controls and a firm-wide activity log. Requests must not be incentivised or selectively sent only to clients expected to leave positive reviews.</p></div></div><Placeholder title="Client portal & communications" description="Client portal access, message templates, consent records and communication preferences." next="Connected client communication and portal access controls."/></div>;
 }
 
+type PersonalPreferenceState = {
+  theme: 'system' | 'light' | 'dark';
+  accent: 'terracotta' | 'slate' | 'forest' | 'ocean';
+  density: 'comfortable' | 'compact';
+  timezone: string;
+  weekStart: 'monday' | 'sunday';
+  dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd' | 'mm/dd/yyyy';
+  notifications: { tasks: boolean; court: boolean; enquiries: boolean; billing: boolean; documents: boolean };
+};
+const defaultPersonalPreferences: PersonalPreferenceState = {
+  theme: 'system', accent: 'terracotta', density: 'comfortable', timezone: 'Australia/Sydney',
+  weekStart: 'monday', dateFormat: 'dd/mm/yyyy',
+  notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
+};
 function PersonalSettings() {
-  return <div className="space-y-4"><ThemePreference/><div className="rounded-xl border border-border p-5"><div className="flex items-start gap-3"><Bell size={19}/><div><h3 className="font-medium">Notifications</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">The notification centre displays firm attention items, but email, push and scheduled personal reminders are not connected yet.</p></div></div></div><Placeholder title="My profile & signature" description="Your name, contact details, professional details, correspondence signature and personal defaults." next="User profile settings separated from firm-wide identity."/><Placeholder title="Calendar & notification preferences" description="Choose your timezone, calendar defaults, reminder lead times, notification channels and quiet hours." next="Per-user preferences with delivery history."/></div>;
-}
-
-function ThemePreference() {
-  const [dark,setDark]=useState(false);
-  useEffect(()=>{setDark(localStorage.getItem('legalos-theme')==='dark');},[]);
-  const apply=(value:boolean)=>{setDark(value);localStorage.setItem('legalos-theme',value?'dark':'light');document.documentElement.classList.toggle('dark',value);window.dispatchEvent(new CustomEvent('legalos-theme-change',{detail:{dark:value}}));};
-  return <div className="rounded-xl border border-border p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-medium">Appearance</h3><p className="mt-1 text-sm text-muted-foreground">Choose the theme used in this browser. This preference is stored locally and does not change other team members' settings.</p></div><div className="flex gap-2"><Button type="button" variant={!dark?'default':'outline'} onClick={()=>apply(false)}><Sun size={15}/>Light</Button><Button type="button" variant={dark?'default':'outline'} onClick={()=>apply(true)}><Moon size={15}/>Dark</Button></div></div></div>;
+  const { profile, userId } = useFirm();
+  const [preferences, setPreferences] = useState<PersonalPreferenceState>(defaultPersonalPreferences);
+  const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const storageKey = `legalos-preferences:${userId ?? 'local'}`;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersonalPreferenceState>;
+        setPreferences({
+          ...defaultPersonalPreferences, ...parsed,
+          notifications: { ...defaultPersonalPreferences.notifications, ...parsed.notifications },
+        });
+      } else setPreferences(defaultPersonalPreferences);
+    } catch {
+      setPreferences(defaultPersonalPreferences);
+    }
+    setLoaded(true);
+  }, [storageKey]);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); setSaved(true); }
+    catch { setSaved(false); }
+  }, [loaded, preferences, storageKey]);
+  useEffect(() => {
+    if (!loaded) return;
+    const apply = (dark: boolean) => {
+      document.documentElement.classList.toggle('dark', dark);
+      window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark } }));
+    };
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => apply(preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches));
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [loaded, preferences.theme]);
+  useEffect(() => {
+    if (!loaded) return;
+    document.documentElement.dataset.accent = preferences.accent;
+    document.documentElement.dataset.density = preferences.density;
+  }, [loaded, preferences.accent, preferences.density]);
+  const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
+    setPreferences(current => ({ ...current, [key]: value }));
+    setSaved(false);
+  };
+  const toggleNotification = (key: keyof PersonalPreferenceState['notifications'], checked: boolean) => {
+    setPreferences(current => ({ ...current, notifications: { ...current.notifications, [key]: checked } }));
+    setSaved(false);
+  };
+  const initials = (profile?.full_name || profile?.email || 'LegalOS').split(/[\\s@._-]+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
+  return <div className="space-y-5">
+    <section className="rounded-xl border border-border p-5">
+      <SectionHeading title="Your account" subtitle="Your signed-in identity. Firm membership and permissions are managed separately by a firm owner."/>
+      <div className="mt-4 flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary">{initials || 'U'}</span>
+        <div className="min-w-0"><p className="font-medium">{profile?.full_name || 'Name not set'}</p><p className="text-sm text-muted-foreground">{profile?.email || 'Email unavailable'}</p></div>
+      </div>
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">Account name and email are supplied by your LegalOS profile. Editing identity details and professional signatures will be added with the account-profile service.</p>
+    </section>
+    <section className="rounded-xl border border-border p-5">
+      <SectionHeading title="Appearance & personalisation" subtitle="These preferences apply to this browser and this signed-in user, not to the entire firm."/>
+      <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
+      <div className="settings-preference-row"><div><h3>Accent colour</h3><p>Change the highlight colour used across the workspace.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>update('accent',option.key)} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}</div></div>
+      <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
+      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved on this device.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
+    </section>
+    <section className="rounded-xl border border-border p-5">
+      <SectionHeading title="Regional & calendar preferences" subtitle="Use consistent dates and working-week conventions throughout your own workspace."/>
+      <div className="grid gap-4 pt-2 sm:grid-cols-2">
+        <label className="form-stack text-sm">Timezone<select className="select-field w-full" value={preferences.timezone} onChange={event=>update('timezone',event.target.value)}><option value="Australia/Sydney">Australia — Sydney / Melbourne</option><option value="Australia/Brisbane">Australia — Brisbane</option><option value="Australia/Adelaide">Australia — Adelaide</option><option value="Australia/Perth">Australia — Perth</option><option value="Pacific/Auckland">New Zealand — Auckland</option><option value="UTC">UTC</option><option value="Europe/London">United Kingdom — London</option><option value="America/New_York">United States — New York</option><option value="America/Los_Angeles">United States — Los Angeles</option></select></label>
+        <label className="form-stack text-sm">Date format<select className="select-field w-full" value={preferences.dateFormat} onChange={event=>update('dateFormat',event.target.value as PersonalPreferenceState['dateFormat'])}><option value="dd/mm/yyyy">DD/MM/YYYY (Australia)</option><option value="yyyy-mm-dd">YYYY-MM-DD (ISO)</option><option value="mm/dd/yyyy">MM/DD/YYYY (United States)</option></select></label>
+        <label className="form-stack text-sm">Week starts on<select className="select-field w-full" value={preferences.weekStart} onChange={event=>update('weekStart',event.target.value as PersonalPreferenceState['weekStart'])}><option value="monday">Monday</option><option value="sunday">Sunday</option></select></label>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">Saved for your account in this browser. Calendar rendering and date formatting will adopt these values as those modules are connected to personal preferences.</p>
+    </section>
+    <section className="rounded-xl border border-border p-5">
+      <SectionHeading title="Notification preferences" subtitle="Choose which kinds of firm activity you want to be notified about when delivery channels are available."/>
+      <div className="divide-y divide-border">{([{key:'tasks',label:'Tasks & deadlines',description:'Assignments, due dates and overdue work'},{key:'court',label:'Court dates',description:'Upcoming hearings, changes and outcome reminders'},{key:'enquiries',label:'Client enquiries',description:'New enquiries and follow-up reminders'},{key:'billing',label:'Billing & payments',description:'Overdue invoices and payment updates'},{key:'documents',label:'Documents',description:'Uploads, filing activity and document requests'}] as const).map(item=><label key={item.key} className="flex items-center justify-between gap-4 py-3"><span><strong className="block text-sm font-medium">{item.label}</strong><small className="text-xs text-muted-foreground">{item.description}</small></span><input type="checkbox" checked={preferences.notifications[item.key]} onChange={event=>toggleNotification(item.key,event.target.checked)} aria-label={item.label}/></label>)}</div>
+      <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">These are saved notification preferences only. Email, browser push, SMS, quiet hours and scheduled delivery are not connected yet, so changing these options does not send or suppress notifications today.</div>
+    </section>
+  </div>;
 }
