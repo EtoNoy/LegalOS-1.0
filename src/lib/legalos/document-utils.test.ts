@@ -21,6 +21,16 @@ describe('Document register export', () => {
     expect(csv).toContain('"Document","Description","Tags"');
     expect(csv).toContain('"brief.pdf","Defence submissions","court, final"');
   });
+
+  it('exports exact stored file sizes in bytes and leaves unknown sizes blank', () => {
+    const csv = buildDocumentCsv([
+      { name: 'large.pdf', folder: 'Court', category: 'Pleading', status: 'Final', client: 'A Client', matter: 'Matter A', matterReference: 'MAT-01', fileSize: '1048576', createdAt: '2026-12-16', id: 'doc-2' },
+      { name: 'legacy.pdf', folder: 'Other', category: 'Other', status: 'Received', client: '', matter: '', matterReference: '', createdAt: '2026-12-16', id: 'doc-3' },
+    ]);
+    expect(csv).toContain('"Matter reference","File size (bytes)","Date added"');
+    expect(csv).toContain('"MAT-01","1048576","2026-12-16"');
+    expect(csv).toContain('"legacy.pdf","","Other"');
+  });
 });
 
 describe('Document filing manifest', () => {
