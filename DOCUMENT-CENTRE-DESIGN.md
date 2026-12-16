@@ -496,3 +496,6 @@ The expanded/collapsed folder navigation state is saved per firm on the current 
 
 
 The current folder's root-to-current breadcrumb is now shown in the library toolbar. Each ancestor is a navigation target, and opening one applies its actual firm/client/matter destination filter. The breadcrumb uses inline navigation semantics so it remains valid inside the toolbar's supporting text.
+
+
+Filing navigation and upload continuity: opening a folder from a document record or breadcrumb automatically expands its ancestor chain, so the selected location is visible in the tree. After a folder move, the moved folder remains selected and its new parent is expanded. The Prepare filing action now inherits the current folder, client or matter destination, reducing misfiling caused by losing context between browsing and uploading. The server validates ancestry when moving folders and when creating nested folders; the existing database trigger remains the final authority. Duplicate sibling names are reported as a clear folder-level conflict rather than a raw database error.
