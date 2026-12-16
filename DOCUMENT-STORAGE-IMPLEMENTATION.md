@@ -49,15 +49,15 @@ Apply these migrations in timestamp order after the foundational schema migratio
 18. `20261217110000_accessible_document_duplicate_detection.sql`
 19. `20261217120000_document_version_history_index.sql`
 20. `20261217130000_invoice_payment_idempotency.sql`
-21. `20261217140000_server_side_document_search.sql (superseded by `20261217220000_document_search_keyset_pagination.sql`)`
+21. `20261217140000_server_side_document_search.sql` (superseded by migration 29)
 22. `20261217150000_document_search_trigram_indexes.sql`
 23. `20261217160000_document_library_pagination_indexes.sql`
 24. `20261217170000_document_activity_history_index.sql`
 25. `20261217180000_audit_document_description_and_tag_changes.sql`
 26. `20261217190000_atomic_enquiry_conversion.sql`
+27. `20261217200000_matter_time_entries.sql`
 28. `20261217210000_matter_time_entry_corrections.sql`
 29. `20261217220000_document_search_keyset_pagination.sql`
-27. `20261217200000_matter_time_entries.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
