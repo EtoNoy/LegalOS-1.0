@@ -818,7 +818,25 @@ export function DocumentsWorkspace() {
     setRelationshipReviewRequestedFor(reviewKey);
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
   }, [quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
-  const openUpload = () => { setSelectedFiles([]); setUploadProgress(''); setUploadFolderId(''); setFileCategories({}); setFileStatuses({}); setIsDropActive(false); setUploadScope('general'); setUploadFolder('Other'); setUploadClient(''); setUploadMatter(''); setUploadDescription(''); setUploadTags(''); setUploadClientSearch(''); setShowUpload(true); };
+  const openUpload = () => {
+    const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter' : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' : 'firm');
+    const destinationClientId = activeFolder?.client_id ?? (destinationScope === 'client' ? clientFilter : destinationScope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');
+    const destinationMatterId = activeFolder?.matter_id ?? (destinationScope === 'matter' ? matterFilter : '');
+    setSelectedFiles([]);
+    setUploadProgress('');
+    setUploadFolderId(activeFolder?.id ?? '');
+    setFileCategories({});
+    setFileStatuses({});
+    setIsDropActive(false);
+    setUploadScope(destinationScope === 'firm' ? 'general' : destinationScope);
+    setUploadFolder('Other');
+    setUploadClient(destinationClientId);
+    setUploadMatter(destinationMatterId);
+    setUploadDescription('');
+    setUploadTags('');
+    setUploadClientSearch('');
+    setShowUpload(true);
+  };
   const addFilesToQueue = (files: FileList | File[]) => {
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {

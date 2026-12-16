@@ -162,6 +162,14 @@ describe('document folder move safeguards', () => {
     expect(migration).toContain('A folder cannot be nested inside itself or one of its descendants.');
   });
 
+  it('preselects the current filing context when preparing a document upload', () => {
+    const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+    expect(workspace).toContain("const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter'");
+    expect(workspace).toContain('setUploadFolderId(activeFolder?.id ?? \'\')');
+    expect(workspace).toContain('setUploadClient(destinationClientId)');
+    expect(workspace).toContain('setUploadMatter(destinationMatterId)');
+  });
+
   it('creates subfolders using the selected parent folder destination rather than unrelated page filters', () => {
     const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
     const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
