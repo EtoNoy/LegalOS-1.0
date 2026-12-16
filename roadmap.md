@@ -121,6 +121,7 @@
 - [x] Add expand-all and collapse-all controls, with memoized folder-path indexing and destination-aware folder filters.
 - [x] Limit the no-stored-file integrity review to document records; load the full matter directory only for missing-client and orphaned-matter checks, with separate completion states and retry paths.
 - [x] Memoize folder breadcrumb paths and index descendants once so sorting and move-target discovery avoid repeated full-tree scans.
+- [x] Precompute folder descendant membership and aggregate document counts across nested folders, avoiding repeated document-by-folder scans during navigation and empty-folder checks.
 - [x] Make document-detail folder locations clickable and synchronise the client/matter filters to the selected folder's filing destination.
 - [x] Restrict folder move targets to the exact same filing destination, exclude descendants, and validate the destination again on the server before moving.
 - [x] Create nested folders using the selected parent folder's destination rather than unrelated page filters; validate parent scope and client/matter relationship server-side.

@@ -487,3 +487,6 @@ Folder-tree performance and navigation follow-up: folder breadcrumb paths are no
 
 
 Integrity-review efficiency update: the "No stored file" review now loads the complete accessible document register without unnecessarily loading the complete matter directory. The "Matter missing client" and "Orphaned matter" reviews still load both datasets because they require matter relationship verification. Completion states and counts are tracked separately so the sidebar never presents partial matter counts as complete. Retry actions remain available when a complete review fails.
+
+
+Folder-tree counting and filtering are now indexed from the loaded document/folder snapshots. Descendant membership is computed once for the selected folder, and document counts are aggregated through each document's ancestor chain once per data update. This avoids filtering the full document list separately for every folder row and avoids repeated linear folder lookups when checking whether a document belongs to a selected folder. Counts remain marked as provisional until the complete unfiltered document library has loaded.
