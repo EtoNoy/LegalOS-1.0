@@ -728,10 +728,10 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
     const [clients, enquiries, matters, communications, parties] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,phone,client_type,status', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
-      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at', { count: 'exact' }).eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).limit(25),
-      context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status', { count: 'exact' }).eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).limit(25),
-      context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at', { count: 'exact' }).eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).limit(25),
-      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).limit(25),
+      context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at', { count: 'exact' }).eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).range(0, 99),
+      context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status', { count: 'exact' }).eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).range(0, 99),
+      context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at', { count: 'exact' }).eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).range(0, 99),
+      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99),
     ]);
     fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
     const capped = [
