@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: complete, paginated document version and activity histories (`d13d791`)
+Latest reviewed change: paginated document histories, expanded filing metadata audit and restricted historical storage-path exposure (`3ab906e`)
 
 ## Change made in this review
 
@@ -117,3 +117,10 @@ Version history and document activity endpoints now return bounded 50-row pages 
 ## Filing metadata audit completeness — 16 December 2026
 
 The existing document details trigger omitted description and tag updates even though both are editable and searchable filing metadata. Migration `20261217180000_audit_document_description_and_tag_changes.sql` extends the trigger to record those field names in the append-only activity stream without copying the actual description or tag contents into audit metadata. The migration is committed only; live application is unverified.
+
+
+## Historical document access and audit metadata — 16 December 2026
+
+Version history now exposes storage object paths to the browser only for an uploading version owned by the current user, where the path is required to resume that upload. Available historical versions and other users' pending versions do not receive their storage path from the version-history endpoint; preview and download continue through authenticated server functions and Storage RLS. The document list still contains the current logical document's existing storage-path metadata, so this is a reduction in historical path exposure, not a claim that all object keys are hidden from clients.
+
+Document description and tag edits are now included in the document activity audit by field name only. Their values are not copied into audit event details. These changes are defined in forward-only migrations and are not proof of live Supabase schema state.
