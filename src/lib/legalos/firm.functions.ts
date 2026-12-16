@@ -867,6 +867,50 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
 
 
 
+
+const personalPreferencesSchema = z.object({
+  theme: z.enum(['system','light','dark']),
+  accent: z.enum(['terracotta','slate','forest','ocean']),
+  density: z.enum(['comfortable','compact']),
+  timezone: z.string().trim().min(1).max(80),
+  weekStart: z.enum(['monday','sunday']),
+  calendarView: z.enum(['day','week','month','agenda']),
+  dateFormat: z.enum(['dd/mm/yyyy','yyyy-mm-dd','mm/dd/yyyy']),
+  notifications: z.object({
+    tasks: z.boolean(),
+    court: z.boolean(),
+    enquiries: z.boolean(),
+    billing: z.boolean(),
+    documents: z.boolean(),
+  }),
+  reducedMotion: z.boolean(),
+  highContrast: z.boolean(),
+});
+
+export const getUserPreferences = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const result = await context.supabase.from('user_preferences')
+      .select('preferences').eq('user_id', context.userId).maybeSingle();
+    fail(result.error);
+    return result.data ? personalPreferencesSchema.parse(result.data.preferences) : null;
+  });
+
+export const saveUserPreferences = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => personalPreferencesSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.from('user_preferences').upsert({
+      user_id: context.userId,
+      preferences: data,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' }).select('updated_at').single();
+    fail(result.error);
+    if (!result.data) throw new Error('Your personal preferences could not be saved.');
+    return { updatedAt: result.data.updated_at };
+  });
+
 const documentLibraryPreferencesSchema = z.object({
   columns: z.object({
     client: z.boolean(),
