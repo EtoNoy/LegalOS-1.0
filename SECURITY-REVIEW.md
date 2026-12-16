@@ -112,3 +112,8 @@ The metadata search RPC uses SECURITY INVOKER and checks active membership, firm
 ## Document history pagination — 16 December 2026
 
 Version history and document activity endpoints now return bounded 50-row pages with exact totals and private, no-store response headers. The Document Centre can explicitly load older history rather than silently stopping at 100 entries. Activity pages use deterministic timestamp/ID ordering and a matching composite index. Access continues through the authenticated Supabase client and RLS, including the restrictive document ethical-wall policy. The supporting activity index migration is committed but not verified as applied to the connected Supabase project.
+
+
+## Filing metadata audit completeness — 16 December 2026
+
+The existing document details trigger omitted description and tag updates even though both are editable and searchable filing metadata. Migration `20261217180000_audit_document_description_and_tag_changes.sql` extends the trigger to record those field names in the append-only activity stream without copying the actual description or tag contents into audit metadata. The migration is committed only; live application is unverified.

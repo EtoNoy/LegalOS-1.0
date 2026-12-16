@@ -53,6 +53,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 22. `20261217150000_document_search_trigram_indexes.sql`
 23. `20261217160000_document_library_pagination_indexes.sql`
 24. `20261217170000_document_activity_history_index.sql`
+25. `20261217180000_audit_document_description_and_tag_changes.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
@@ -124,3 +125,10 @@ Migration: `20261217160000_document_library_pagination_indexes.sql`. It is commi
 Version history and document activity now use server-side, bounded pages of 50 records, with exact totals and explicit controls to load older entries. The earlier fixed 100-row ceiling is removed. Activity ordering is deterministic by timestamp and event ID, and the new `document_activity_history_stable_idx` index matches that query. Both endpoints set private, no-store response headers and remain subject to the authenticated Supabase client and table RLS, including the matter ethical-wall restrictive policy.
 
 Migration: `20261217170000_document_activity_history_index.sql`. It replaces the prior activity-history index with one that includes the stable ID tie-breaker. It is committed but not verified as applied to the connected Supabase project.
+
+
+## Filing metadata audit coverage — 16 December 2026
+
+The document metadata audit trigger now records changes to descriptions and tags as well as names, categories, status, client/matter associations and filing folders. The audit event records only the names of changed fields, not the description or tag values themselves, reducing the risk of duplicating potentially sensitive client information into the audit trail. The forward-only migration replaces the trigger definition and preserves the append-only activity model.
+
+Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
