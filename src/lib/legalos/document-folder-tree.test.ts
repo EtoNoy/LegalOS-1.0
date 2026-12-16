@@ -143,7 +143,7 @@ describe('document integrity review feedback', () => {
 describe('document folder move safeguards', () => {
   const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
   const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
-  const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261215160000_add_document_folder_hierarchy.sql'), 'utf8');
+  const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063213_add_document_folder_hierarchy.sql'), 'utf8');
 
   it('validates folder destination on the server before attempting the move', () => {
     const handler = server.slice(server.indexOf('export const moveFirmDocumentFolder'), server.indexOf('export const deleteFirmDocumentFolder'));
