@@ -52,7 +52,7 @@ export function FirmOverview() {
   });
   const loadUrgent = useServerFn(getUrgentEnquiries);
   const urgent = useQuery({ queryKey: ['firm', firmId, 'urgent-enquiries'], queryFn: () => loadUrgent({ data: { firmId } }), enabled: !!firmId, refetchInterval: 2 * 60 * 1000 });
-  const noDate = useQuery({ queryKey: ['firm', firmId, 'matters-without-date'], queryFn: () => loadNoDate({ data: { firmId } }), enabled: !!firmId });
+  const noDate = useQuery({ queryKey: ['firm', firmId, 'matters-without-date'], queryFn: () => loadNoDate({ data: { firmId } }), enabled: !!firmId, refetchInterval: 5 * 60 * 1000 });
 
   if (!firm) return <FirmOnboarding />;
   const now = new Date();
@@ -119,7 +119,8 @@ export function FirmOverview() {
         })}
       </div>
     </section>}
-    {!!noDate.data?.length && <div className="notice-band mb-8" role="alert"><CircleAlert />{noDate.data.length} open {noDate.data.length === 1 ? 'matter has' : 'matters have'} no upcoming date: {noDate.data.slice(0, 3).map(matter => matter.reference || matter.title).join(', ')}{noDate.data.length > 3 ? ` and ${noDate.data.length - 3} more` : ''}. <Link to="/matters" className="underline">Open matters</Link></div>}
+    {noDate.error && <div className="notice-band mb-8" role="alert"><CircleAlert />Could not verify which open matters have no future court date. {noDate.error.message}</div>}
+    {!!noDate.data?.length && <div className="notice-band mb-8" role="alert"><div><strong>{noDate.data.length} open {noDate.data.length === 1 ? 'matter has' : 'matters have'} no future scheduled date.</strong><p className="mt-1">Add the next court date or deadline so these matters do not disappear from the firm's schedule.</p><div className="flex flex-wrap gap-2 mt-2">{noDate.data.slice(0, 3).map(matter => <Button key={matter.id} size="sm" variant="outline" onClick={() => openRecord({ id: matter.id, kind: 'Matter', title: matter.title, destination: 'matters', tab: 'dates' })}>Add date · {matter.reference || matter.title}</Button>)}{noDate.data.length > 3 && <span className="text-sm">{noDate.data.length - 3} more · <Link to="/matters" className="underline">Open matters</Link></span>}</div></div></div>}
       <div className="stats-row firm-overview-stats">
         {stats.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={warning ? 'stat stat-warning' : 'stat'} to={to} key={label}>
           <div className="stat-label">{label}<Icon /></div>
