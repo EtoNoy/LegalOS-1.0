@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  canNestDocumentFolder,
+  getCompatibleDocumentFolderParents,
+  getVisibleDocumentFolderIds,
+} from './document-utils';
+
+const folder = (id: string, parent_id: string | null, scope = 'client', client_id: string | null = 'client-1', matter_id: string | null = null) => ({
+  id, parent_id, scope, client_id, matter_id,
+});
+
+describe('document folder hierarchy', () => {
+  const folders = [
+    folder('client-root', null),
+    folder('client-child', 'client-root'),
+    folder('client-grandchild', 'client-child'),
+    folder('other-client', null, 'client', 'client-2'),
+    folder('matter-root', null, 'matter', 'client-1', 'matter-1'),
+    folder('matter-child', 'matter-root', 'matter', 'client-1', 'matter-1'),
+    folder('firm-root', null, 'firm', null, null),
+  ];
+
+  it('only permits nesting within the exact same filing destination', () => {
+    expect(canNestDocumentFolder(folders[1], folders[0])).toBe(true);
+    expect(canNestDocumentFolder(folders[1], null)).toBe(true);
+    expect(canNestDocumentFolder(folders[1], folders[3])).toBe(false);
+    expect(canNestDocumentFolder(folders[1], folders[4])).toBe(false);
+    expect(canNestDocumentFolder(folders[1], folders[6])).toBe(false);
+    expect(canNestDocumentFolder(folders[1], folders[1])).toBe(false);
+  });
+
+  it('excludes the folder itself, descendants and incompatible destinations from move targets', () => {
+    const candidates = getCompatibleDocumentFolderParents(folders, 'client-child');
+    expect(candidates.map(item => item.id)).toEqual(['client-root']);
+    expect(getCompatibleDocumentFolderParents(folders, 'client-root').map(item => item.id)).toEqual([]);
+    expect(getCompatibleDocumentFolderParents(folders, 'missing')).toEqual([]);
+  });
+
+  it('shows root folders first and reveals descendants only when each parent is expanded', () => {
+    expect([...getVisibleDocumentFolderIds(folders, [])]).toEqual(['client-root', 'other-client', 'matter-root', 'firm-root']);
+    expect([...getVisibleDocumentFolderIds(folders, ['client-root'])]).toEqual(['client-root', 'client-child', 'other-client', 'matter-root', 'firm-root']);
+    expect([...getVisibleDocumentFolderIds(folders, ['client-root', 'client-child'])]).toContain('client-grandchild');
+  });
+
+  it('hides malformed cyclic branches rather than looping forever', () => {
+    const cyclic = [folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a'), folder('safe-root', null)];
+    expect([...getVisibleDocumentFolderIds(cyclic, ['cycle-a', 'cycle-b'])]).toEqual(['safe-root']);
+  });
+});
+
+describe('document folder move safeguards', () => {
+  const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+  const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+  const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261215160000_add_document_folder_hierarchy.sql'), 'utf8');
+
+  it('validates folder destination on the server before attempting the move', () => {
+    const handler = server.slice(server.indexOf('export const moveFirmDocumentFolder'), server.indexOf('export const deleteFirmDocumentFolder'));
+    expect(handler).toContain("select('id,scope,client_id,matter_id')");
+    expect(handler).toContain("if (data.parentId === data.folderId)");
+    expect(handler).toContain('parent.data.scope !== folder.data.scope');
+    expect(handler).toContain('parent.data.client_id !== folder.data.client_id');
+    expect(handler).toContain('parent.data.matter_id !== folder.data.matter_id');
+  });
+
+  it('keeps the database trigger as the final authority for folder scope and cycles', () => {
+    expect(migration).toContain('create or replace function public.enforce_document_folder_scope()');
+    expect(migration).toContain('parent_folder.scope is distinct from new.scope');
+    expect(migration).toContain('parent_folder.client_id is distinct from new.client_id');
+    expect(migration).toContain('parent_folder.matter_id is distinct from new.matter_id');
+    expect(migration).toContain('A folder cannot be nested inside itself or one of its descendants.');
+  });
+
+  it('offers only compatible, non-descendant folders in the move selector', () => {
+    expect(workspace).toContain('compatibleFolderParents(item.id).map');
+    expect(workspace).toContain('getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds)');
+    expect(workspace).toContain('expandedPersistentFolderIds.includes(item.id)');
+  });
+});
