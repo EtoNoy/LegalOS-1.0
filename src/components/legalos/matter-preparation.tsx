@@ -48,7 +48,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <div className="stat"><div className="stat-label">Readiness checks</div><div className="stat-number">{complete}/{checks.length}</div></div>
       <div className="stat"><div className="stat-label">Open tasks</div><div className="stat-number">{openTasks.length}</div></div>
       <div className="stat"><div className="stat-label">Overdue tasks</div><div className="stat-number">{overdueTasks.length}</div></div>
-      <div className="stat"><div className="stat-label">Outstanding disclosure</div><div className="stat-number">{outstanding.length}</div></div>
+      <div className="stat"><div className="stat-label">Outstanding disclosure</div><div className="stat-number">{availability.disclosure ? outstanding.length : "—"}</div></div>
     </div>
     <div className="grid grid-cols-1 gap-4 mt-4 lg:grid-cols-2">
       <article className="matter-invoice-card"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold flex items-center gap-2"><CalendarDays size={16}/> Next court event</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('dates')}>Open dates</Button></div>{nextCourt ? <><strong className="block mt-2">{nextCourt.title}</strong><p className="muted-copy">{displayDate(nextCourt.starts_at)}</p><p className="muted-copy">{[nextCourt.court || matter.court,nextCourt.location,nextCourt.kind.replaceAll('_',' ')].filter(Boolean).join(' · ')}</p></> : <p className="muted-copy mt-2">No future court event recorded.</p>}</article>
