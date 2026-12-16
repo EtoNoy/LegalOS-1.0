@@ -14,7 +14,7 @@ describe('Document history pagination', () => {
     expect(handler).toContain('beforeVersionNumber');
     expect(handler).toContain('query.limit(data.limit + 1)');
     expect(handler).toContain('nextCursor');
-    expect(handler).toContain('data.before ? 0 : result.count ?? 0');
+    expect(handler).toContain('data.beforeVersionNumber === undefined ? result.count ?? 0 : 0');
     expect(handler).not.toContain('.range(');
     expect(handler).toContain("version.status === 'uploading' && version.uploaded_by === context.userId");
     expect(handler).toContain('version.storage_path : null');
@@ -29,6 +29,7 @@ describe('Document history pagination', () => {
     expect(handler).toContain('id.lt.');
     expect(handler).toContain('query.limit(data.limit + 1)');
     expect(handler).toContain('nextCursor');
+    expect(handler).toContain('data.before ? 0 : result.count ?? 0');
     expect(handler).not.toContain('.range(');
     expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });

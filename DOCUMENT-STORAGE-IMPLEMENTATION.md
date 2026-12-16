@@ -92,11 +92,11 @@ The duplicate-candidate RPC compares exact recorded digests and returns only doc
 
 - Version history is indexed by firm, document and descending version number to support the version panel's query order.
 - Folder-tree retrieval uses deterministic 1,000-row pages instead of relying on one PostgREST response. It supports up to 20,000 folders and fails explicitly if a larger tree is detected rather than silently returning a partial folder structure.
-- Document search now retrieves up to 1,000 matching client, matter and folder identifiers per related-record category before building its document filter. This is a higher bound than the earlier 100-row cap, but remains bounded; very large firms may need a dedicated database search RPC to remove that limit.
+- Document search is performed by a firm-scoped database RPC that searches related client, matter and folder names without fetching bounded identifier lists into application memory. The document register and history panels use keyset cursors rather than offsets, preventing newly inserted records from shifting the next page during browsing.
 
 ## Recent migrations
 
-The history index migration `20261217120000_document_version_history_index.sql` follows the checksum and duplicate-detection migrations. All migrations listed in this document are repository changes only. Their presence on GitHub does not establish that they have been applied to the connected Supabase project.
+The history index migration `20261217120000_document_version_history_index.sql` follows the checksum and duplicate-detection migrations. Document version history uses `version_number` as its cursor; activity uses `(created_at, id)`; the document register uses `(created_at, id)`. All migrations listed in this document are repository changes only. Their presence on GitHub does not establish that they have been applied to the connected Supabase project.
 
 
 ## Server-side metadata search — 16 December 2026
@@ -105,7 +105,7 @@ The Document Centre now calls `search_firm_documents` for one database-side sear
 
 The function is SECURITY INVOKER, requires an authenticated active firm member, scopes all candidates to the selected firm and explicitly applies `can_access_document` before returning results. Existing table RLS remains in force. It returns a stable, newest-first page and a total count from the same matched set. Search treats SQL LIKE metacharacters as literal input. Results remain metadata-only: this does not search PDF, Word, image or other file contents, and it does not add OCR.
 
-Migration: `20261217140000_server_side_document_search.sql`. This is a repository migration only; it has not been verified against the connected Supabase project.
+Migrations: `20261217140000_server_side_document_search.sql` and its forward replacement `20261217220000_document_search_keyset_pagination.sql`. The replacement removes the prior four-argument offset RPC and creates a five-argument keyset RPC. These are repository migrations only; they have not been verified against the connected Supabase project.
 
 
 ## Document search indexes — 16 December 2026
