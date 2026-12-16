@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findMattersWithoutNextAction } from '@/lib/legalos/dashboard-utils';
+import { findMattersWithoutNextAction, getDailyGreeting } from '@/lib/legalos/dashboard-utils';
 
 describe('firm dashboard matter attention list', () => {
   it('finds matters without an incomplete task and preserves oldest-first order', () => {
@@ -24,5 +24,15 @@ describe('firm dashboard matter attention list', () => {
 
   it('treats general firm tasks as unrelated to a matter next action', () => {
     expect(findMattersWithoutNextAction([{ id: 'matter-1' }], [])).toEqual([{ id: 'matter-1' }]);
+  });
+});
+
+
+describe('Today page greeting', () => {
+  it('uses the local hour to select a natural greeting', () => {
+    expect(getDailyGreeting(new Date(2026, 11, 16, 8))).toBe('Good morning');
+    expect(getDailyGreeting(new Date(2026, 11, 16, 12))).toBe('Good afternoon');
+    expect(getDailyGreeting(new Date(2026, 11, 16, 16, 59))).toBe('Good afternoon');
+    expect(getDailyGreeting(new Date(2026, 11, 16, 17))).toBe('Good evening');
   });
 });

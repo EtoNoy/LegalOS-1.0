@@ -2289,3 +2289,10 @@
 @media(max-width:1100px) { .today-welcome { grid-template-columns:1fr; } .today-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:850px) { .today-content-grid { grid-template-columns:minmax(0,1fr); } .today-side-column { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } .today-side-panel-quiet,.today-side-panel-alert { grid-column:span 2; } }
 @media(max-width:600px) { .today-welcome { padding:15px; } .today-priority-links { grid-template-columns:1fr; } .today-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; } .today-metric-card { padding:11px; } .today-content-grid { gap:11px; } .today-panel { padding:13px; } .today-panel-heading { align-items:flex-start; } .today-panel-heading h2 { font-size:12px; } .today-panel-link { font-size:8px; } .today-agenda-item { flex-wrap:wrap; } .today-agenda-item > button { margin-left:54px; } .today-side-column { grid-template-columns:1fr; } .today-side-panel-quiet,.today-side-panel-alert { grid-column:auto; } }
+
+
+/* Today page record actions: visible, keyboard-reachable routes into the underlying record. */
+.today-record-open,.today-item-open { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:30px; padding:0 9px; border:1px solid hsl(var(--border)); border-radius:7px; color:hsl(var(--foreground)); font-size:10px; font-weight:600; text-decoration:none; white-space:nowrap; transition:background .15s,border-color .15s; }
+.today-record-open:hover,.today-item-open:hover { background:hsl(var(--muted)/.45); border-color:hsl(var(--primary)/.45); }
+.today-record-open:focus-visible,.today-item-open:focus-visible,.today-side-record:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+.today-side-record { text-decoration:none; }
