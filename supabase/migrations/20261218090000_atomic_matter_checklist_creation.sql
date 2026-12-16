@@ -41,11 +41,11 @@ begin
     raise exception 'A checklist must contain between 1 and 50 tasks.';
   end if;
   if exists (
-    select 1 from jsonb_array_elements(_tasks) item
-    where jsonb_typeof(item) <> 'object'
-      or coalesce(length(btrim(item->>'title')), 0) < 1
-      or length(btrim(item->>'title')) > 200
-      or coalesce(item->>'due_at', '') = ''
+    select 1 from jsonb_array_elements(_tasks) as entries(value)
+    where jsonb_typeof(value) <> 'object'
+      or coalesce(length(btrim(value->>'title')), 0) < 1
+      or length(btrim(value->>'title')) > 200
+      or coalesce(value->>'due_at', '') = ''
   ) then
     raise exception 'Every checklist task needs a title and due date.';
   end if;

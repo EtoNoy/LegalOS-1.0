@@ -2256,6 +2256,10 @@
 .today-agenda-detail strong,.today-task-detail strong,.today-enquiry-detail strong { overflow:hidden; color:hsl(var(--foreground)); font-size:10px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
 .today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { overflow:hidden; color:hsl(var(--muted-foreground)); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
 .today-agenda-detail small,.today-task-detail small,.today-enquiry-detail small { overflow:hidden; color:hsl(var(--muted-foreground)); font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+.today-enquiry-item { color:inherit; text-decoration:none; transition:background .15s; }
+.today-enquiry-item:hover { background:hsl(var(--muted)/.2); }
+.today-enquiry-item:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; border-radius:6px; }
+.today-enquiry-item > svg { flex:0 0 auto; color:hsl(var(--muted-foreground)); }
 .today-task-marker { display:grid; width:32px; height:32px; flex:0 0 32px; place-items:center; border-radius:7px; background:hsl(var(--muted)/.4); color:hsl(var(--muted-foreground)); }
 .today-task-marker.is-overdue { background:hsl(var(--destructive)/.07); color:hsl(var(--destructive)); }
 .today-task-detail small.is-overdue { color:hsl(var(--destructive)); font-weight:650; }
