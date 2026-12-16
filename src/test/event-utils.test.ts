@@ -39,7 +39,7 @@ describe('event utils', () => {
       { id: 'e', starts_at: at(4), status: 'scheduled' },
     ];
     expect(overdueEvents(events, now).map(event => event.id)).toEqual(['a', 'b']);
-    expect((now.getTime() - new Date(overdueEvents(events, now)[0].starts_at).getTime()) / (24 * 3600 * 1000)).toBeGreaterThan(14);
+    expect(new Date(overdueEvents(events, now)[0]?.starts_at ?? now).getTime()).toBeLessThan(now.getTime() - 14 * 24 * 3600 * 1000);
   });
 
   it('finds the next scheduled date for a matter', () => {
