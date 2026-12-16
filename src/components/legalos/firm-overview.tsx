@@ -36,7 +36,7 @@ export function FirmOverview() {
   const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
   const events = useQuery({
     queryKey: ['firm', firmId, 'events', 'today'],
-    queryFn: () => loadEvents({ data: { firmId, from: new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString() } }),
+    queryFn: () => loadEvents({ data: { firmId, from: new Date().toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString(), offset: 0, limit: 100 } }),
     enabled: !!firmId,
     refetchInterval: 5 * 60 * 1000,
   });
@@ -56,7 +56,7 @@ export function FirmOverview() {
 
   if (!firm) return <FirmOnboarding />;
   const now = new Date();
-  const eventRows = events.data ?? [];
+  const eventRows = events.data?.events ?? [];
   const soon = upcomingEvents(eventRows, now).slice(0, 8);
   const missed = overdueQuery.data?.pages.flatMap(page => page.events) ?? [];
   const overdueTotal = overdueQuery.data?.pages[0]?.total ?? 0;

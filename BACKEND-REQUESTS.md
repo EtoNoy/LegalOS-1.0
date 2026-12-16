@@ -81,5 +81,6 @@ The migration files being committed does not mean they have been applied to the 
 ### Remaining work and limitations
 - LegalOS does not yet send its own email, SMS or push reminders. The ICS feed relies on the user's calendar application's reminder behaviour.
 - Client appearance reminders are not implemented.
-- The calendar event query and per-matter date history still have a 500-row cap; high-volume event pagination should be added before firms with large schedules rely on it.
+- Firm calendar events now use exact-count, stable 100-row pagination and can load beyond the former 500-row cap. Today fetches the nearest future events separately from the all-history unresolved-past queue.
+- Per-matter date history still has a 500-row cap and should be paginated before firms with exceptionally long-running matters rely on it.
 - Conflict detection uses the matter's responsible member because the event model does not yet store the actual attending lawyer or team. Treat every warning as a possible conflict requiring confirmation.

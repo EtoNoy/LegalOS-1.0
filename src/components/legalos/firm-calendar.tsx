@@ -87,12 +87,17 @@ export function FirmCalendar() {
     const anchor = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
     return { from: new Date(anchor.getFullYear(), anchor.getMonth() - 1, 20).toISOString(), to: new Date(anchor.getFullYear(), anchor.getMonth() + 2, 10).toISOString() };
   }, [cursor]);
-  const eventsQuery = useQuery({
+  const eventsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'events', 'calendar', eventRange.from, eventRange.to],
-    queryFn: () => loadEvents({ data: { firmId, from: eventRange.from, to: eventRange.to } }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadEvents({ data: { firmId, from: eventRange.from, to: eventRange.to, offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: lastPage => lastPage.offset + lastPage.events.length < lastPage.total
+      ? lastPage.offset + lastPage.events.length
+      : undefined,
     enabled: !!firmId,
   });
-  const courtEvents = eventsQuery.data ?? [];
+  const courtEvents = eventsQuery.data?.pages.flatMap(page => page.events) ?? [];
+  const totalCourtEvents = eventsQuery.data?.pages[0]?.total ?? 0;
   const visibleCourtEvents = courtEvents.filter(event => staff === 'all' || event.responsible_user_id === staff);
   const courtConflicts = findCourtDateConflicts(courtEvents).filter(conflict => staff === 'all' || conflict.responsibleUserId === staff);
   const conflictEventIds = new Set(courtConflicts.flatMap(conflict => [conflict.first.id, conflict.second.id]));
@@ -270,6 +275,8 @@ export function FirmCalendar() {
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
     <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Use Phone reminders to get alerts in your phone’s calendar.</div>
+    {eventsQuery.isPending && <p role="status">Loading court dates…</p>}
+    {eventsQuery.error && <div className="notice-band" role="alert">{eventsQuery.error.message}</div>}
     {!!courtConflicts.length && <div className="notice-band mt-4" role="alert"><AlertTriangle size={16}/><div><strong>{courtConflicts.length} potential court scheduling conflict{courtConflicts.length === 1 ? '' : 's'}</strong><p className="mt-1">These scheduled matters share the same responsible solicitor and have overlapping recorded times. Confirm actual attendance and travel arrangements; the responsible solicitor is not necessarily the attending lawyer.</p><ul className="mt-2 space-y-3">{courtConflicts.slice(0, 10).map(conflict => <li key={conflict.first.id + ':' + conflict.second.id}><div>{conflict.first.responsible_name || conflict.first.responsible_user_id} · {dateTitle(new Date(conflict.first.starts_at), { day: 'numeric', month: 'short' })} {taskTime(conflict.first.starts_at)}</div><div className="flex flex-wrap gap-2 mt-1"><Button size="sm" variant="outline" onClick={() => openRecord({ id: conflict.first.matter_id, kind: 'Matter', title: conflict.first.matter_title ?? 'Matter', destination: 'matters', tab: 'dates' })}>Review {conflict.first.matter_reference || 'first matter'}</Button><Button size="sm" variant="outline" onClick={() => openRecord({ id: conflict.second.matter_id, kind: 'Matter', title: conflict.second.matter_title ?? 'Matter', destination: 'matters', tab: 'dates' })}>Review {conflict.second.matter_reference || 'second matter'}</Button></div></li>)}</ul>{courtConflicts.length > 10 && <p className="mt-1">Showing 10 of {courtConflicts.length} possible conflicts.</p>}</div></div>}
     <div className="stats-row firm-calendar-stats">
       <div className="stat"><div className="stat-label">Overdue deadlines</div><div className="stat-number">{overdueCount}</div></div>
@@ -282,6 +289,7 @@ export function FirmCalendar() {
       <div className="firm-calendar-controls"><select className="select-field" aria-label="Filter calendar by staff member" value={staff} onChange={event => setStaff(event.target.value)}><option value="all">All staff</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select><div className="firm-calendar-view-switch">{(['week', 'month', 'day', 'agenda'] as const).map(option => <Button key={option} size="sm" variant={view === option ? 'default' : 'ghost'} aria-pressed={view === option} onClick={() => { if (option === 'day') setSelectedDate(calendarDateKey(cursor)); setView(option); }}>{option[0]?.toUpperCase()}{option.slice(1)}</Button>)}</div></div>
     </div>
     <label className="firm-calendar-completed"><input type="checkbox" checked={showCompleted} onChange={event => setShowCompleted(event.target.checked)}/> Show completed tasks</label>
+    {eventsQuery.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {courtEvents.length} of {totalCourtEvents} court dates. Load remaining dates to complete the calendar and conflict review.</span><Button size="sm" variant="outline" disabled={eventsQuery.isFetchingNextPage} onClick={() => eventsQuery.fetchNextPage()}>{eventsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 court dates'}</Button></div>}
     {query.isPending ? <p role="status">Loading task deadlines…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : <>
       {view === 'week' && <div className="firm-calendar-week-grid">{weekDates.map(date => {
         const key = calendarDateKey(date);

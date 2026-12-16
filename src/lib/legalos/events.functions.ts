@@ -17,7 +17,11 @@ const eventColumns = 'id,matter_id,kind,title,starts_at,ends_at,court,location,n
 /** Court dates for the whole firm in a window (defaults to a month back to three months ahead). */
 export const getFirmEvents = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ from: isoDate.optional(), to: isoDate.optional() }).parse(input))
+  .inputValidator((input) => firmInput.extend({
+    from: isoDate.optional(), to: isoDate.optional(),
+    offset: z.number().int().min(0).max(10000000).default(0),
+    limit: z.number().int().min(1).max(100).default(100),
+  }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -26,9 +30,10 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     const now = Date.now();
     const from = data.from ?? new Date(now - 31 * 24 * 3600 * 1000).toISOString();
     const to = data.to ?? new Date(now + 92 * 24 * 3600 * 1000).toISOString();
-    const events = await context.supabase.from('matter_events').select(eventColumns)
+    const events = await context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
       .eq('firm_id', data.firmId).gte('starts_at', from).lte('starts_at', to)
-      .order('starts_at', { ascending: true }).limit(500);
+      .order('starts_at', { ascending: true }).order('id', { ascending: true })
+      .range(data.offset, data.offset + data.limit - 1);
     fail(events.error);
     const rows = events.data ?? [];
     const matterIds = [...new Set(rows.map(row => row.matter_id))];
@@ -49,10 +54,15 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     const clientById = new Map((clients.data ?? []).map(client => [client.id, client.name]));
     const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile.full_name || profile.email || 'Firm member']));
     const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
-    return rows.map(row => {
-      const matter = matterById.get(row.matter_id);
-      return { ...row, matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null, responsible_user_id: matter?.responsible_user_id ?? null, responsible_name: matter?.responsible_user_id ? profileById.get(matter.responsible_user_id) ?? null : null };
-    });
+    return {
+      events: rows.map(row => {
+        const matter = matterById.get(row.matter_id);
+        return { ...row, matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null, responsible_user_id: matter?.responsible_user_id ?? null, responsible_name: matter?.responsible_user_id ? profileById.get(matter.responsible_user_id) ?? null : null };
+      }),
+      total: events.count ?? 0,
+      offset: data.offset,
+      limit: data.limit,
+    };
   });
 
 /** Active matters that have no future court date or deadline, so nothing is left without a next date. */
