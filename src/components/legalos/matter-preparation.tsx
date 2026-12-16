@@ -8,12 +8,13 @@ type CourtEvent = { id: string; title: string; kind: string; starts_at: string; 
 type Disclosure = { id: string; title: string; source: string; status: string; due_on: string | null; document_id: string | null };
 type Evidence = { id: string; title: string; exhibit_reference: string | null; evidence_type: string; document_id: string | null };
 type Document = { id: string; name: string };
+type MatterParty = { id: string; name: string; role: string; notes: string | null };
 
 const dateKey = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const displayDate = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function MatterPreparation({ matter, events, tasks, disclosures, evidence, documents }: {
-  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; documents: Document[];
+export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents }: {
+  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[];
 }) {
   const today = dateKey();
   const nextCourt = useMemo(() => events.filter(event => event.status !== 'vacated' && new Date(event.starts_at).getTime() >= Date.now())
@@ -51,6 +52,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <article className="matter-invoice-card"><h3 className="font-semibold">Disclosure requiring attention</h3>{outstanding.length ? <ul className="mt-3 space-y-3">{outstanding.map(item => <li key={item.id} className="text-sm"><strong>{item.title}</strong><p className={item.due_on && item.due_on < today ? 'text-destructive' : 'muted-copy'}>{item.source} · {item.status.replaceAll('_',' ')}{item.due_on ? ' · Due '+item.due_on : ' · No due date'}{item.due_on && item.due_on < today ? ' · OVERDUE' : ''}</p>{item.document_id && <p className="muted-copy">{documentName(item.document_id)}</p>}</li>)}</ul> : <p className="muted-copy mt-2">No outstanding disclosure requests.</p>}{overdueDisclosure.length > 0 && <p className="text-sm text-destructive mt-3"><AlertTriangle size={14} className="inline"/> {overdueDisclosure.length} overdue.</p>}</article>
       <article className="matter-invoice-card"><h3 className="font-semibold">Evidence register</h3>{evidence.length ? <ul className="mt-3 space-y-2">{evidence.map(item => <li key={item.id} className="text-sm"><strong>{item.exhibit_reference ? item.exhibit_reference+' · ' : ''}{item.title}</strong><p className="muted-copy">{item.evidence_type.replaceAll('_',' ')} · {item.document_id ? documentName(item.document_id) : 'No Document Centre file linked'}</p></li>)}</ul> : <p className="muted-copy mt-2">No evidence registered.</p>}{unfiledEvidence.length > 0 && <p className="text-sm mt-3"><AlertTriangle size={14} className="inline"/> {unfiledEvidence.length} item(s) lack a linked file.</p>}</article>
     </div>
+    <article className="matter-invoice-card mt-4"><h3 className="font-semibold">People involved</h3>{parties.length ? <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{parties.map(person => <li key={person.id} className="text-sm"><strong>{person.name}</strong><p className="muted-copy">{person.role.replaceAll('_',' ')}{person.notes ? ' · '+person.notes : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No additional people are recorded for this matter.</p>}</article>
     <article className="matter-invoice-card mt-4"><h3 className="font-semibold">Outstanding work</h3>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={task.due_at && task.due_at.slice(0,10) < today ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{task.due_at && task.due_at.slice(0,10) < today ? ' · OVERDUE' : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No open tasks.</p>}</article>
     <p className="sample-note mt-4">Verify all dates, disclosure status, evidence links and substantive case information against original sources before relying on this snapshot.</p>
   </section>;

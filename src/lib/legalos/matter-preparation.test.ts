@@ -16,6 +16,8 @@ describe('matter court preparation snapshot', () => {
   it('loads disclosure and evidence document links through matter-scoped queries', () => {
     expect(profile).toContain("select('id,matter_id,title,source,status,requested_on,due_on,received_on,document_id,created_at')");
     expect(profile).toContain("select('id,matter_id,title,exhibit_reference,evidence_type,obtained_on,document_id,created_at')");
+    expect(profile).toContain("from('matter_parties')");
+    expect(component).toContain('People involved');
     expect(workspace).toContain('<MatterPreparation');
   });
 });
