@@ -83,7 +83,6 @@ using (
       and v.firm_id::text = (storage.foldername(name))[1]
       and v.status = 'failed'
       and v.uploaded_by = auth.uid()
-      and v.storage_cleaned_at is null
       and public.can_access_document(v.document_id, v.firm_id)
   )
 );
