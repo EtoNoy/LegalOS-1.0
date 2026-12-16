@@ -69,6 +69,7 @@ describe('event utils', () => {
       { id: 'c', starts_at: at(24), ends_at: at(26), status: 'scheduled', responsible_user_id: 'lawyer-2' },
       { id: 'd', starts_at: at(24), ends_at: at(26), status: 'completed', responsible_user_id: 'lawyer-1' },
       { id: 'e', starts_at: at(28), ends_at: at(29), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'f', starts_at: at(24), ends_at: at(26), status: 'scheduled', kind: 'filing_deadline', responsible_user_id: 'lawyer-1' },
     ];
     expect(findCourtDateConflicts(events).map(conflict => [conflict.first.id, conflict.second.id])).toEqual([['a', 'b']]);
   });

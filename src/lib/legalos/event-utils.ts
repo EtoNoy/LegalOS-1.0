@@ -78,6 +78,7 @@ export type AssignedCourtEvent = {
   starts_at: string;
   ends_at?: string | null;
   status: string;
+  kind?: string;
   responsible_user_id?: string | null;
 };
 
@@ -89,6 +90,8 @@ export type AssignedCourtEvent = {
 export function findCourtDateConflicts<T extends AssignedCourtEvent>(events: T[]) {
   const scheduled = events.filter(event =>
     event.status === 'scheduled' &&
+    event.kind !== 'filing_deadline' &&
+    event.kind !== 'disclosure_due' &&
     !!event.responsible_user_id &&
     Number.isFinite(new Date(event.starts_at).getTime()),
   );

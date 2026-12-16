@@ -15,6 +15,7 @@ import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { Modal, PageHeading, SectionHeading, Status } from './primitives';
 import { CalendarFeedButton } from './calendar-feed';
+import { useGlobalSearchRequest } from './global-search-context';
 
 type TaskRow = {
   id: string;
@@ -49,6 +50,7 @@ const toDateTimeLocal = (value: string | null) => {
 
 export function FirmCalendar() {
   const { firm, userId } = useFirm();
+  const { openRecord } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
   const loadTasks = useServerFn(getFirmTaskWorkspace);
   const createTask = useServerFn(createFirmTask);
@@ -267,7 +269,7 @@ export function FirmCalendar() {
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
     <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Use Phone reminders to get alerts in your phone’s calendar.</div>
-    {!!courtConflicts.length && <div className="notice-band mt-4" role="alert"><AlertTriangle size={16}/><div><strong>{courtConflicts.length} potential court scheduling conflict{courtConflicts.length === 1 ? '' : 's'}</strong><p className="mt-1">These scheduled matters share the same responsible solicitor and have overlapping recorded times. Confirm actual attendance and travel arrangements; the responsible solicitor is not necessarily the attending lawyer.</p><ul className="mt-2 space-y-1">{courtConflicts.slice(0, 10).map(conflict => <li key={conflict.first.id + ':' + conflict.second.id}>{conflict.first.responsible_name || conflict.first.responsible_user_id} · {dateTitle(new Date(conflict.first.starts_at), { day: 'numeric', month: 'short' })} {taskTime(conflict.first.starts_at)} · {conflict.first.matter_reference || conflict.first.matter_title} / {conflict.second.matter_reference || conflict.second.matter_title}</li>)}</ul>{courtConflicts.length > 10 && <p className="mt-1">Showing 10 of {courtConflicts.length} possible conflicts.</p>}</div></div>}
+    {!!courtConflicts.length && <div className="notice-band mt-4" role="alert"><AlertTriangle size={16}/><div><strong>{courtConflicts.length} potential court scheduling conflict{courtConflicts.length === 1 ? '' : 's'}</strong><p className="mt-1">These scheduled matters share the same responsible solicitor and have overlapping recorded times. Confirm actual attendance and travel arrangements; the responsible solicitor is not necessarily the attending lawyer.</p><ul className="mt-2 space-y-3">{courtConflicts.slice(0, 10).map(conflict => <li key={conflict.first.id + ':' + conflict.second.id}><div>{conflict.first.responsible_name || conflict.first.responsible_user_id} · {dateTitle(new Date(conflict.first.starts_at), { day: 'numeric', month: 'short' })} {taskTime(conflict.first.starts_at)}</div><div className="flex flex-wrap gap-2 mt-1"><Button size="sm" variant="outline" onClick={() => openRecord({ id: conflict.first.matter_id, kind: 'Matter', title: conflict.first.matter_title ?? 'Matter', destination: 'matters', tab: 'dates' })}>Review {conflict.first.matter_reference || 'first matter'}</Button><Button size="sm" variant="outline" onClick={() => openRecord({ id: conflict.second.matter_id, kind: 'Matter', title: conflict.second.matter_title ?? 'Matter', destination: 'matters', tab: 'dates' })}>Review {conflict.second.matter_reference || 'second matter'}</Button></div></li>)}</ul>{courtConflicts.length > 10 && <p className="mt-1">Showing 10 of {courtConflicts.length} possible conflicts.</p>}</div></div>}
     <div className="stats-row firm-calendar-stats">
       <div className="stat"><div className="stat-label">Overdue deadlines</div><div className="stat-number">{overdueCount}</div></div>
       <div className="stat"><div className="stat-label">Due today</div><div className="stat-number">{dueTodayCount}</div></div>
