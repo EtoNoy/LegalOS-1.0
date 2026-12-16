@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
+const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -27,7 +28,8 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('useServerFn(getMembers)');
     expect(source).toContain('useServerFn(addMember)');
     expect(source).toContain('useServerFn(changeMember)');
-    expect(source).toContain('export const updateProfile');
+    expect(firmFunctions).toContain('export const updateProfile');
+    expect(firmFunctions).toContain(".eq('id', context.userId)");
     expect(source).toContain("queryKey:['firm',id,'members']");
   });
 
