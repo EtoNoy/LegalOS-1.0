@@ -27,28 +27,22 @@ export const createFirm = createServerFn({ method: 'POST' }).middleware([attachF
 export const saveFirm = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ name: z.string().trim().min(1).max(200), email: z.string().trim().max(254), phone: z.string().trim().max(50), address: z.string().trim().max(1000) }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.from('firms').update({ name: data.name, contact_email: data.email, phone: data.phone, address: data.address }).eq('id',data.firmId).select('id').single(); fail(result.error); return result.data;
 });
-export const getMembers = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.parse(input)).handler(async ({ data, context }) => {
-  setResponseHeader('Cache-Control', 'private, no-store');
-  const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
-  fail(permission.error);
-  if (!permission.data) throw new Error('Only active firm owners can manage members.');
-  const result = await context.supabase.from('firm_memberships')
-    .select('id,user_id,role,status,created_at')
-    .eq('firm_id', data.firmId).order('created_at').limit(200);
-  fail(result.error);
-  const memberships = result.data ?? [];
-  const userIds = memberships.map(member => member.user_id);
-  const profiles = userIds.length
-    ? await context.supabase.from('profiles').select('id,full_name,email').in('id', userIds)
-    : { data: [], error: null };
-  fail(profiles.error);
-  const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-  return memberships.map(member => ({
-    ...member,
-    full_name: profileById.get(member.user_id)?.full_name ?? null,
-    email: profileById.get(member.user_id)?.email ?? null,
-  }));
-});
+export const getMembers = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can manage members.');
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: { id: string; user_id: string; role: 'owner' | 'solicitor' | 'staff'; status: 'active' | 'suspended' | 'revoked'; created_at: string; full_name: string | null; email: string | null }[] | null; error: { message: string } | null }>;
+    const result = await rpc('get_firm_member_directory', { _firm_id: data.firmId });
+    fail(result.error);
+    return result.data ?? [];
+  });
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
 });
@@ -247,15 +241,20 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const [tasks, matters, memberships, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
+    const [tasks, matters, memberDirectory, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
       context.supabase.from('tasks')
         .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,completed_at,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
         .eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500),
-      context.supabase.from('firm_memberships')
-        .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200),
+      (async () => {
+        const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+          functionName: string,
+          args: Record<string, unknown>,
+        ) => Promise<{ data: { user_id: string; role: 'owner' | 'solicitor' | 'staff'; full_name: string | null; email: string | null }[] | null; error: { message: string } | null }>;
+        return rpc('get_firm_member_directory', { _firm_id: data.firmId });
+      })(),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).lt('due_at', data.now),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', data.todayStart).lt('due_at', data.tomorrowStart),
@@ -264,7 +263,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     ]);
     fail(tasks.error);
     fail(matters.error);
-    fail(memberships.error);
+    fail(memberDirectory.error);
     for (const result of [openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount]) fail(result.error);
     const enquiryIds = [...new Set((tasks.data ?? []).map(task => task.enquiry_id).filter((id): id is string => !!id))];
     const enquiries = enquiryIds.length
@@ -272,19 +271,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
       : { data: [], error: null };
     fail(enquiries.error);
     const enquiryById = new Map((enquiries.data ?? []).map(enquiry => [enquiry.id, enquiry.name]));
-    const memberIds = (memberships.data ?? []).map(member => member.user_id);
-    const profiles = memberIds.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
-      : { data: [], error: null };
-    fail(profiles.error);
-    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-    const members = (memberships.data ?? []).map(member => ({
-      user_id: member.user_id,
-      role: member.role,
-      full_name: profileById.get(member.user_id)?.full_name ?? null,
-      email: profileById.get(member.user_id)?.email ?? null,
-    }));
-    return { tasks: (tasks.data ?? []).map(task => ({ ...task, enquiry_name: task.enquiry_id ? enquiryById.get(task.enquiry_id) ?? null : null })), totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
+    return { tasks: (tasks.data ?? []).map(task => ({ ...task, enquiry_name: task.enquiry_id ? enquiryById.get(task.enquiry_id) ?? null : null })), totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members: memberDirectory.data ?? [], counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
   });
 
 
