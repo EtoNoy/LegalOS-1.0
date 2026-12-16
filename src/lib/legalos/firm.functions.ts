@@ -716,75 +716,25 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
-    fail(access.error);
-    if (!access.data) throw new Error('Your firm membership is no longer active.');
-
-    let query = context.supabase.from('documents')
-      .select('id,name,category,description,tags,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at', { count: 'exact' })
-      .eq('firm_id', data.firmId);
-
-    const term = data.search?.trim() ?? '';
-    if (term.length >= 2) {
-      const documentFilter = buildSearchOrFilter(['name', 'description', 'category'], term);
-      const clientFilter = buildSearchOrFilter(['name'], term);
-      const matterFilter = buildSearchOrFilter(['title', 'reference'], term);
-      const folderFilter = buildSearchOrFilter(['name'], term);
-      const [matchingClients, matchingMatters, matchingFolders, matchingTaggedDocuments] = await Promise.all([
-        clientFilter
-          ? context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(1000)
-          : Promise.resolve({ data: [], error: null }),
-        matterFilter
-          ? context.supabase.from('matters').select('id').eq('firm_id', data.firmId).or(matterFilter).limit(1000)
-          : Promise.resolve({ data: [], error: null }),
-        folderFilter
-          ? context.supabase.from('document_folders').select('id').eq('firm_id', data.firmId).or(folderFilter).limit(1000)
-          : Promise.resolve({ data: [], error: null }),
-        term.length <= 40
-          ? context.supabase.from('documents').select('id').eq('firm_id', data.firmId).contains('tags', [term]).limit(100)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
-      fail(matchingClients.error);
-      fail(matchingMatters.error);
-      fail(matchingFolders.error);
-      fail(matchingTaggedDocuments.error);
-
-      const conditions = [
-        documentFilter,
-        (matchingClients.data ?? []).length
-          ? `client_id.in.(${(matchingClients.data ?? []).map(row => row.id).join(',')})`
-          : null,
-        (matchingMatters.data ?? []).length
-          ? `matter_id.in.(${(matchingMatters.data ?? []).map(row => row.id).join(',')})`
-          : null,
-        (matchingFolders.data ?? []).length
-          ? `folder_id.in.(${(matchingFolders.data ?? []).map(row => row.id).join(',')})`
-          : null,
-        (matchingTaggedDocuments.data ?? []).length
-          ? `id.in.(${(matchingTaggedDocuments.data ?? []).map(row => row.id).join(',')})`
-          : null,
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term)
-          ? `id.eq.${term}`
-          : null,
-      ].filter((condition): condition is string => !!condition);
-
-      if (conditions.length) query = query.or(conditions.join(','));
-      else query = query.eq('id', '00000000-0000-0000-0000-000000000000');
-    }
-
-    const result = await query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(data.offset, data.offset + data.limit - 1);
+    const searchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number } | null; error: { message: string } | null }>;
+    const result = await searchRpc('search_firm_documents', {
+      _firm_id: data.firmId,
+      _search: data.search?.trim() ?? '',
+      _offset: data.offset,
+      _limit: data.limit,
+    });
     fail(result.error);
-    const total = result.count ?? 0;
+    const payload = result.data ?? { records: [], total: 0 };
+    const total = Number(payload.total ?? 0);
     return {
-      records: result.data ?? [],
+      records: payload.records ?? [],
       total,
       nextOffset: getNextDocumentOffset(data.offset, data.limit, total),
     };
   });
-
 
 export const getFirmDocumentFolders = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
