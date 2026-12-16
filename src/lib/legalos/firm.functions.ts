@@ -253,13 +253,18 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     fail(tasks.error);
     fail(matters.error);
     for (const result of [openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount]) fail(result.error);
-    const enquiryIds = [...new Set((tasks.data ?? []).map(task => task.enquiry_id).filter((id): id is string => !!id))];
+    const taskRows = (tasks.data ?? []) as unknown as Array<{
+      id: string; firm_id: string; matter_id: string | null; enquiry_id: string | null;
+      title: string; due_at: string | null; assignee_id: string | null; completed: boolean;
+      completed_at: string | null; created_at: string;
+    }>;
+    const enquiryIds = [...new Set(taskRows.map(task => task.enquiry_id).filter((id): id is string => !!id))];
     const enquiries = enquiryIds.length
       ? await context.supabase.from('enquiries').select('id,name').eq('firm_id', data.firmId).in('id', enquiryIds)
       : { data: [], error: null };
     fail(enquiries.error);
     const enquiryById = new Map((enquiries.data ?? []).map(enquiry => [enquiry.id, enquiry.name]));
-    return { tasks: (tasks.data ?? []).map(task => ({ ...task, enquiry_name: task.enquiry_id ? enquiryById.get(task.enquiry_id) ?? null : null })), totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members: memberDirectory, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
+    return { tasks: taskRows.map(task => ({ ...task, enquiry_name: task.enquiry_id ? enquiryById.get(task.enquiry_id) ?? null : null })), totalTasks: tasks.count ?? 0, matters: matters.data ?? [], members: memberDirectory, counts: { open: openCount.count ?? 0, overdue: overdueCount.count ?? 0, dueToday: dueTodayCount.count ?? 0, dueSoon: dueSoonCount.count ?? 0, completed: completedCount.count ?? 0 } };
   });
 
 
