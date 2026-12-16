@@ -136,6 +136,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
       })}
     </div>
 
+    {query.isFetchNextPageError && <div className="notice-band mt-4" role="alert">Older court dates could not be loaded. {query.error instanceof Error ? query.error.message : 'Try again.'}</div>}
     {query.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading more dates…' : 'Load next 100 dates'}</Button></div>}
     {history.length > 0 && <>
       <div className="section-heading mt-6"><div><h2>History</h2><p>Completed, adjourned and vacated dates.</p></div></div>
