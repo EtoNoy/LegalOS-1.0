@@ -28,7 +28,7 @@ type MatterEvent = { id: string; matter_id: string; title: string; kind: string;
 type TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
 type DisclosureActivity = { id: string; matter_id: string; title: string; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; created_at: string };
 type EvidenceActivity = { id: string; matter_id: string; title: string; exhibit_reference: string | null; evidence_type: string; obtained_on: string | null; document_id: string | null; created_at: string };
-type MatterPartyActivity = { id: string; matter_id: string; name: string; role: string; notes: string | null };
+type MatterPartyActivity = { id: string; matter_id: string; name: string; role: string; notes: string | null; email: string | null; phone: string | null };
 type PreparationAvailability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean };
 type CustodyActivity = { id: string; matter_id: string; evidence_id: string; event_type: string; occurred_at: string; to_person: string | null; location: string | null; notes: string | null };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
@@ -289,6 +289,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         return <article className="task-item" key={person.id}>
           <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>
             <p className="muted-copy">{relatedMatter?.title ?? 'Matter unavailable'}{relatedMatter?.reference ? ' · ' + relatedMatter.reference : ''}</p>
+            {person.email && <p><a className="text-link" href={`mailto:${person.email}`}>{person.email}</a></p>}
+            {person.phone && <p><a className="text-link" href={`tel:${person.phone}`}>{person.phone}</a></p>}
             {person.notes && <p className="muted-copy">{person.notes}</p>}
           </div>
           {relatedMatter && <Button size="sm" variant="outline" onClick={() => { setOpenedMatterId(relatedMatter.id); setActiveMatterTab('people'); }}>Open matter</Button>}

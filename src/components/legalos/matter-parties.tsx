@@ -19,11 +19,13 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
   const [name, setName] = useState('');
   const [partyRole, setPartyRole] = useState<PartyRole>('co_accused');
   const [notes, setNotes] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const queryKey = ['firm', firmId, 'matter-parties', matterId];
   const query = useQuery({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId });
   const create = useMutation({
-    mutationFn: () => add({ data: { firmId, matterId, name, role: partyRole, notes } }),
-    onSuccess: async () => { setName(''); setNotes(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
+    mutationFn: () => add({ data: { firmId, matterId, name, role: partyRole, notes, email, phone } }),
+    onSuccess: async () => { setName(''); setNotes(''); setEmail(''); setPhone(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const del = useMutation({
@@ -38,13 +40,15 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
     <form className="filter-bar" onSubmit={submit}>
       <input className="field" required maxLength={200} placeholder="Full name" aria-label="Name" value={name} onChange={event => setName(event.target.value)}/>
       <select className="select-field" aria-label="Role" value={partyRole} onChange={event => setPartyRole(event.target.value as PartyRole)}>{PARTY_ROLES.map(value => <option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}</select>
+      <input className="field" type="email" maxLength={254} placeholder="Email (optional)" aria-label="Email address" value={email} onChange={event => setEmail(event.target.value)}/>
+      <input className="field" type="tel" maxLength={40} placeholder="Phone (optional)" aria-label="Phone number" value={phone} onChange={event => setPhone(event.target.value)}/>
       <input className="field" maxLength={2000} placeholder="Relationship / context (optional)" aria-label="Relationship or context note" value={notes} onChange={event => setNotes(event.target.value)}/>
       <Button type="submit" size="sm" disabled={create.isPending}><UserPlus size={14}/> Add</Button>
     </form>
     {query.isPending ? <p role="status">Loading…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : query.data.length === 0
       ? <p className="muted-copy mt-3">No one recorded yet. Add co-accused and witnesses as soon as you know them so conflicts are caught.</p>
       : <div className="task-list mt-3">{query.data.map(person => <article className="task-item" key={person.id}>
-        <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>{person.notes && <p className="muted-copy">{person.notes}</p>}</div>
+        <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>{person.email && <p><a className="text-link" href={`mailto:${person.email}`}>{person.email}</a></p>}{person.phone && <p><a className="text-link" href={`tel:${person.phone}`}>{person.phone}</a></p>}{person.notes && <p className="muted-copy">{person.notes}</p>}</div>
         {canManage && <Button size="sm" variant="ghost" aria-label={`Remove ${person.name}`} onClick={() => { if (window.confirm(`Remove ${person.name} from this matter?`)) del.mutate(person.id); }}><Trash2 size={13}/></Button>}
       </article>)}</div>}
   </section>;

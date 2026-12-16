@@ -45,6 +45,11 @@ describe('criminal matter profile fields', () => {
     expect(parties).toContain('family members, friends and support contacts');
     expect(roles).toContain("family_member: 'Family member'");
     expect(migration).toContain("'other_contact'");
+    expect(migration).toContain('add column if not exists email');
+    expect(migration).toContain('add column if not exists phone');
+    expect(source).toContain(".select('id,matter_id,name,role,notes,email,phone')");
+    expect(parties).toContain('email, phone');
+    expect(component).toContain('mailto:${person.email}');
   });
 
   it('requires a client and explicit confirmation before opening an additional matter', () => {

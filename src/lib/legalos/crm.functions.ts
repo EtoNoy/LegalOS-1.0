@@ -294,7 +294,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     let disclosureItems: Array<{id:string;matter_id:string;title:string;source:string;status:string;requested_on:string;due_on:string|null;received_on:string|null;document_id:string|null;created_at:string}> = [];
     let evidenceItems: Array<{id:string;matter_id:string;title:string;exhibit_reference:string|null;evidence_type:string;obtained_on:string|null;document_id:string|null;created_at:string}> = [];
     let evidenceCustodyEvents: Array<{id:string;matter_id:string;evidence_id:string;event_type:string;occurred_at:string;to_person:string|null;location:string|null;notes:string|null}> = [];
-    let matterParties: Array<{id:string;matter_id:string;name:string;role:string;notes:string|null}> = [];
+    let matterParties: Array<{id:string;matter_id:string;name:string;role:string;notes:string|null;email:string|null;phone:string|null}> = [];
     let preparationAvailability = { disclosure: true, evidence: true, custody: true, parties: true };
     if (matterIds.length) {
       const recordsDb = context.supabase as any;
@@ -312,7 +312,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('occurred_at', { ascending: false }).limit(500),
         recordsDb.from('matter_parties')
-          .select('id,matter_id,name,role,notes')
+          .select('id,matter_id,name,role,notes,email,phone')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
       ]);

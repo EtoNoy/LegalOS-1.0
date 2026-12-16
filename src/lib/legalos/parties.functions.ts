@@ -13,7 +13,8 @@ export const getMatterParties = createServerFn({ method: 'GET' })
   .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const result = await context.supabase.from('matter_parties').select('id,name,role,notes,created_at')
+    const recordsDb = context.supabase as any;
+    const result = await recordsDb.from('matter_parties').select('id,name,role,notes,email,phone,created_at')
       .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: true }).limit(200);
     fail(result.error);
     return result.data ?? [];
@@ -25,11 +26,14 @@ export const addMatterParty = createServerFn({ method: 'POST' })
     matterId: z.uuid(),
     name: z.string().trim().min(1, 'Enter a name.').max(200),
     role: z.enum(PARTY_ROLES),
+    email: z.string().trim().email('Enter a valid email address.').max(254).or(z.literal('')).optional(),
+    phone: z.string().trim().max(40, 'Phone number is too long.').optional(),
     notes: z.string().trim().max(2000).transform(value => value || null).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
-    const result = await context.supabase.from('matter_parties')
-      .insert({ firm_id: data.firmId, matter_id: data.matterId, name: data.name, role: data.role, notes: data.notes ?? null })
+    const recordsDb = context.supabase as any;
+    const result = await recordsDb.from('matter_parties')
+      .insert({ firm_id: data.firmId, matter_id: data.matterId, name: data.name, role: data.role, notes: data.notes ?? null, email: data.email || null, phone: data.phone?.trim() || null })
       .select('id').single();
     fail(result.error);
     return result.data;
