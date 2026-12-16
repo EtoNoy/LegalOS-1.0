@@ -12,7 +12,17 @@ describe('document quick views', () => {
       { status: 'reviewed', category: 'Evidence', matter_id: null },
     ]);
 
-    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, unfiled: 0, missingClient: 0, orphanedMatter: 0 });
+    expect(counts).toEqual({ all: 5, review: 2, final: 1, archived: 1, uncategorised: 2, noMatter: 3, needsFiling: 4, unfiled: 0, noFile: 0, missingClient: 0, orphanedMatter: 0 });
+  });
+
+  it('identifies document records without an available current file version', () => {
+    expect(matchesDocumentQuickView('received', 'no-file', 'Evidence', null, null, undefined, null, null)).toBe(true);
+    expect(matchesDocumentQuickView('received', 'no-file', 'Evidence', null, null, undefined, null, 'version-1')).toBe(false);
+    const counts = getDocumentQuickViewCounts([
+      { status: 'received', category: 'Evidence', matter_id: null, current_version_id: null },
+      { status: 'final', category: 'Evidence', matter_id: null, current_version_id: 'version-1' },
+    ]);
+    expect(counts.noFile).toBe(1);
   });
 
   it('identifies records that have no persistent folder', () => {

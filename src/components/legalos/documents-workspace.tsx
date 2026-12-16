@@ -13,7 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
-type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; created_at: string };
+type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
 type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
@@ -594,7 +594,7 @@ export function DocumentsWorkspace() {
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
       const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
       const matterExists = relationshipReviewComplete ? !!matter : undefined;
-      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists, doc.folder_id);
+      const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists, doc.folder_id, doc.current_version_id);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       const matchesRecent = !recentOnly || matchesDocumentDateRange(doc.created_at, '30');
       const matchesScope = filingScope === 'all' || (filingScope === 'unlinked' ? !doc.matter_id : filingScope === 'matter' ? !!doc.matter_id : !!client && !doc.matter_id);
@@ -886,6 +886,7 @@ export function DocumentsWorkspace() {
         <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
          <div className="documents-side-title documents-side-subtitle">RECORD CHECKS</div>
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
+         <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{quickViewCounts.noFile}</span></button>
          <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{relationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
          <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
         <div className="documents-side-title documents-side-subtitle">FOLDERS</div>
