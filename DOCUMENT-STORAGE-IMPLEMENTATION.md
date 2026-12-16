@@ -67,3 +67,8 @@ This list identifies repository files only. It does not confirm that any migrati
 - Retention schedules, legal holds and automated disposition.
 - Firm-configurable storage quotas and usage reporting.
 - Verified Australian data residency.
+
+
+## Version integrity fingerprints — implementation update
+
+Each available version may display its recorded SHA-256 fingerprint in the version history. The full digest is shown alongside an explicit note that it was calculated by the uploading client and has not been independently verified against the stored object by a trusted server process. The fingerprint is useful for later comparisons and duplicate hints; it is not proof of authenticity, malware scanning, or tamper resistance against a malicious client.
