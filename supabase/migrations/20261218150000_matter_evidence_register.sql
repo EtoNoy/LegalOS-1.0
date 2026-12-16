@@ -30,9 +30,6 @@ create table if not exists public.matter_evidence_items (
 
 create index if not exists matter_evidence_matter_idx
   on public.matter_evidence_items (firm_id, matter_id, created_at desc);
-create index if not exists matter_evidence_exhibit_idx
-  on public.matter_evidence_items (firm_id, matter_id, lower(exhibit_reference))
-  where exhibit_reference is not null;
 create unique index if not exists matter_evidence_exhibit_unique_idx
   on public.matter_evidence_items (firm_id, matter_id, lower(exhibit_reference))
   where exhibit_reference is not null;
