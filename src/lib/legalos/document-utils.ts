@@ -22,7 +22,6 @@ export function getCompatibleDocumentFolderParents<T extends DocumentFolderDesti
 ): T[] {
   const folder = folders.find(item => item.id === folderId);
   if (!folder) return [];
-  const byId = new Map(folders.map(item => [item.id, item]));
   const childrenByParent = new Map<string, string[]>();
   for (const item of folders) {
     if (!item.parent_id) continue;
@@ -51,17 +50,21 @@ export function buildDocumentFolderPathMap<T extends DocumentFolderDestination &
   const resolvePath = (id: string): string => {
     const cached = paths.get(id);
     if (cached !== undefined) return cached;
-    const names: string[] = [];
+    const chain: T[] = [];
     const visited = new Set<string>();
     let current = byId.get(id);
-    while (current && !visited.has(current.id)) {
+    while (current && !paths.has(current.id) && !visited.has(current.id)) {
       visited.add(current.id);
-      names.push(current.name);
+      chain.push(current);
       current = current.parent_id ? byId.get(current.parent_id) : undefined;
     }
-    const path = names.reverse().join(' / ');
-    paths.set(id, path);
-    return path;
+    let parentPath = current ? paths.get(current.id) ?? '' : '';
+    for (let index = chain.length - 1; index >= 0; index -= 1) {
+      const item = chain[index]!;
+      parentPath = parentPath ? parentPath + ' / ' + item.name : item.name;
+      paths.set(item.id, parentPath);
+    }
+    return paths.get(id) ?? '';
   };
   for (const item of folders) resolvePath(item.id);
   return paths;
