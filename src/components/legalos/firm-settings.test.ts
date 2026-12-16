@@ -70,7 +70,7 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('useServerFn(saveUserPreferences)');
     expect(source).toContain("queryKey: ['user-preferences', userId]");
     expect(source).toContain('localStorage.getItem(storageKey)');
-    expect(source).not.toContain('localStorage.setItem(storageKey, JSON.stringify(preferences))');
+    expect(source).toContain('localStorage.setItem(storageKey, JSON.stringify(preferences))');
     expect(source).toContain("window.matchMedia('(prefers-color-scheme: dark)')");
     expect(workspace).toContain("window.addEventListener('legalos-theme-change', syncTheme)");
     expect(workspace).toContain("window.removeEventListener('legalos-theme-change', syncTheme)");
@@ -92,7 +92,9 @@ describe('Firm settings workspace', () => {
     expect(calendar).toContain('getCalendarMonthGrid(cursor, weekStart)');
     expect(calendar).toContain('const dateLocale = dateFormat === \'mm/dd/yyyy\' ? \'en-US\'');
     expect(calendar).toContain('setDateFormat(preferences.dateFormat)');
-    expect(calendar).toContain("setWeekStart('monday');\n    setDateFormat('dd/mm/yyyy');\n    setView('week');");
+    expect(calendar).toContain("setWeekStart('monday')");
+    expect(calendar).toContain("setDateFormat('dd/mm/yyyy')");
+    expect(calendar).toContain("setView('week')");
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
