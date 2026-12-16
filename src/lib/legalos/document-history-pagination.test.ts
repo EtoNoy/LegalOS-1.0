@@ -14,8 +14,8 @@ describe('Document history pagination', () => {
     expect(handler).toContain('beforeVersionNumber');
     expect(handler).toContain('query.limit(data.limit + 1)');
     expect(handler).toContain('nextCursor');
+    expect(handler).toContain('data.before ? 0 : result.count ?? 0');
     expect(handler).not.toContain('.range(');
-    expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
     expect(handler).toContain("version.status === 'uploading' && version.uploaded_by === context.userId");
     expect(handler).toContain('version.storage_path : null');
     expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
@@ -25,13 +25,11 @@ describe('Document history pagination', () => {
     const handler = server.slice(server.indexOf('export const getFirmDocumentActivity'), server.indexOf('export const createFirmDocumentVersionPreviewUrl'));
     expect(handler).toContain("{ count: 'exact' }");
     expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
-    expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
     expect(handler).toContain('created_at.lt.');
     expect(handler).toContain('id.lt.');
     expect(handler).toContain('query.limit(data.limit + 1)');
     expect(handler).toContain('nextCursor');
     expect(handler).not.toContain('.range(');
-    expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
     expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });
 
