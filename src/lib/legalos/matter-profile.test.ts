@@ -38,7 +38,25 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain('if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error)');
   });
 
-  it('surfaces related people in the client profile and links them to their matter', () => {\n    expect(component).toContain('Related Information');\n    expect(component).toContain('partyRoleLabel(person.role)');\n    expect(component).toContain("setActiveMatterTab('people')");\n    expect(parties).toContain('family members, friends and support contacts');\n    expect(roles).toContain("family_member: 'Family member'");\n    expect(migration).toContain("'other_contact'");\n  });\n\n  it('requires a client and explicit confirmation before opening an additional matter', () => {\n    expect(directory).toContain('Select an existing client');\n    expect(directory).toContain('Create additional matter');\n    expect(directory).toContain('confirmExistingMatter: duplicateConfirmed');\n    expect(source).toContain('confirmExistingMatter: z.boolean().default(false)');\n    expect(source).toContain('if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter)');\n    expect(component).toContain('confirmExistingMatter: matterDuplicateConfirmed');\n  });\n\n  it('preserves defence metadata when older quick-edit callers omit those fields', () => {
+  it('surfaces related people in the client profile and links them to their matter', () => {
+    expect(component).toContain('Related Information');
+    expect(component).toContain('partyRoleLabel(person.role)');
+    expect(component).toContain("setActiveMatterTab('people')");
+    expect(parties).toContain('family members, friends and support contacts');
+    expect(roles).toContain("family_member: 'Family member'");
+    expect(migration).toContain("'other_contact'");
+  });
+
+  it('requires a client and explicit confirmation before opening an additional matter', () => {
+    expect(directory).toContain('Select an existing client');
+    expect(directory).toContain('Create additional matter');
+    expect(directory).toContain('confirmExistingMatter: duplicateConfirmed');
+    expect(source).toContain('confirmExistingMatter: z.boolean().default(false)');
+    expect(source).toContain('if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter)');
+    expect(component).toContain('confirmExistingMatter: matterDuplicateConfirmed');
+  });
+
+  it('preserves defence metadata when older quick-edit callers omit those fields', () => {
     expect(source).toContain("if (data.court !== undefined) updatePayload['court']");
     expect(source).toContain("if (data.charges !== undefined) updatePayload['charges']");
     expect(source).toContain("if (data.bailStatus !== undefined) updatePayload['bail_status']");
