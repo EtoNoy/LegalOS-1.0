@@ -11,11 +11,13 @@ export type GlobalSearchRequest = {
 type GlobalSearchContextValue = {
   request: GlobalSearchRequest | null;
   clearRequest: () => void;
+  openRecord: (request: GlobalSearchRequest) => void;
 };
 
 export const GlobalSearchContext = createContext<GlobalSearchContextValue>({
   request: null,
   clearRequest: () => undefined,
+  openRecord: () => undefined,
 });
 
 export function useGlobalSearchRequest() {
