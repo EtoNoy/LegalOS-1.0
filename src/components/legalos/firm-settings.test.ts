@@ -6,6 +6,8 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-
 const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115039_firm_settings_configuration.sql'), 'utf8');
 const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115043_firm_settings_history_actor_identity.sql'), 'utf8');
+const securityHardening = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115216_supabase_security_performance_hardening.sql'), 'utf8');
+const definerHardening = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115737_definer_search_path_hardening.sql'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
@@ -131,6 +133,19 @@ describe('Firm settings workspace', () => {
     expect(migration).toContain('private.capture_firm_settings_history');
     expect(migration).toContain('security invoker');
     expect(migration).toContain("revoke all on schema private from public, anon, authenticated");
+  });
+
+  it('hardens public RPC grants, row policies, duplicate indexes and definer search paths', () => {
+    expect(securityHardening).toContain('revoke all on function public.seed_firm_document_folders() from public, anon, authenticated');
+    expect(securityHardening).toContain('grant execute on function public.calendar_feed_events(text) to anon');
+    expect(securityHardening).toContain('grant execute on function public.public_intake_firm(uuid) to anon');
+    expect(securityHardening).toContain('grant execute on function public.submit_public_enquiry(uuid, text, text, text, text, boolean, text) to anon');
+    expect(securityHardening).toContain('user_id = (select auth.uid())');
+    expect(securityHardening).toContain('d.firm_id = document_versions.firm_id');
+    expect(securityHardening).toContain('drop index if exists public.document_versions_firm_document_version_idx');
+    expect(securityHardening).toContain('Firm owners create CRM pipelines');
+    expect(definerHardening).toContain('set search_path = pg_catalog, public, pg_temp');
+    expect(definerHardening.match(/alter function public\\./g)).toHaveLength(27);
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
