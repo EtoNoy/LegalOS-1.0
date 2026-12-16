@@ -51,6 +51,12 @@ describe('document folder hierarchy', () => {
 });
 
 describe('document integrity review feedback', () => {
+  it('lets lawyers jump from document details directly to its filing folder', () => {
+    const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+    expect(workspace).toContain('document-detail-location-link');
+    expect(workspace).toContain('selectPersistentFolder(selectedDoc.folder_id!)');
+  });
+
   it('shows progress and allows retry when the full relationship review cannot load', () => {
     const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
     expect(workspace).toContain('relationshipReviewLoading');
