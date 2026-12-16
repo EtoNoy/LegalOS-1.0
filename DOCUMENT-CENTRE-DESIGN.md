@@ -484,3 +484,6 @@ The full relationship-integrity review now reports loading progress and exposes 
 
 
 Folder-tree performance and navigation follow-up: folder breadcrumb paths are now built once per folder-list update with ancestor memoisation, and move-target discovery indexes child relationships instead of rescanning the complete folder list for every descendant. Document details expose a direct folder-location link; opening it synchronises the client/matter filters to the folder's actual filing destination so the destination remains visible and the library cannot silently stay scoped to another client or matter.
+
+
+Integrity-review efficiency update: the "No stored file" review now loads the complete accessible document register without unnecessarily loading the complete matter directory. The "Matter missing client" and "Orphaned matter" reviews still load both datasets because they require matter relationship verification. Completion states and counts are tracked separately so the sidebar never presents partial matter counts as complete. Retry actions remain available when a complete review fails.
