@@ -10,6 +10,9 @@ describe('matter court preparation snapshot', () => {
     expect(component).toContain('Administrative readiness');
     expect(component).toContain('does not assess legal merits');
     expect(component).toContain('window.print()');
+    expect(component).toContain("onNavigate('dates')");
+    expect(component).toContain("onNavigate('disclosure')");
+    expect(component).toContain("onNavigate('evidence')");
     expect(component).toContain('Disclosure requiring attention');
     expect(component).toContain('Evidence register');
     expect(component).toContain("event.status === 'scheduled'");

@@ -2313,7 +2313,7 @@
     margin: 0 !important; padding: 0 !important; border: 0 !important;
     box-shadow: none !important; background: white !important; color: black !important;
   }
-  .matter-preparation-section .section-heading button { display: none !important; }
+  .matter-preparation-section button { display: none !important; }
   .matter-preparation-section .matter-invoice-card,
   .matter-preparation-section .stat { break-inside: avoid; box-shadow: none !important; }
   .matter-preparation-section .stats-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
