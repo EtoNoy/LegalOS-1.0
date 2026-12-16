@@ -145,7 +145,7 @@ describe('Firm settings workspace', () => {
     expect(securityHardening).toContain('drop index if exists public.document_versions_firm_document_version_idx');
     expect(securityHardening).toContain('Firm owners create CRM pipelines');
     expect(definerHardening).toContain('set search_path = pg_catalog, public, pg_temp');
-    expect(definerHardening.match(/alter function public\\./g)).toHaveLength(27);
+    expect(definerHardening.split('alter function public.').length - 1).toBe(27);
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
