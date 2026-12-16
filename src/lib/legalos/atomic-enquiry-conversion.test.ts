@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217190000_atomic_enquiry_conversion.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063828_atomic_enquiry_conversion.sql'),
   'utf8',
 );
 const source = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
