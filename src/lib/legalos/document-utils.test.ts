@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDocumentCsv, formatDocumentUploadFailure } from './document-utils';
+import { buildDocumentCsv, buildDocumentFilingManifestCsv, formatDocumentUploadFailure } from './document-utils';
 
 describe('Document upload batch recovery messages', () => {
   it('reports completed uploads and confirms failed and pending files remain queued', () => {
@@ -20,5 +20,16 @@ describe('Document register export', () => {
     const csv = buildDocumentCsv([{ name: 'brief.pdf', description: 'Defence submissions', tags: 'court, final', folder: 'Court', category: 'Pleading', status: 'Final', client: 'A Client', matter: 'Matter A', matterReference: 'MAT-01', createdAt: '2026-12-16', id: 'doc-1' }]);
     expect(csv).toContain('"Document","Description","Tags"');
     expect(csv).toContain('"brief.pdf","Defence submissions","court, final"');
+  });
+});
+
+describe('Document filing manifest', () => {
+  it('preserves distinct descriptions and tags for each file in a mixed batch', () => {
+    const csv = buildDocumentFilingManifestCsv([
+      { fileName: 'subpoena.pdf', fileSize: 1024, lastModified: '', filingScope: 'Matter', folder: 'Court', client: 'Client A', matter: 'Matter A', category: 'Court documents', status: 'received', description: 'Subpoena issued', tags: 'subpoena, court' },
+      { fileName: 'bank-records.pdf', fileSize: 2048, lastModified: '', filingScope: 'Matter', folder: 'Evidence', client: 'Client A', matter: 'Matter A', category: 'Evidence', status: 'reviewed', description: 'Bank statements', tags: 'financial, disclosure' },
+    ]);
+    expect(csv).toContain('"subpoena.pdf","1024","","Matter","Court","Client A","Matter A","Court documents","received","Subpoena issued","subpoena, court"');
+    expect(csv).toContain('"bank-records.pdf","2048","","Matter","Evidence","Client A","Matter A","Evidence","reviewed","Bank statements","financial, disclosure"');
   });
 });
