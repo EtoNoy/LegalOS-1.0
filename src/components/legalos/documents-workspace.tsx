@@ -82,6 +82,7 @@ export function DocumentsWorkspace() {
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [expandedPersistentFolderIds, setExpandedPersistentFolderIds] = useState<string[]>([]);
+  const [expandedFoldersLoadedFirmId, setExpandedFoldersLoadedFirmId] = useState('');
   const [clientSearch, setClientSearch] = useState('');
   const [expandedClientIds, setExpandedClientIds] = useState<string[]>([]);
   const [relationshipReviewRequestedFor, setRelationshipReviewRequestedFor] = useState('');
@@ -437,6 +438,24 @@ export function DocumentsWorkspace() {
       }));
     } catch { /* Display preferences are optional local settings. */ }
   }, [firmId, displayPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity]);
+
+  useEffect(() => {
+    if (!firmId) return;
+    try {
+      const raw = window.localStorage.getItem(`legalos:document-folder-tree:v1:${firmId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setExpandedPersistentFolderIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      setExpandedPersistentFolderIds([]);
+    }
+    setExpandedFoldersLoadedFirmId(firmId);
+  }, [firmId]);
+  useEffect(() => {
+    if (!firmId || expandedFoldersLoadedFirmId !== firmId) return;
+    try {
+      window.localStorage.setItem(`legalos:document-folder-tree:v1:${firmId}`, JSON.stringify(expandedPersistentFolderIds));
+    } catch { /* Folder navigation preferences are optional. */ }
+  }, [firmId, expandedFoldersLoadedFirmId, expandedPersistentFolderIds]);
 
   useEffect(() => {
     if (!firmId) return;
