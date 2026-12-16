@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
@@ -56,6 +56,7 @@ export function BillingWorkspace() {
   const { firm, role } = useFirm();
   const get = useServerFn(getFirmRecords);
   const recordPayment = useServerFn(recordInvoicePayment);
+  const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -99,15 +100,19 @@ export function BillingWorkspace() {
 
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
   const payments = (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[];
+  const invoiceIds = invoices.map(invoice => invoice.id);
+  const paymentTotalsQuery = useQuery({
+    queryKey: ['firm', firmId, 'invoice-payment-totals', invoiceIds],
+    queryFn: () => getPaymentTotals({ data: { firmId, invoiceIds } }),
+    enabled: !!firmId && permitted && invoiceIds.length > 0,
+  });
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
   const paidByInvoice = useMemo(() => {
-    const totals = new Map<string, number>();
-    payments.forEach(payment => totals.set(payment.invoice_id, (totals.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents || 0)));
-    return totals;
-  }, [payments]);
+    return new Map((paymentTotalsQuery.data ?? []).map(row => [row.invoice_id, Number(row.paid_cents)]));
+  }, [paymentTotalsQuery.data]);
   const getPaid = (invoice: Invoice) => invoice.status === 'paid' ? invoice.amount_cents : Math.min(invoice.amount_cents, paidByInvoice.get(invoice.id) ?? 0);
   const getBalance = (invoice: Invoice) => invoice.status === 'paid' ? 0 : Math.max(0, invoice.amount_cents - getPaid(invoice));
   const getClientName = (invoice: Invoice) => {
@@ -147,6 +152,7 @@ export function BillingWorkspace() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-totals'] }),
       ]);
     },
   });
@@ -191,7 +197,7 @@ export function BillingWorkspace() {
           </div>
           <div className="billing-filters"><label className="billing-search"><Search size={14}/><input aria-label="Search billing records" placeholder={view === 'invoices' ? 'Search invoices, clients or matters…' : 'Search payment records…'} value={search} onChange={event => setSearch(event.target.value)}/></label>{view === 'invoices' && <select aria-label="Filter invoice status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="awaiting_payment">Awaiting payment</option><option value="partially_paid">Partially paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="void">Void</option></select>}</div>
         </div>
-        {view === 'invoices' ? invoicesQuery.isPending ? <p className="billing-loading" role="status">Loading invoices…</p> : invoicesQuery.error ? <div className="notice-band" role="alert">{invoicesQuery.error.message}</div> : visibleInvoices.length ? <>
+        {view === 'invoices' ? invoicesQuery.isPending || paymentTotalsQuery.isPending ? <p className="billing-loading" role="status">Loading invoices and payment totals…</p> : invoicesQuery.error || paymentTotalsQuery.error ? <div className="notice-band" role="alert">{(invoicesQuery.error || paymentTotalsQuery.error)?.message}</div> : visibleInvoices.length ? <>
           <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => setSelected(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(invoice); } }}><td><strong>{invoice.number}</strong><small>Created {dateLabel(invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
           <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
         </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}</div> : paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : recentPayments.length ? <>

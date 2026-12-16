@@ -1073,6 +1073,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_invoice_payment_totals: {
+        Args: { _firm_id: string; _invoice_ids: string[] }
+        Returns: { invoice_id: string; paid_cents: number }[]
+      }
       record_invoice_payment: {
         Args: { _firm_id: string; _invoice_id: string; _amount_cents: number; _method: string; _paid_on: string }
         Returns: string
