@@ -13,7 +13,8 @@
 - [x] Expand the firm matters page into a live, paginated matter directory with client and responsible-member context, status filters, CSV export and links into the client's operational workspace.
 - [x] Add a focused matter workspace entry from the firm matter directory, scoped to one matter with its client, status, responsibility, tasks, documents, activity and billing.
 - [x] Add dedicated Overview, Tasks, Documents, Activity and Billing sections to the focused matter workspace, with role-aware billing visibility.
-- [ ] Add matter-specific key-date management, correspondence details and richer document preview/version history.
+- [x] Add matter-specific court-date management, defence details, outcome capture and paginated date history.
+- [ ] Add richer matter correspondence details and document preview/version history improvements.
 - [ ] Verify the focused matter workspace, preview-only boundaries and mobile layout in a connected runtime.
 
 # Priority 1 — Secure firm foundation
@@ -128,7 +129,8 @@
 - [x] Separate documents with orphaned matter references from valid matters that are missing a client, and keep both integrity views hidden behind a complete relationship review.
 - [x] Keep the General / unassigned client-file view limited to documents with no matter association, rather than including broken matter links.
 - [ ] Complete the broader document integrity review for orphaned matter references and all incomplete filing metadata.
-- [ ] Implement persistent folders, file upload, versioning, retention and secure downloads through a separately reviewed storage design.
+- [x] Implement persistent folders, private file uploads, immutable version history, secure previews/downloads and document activity. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`.
+- [ ] Add atomic initial document/version creation, malware scanning, OCR, retention and legal-hold workflows.
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
 
 

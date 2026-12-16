@@ -82,5 +82,15 @@ The migration files being committed does not mean they have been applied to the 
 - LegalOS does not yet send its own email, SMS or push reminders. The ICS feed relies on the user's calendar application's reminder behaviour.
 - Client appearance reminders are not implemented.
 - Firm calendar events now use exact-count, stable 100-row pagination and can load beyond the former 500-row cap. Today fetches the nearest future events separately from the all-history unresolved-past queue.
-- Per-matter date history still has a 500-row cap and should be paginated before firms with exceptionally long-running matters rely on it.
+- Per-matter date history now uses exact-count pagination, loading the 100 most recent records first and allowing older history to be loaded progressively.
 - Conflict detection uses the matter's responsible member because the event model does not yet store the actual attending lawyer or team. Treat every warning as a possible conflict requiring confirmation.
+
+
+## 9. Document storage lifecycle (implemented with remaining gaps)
+
+- Private bucket: `legal-documents`; document metadata is stored separately from immutable `document_versions`.
+- Uploads are limited to 50 MiB and an allowlist of document/image formats. Files up to 6 MiB use standard storage upload; larger files use TUS resumable upload with confirmed progress and browser-local resume state.
+- Finalisation checks object existence before making a version available and updating the current-version pointer. Preview links expire after 60 seconds; document version history and activity are visible in the detail panel.
+- Storage policies and version RPCs enforce active firm membership, uploader ownership for pending writes and matter ethical-wall access. See `DOCUMENT-STORAGE-IMPLEMENTATION.md` for the exact implementation boundary and migration list.
+- Remaining: the initial document row and first version row are separate database operations, so a version-creation failure can leave a metadata-only record. Atomic creation should be added through the approved Lovable-managed database workflow (see `AGENTS.md`). Malware scanning, OCR, retention/legal holds, quota reporting and verified Australian data residency remain outstanding.
+- Do not assume the repository migrations are applied to the live Supabase project. Verify storage policies and cross-firm/ethical-wall behaviour in a non-production project before real client files are used.

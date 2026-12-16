@@ -1,86 +1,61 @@
-# LegalOS document storage — implementation specification
+# Legal document storage and lifecycle
 
-Status: design only. No file upload, download or storage access is implemented by this document.
+This document describes the implementation currently present in the repository. It replaces the earlier metadata-only design notes, which no longer describe the live code.
 
-See `DOCUMENT-CENTRE-DESIGN.md` for the product information architecture and the proposed separation of filing scope, persistent folders, document categories, statuses and immutable versions. This storage specification should be read alongside that design.
+## Current implementation
 
-## Current state
+- The private Supabase Storage bucket is named `legal-documents`.
+- `documents` stores the logical filing record: firm, client, matter, folder, category, description, tags and workflow status.
+- `document_versions` stores immutable file revisions. A successful upload becomes the current version; a new revision receives a new storage path rather than overwriting the previous file.
+- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
+- Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset.
+- A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
+- Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer.
+- Failed uploads remain distinguishable from available files. Owners/solicitors can remove eligible failed uploads through the cleanup action.
+- Version history and document activity are shown in the document detail view.
+- Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
+- Storage policies require an uploading version owned by the authenticated uploader for writes, and an available version plus active firm membership for reads. Matter ethical-wall checks are also applied by the version RPCs and document access policies.
 
-- The `documents` table stores document metadata, including `firm_id`, `matter_id`, `name`, `category`, `status` and nullable `storage_path`.
-- The current matter workspace can create metadata-only document records.
-- The current UI correctly states that actual upload, storage and secure sharing are not connected.
-- The checked repository migrations create the `documents` table and firm-scoped metadata RLS, but do not create a Supabase Storage bucket or Storage object policies.
-- `AGENTS.md` explicitly says not to edit Lovable-managed migrations by hand. Database/storage schema changes must be made through the Lovable-managed workflow, not by committing a hand-written migration.
+## Important implementation boundaries
 
-## Required design
+- The initial logical document row and first version row are currently created in two database operations. If version creation fails after the document insert, a metadata record may remain without a version. A future database transaction should create both atomically. Project instructions require database/schema changes to be made through Lovable rather than hand-editing migration files.
+- The app's upload limit is 50 MiB per file. This is an application limit, not a statement about the Supabase project's overall storage quota.
+- Resumable upload URLs are browser-local and temporary. They are not shared between devices or browsers. A user must reselect the original file to resume.
+- There is no malware scanning, OCR, document text indexing, automatic redaction, retention scheduler or legal hold workflow yet.
+- The Supabase project's actual region and Australian data-residency status have not been verified. Do not upload real client files until the firm confirms the project's region, applicable privacy obligations, backup/retention arrangements and contractual terms.
+- A successful application build does not prove that the required migrations have been applied to the connected Supabase project. Confirm live schema and storage policies before real use.
 
-### 1. Private bucket
+## Key migrations already in the repository
 
-Create a private bucket named `legal-documents` through the supported Lovable-managed database/storage workflow.
+Apply these through the project's approved database workflow, in timestamp order, after the foundational schema migrations:
 
-Do not make the bucket public. Do not use a public object URL for client or matter documents.
+1. `20261215150000_add_direct_client_document_filing.sql`
+2. `20261215160000_add_document_folder_hierarchy.sql`
+3. `20261215170000_private_legal_document_storage.sql`
+4. `20261215180000_immutable_document_versions.sql`
+5. `20261215181000_document_activity_audit.sql`
+6. `20261215181100_secure_document_previews.sql`
+7. `20261215190000_matter_ethical_walls.sql`
+8. `20261216110000_document_descriptions_and_tags.sql`
+9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
 
-Before provisioning, confirm the Supabase project's region, storage limits and the firm's data-residency requirements. Do not assume the project is hosted in Australia.
+This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
-### 2. Object key
+## Before using real client documents
 
-Use opaque, non-user-controlled object keys with tenant and matter boundaries, for example:
+- Confirm the Supabase project region and whether it meets the firm's Australian data-residency and privacy requirements.
+- Verify the private bucket, object-size limit and all storage policies in a non-production project.
+- Test cross-firm isolation, suspended-member access, uploader ownership, matter ethical walls and signed-link expiry.
+- Test small uploads, large TUS uploads, interruption/reselection, expired TUS sessions, failed upload cleanup, version replacement, preview and download.
+- Verify that a failed or interrupted upload is never presented as an available current version.
+- Decide and document backup, retention, deletion, legal hold, breach response and access-review procedures.
+- Consider malware scanning and content inspection before making uploaded files available to other members.
 
-```
-{firm_uuid}/{matter_uuid}/{document_uuid}/{version_uuid}
-```
+## Not yet implemented
 
-Keep the original filename in the `documents.name` metadata field, not in the storage key. Never accept a client-supplied arbitrary storage path.
-
-Each new version should receive a new object key. Do not overwrite an existing legal document in place.
-
-### 3. Authorization
-
-- Every operation must require a valid authenticated user and an active membership in the relevant firm.
-- Confirm that the document row belongs to the requested firm and matter before issuing any upload or download capability.
-- Keep ordinary database access on the user's authenticated Supabase client; do not use a service-role client for routine firm operations.
-- Storage policies must verify the bucket and the firm UUID in the first path segment against active firm membership. Upload, update and delete should be limited to the roles explicitly chosen for the firm's workflow; a conservative initial default is owner/solicitor only.
-- Do not rely on a hidden button or client-side role check as a security boundary.
-- Add cross-firm tests proving a member of firm A cannot read, overwrite, list or delete firm B's objects, even if they know an object key.
-
-### 4. Upload flow
-
-1. User selects a matter and file.
-2. Server validates extension, MIME type, size and the user's role.
-3. Server creates a document metadata row with a pending-upload state and a generated document/version identifier.
-4. Server generates a short-lived signed upload URL for the exact server-generated object key.
-5. Browser uploads directly to the private bucket using that URL.
-6. Server verifies the object exists and its size/type, then marks the metadata row received/available.
-7. Failed or abandoned uploads are marked for cleanup; do not leave a document marked available when the object is missing.
-
-Initial limits should be configured deliberately (suggested starting point: 25 MB per file, with an allowlist such as PDF, DOCX, XLSX, common image formats and plain text). Confirm the firm's actual document needs before enforcing the allowlist. MIME type alone is not sufficient validation.
-
-### 5. Download and sharing
-
-- Downloads must be authorized server-side against the document row and active firm membership.
-- Generate short-lived signed download URLs only after authorization.
-- Never expose permanent public links.
-- Do not build external client sharing links until expiry, revocation, access logging and recipient verification are designed.
-- Avoid sending sensitive document attachments or long-lived storage URLs in ordinary notification emails.
-
-### 6. Audit and lifecycle
-
-Record upload, download, version creation, archive and deletion events with user, firm, document, timestamp and outcome. Do not store document contents or secrets in audit metadata.
-
-Use soft archive for normal workflow. Define retention and secure deletion rules with the firm before implementing permanent deletion. Consider malware scanning and content inspection before making uploaded files available to other members.
-
-## Acceptance checks before enabling uploads
-
-- Private bucket exists in the intended region.
-- Storage policies are applied and verified against active membership and role rules.
-- Two-firm cross-tenant upload/download/list/delete tests pass.
-- Suspended or removed members immediately lose storage access.
-- Expired signed URLs stop working.
-- Upload size/type validation and failed-upload cleanup work.
-- Audit events are written for successful and denied access attempts where feasible.
-- Build, lint and automated tests pass.
-- A real upload and download are verified in a non-production test firm before client documents are used.
-
-## Current implementation boundary
-
-Until the bucket, policies and server-authorized signed URL flow exist, LegalOS must continue to describe document entries as metadata-only records. Do not label a metadata record as an uploaded file, show a download button, or imply that a document is safely stored.
+- Atomic creation of the logical document and first version row.
+- Malware scanning and file-content validation.
+- OCR and searchable document contents.
+- Retention schedules, legal holds and automated disposition.
+- Firm-configurable storage quotas and usage reporting.
+- Verified Australian data residency.
