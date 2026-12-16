@@ -847,14 +847,17 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       loadParties(),
     ]);
     fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
-    const capped = [
-      ['clients', clients.count], ['enquiries', enquiries.count], ['matters', matters.count],
-      ['communications', communications.count], ['matter parties', parties.count],
-    ].filter(([, count]) => Number(count ?? 0) > 100).map(([label]) => label);
+    const capped: string[] = [];
+    if ((clients.count ?? 0) > 100) capped.push('clients');
+    if ((enquiries.count ?? 0) > 100) capped.push('enquiries');
+    if ((matters.count ?? 0) > 100) capped.push('matters');
+    if ((communications.count ?? 0) > 100) capped.push('communications');
+    if ((parties.count ?? 0) > 100) capped.push('matter parties');
     if (capped.length) {
       throw new Error(`Conflict search found more than 100 matches in ${capped.join(', ')}. No partial result has been treated as complete. Refine the search term and run the check again.`);
     }
-    const partyMatterIds = Array.from(new Set((parties.data ?? []).map(row => row.matter_id)));
+    const partyRows = (parties.data ?? []) as Array<{ id: string; matter_id: string; name: string; role: string; notes: string | null; email: string | null; phone: string | null }>;
+    const partyMatterIds = Array.from(new Set<string>(partyRows.map(row => row.matter_id)));
     const partyMatters = partyMatterIds.length
       ? await context.supabase.from('matters').select('id,client_id,reference,title').eq('firm_id', data.firmId).in('id', partyMatterIds)
       : { data: [] as Array<{ id: string; client_id: string | null; reference: string | null; title: string }>, error: null };
@@ -876,7 +879,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       clients: clients.data ?? [],
       enquiries: enquiries.data ?? [],
       matters: (matters.data ?? []).map(row => ({ ...row, client_name: row.client_id ? clientNames[row.client_id] ?? null : null })),
-      parties: (parties.data ?? []).map(row => {
+      parties: partyRows.map(row => {
         const matter = partyMatterById.get(row.matter_id);
         return { id: row.id, matter_id: row.matter_id, name: row.name, role: row.role, email: row.email, phone: row.phone, notes: (row.notes ?? '').slice(0, 160), matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientNames[matter.client_id] ?? null : null };
       }),
