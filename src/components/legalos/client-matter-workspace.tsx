@@ -22,6 +22,7 @@ type Member = { user_id: string; role: string; full_name: string | null; email: 
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
+type MatterEvent = { id: string; matter_id: string; title: string; kind: string; starts_at: string; ends_at: string | null; court: string | null; location: string | null; status: string; outcome: string | null };
 type TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -130,6 +131,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - (paidByInvoice.get(selectedPaymentInvoice.id) ?? 0))
     : 0;
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
+  const matterEvents = ((profile.data as { matterEvents?: MatterEvent[] } | undefined)?.matterEvents ?? []) as MatterEvent[];
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
   const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
@@ -139,6 +141,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     return total + Math.max(0, Number(invoice.amount_cents) - paid);
   }, 0) : 0;
   const matterActivity = [
+    ...matterEvents.filter(item => !activeMatterId || item.matter_id === activeMatterId).map(item => ({ id: `court-event-${item.id}`, at: item.starts_at, title: `${item.title} · ${item.kind.replaceAll('_', ' ')}`, detail: [item.court, item.location, item.status.replaceAll('_', ' '), item.outcome].filter(Boolean).join(' · '), kind: 'court' })),
     ...communications.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
     ...tasks.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `task-${item.id}`, at: item.created_at, title: `Task: ${item.title}`, detail: `${item.completed ? 'Completed' : 'Open'} · ${item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date'}`, kind: 'task' })),
     ...documents.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `document-${item.id}`, at: item.created_at, title: `Document record: ${item.name}`, detail: `${item.category || 'Uncategorised'} · ${item.status}`, kind: 'document' })),
@@ -346,13 +349,13 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         {activeMatterId && activeMatterTab === 'evidence' && <MatterEvidence matterId={activeMatterId} documents={focusedDocuments}/>}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">
           <div className="section-heading">
-            <div><h2>{activeMatterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{activeMatterId ? 'A chronological record of activity associated with this matter.' : 'Communications, tasks, document records and billing events across this client’s matters.'}</p></div>
+            <div><h2>{activeMatterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{activeMatterId ? 'A chronological record of activity associated with this matter.' : 'Court events, communications, tasks, document records and billing events across this client’s matters.'}</p></div>
           </div>
           {matterActivity.length ? (
             <div className="activity-timeline">
               {matterActivity.map(item => (
                 <article className="activity-item" key={item.id}>
-                  <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : <FileText size={15}/>}</div>
+                  <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : item.kind === 'court' ? <BriefcaseBusiness size={15}/> : <FileText size={15}/>}</div>
                   <div className="activity-content"><div className="activity-meta"><strong>{item.title}</strong><time>{dateLabel(item.at)}</time></div><p>{item.detail}</p></div>
                 </article>
               ))}

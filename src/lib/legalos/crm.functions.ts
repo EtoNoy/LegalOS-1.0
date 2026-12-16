@@ -231,6 +231,15 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     const members = membersResult;
     const matters = mattersResult.data ?? [];
     const matterIds = matters.map((matter) => matter.id);
+    let matterEvents: Array<{id:string;matter_id:string;title:string;kind:string;starts_at:string;ends_at:string|null;court:string|null;location:string|null;status:string;outcome:string|null}> = [];
+    if (matterIds.length) {
+      const eventResult = await context.supabase.from('matter_events')
+        .select('id,matter_id,title,kind,starts_at,ends_at,court,location,status,outcome')
+        .eq('firm_id', data.firmId).in('matter_id', matterIds)
+        .order('starts_at', { ascending: false }).limit(200);
+      fail(eventResult.error);
+      matterEvents = eventResult.data ?? [];
+    }
     let documents: Array<{id:string;firm_id:string;matter_id:string|null;name:string;category:string|null;status:string;storage_path:string|null;created_at:string}> = [];
     if (matterIds.length) {
       const documentsResult = await context.supabase.from('documents')
@@ -277,7 +286,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members, invoices, payments, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], matterEvents, tasks, documents, members, invoices, payments, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
