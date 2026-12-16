@@ -306,6 +306,7 @@ export function CrmWorkspace() {
     enabled: !!firmId,
   });
   const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
+  const knownPracticeAreas = [...new Set(pipelines.flatMap(pipeline => pipeline.applies_to_practice_areas))].sort((a, b) => a.localeCompare(b));
   const activePipelines = pipelines.filter(pipeline => pipeline.is_active);
   const selectedPipeline = activePipelines.find(pipeline => pipeline.id === selectedPipelineId)
     ?? activePipelines.find(pipeline => pipeline.is_default)
@@ -780,7 +781,7 @@ export function CrmWorkspace() {
           <label>Consultation date and time (if booked)<input className="field" type="datetime-local" value={enquiryConsultationAt} onChange={event => setEnquiryConsultationAt(event.target.value)}/></label>
           {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Check for an existing client before converting</strong><p>This enquiry shares an email address or phone number with these client records. Review them before creating a new client.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ` · ${client.email}` : ''}{client.phone ? ` · ${client.phone}` : ''}</li>)}</ul></div>}
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
-          <label>Practice area<input className="field" maxLength={120} placeholder="e.g. Commercial, property, wills & estates" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/></label>
+          <label>Practice area<input className="field" list="crm-enquiry-practice-area-options" maxLength={120} placeholder="e.g. Criminal defence, family law" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/><datalist id="crm-enquiry-practice-area-options">{knownPracticeAreas.map(area => <option key={area} value={area}/>)}</datalist><span className="muted-copy">Choose a configured area or enter another one. This determines which active enquiry pipeline receives the enquiry.</span></label>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
           <label>Enquiry owner<select className="select-field" value={enquiryAssigneeId} onChange={event => setEnquiryAssigneeId(event.target.value)}>
             <option value="">Unassigned</option>
