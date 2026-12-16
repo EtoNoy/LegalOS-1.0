@@ -187,3 +187,10 @@
 - [ ] Review requests: deliberately not built yet. Check NSW legal advertising and testimonial rules with the Law Society before asking clients for public reviews; a private feedback request is the safer first step.
 - [ ] Time recording and invoices from time entries (see BACKEND-REQUESTS.md item 3).
 - [ ] Verify mobile layouts and the Quick add scan flow on a real phone.
+
+
+## Atomic enquiry conversion — 16 December 2026
+
+Enquiries now have a durable, firm-scoped `client_id` relationship. Conversion runs through one database transaction: it locks the enquiry, verifies the active firm and any selected client, creates or links the client, records the source enquiry as an internal client note, optionally opens a matter for an owner/solicitor, and marks the enquiry converted with its won pipeline stage. A retry returns the existing relationship rather than creating a second client or matter. Existing legacy conversion notes are backfilled only when they identify exactly one client, avoiding ambiguous links.
+
+Migration: `20261217190000_atomic_enquiry_conversion.sql`. It is committed to the repository and must be applied and verified in the connected Supabase project before using the new conversion path. This does not itself verify the live database.

@@ -117,3 +117,10 @@ The migration files being committed does not mean they have been applied to the 
 - Storage policies and version RPCs enforce active firm membership, uploader ownership for pending writes and matter ethical-wall access. The privileged download-audit RPC independently checks access to the parent document before writing an audit event. See `DOCUMENT-STORAGE-IMPLEMENTATION.md` for the exact implementation boundary and migration list.
 - Initial document filing and first-version creation are now atomic through `create_document_with_initial_version`. Malware scanning, OCR, retention/legal holds, quota reporting and verified Australian data residency remain outstanding.
 - Do not assume the repository migrations are applied to the live Supabase project. Verify storage policies and cross-firm/ethical-wall behaviour in a non-production project before real client files are used.
+
+
+## Atomic enquiry-to-client conversion
+
+Apply `supabase/migrations/20261217190000_atomic_enquiry_conversion.sql` before deploying the matching application change. The migration adds `enquiries.client_id` with a composite foreign key to `clients(id, firm_id)`, backfills only unambiguous legacy conversion-note links, and installs `convert_enquiry_to_client`.
+
+The RPC is SECURITY DEFINER but validates the authenticated caller and active firm membership, locks the enquiry row, rejects declined enquiries, verifies linked clients belong to the same firm, and requires owner/solicitor permission when creating a matter. Client creation/linking, the internal conversion note, optional matter creation, and converted status/client relationship update commit or roll back together. The enquiry row lock makes retries idempotent. The function is executable only by authenticated users. Verify the migration on a non-production Supabase project and test concurrent retries, cross-firm client IDs, staff matter-creation attempts, and rollback on each failure path before production use.
