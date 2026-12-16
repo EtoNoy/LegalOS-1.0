@@ -103,6 +103,10 @@ export function Workspace({ children }: { children: ReactNode }) {
             {dashboard.counts.overdueTasks > overdueNotificationTasks.length && <p className="notification-empty">Showing {overdueNotificationTasks.length} recent items of {dashboard.counts.overdueTasks} overdue tasks. Open the task queue to review the full list.</p>}
           </> : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
         </section>
+        <section>
+          <div className="notification-section-heading"><h3>Enquiries needing follow-up <span>{dashboard.counts.staleEnquiries}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>Review enquiries</Link></div>
+          <p className="notification-empty">{dashboard.counts.staleEnquiries ? `${dashboard.counts.staleEnquiries} enquiries have remained in new or contacted status for more than 48 hours.` : 'No enquiries are waiting for follow-up.'}</p>
+        </section>
         {dashboard.counts.canViewBilling && <section>
           <div className="notification-section-heading"><h3>Invoices past due <span>{dashboard.counts.overdueInvoices}</span></h3><Link to="/payments" onClick={() => setNotifications(false)}>View payments</Link></div>
           <p className="notification-empty">{dashboard.counts.overdueInvoices ? dashboard.counts.overdueInvoices + ' unpaid invoices are past their due date.' : 'No invoices are past due.'}</p>
