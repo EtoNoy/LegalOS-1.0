@@ -1,0 +1,29 @@
+-- Keep temporary schemas last for every authenticated SECURITY DEFINER RPC.
+-- Public CREATE is revoked from API roles; pg_catalog is explicit and pg_temp is last.
+alter function public.add_firm_member(uuid, text, public.firm_role) set search_path = pg_catalog, public, pg_temp;
+alter function public.adjourn_matter_event(uuid, uuid, text, text, timestamptz, timestamptz, text, text, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.can_access_document(uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.can_access_matter(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.complete_failed_document_version_cleanup(uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.create_calendar_feed_token(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.create_document_version(uuid, uuid, text, text, bigint, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.create_document_with_initial_version(uuid, text, text, text, uuid, uuid, uuid, bigint, text, text[], text, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.create_firm(text, text, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.fail_document_version(uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.finalize_document_version(uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.find_accessible_document_duplicates(uuid, text, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.get_firm_billing_summary(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.get_firm_member_directory(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.get_invoice_payment_totals(uuid, uuid[]) set search_path = pg_catalog, public, pg_temp;
+alter function public.has_firm_role(uuid, public.firm_role[]) set search_path = pg_catalog, public, pg_temp;
+alter function public.is_firm_member(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_document_download_link(uuid, uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_document_preview_link(uuid, uuid, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_document_version_checksum(uuid, uuid, text) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_invoice_payment(uuid, uuid, bigint, text, date, uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_invoice_payment(uuid, uuid, bigint, text, date) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_matter_time_entry(uuid, uuid, text, integer, date, boolean) set search_path = pg_catalog, public, pg_temp;
+alter function public.record_sign_in() set search_path = pg_catalog, public, pg_temp;
+alter function public.revoke_calendar_feed_token(uuid) set search_path = pg_catalog, public, pg_temp;
+alter function public.set_matter_access(uuid, uuid, boolean, uuid[]) set search_path = pg_catalog, public, pg_temp;
