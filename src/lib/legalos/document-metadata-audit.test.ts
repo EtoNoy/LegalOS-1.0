@@ -14,8 +14,8 @@ describe('Document filing metadata audit', () => {
     expect(migration).toContain("old.tags is distinct from new.tags");
     expect(migration).toContain("jsonb_build_array('tags')");
     expect(migration).toContain("jsonb_build_object('changed_fields', changed_fields)");
-    expect(migration).not.toContain('new.description');
-    expect(migration).not.toContain('new.tags');
+    expect(migration).not.toContain("jsonb_build_object('description'");
+    expect(migration).not.toContain("jsonb_build_object('tags'");
   });
 
   it('keeps all existing audited filing fields and replaces the trigger with the complete field set', () => {
