@@ -200,10 +200,12 @@ export function FirmSettingsHistory() {
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Configuration change history" subtitle="Owner-only history of changes saved through the Settings workspace."/>
       {query.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading configuration history…</p> : query.error ? <p role="alert" className="mt-4 text-sm text-destructive">{query.error.message}</p> : rows.length ? <div className="mt-4 divide-y divide-border">{rows.map((row: Record<string, unknown>) => {
-        const previous = row.previous_value && typeof row.previous_value === 'object' ? Object.keys(row.previous_value as Record<string, unknown>).length : 0;
-        const next = row.new_value && typeof row.new_value === 'object' ? Object.keys(row.new_value as Record<string, unknown>).length : 0;
+        const previousValue = row.previous_value && typeof row.previous_value === 'object' ? row.previous_value as Record<string, unknown> : {};
+        const newValue = row.new_value && typeof row.new_value === 'object' ? row.new_value as Record<string, unknown> : {};
+        const changedFields = [...new Set([...Object.keys(previousValue), ...Object.keys(newValue)])].filter(key => JSON.stringify(previousValue[key]) !== JSON.stringify(newValue[key]));
+        const changedSummary = changedFields.length ? `Changed: ${changedFields.slice(0, 4).join(', ')}${changedFields.length > 4 ? ` +${changedFields.length - 4} more` : ''}` : 'Configuration recorded';
         return <div key={String(row.id)} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3"><span className="mt-0.5 rounded-lg bg-muted p-2"><Activity size={15}/></span><div><p className="text-sm font-medium capitalize">{String(row.section).replaceAll('_', ' ')} settings updated</p><p className="text-xs text-muted-foreground">{previous ? `${previous} previous fields` : 'Initial configuration'} · ${next} fields saved</p></div></div>
+          <div className="flex min-w-0 items-start gap-3"><span className="mt-0.5 rounded-lg bg-muted p-2"><Activity size={15}/></span><div><p className="text-sm font-medium capitalize">{String(row.section).replaceAll('_', ' ')} settings updated</p><p className="text-xs text-muted-foreground">By {String(row.actor_name ?? 'Former member or unavailable account')} · {changedSummary}</p></div></div>
           <time className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" dateTime={String(row.created_at)}><Clock3 size={13}/>{new Date(String(row.created_at)).toLocaleString('en-AU')}</time>
         </div>;
       })}</div> : <div className="mt-5 rounded-lg bg-muted/30 p-5 text-center"><Activity size={20} className="mx-auto text-muted-foreground"/><p className="mt-2 text-sm font-medium">No configuration changes yet</p><p className="mt-1 text-xs text-muted-foreground">Saved firm configuration changes will appear here with a timestamp and section.</p></div>}
