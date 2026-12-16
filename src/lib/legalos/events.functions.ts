@@ -144,9 +144,9 @@ export const adjournMatterEvent = createServerFn({ method: 'POST' })
       _title: data.title,
       _starts_at: data.startsAt,
       ...(data.endsAt != null ? { _ends_at: data.endsAt } : {}),
-      ...(data.court !== undefined ? { _court: data.court } : {}),
-      ...(data.location !== undefined ? { _location: data.location } : {}),
-      ...(data.notes !== undefined ? { _notes: data.notes } : {}),
+      ...(data.court !== undefined && data.court !== null ? { _court: data.court } : {}),
+      ...(data.location !== undefined && data.location !== null ? { _location: data.location } : {}),
+      ...(data.notes !== undefined && data.notes !== null ? { _notes: data.notes } : {}),
     });
     fail(result.error);
     return { id: result.data as string };
