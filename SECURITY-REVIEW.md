@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: atomic, append-only invoice payment recording (`8a3f9c2`)
+Latest reviewed change: invoice payment idempotency and document storage integrity/retrieval improvements (`3a4f49e`)
 
 ## Change made in this review
 
@@ -28,15 +28,15 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 - Follow-up tasks backed by the existing `tasks` table and linked to a matter belonging to the selected client.
 - Create matters directly from a client profile, with a reference, practice area, status and responsible active firm owner/solicitor.
 - Update matter status and manage assigned tasks against the matter; task assignees must be active firm members.
-- Maintain a matter document register with category and status metadata. Actual file upload, storage and secure sharing are not implemented.
-- Create draft invoices against matters, calculate outstanding balances and show payment history. Payment entry now goes through `record_invoice_payment`, an owner/solicitor-authorised database RPC that locks the invoice, rejects overpayments and inserts the payment plus invoice status update in one transaction. Actual invoice delivery, card processing and accounting integrations are not implemented.
+- Operate a Document Centre with private object storage, immutable versions, resumable uploads, signed previews/downloads, upload recovery, activity records, client-calculated SHA-256 fingerprints and ethical-wall-filtered duplicate candidates. OCR, searchable file contents, malware scanning and server-side checksum verification are not implemented.
+- Create draft invoices against matters, calculate firm-wide outstanding balances and show payment history. Payment entry goes through an owner/solicitor-authorised database RPC that locks the invoice, rejects overpayments and inserts the payment plus invoice status update in one transaction. The newer overload accepts a firm-scoped idempotency key; a unique index and transaction-scoped advisory lock make repeated identical submissions return the original payment rather than creating a duplicate. Reusing a key with different details is rejected. Actual invoice delivery, card processing, bank reconciliation and accounting integrations are not implemented.
 - Client profile document queries are restricted to the selected client’s matters; member assignment options are based on active firm memberships.
 - Matter creation and updates check the owner/solicitor role server-side; all records remain subject to the existing Supabase RLS policies.
 - Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
 
 ## Important verification limits
 
-This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions are covered by the repository's automated test, production-build and TypeScript-check workflow. The new atomic payment migrations and the court-date reliability migrations have not yet been applied to the external Supabase project or tested there. The earlier direct-write payment path is closed by revoking authenticated INSERT/UPDATE/DELETE on `payments`; the RPC is intended to be the sole application write path after the migration is applied. Payment rows are immutable through ordinary authenticated table access; a reversal/correction workflow still needs a deliberate design.
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions are covered by the repository's automated test, production-build and TypeScript-check workflow. The atomic payment migrations (including `20261217130000_invoice_payment_idempotency.sql`), document storage migrations and court-date reliability migrations have not yet been applied to the external Supabase project or tested there. The earlier direct-write payment path is closed by revoking authenticated INSERT/UPDATE/DELETE on `payments`; the RPC is intended to be the sole application write path after the migration is applied. Payment rows are immutable through ordinary authenticated table access; a reversal/correction workflow still needs a deliberate design.
 
 ## Remaining checks before Priority 1 can be called complete
 
@@ -58,9 +58,9 @@ The RLS design is the correct architectural direction, but source code alone is 
 
 The repository now contains a private `legal-documents` bucket migration, firm/document/version-scoped object paths, immutable `document_versions`, uploader-bound pending writes, available-version-only reads, signed download links, upload finalisation/failure routines, document activity logging, and resumable large-file upload support in the application. Initial document metadata and its first pending version are created atomically. Matter ethical-wall checks are applied when a document is filed against a restricted matter.
 
-These are committed code and migration definitions, not proof that the connected Supabase project has applied them or that storage is configured correctly in the deployed environment. Do not store real client files until the migrations and bucket configuration have been applied and verified against the actual project, including adversarial tests for cross-firm access, restricted matters, pending/failed uploads, signed-link expiry, and cleanup.
+Version SHA-256 fingerprints are calculated by the uploading client and can be falsified by a modified client; the UI labels them accordingly. Duplicate detection only compares recorded digests, returns accessible matches behind ethical walls and is advisory. Older versions without digests are not included. These are committed code and migration definitions, not proof that the connected Supabase project has applied them or that storage is configured correctly in the deployed environment. Do not store real client files until the migrations and bucket configuration have been applied and verified against the actual project, including adversarial tests for cross-firm access, restricted matters, pending/failed uploads, signed-link expiry, and cleanup.
 
-Known operational gaps include malware scanning, OCR and full-text extraction, retention/legal-hold controls, storage quotas, Australian data-residency confirmation, and automated cleanup/reconciliation of expired resumable uploads. MIME and extension validation is a metadata allowlist, not malware detection or proof of file contents.
+Known operational gaps include malware scanning, OCR and full-text extraction, independent server-side checksum verification, retention/legal-hold controls, storage quotas, Australian data-residency confirmation, and automated cleanup/reconciliation of expired resumable uploads. MIME and extension validation is a metadata allowlist, not malware detection or proof of file contents.
 
 ## Priority 2 — Operational interface changes
 - CRM and task CSV exports are generated in the browser from the already-loaded, firm-scoped records; they do not send records to a third-party service.
