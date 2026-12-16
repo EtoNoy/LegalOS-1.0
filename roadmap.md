@@ -20,6 +20,9 @@
 # Priority 1 — Secure firm foundation
 - [ ] Database: firms, profiles, memberships, roles, core legal tables, audit events, with firm-level RLS.
 - [ ] Sign in, registration, password reset, sign out and protected pages.
+- [x] Expand personal settings with system/light/dark themes, four accent palettes, comfortable/compact density, timezone, date format, week start and locally saved notification categories. These remain browser-local preferences; regional values and notification choices are not yet wired into every service.
+- [x] Improve team settings with role guidance, membership counts and explicit safeguards around owner promotion, suspension and revocation.
+- [ ] Build account-profile editing, cross-device preference sync, invitations, granular permission presets, firm branding assets and auditable configuration history. See `SETTINGS-DESIGN.md`.
 - [ ] Firm onboarding, current-firm switcher, firm settings and member management for owners.
 - [ ] Automated security tests (cross-firm isolation, roles, suspension, self-elevation).
 
