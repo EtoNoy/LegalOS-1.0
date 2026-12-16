@@ -509,3 +509,7 @@ The document detail panel now distinguishes three materially different states: a
 ## Preview lifecycle and version identity — 16 December 2026
 
 Opening another document or closing the detail panel clears the previous signed preview URL from the active UI state. This avoids leaving an unrelated document preview attached to a newly selected record. The preview heading also identifies the exact version number, whether it is current or historical, and its upload date; the short-lived signed-link expiry remains visible. On narrow screens, version actions stack into full-width controls so Preview, Download, Resume and cleanup actions remain practical without horizontal crowding. These are UI lifecycle and presentation safeguards, not replacements for server-side authorization or signed URL expiry.
+
+## Register refinement — file-size awareness
+
+The document register now exposes recorded file size as a configurable column, includes it in document cards, and supports ascending file-size sorting. Records without a stored size remain explicitly unknown rather than being represented as zero-byte files. This is useful for spotting large files and reviewing storage-heavy matter folders, but it is not a storage quota or capacity report: the current interface does not calculate bucket usage, deduplicate physical storage, or report remaining capacity.
