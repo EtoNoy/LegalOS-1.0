@@ -1,3 +1,4 @@
+import { loadFirmMemberDirectory } from '@/lib/legalos/member-directory';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -46,13 +47,8 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
       : { data: [], error: null };
     fail(clients.error);
-    const responsibleIds = [...new Set((matters.data ?? []).map(matter => matter.responsible_user_id).filter((id): id is string => !!id))];
-    const profiles = responsibleIds.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', responsibleIds)
-      : { data: [], error: null };
-    fail(profiles.error);
-    const clientById = new Map((clients.data ?? []).map(client => [client.id, client.name]));
-    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile.full_name || profile.email || 'Firm member']));
+    const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
+    const profileById = new Map(directory.map(profile => [profile.user_id, profile.full_name || profile.email || 'Firm member']));
     const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
     return {
       events: rows.map(row => {

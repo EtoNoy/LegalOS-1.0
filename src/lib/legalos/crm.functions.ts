@@ -223,24 +223,11 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('occurred_at', { ascending: false }).limit(200),
-      context.supabase.from('firm_memberships')
-        .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at', { ascending: true }).limit(100),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
     ]);
     fail(mattersResult.error);
     fail(communicationsResult.error);
-    fail(membersResult.error);
-    const memberIds = (membersResult.data ?? []).map(member => member.user_id);
-    const profilesResult = memberIds.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', memberIds)
-      : { data: [], error: null };
-    fail(profilesResult.error);
-    const profileById = new Map((profilesResult.data ?? []).map(profile => [profile.id, profile]));
-    const members = (membersResult.data ?? []).map(member => ({
-      user_id: member.user_id,
-      role: member.role,
-      full_name: profileById.get(member.user_id)?.full_name ?? null,
-      email: profileById.get(member.user_id)?.email ?? null,
-    }));
+    const members = membersResult;
     const matters = mattersResult.data ?? [];
     const matterIds = matters.map((matter) => matter.id);
     let documents: Array<{id:string;firm_id:string;matter_id:string|null;name:string;category:string|null;status:string;storage_path:string|null;created_at:string}> = [];
@@ -610,20 +597,9 @@ export const getCrmAssignees = createServerFn({ method: 'GET' })
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
-    const memberships = await context.supabase.from('firm_memberships')
-      .select('user_id,role').eq('firm_id', data.firmId).eq('status', 'active').order('created_at').limit(200);
-    fail(memberships.error);
-    const ids = (memberships.data ?? []).map(member => member.user_id);
-    const profiles = ids.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', ids)
-      : { data: [], error: null };
-    fail(profiles.error);
-    const byId = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-    return (memberships.data ?? []).map(member => ({
-      user_id: member.user_id,
-      role: member.role,
-      full_name: byId.get(member.user_id)?.full_name ?? null,
-      email: byId.get(member.user_id)?.email ?? null,
+    const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
+    return directory.filter(member => member.status === 'active').map(({ user_id, role, full_name, email }) => ({
+      user_id, role, full_name, email,
     }));
   });
 
@@ -643,12 +619,8 @@ export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
       .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
       .order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).limit(100);
     fail(result.error);
-    const ids = [...new Set((result.data ?? []).map(task => task.assignee_id).filter((id): id is string => !!id))];
-    const profiles = ids.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', ids)
-      : { data: [], error: null };
-    fail(profiles.error);
-    const byId = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
+    const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
+    const byId = new Map(directory.map(member => [member.user_id, member]));
     return (result.data ?? []).map(task => ({
       ...task,
       assignee_name: task.assignee_id ? byId.get(task.assignee_id)?.full_name || byId.get(task.assignee_id)?.email || 'Firm member' : 'Unassigned',
@@ -666,14 +638,10 @@ export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
       .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
       .order('created_at', { ascending: false }).limit(100);
     fail(result.error);
-    const notes = result.data ?? [];
-    const authorIds = [...new Set(notes.map(note => note.author_id))];
-    const profiles = authorIds.length
-      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', authorIds)
-      : { data: [], error: null };
-    fail(profiles.error);
-    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-    return notes.map(note => ({
+    const rows = result.data ?? [];
+    const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
+    const profileById = new Map(directory.map(member => [member.user_id, member]));
+    return rows.map(note => ({
       ...note,
       author_name: profileById.get(note.author_id)?.full_name || profileById.get(note.author_id)?.email || 'Firm member',
     }));

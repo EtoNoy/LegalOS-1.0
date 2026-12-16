@@ -1,4 +1,5 @@
 import { findMattersWithoutNextAction } from './dashboard-utils';
+import { loadFirmMemberDirectory } from './member-directory';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -35,13 +36,7 @@ export const getMembers = createServerFn({ method: 'GET' })
     const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
     fail(permission.error);
     if (!permission.data) throw new Error('Only active firm owners can manage members.');
-    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
-      functionName: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: { id: string; user_id: string; role: 'owner' | 'solicitor' | 'staff'; status: 'active' | 'suspended' | 'revoked'; created_at: string; full_name: string | null; email: string | null }[] | null; error: { message: string } | null }>;
-    const result = await rpc('get_firm_member_directory', { _firm_id: data.firmId });
-    fail(result.error);
-    return result.data ?? [];
+    return loadFirmMemberDirectory(context.supabase, data.firmId);
   });
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
@@ -248,13 +243,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
         .eq('firm_id', data.firmId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500),
-      (async () => {
-        const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
-          functionName: string,
-          args: Record<string, unknown>,
-        ) => Promise<{ data: { user_id: string; role: 'owner' | 'solicitor' | 'staff'; full_name: string | null; email: string | null }[] | null; error: { message: string } | null }>;
-        return rpc('get_firm_member_directory', { _firm_id: data.firmId });
-      })(),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).lt('due_at', data.now),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', data.todayStart).lt('due_at', data.tomorrowStart),
@@ -390,13 +379,12 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         ? context.supabase.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', recentMatterIds)
         : Promise.resolve({ data: [], error: null }),
       recentAssigneeIds.length
-        ? context.supabase.from('profiles').select('id,full_name,email').in('id', recentAssigneeIds)
-        : Promise.resolve({ data: [], error: null }),
+        ? loadFirmMemberDirectory(context.supabase, data.firmId)
+        : Promise.resolve([]),
     ]);
     fail(taskMatters.error);
-    fail(taskProfiles.error);
     const matterById = new Map((taskMatters.data ?? []).map(matter => [matter.id, matter]));
-    const profileById = new Map((taskProfiles.data ?? []).map(profile => [profile.id, profile]));
+    const profileById = new Map(taskProfiles.map(profile => [profile.user_id, profile]));
     const dashboardTasks = recentTaskRows.map(task => ({
       ...task,
       matter_title: task.matter_id ? matterById.get(task.matter_id)?.title ?? null : null,
