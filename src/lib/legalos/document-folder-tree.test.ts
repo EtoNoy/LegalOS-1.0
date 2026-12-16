@@ -23,12 +23,12 @@ describe('document folder hierarchy', () => {
   ];
 
   it('only permits nesting within the exact same filing destination', () => {
-    expect(canNestDocumentFolder(folders[1], folders[0])).toBe(true);
-    expect(canNestDocumentFolder(folders[1], null)).toBe(true);
-    expect(canNestDocumentFolder(folders[1], folders[3])).toBe(false);
-    expect(canNestDocumentFolder(folders[1], folders[4])).toBe(false);
-    expect(canNestDocumentFolder(folders[1], folders[6])).toBe(false);
-    expect(canNestDocumentFolder(folders[1], folders[1])).toBe(false);
+    expect(canNestDocumentFolder(folders[1]!, folders[0]!)).toBe(true);
+    expect(canNestDocumentFolder(folders[1]!, null)).toBe(true);
+    expect(canNestDocumentFolder(folders[1]!, folders[3]!)).toBe(false);
+    expect(canNestDocumentFolder(folders[1]!, folders[4]!)).toBe(false);
+    expect(canNestDocumentFolder(folders[1]!, folders[6]!)).toBe(false);
+    expect(canNestDocumentFolder(folders[1]!, folders[1]!)).toBe(false);
   });
 
   it('excludes the folder itself, descendants and incompatible destinations from move targets', () => {
