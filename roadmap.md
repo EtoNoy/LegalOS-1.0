@@ -206,3 +206,13 @@ Migration: `20261217200000_matter_time_entries.sql`. It is committed but not ver
 ## Conflict search completeness — 16 December 2026
 
 Conflict search now counts all matches across clients, enquiries, matters, communications and matter parties. It refuses to present results as complete if any category exceeds the 100-record retrieval boundary, instructing the user to refine the search instead of silently hiding matches. Regression coverage: `conflict-search-completeness.test.ts`.
+
+
+## Related people and conflict checking
+- [x] Add family, friend, support-person, employer and other-contact roles to the matter people register.
+- [x] Capture optional email and phone details for matter-related people, with server-side validation and database length constraints.
+- [x] Display related contacts on the client profile while retaining the matter association and ethical-wall filtering.
+- [x] Allow owners and solicitors to edit related-person details.
+- [x] Include related-person names, notes, email addresses and phone numbers in conflict search and CSV output.
+- [ ] Apply and verify the role/contact migrations against a non-production Supabase project and test ethical-wall behaviour with multiple users.
+- [ ] Design a separately permissioned client-level contact register only if a safe access model can be established without bypassing matter ethical walls.

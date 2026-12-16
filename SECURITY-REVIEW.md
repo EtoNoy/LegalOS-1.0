@@ -159,3 +159,8 @@ The changes rely on the existing `20261217200000_matter_time_entries.sql` and `2
 
 
 The correction and removal operations use SECURITY INVOKER database functions, not a service-role client or SECURITY DEFINER bypass. Their UPDATE/DELETE statements remain subject to the existing matter-time RLS policies, so own-entry and owner/solicitor rules plus ethical-wall checks continue to apply. The forward migration `20261217210000_matter_time_entry_corrections.sql` defines these functions; it is committed but not verified against the connected Supabase project.
+
+
+## Matter-related contact details
+
+The matter people register now supports optional email and phone details in addition to a person's name, role and relationship/context notes. Those details are surfaced in the client profile's Related Information section and included in conflict searches. Matter people remain linked to a specific matter rather than becoming unscoped client-level records; this preserves the existing matter ethical-wall boundary. Owners and solicitors can edit or remove these records, while creation follows the existing matter-party member policy. The forward-only migration `20261219110000_matter_party_contact_details.sql` adds the contact columns and length constraints. This migration is committed but has not been verified as applied to the connected Supabase project.
