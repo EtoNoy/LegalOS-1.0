@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   buildDocumentFolderPathMap,
+  getDocumentFolderBreadcrumbs,
   countDocumentsInFolderTrees,
   getDocumentFolderDescendantIds,
   canNestDocumentFolder,
@@ -67,6 +68,14 @@ describe('document folder hierarchy', () => {
     expect(counts.get('client-grandchild')).toBe(1);
     expect(counts.get('matter-root')).toBe(1);
     expect(counts.get('other-client')).toBe(0);
+  });
+
+  it('returns root-to-current breadcrumbs and safely stops malformed cycles', () => {
+    expect(getDocumentFolderBreadcrumbs(folders, 'client-grandchild').map(item => item.id)).toEqual([
+      'client-root', 'client-child', 'client-grandchild',
+    ]);
+    const cyclic = [folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a')];
+    expect(getDocumentFolderBreadcrumbs(cyclic, 'cycle-a').map(item => item.id)).toEqual(['cycle-b', 'cycle-a']);
   });
 
   it('builds cached, cycle-safe folder paths for nested filing navigation', () => {

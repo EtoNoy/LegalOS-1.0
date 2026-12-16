@@ -44,6 +44,19 @@ export function getCompatibleDocumentFolderParents<T extends DocumentFolderDesti
   );
 }
 
+export function getDocumentFolderBreadcrumbs<T extends DocumentFolderDestination>(folders: T[], folderId: string): T[] {
+  const byId = new Map(folders.map(folder => [folder.id, folder]));
+  const chain: T[] = [];
+  const visited = new Set<string>();
+  let current = byId.get(folderId);
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    chain.push(current);
+    current = current.parent_id ? byId.get(current.parent_id) : undefined;
+  }
+  return chain.reverse();
+}
+
 export function buildDocumentFolderPathMap<T extends DocumentFolderDestination & { name: string }>(folders: T[]): Map<string, string> {
   const byId = new Map(folders.map(item => [item.id, item]));
   const paths = new Map<string, string>();
