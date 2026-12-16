@@ -869,7 +869,7 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
 const documentSavedViewFiltersSchema = z.object({
   search: z.string().max(100),
   folder: z.string().max(100),
-  folderId: z.string().uuid().or(z.literal('')).optional(),
+  folderId: z.string().uuid().or(z.literal('')),
   clientFilter: z.string().max(100),
   matterFilter: z.string().max(100),
   statusFilter: z.string().max(40),
@@ -935,6 +935,7 @@ export const saveFirmDocumentSavedView = createServerFn({ method: 'POST' })
     }, { onConflict: 'id' }).select('id,name,filters,updated_at').single();
     if (result.error?.code === '23505') throw new Error('A saved view with this name already exists. Choose another name.');
     fail(result.error);
+    if (!result.data) throw new Error('The saved document view could not be returned after saving.');
     return {
       id: result.data.id,
       name: result.data.name,
