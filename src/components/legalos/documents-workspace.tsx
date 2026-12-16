@@ -303,32 +303,32 @@ export function DocumentsWorkspace() {
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
           }
+          const validatedRecord = {
+            id: record.id,
+            storage_path: record.storage_path,
+            mime_type: record.mime_type,
+            version_id: record.version_id,
+          };
           if (!pendingDocumentUploads[queueKey]) {
-            setPendingDocumentUploads(current => ({
-              ...current,
-              [queueKey]: {
-                id: record.id, storage_path: record.storage_path,
-                mime_type: record.mime_type, version_id: record.version_id,
-              },
-            }));
+            setPendingDocumentUploads(current => ({ ...current, [queueKey]: validatedRecord }));
           }
           try {
-            await uploadLegalDocument(file, record.storage_path, record.mime_type, (uploadedBytes, totalBytes) => {
+            await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
               const percent = totalBytes > 0 ? Math.floor((uploadedBytes / totalBytes) * 100) : 0;
               setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
             });
           } catch (uploadError) {
             if (!(uploadError instanceof ResumableUploadPausedError)) {
-              try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
-              try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+              try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
+              try { await markDocumentUploadFailed({ data: { firmId, documentId: validatedRecord.id } }); } catch { /* retain original upload error */ }
               setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
             }
             throw uploadError;
           }
           try {
-            await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
+            await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
           } catch (finalizeError) {
-            try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
+            try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
             setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
             throw finalizeError;
           }
