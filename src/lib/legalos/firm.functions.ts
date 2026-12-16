@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
-import { getNextDocumentOffset } from '@/lib/legalos/document-utils';
 import type { Tables } from '@/integrations/supabase/types';
 const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
