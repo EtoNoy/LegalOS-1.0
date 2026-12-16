@@ -172,9 +172,12 @@ export function DocumentsWorkspace() {
     const existing = pendingVersionUploads[pendingKey];
     let versionId = existing?.versionId ?? '';
     try {
-      const version = existing ?? await createDocumentVersion({ data: {
+      const createdVersion = existing ? null : await createDocumentVersion({ data: {
         firmId, documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
       } });
+      const version = existing
+        ? { id: existing.versionId, storage_path: existing.storagePath, mime_type: existing.mimeType }
+        : createdVersion;
       if (!version) throw new Error('The new version record could not be created.');
       versionId = version.id;
       if (!existing) {
