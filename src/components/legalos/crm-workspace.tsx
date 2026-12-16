@@ -355,7 +355,7 @@ export function CrmWorkspace() {
     enabled: !!firmId && !!historyEnquiry && role === 'owner',
   });
   const clients = (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[];
-  const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as EnquiryRecord[];
+  const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[];
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'clients' || query.isPending) return;
     if (searchRequest.kind === 'Client') {

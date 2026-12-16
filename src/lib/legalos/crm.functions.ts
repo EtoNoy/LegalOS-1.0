@@ -105,6 +105,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
   .inputValidator((input) => firmIdSchema.extend(enquiryFields).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
+    if (data.status === 'converted') throw new Error('Create the enquiry first, then use the conversion workflow to link a client.');
     const pipelinesResult = await context.supabase.from('crm_pipelines')
       .select('id,applies_to_practice_areas,is_default')
       .eq('firm_id', data.firmId).eq('is_active', true);
@@ -153,6 +154,12 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
   .inputValidator((input) => firmIdSchema.extend({ id: z.uuid(), ...enquiryFields }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
+    if (data.status === 'converted') {
+      const current = await context.supabase.from('enquiries').select('id,status').eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
+      fail(current.error);
+      if (!current.data) throw new Error('Enquiry not found in this firm.');
+      if (current.data.status !== 'converted') throw new Error('Use the Convert action to create or link a client before marking an enquiry converted.');
+    }
     const updateValues: Database['public']['Tables']['enquiries']['Update'] = {
       name: data.name,
       email: data.email || null,
