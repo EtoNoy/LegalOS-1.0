@@ -169,7 +169,7 @@ function PersonalSettings() {
   });
   const preferencesMutation = useMutation({
     mutationFn: (value: PersonalPreferenceState) => savePreferences({ data: value }),
-    onSuccess: () => { setSaved(true); setSaveError(false); },
+    onSuccess: (_result, value) => { setSaved(true); setSaveError(false); client.setQueryData(['user-preferences', userId], value); },
     onError: () => { setSaved(false); setSaveError(true); },
   });
   useEffect(() => {
