@@ -461,7 +461,7 @@ export const createClientMatter = createServerFn({ method: 'POST' })
       status: data.status, responsible_user_id: data.responsibleUserId || context.userId,
       opened_on: data.openedOn || new Date().toISOString().slice(0, 10),
       created_by: context.userId,
-    }).select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at').single();
+    }).select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at').single();
     fail(result.error);
     return result.data;
   });
