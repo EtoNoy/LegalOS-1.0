@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217110000_accessible_document_duplicate_detection.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063654_accessible_document_duplicate_detection.sql'),
   'utf8',
 );
 
