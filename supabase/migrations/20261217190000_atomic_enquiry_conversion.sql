@@ -108,7 +108,8 @@ begin
        or _client_type not in ('individual', 'business')
        or length(coalesce(_client_email, '')) > 254
        or length(coalesce(_client_phone, '')) > 50
-       or (nullif(btrim(_client_email), '') is not null and btrim(_client_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+
+       or (nullif(btrim(_client_email), '') is not null
+         and (btrim(_client_email) not like '%@%.%' or btrim(_client_email) like '% %')) then
       raise exception 'The new client details are invalid.';
     end if;
     insert into public.clients (
