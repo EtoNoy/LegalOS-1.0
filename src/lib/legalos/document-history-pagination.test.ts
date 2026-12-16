@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+const ui = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+
+describe('Document history pagination', () => {
+  it('uses bounded, deterministic server-side pages and exact totals for versions', () => {
+    const handler = server.slice(server.indexOf('export const getFirmDocumentVersions'), server.indexOf('export const createFirmDocumentVersion'));
+    expect(handler).toContain("limit: z.number().int().min(1).max(100).default(50)");
+    expect(handler).toContain("{ count: 'exact' }");
+    expect(handler).toContain(".order('version_number', { ascending: false }).range(data.offset, data.offset + data.limit - 1)");
+    expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
+    expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
+  });
+
+  it('uses bounded, stable server-side pages and exact totals for activity', () => {
+    const handler = server.slice(server.indexOf('export const getFirmDocumentActivity'), server.indexOf('export const createFirmDocumentVersionPreviewUrl'));
+    expect(handler).toContain("{ count: 'exact' }");
+    expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
+    expect(handler).toContain('.range(data.offset, data.offset + data.limit - 1)');
+    expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
+    expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
+  });
+
+  it('loads history incrementally and exposes explicit controls for older records', () => {
+    expect(ui).toContain("queryKey: ['firm', firmId, 'document-versions', selectedDoc?.id]");
+    expect(ui).toContain("queryKey: ['firm', firmId, 'document-activity', selectedDoc?.id]");
+    expect(ui).toContain('documentVersionsQuery.fetchNextPage');
+    expect(ui).toContain('documentActivityQuery.fetchNextPage');
+    expect(ui).toContain('Load older versions');
+    expect(ui).toContain('Load older activity');
+    expect(ui).toContain('documentVersionsQuery.data?.pages[0]?.total');
+    expect(ui).toContain('documentActivityQuery.data?.pages[0]?.total');
+  });
+});
