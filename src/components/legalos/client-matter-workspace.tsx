@@ -375,7 +375,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>No time has been recorded for this matter.</p></div>}
         </section>}
-        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} onNavigate={tab => setActiveMatterTab(tab)}/>}
+        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} onNavigate={tab => setActiveMatterTab(tab)}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/>}

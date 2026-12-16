@@ -3,7 +3,8 @@ import { Printer, AlertTriangle, CheckCircle2, Circle, CalendarDays } from 'luci
 import { Button } from '@/components/ui/button';
 
 type Matter = { title: string; reference: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null };
-type Task = { id: string; title: string; due_at: string | null; completed: boolean };
+type Task = { id: string; title: string; due_at: string | null; completed: boolean; assignee_id: string | null };
+type Member = { user_id: string; full_name: string | null; email: string | null };
 type CourtEvent = { id: string; title: string; kind: string; starts_at: string; court: string | null; location: string | null; status: string };
 type Disclosure = { id: string; title: string; source: string; status: string; due_on: string | null; document_id: string | null };
 type Evidence = { id: string; title: string; exhibit_reference: string | null; evidence_type: string; document_id: string | null };
@@ -14,8 +15,8 @@ const dateKey = () => { const now = new Date(); return new Date(now.getTime() - 
 const displayDate = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const isOverdue = (value: string | null) => !!value && Number.isFinite(new Date(value).getTime()) && new Date(value).getTime() < Date.now();
 
-export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents, onNavigate }: {
-  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[]; onNavigate: (tab: 'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks') => void;
+export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents, members, onNavigate }: {
+  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[]; members: Member[]; onNavigate: (tab: 'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks') => void;
 }) {
   const today = dateKey();
   const nextCourt = useMemo(() => events.filter(event => event.status === 'scheduled' && new Date(event.starts_at).getTime() >= Date.now())
@@ -36,6 +37,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
   ] as const;
   const complete = checks.filter(([,done]) => done).length;
   const documentName = (id: string) => documents.find(doc => doc.id === id)?.name ?? 'Linked document';
+  const memberName = (id: string | null) => id ? members.find(member => member.user_id === id)?.full_name || members.find(member => member.user_id === id)?.email || 'Firm member' : 'Unassigned';
   return <section className="profile-section matter-preparation-section">
     <div className="section-heading"><div><h2>Court preparation</h2><p>Administrative readiness snapshot from current matter records. It does not assess legal merits or replace solicitor review.</p></div><Button size="sm" variant="outline" onClick={() => window.print()}><Printer size={14}/> Print snapshot</Button></div>
     <div className="stats-row">
@@ -54,7 +56,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <article className="matter-invoice-card"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Evidence register</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('evidence')}>Open register</Button></div>{evidence.length ? <ul className="mt-3 space-y-2">{evidence.map(item => <li key={item.id} className="text-sm"><strong>{item.exhibit_reference ? item.exhibit_reference+' · ' : ''}{item.title}</strong><p className="muted-copy">{item.evidence_type.replaceAll('_',' ')} · {item.document_id ? documentName(item.document_id) : 'No Document Centre file linked'}</p></li>)}</ul> : <p className="muted-copy mt-2">No evidence registered.</p>}{unfiledEvidence.length > 0 && <p className="text-sm mt-3"><AlertTriangle size={14} className="inline"/> {unfiledEvidence.length} item(s) lack a linked file.</p>}</article>
     </div>
     <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">People involved</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('people')}>Manage people</Button></div>{parties.length ? <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{parties.map(person => <li key={person.id} className="text-sm"><strong>{person.name}</strong><p className="muted-copy">{person.role.replaceAll('_',' ')}{person.notes ? ' · '+person.notes : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No additional people are recorded for this matter.</p>}</article>
-    <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Outstanding work</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('tasks')}>Open tasks</Button></div>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={isOverdue(task.due_at) ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{isOverdue(task.due_at) ? ' · OVERDUE' : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No open tasks.</p>}</article>
+    <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Outstanding work</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('tasks')}>Open tasks</Button></div>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={isOverdue(task.due_at) ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{isOverdue(task.due_at) ? ' · OVERDUE' : ''} · {memberName(task.assignee_id)}</p></li>)}</ul> : <p className="muted-copy mt-2">No open tasks.</p>}</article>
     <p className="sample-note mt-4">Verify all dates, disclosure status, evidence links and substantive case information against original sources before relying on this snapshot.</p>
   </section>;
 }

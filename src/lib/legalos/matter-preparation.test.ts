@@ -13,6 +13,7 @@ describe('matter court preparation snapshot', () => {
     expect(component).toContain("onNavigate('dates')");
     expect(component).toContain("onNavigate('disclosure')");
     expect(component).toContain("onNavigate('evidence')");
+    expect(component).toContain('memberName(task.assignee_id)');
     expect(component).toContain('Disclosure requiring attention');
     expect(component).toContain('Evidence register');
     expect(component).toContain("event.status === 'scheduled'");
