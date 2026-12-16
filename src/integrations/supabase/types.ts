@@ -774,6 +774,39 @@ export type Database = {
           },
         ]
       }
+      firm_member_preferences: {
+        Row: {
+          firm_id: string
+          section: string
+          updated_at: string
+          user_id: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          firm_id: string
+          section: string
+          updated_at?: string
+          user_id: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          firm_id?: string
+          section?: string
+          updated_at?: string
+          user_id?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_member_preferences_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_memberships: {
         Row: {
           created_at: string
