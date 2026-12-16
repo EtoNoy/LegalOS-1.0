@@ -54,20 +54,32 @@ Request: `conflict_checks (id, firm_id, term, run_by, run_at, result_counts json
 
 Request: `appointments` (title, start/end, location, matter_id, client_id, attendees) and `notifications` (user_id, kind, ref, read_at) with RLS per user. Email delivery and external calendars need a provider decision (Microsoft 365 or Google Workspace).
 
-## 8. Court dates and defence matter fields (IMPLEMENTED — no Lovable request needed)
+## 8. Court dates and defence matter fields (implemented)
 
-Status: written by hand as `supabase/migrations/20261215200000_matter_events_and_defence_fields.sql` (the owner chose not to spend Lovable credits). Apply it to the Supabase project with the SQL editor or `supabase db push`. It needs the earlier ethical wall migration (`can_access_matter`). Reminders delivery (email/SMS) is still not built; see the last bullets below.
+The court-date workflow is implemented in the application. These are operational database requirements, not an outstanding Lovable request.
 
+### Implemented behaviour
+- `matter_events` stores mentions, hearings, sentence, bail, trial, conference, filing deadlines and disclosure deadlines, with start/end times, court, location, notes, outcome and status.
+- The matter Dates tab supports adding, editing, adjournment (preserving the old date), recording outcomes and vacating dates.
+- Court events appear in the firm calendar and Today screen. A private per-user ICS feed provides phone-calendar reminders (one week, one day and two hours before).
+- Today has a separate paginated queue for every past event still marked `scheduled`. It is not limited to the normal calendar's 14-day lookback. Each item opens its matter directly on the Dates tab.
+- A matter without any future scheduled event is found by `get_matters_without_future_date`, a single SQL anti-join that runs as the caller and preserves matter/event RLS and ethical walls. This replaces the earlier capped comparison (500 matters / 2,000 events).
+- The calendar flags possible overlapping scheduled court appearances when the same matter-responsible member has colliding recorded times. It only uses explicit end times or exact start-time collisions; it is a prompt to verify attendance, not proof that the responsible member is attending.
+- A scheduled event cannot be marked completed without a non-empty outcome. This is checked in the UI, server function and database trigger.
 
-Why: the firm's dates currently live on a whiteboard. The calendar only shows task deadlines, so a missed court date is the biggest risk the software should remove. This supersedes the `matter_key_dates` idea in item 4 for defence work; keep one table, not two.
+### Required migrations
+Apply in timestamp order after the earlier matter/ethical-wall schema:
+1. `20261215200000_matter_events_and_defence_fields.sql`
+2. `20261215210000_calendar_feed.sql`
+3. `20261215220000_matter_parties_and_public_enquiries.sql`
+4. `20261216100000_atomic_matter_event_adjournment.sql`
+5. `20261216150000_matters_without_future_date_rpc.sql`
+6. `20261216160000_require_court_outcome.sql`
 
-Request:
-- `matter_events (id, firm_id, matter_id, kind ('mention','hearing','sentence','bail','trial','conference','filing_deadline','disclosure_due','other'), title text, starts_at timestamptz, ends_at timestamptz null, court text, location text, outcome text null, notes text, status ('scheduled','adjourned','completed','vacated') default 'scheduled', created_by uuid, created_at, updated_at)`. RLS: active firm members read; owners and solicitors write; respect matter ethical walls. Audit trigger like other tables. Index on `(firm_id, starts_at)`.
-- `matters`: add `court text`, `charges text`, `bail_status text ('none','bail','remand','n/a')`, `legal_aid_status text ('none','applied','granted','refused')`, `legal_aid_reference text`, `disclosure_status text ('not_requested','requested','part_received','received')`, `next_event_id uuid null` (or derive from `matter_events`).
-- `event_reminders (id, firm_id, event_id, user_id, remind_at timestamptz, channel ('email','sms','push'), sent_at null)` with defaults of 7 days, 1 day and morning-of, created automatically for the responsible member when an event is created.
-- A scheduled job (Supabase cron or edge function) that sends due reminders. Provider decision needed: email (Resend or Postmark) and SMS (Twilio or similar); check Australian data-residency and privacy requirements before sending client details.
-- Client appearance reminders: optional SMS or email to the client (name and date only, no charge detail) when the owner turns it on per matter.
-- Frontend then adds: events on the calendar and the Today screen (red when within 48 hours), "Next date" in the matter header, a Dates tab on each matter, and a "matters with no future date" warning.
+The migration files being committed does not mean they have been applied to the connected Supabase project. Verify them in a non-production project first, then test with owner, solicitor and staff accounts, including restricted matters.
 
-
-Update: the phone-reminder part of item 8 is done via a calendar feed (`20261215210000_calendar_feed.sql`). Only server-sent email/SMS reminders and client appearance reminders remain, and they need a provider.
+### Remaining work and limitations
+- LegalOS does not yet send its own email, SMS or push reminders. The ICS feed relies on the user's calendar application's reminder behaviour.
+- Client appearance reminders are not implemented.
+- The calendar event query and per-matter date history still have a 500-row cap; high-volume event pagination should be added before firms with large schedules rely on it.
+- Conflict detection uses the matter's responsible member because the event model does not yet store the actual attending lawyer or team. Treat every warning as a possible conflict requiring confirmation.
