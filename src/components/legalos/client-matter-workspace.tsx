@@ -134,8 +134,6 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
   const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
   const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
-  const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
-  const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
   const evidenceCustodyEvents = ((profile.data as { evidenceCustodyEvents?: CustodyActivity[] } | undefined)?.evidenceCustodyEvents ?? []) as CustodyActivity[];
   const invoiceIds = invoices.map(invoice => invoice.id).sort();
   const paymentTotalsQuery = useQuery({
