@@ -650,7 +650,7 @@ export function DocumentsWorkspace() {
       const client = getClient(doc);
       const matter = getMatter(doc.matter_id);
       const matchesSearch = [doc.name, doc.description ?? '', (doc.tags ?? []).join(' '), doc.category ?? '', doc.folder_id ? getFolderPath(doc.folder_id) : '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
-      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || selectedFolderDescendantIds.has(doc.folder_id ?? ''));
+      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || doc.folder_id === selectedFolderId || selectedFolderDescendantIds.has(doc.folder_id ?? ''));
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.client_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
