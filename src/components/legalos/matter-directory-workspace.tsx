@@ -36,6 +36,7 @@ export function MatterDirectoryWorkspace() {
   const [responsibleFilter, setResponsibleFilter] = useState('all');
   const [openOnly, setOpenOnly] = useState(true);
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
+  const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>('overview');
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
@@ -55,6 +56,7 @@ export function MatterDirectoryWorkspace() {
     if (openOnly || responsibleFilter !== 'all' || statusFilter !== 'all') { setOpenOnly(false); setResponsibleFilter('all'); setStatusFilter('all'); return; }
     const match = matters.find(matter => matter.id === searchRequest.id);
     if (match) {
+      setSelectedMatterTab(searchRequest.tab ?? 'overview');
       setSelectedMatterId(match.id);
       clearSearchRequest();
       return;
@@ -96,7 +98,7 @@ export function MatterDirectoryWorkspace() {
     const selectedMatter = matters.find(matter => matter.id === selectedMatterId);
     if (selectedMatter && selectedMatter.client_id) return <div className="matter-directory-detail">
       <div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>
-      <>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id}/></>
+      <>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<ClientMatterWorkspace clientId={selectedMatter.client_id} matterId={selectedMatter.id} initialTab={selectedMatterTab}/></>
     </div>;
     if (!selectedMatter) return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div><div className="notice-band">This matter is no longer available to your account.</div></div>;
     return <div className="matter-directory-detail"><div className="profile-back"><Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(null)}>← Back to all matters</Button></div>{role === 'owner' && <MatterAccessPanel firmId={firmId} matterId={selectedMatter.id}/>}<div className="notice-band">This matter has no linked client record. A dedicated workspace requires a client relationship first.</div></div>;
@@ -137,7 +139,7 @@ export function MatterDirectoryWorkspace() {
             <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
             <td><Status value={titleCase(matter.status)}/></td>
             <td className="mono">{dateLabel(matter.opened_on)}</td>
-            <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => setSelectedMatterId(matter.id)}><Eye size={14}/> Open matter</Button>}</td>
+            <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => { setSelectedMatterTab('overview'); setSelectedMatterId(matter.id); }}><Eye size={14}/> Open matter</Button>}</td>
           </tr>)}</tbody>
         </table>
       </div>

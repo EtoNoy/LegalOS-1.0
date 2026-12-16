@@ -97,7 +97,7 @@ export function FirmOverview() {
       <div className="task-list">
         {missed.map(event => <article className="task-item" key={event.id}>
           <div className="min-w-0 flex-1"><h3>{event.title} <small className="muted-copy">· {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></h3><p>{event.client_name ? `${event.client_name} · ` : ''}{event.matter_reference ? `${event.matter_reference} · ` : ''}{event.matter_title}{event.court ? ` · ${event.court}` : ''}</p><small className="text-destructive font-medium">{formatEventWhen(event.starts_at, now)} · Outcome not recorded</small></div>
-          <div className="flex flex-wrap items-center gap-2"><Status value="Overdue" /><Button size="sm" variant="outline" onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters' })}>Open matter <ArrowRight size={13}/></Button></div>
+          <div className="flex flex-wrap items-center gap-2"><Status value="Overdue" /><Button size="sm" variant="outline" onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}>Open matter <ArrowRight size={13}/></Button></div>
         </article>)}
       </div>
       {overdueTotal > missed.length && <div className="live-records-pagination"><span>Showing {missed.length} of {overdueTotal} unresolved past court dates.</span><Button size="sm" variant="outline" disabled={overdueQuery.isFetchingNextPage} onClick={() => overdueQuery.fetchNextPage()}>{overdueQuery.isFetchingNextPage ? 'Loading…' : 'Load more unresolved dates'}</Button></div>}

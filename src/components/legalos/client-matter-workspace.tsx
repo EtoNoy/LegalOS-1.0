@@ -29,7 +29,7 @@ const taskDueLabel = (task: Task) => {
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
 const localDateInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: { clientId: string; matterId?: string }) {
+export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' }) {
   const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -51,7 +51,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId }: {
   const [editMatterAssignee, setEditMatterAssignee] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>('overview');
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');

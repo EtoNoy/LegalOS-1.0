@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 export type SearchDestination = 'clients' | 'matters' | 'documents' | 'tasks' | 'communications';
 export type GlobalSearchRequest = {
   id: string;
+  tab?: 'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing';
   kind: string;
   title: string;
   destination: SearchDestination;
