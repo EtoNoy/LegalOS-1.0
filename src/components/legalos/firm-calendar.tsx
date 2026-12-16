@@ -62,6 +62,9 @@ export function FirmCalendar() {
   const [weekStart, setWeekStart] = useState<'monday' | 'sunday'>('monday');
   const [dateFormat, setDateFormat] = useState<'dd/mm/yyyy' | 'yyyy-mm-dd' | 'mm/dd/yyyy'>('dd/mm/yyyy');
   useEffect(() => {
+    setWeekStart('monday');
+    setDateFormat('dd/mm/yyyy');
+    setView('week');
     try {
       const raw = localStorage.getItem(`legalos-preferences:${userId ?? 'local'}`);
       if (!raw) {
