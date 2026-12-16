@@ -146,7 +146,10 @@ function PersonalSettings() {
           theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme ?? 'system',
           notifications: { ...defaultPersonalPreferences.notifications, ...parsed.notifications },
         });
-      } else setPreferences(defaultPersonalPreferences);
+      } else {
+        const storedTheme = localStorage.getItem('legalos-theme');
+        setPreferences({ ...defaultPersonalPreferences, theme: storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system' });
+      }
     } catch {
       setPreferences(defaultPersonalPreferences);
     }
