@@ -877,7 +877,7 @@ const documentSavedViewFiltersSchema = z.object({
   sortBy: z.string().max(40),
   quickView: z.enum(['all','review','final','archived','uncategorised','no-matter','needs-filing','unfiled','missing-client','orphaned-matter','no-file']),
   recentOnly: z.boolean(),
-  dateRange: z.string().max(40),
+  dateRange: z.enum(['all','7','30','90']),
   filingScope: z.enum(['all','unlinked','client','matter']),
 });
 
