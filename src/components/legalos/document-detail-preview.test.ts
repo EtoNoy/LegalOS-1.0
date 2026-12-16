@@ -19,6 +19,12 @@ describe('Document detail preview lifecycle', () => {
     expect(source).toContain('setSelectedDoc(null); setPreviewedDocument(null);');
   });
 
+  it('identifies the exact version and whether a preview is historical or current', () => {
+    expect(source).toContain('const previewedVersion = previewedDocument ? documentVersions.find(version => version.id === previewedDocument.versionId) : undefined;');
+    expect(source).toContain("previewedVersion.is_current ? 'Current version' : 'Historical version'");
+    expect(source).toContain('formatDocumentDate(previewedVersion.uploaded_at, true)');
+  });
+
   it('keeps version actions usable on narrow screens', () => {
     expect(styles).toContain('.document-version-row { flex-direction:column; align-items:stretch;');
     expect(styles).toContain('.document-version-row-actions { display:grid; grid-template-columns:1fr; }');
