@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, Check, ChevronRight, CreditCard, FileText, Fingerprint, LockKeyhole, Moon, Plug, Search, Settings2, ShieldCheck, SlidersHorizontal, Star, Sun, Users, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { addMember, changeMember, createFirm, getMembers, saveFirm } from '@/lib/legalos/firm.functions';
+import { addMember, changeMember, createFirm, getMembers, saveFirm, updateProfile } from '@/lib/legalos/firm.functions';
 import { useFirm } from './firm-context';
 import { IntakeSettings } from './intake-settings';
 import { PageHeading, SectionHeading } from './primitives';
