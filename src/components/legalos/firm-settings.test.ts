@@ -146,7 +146,7 @@ describe('Firm settings workspace', () => {
     expect(firmFunctions).toContain('export const saveFirmSettings');
     expect(firmFunctions).toContain('export const getFirmSettingsHistory');
     expect(firmFunctions).toContain("rpc('save_firm_settings'");
-    expect(migration).toContain('public.has_firm_role(_firm, array[\'owner\']::text[])');
+    expect(migration).toContain("public.has_firm_role(firm_id, array['owner']::public.firm_role[])");
     expect(migration).toContain('enable row level security');
     expect(migration).toContain('firm_settings_history');
     expect(migration).toContain('pg_column_size(_value) > 65536');
