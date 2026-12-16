@@ -60,3 +60,22 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
     if (result.error) throw new Error(result.error.message);
     return { id: result.data as string };
   });
+
+
+export const getFirmBillingSummary = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => z.object({ firmId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const result = await context.supabase.rpc('get_firm_billing_summary', {
+      _firm_id: data.firmId,
+    });
+    if (result.error) throw new Error(result.error.message);
+    const summary = result.data?.[0];
+    return {
+      outstandingInvoices: Number(summary?.outstanding_invoices ?? 0),
+      overdueInvoices: Number(summary?.overdue_invoices ?? 0),
+      outstandingCents: Number(summary?.outstanding_cents ?? 0),
+      overdueCents: Number(summary?.overdue_cents ?? 0),
+    };
+  });

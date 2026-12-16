@@ -8,7 +8,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { getFirmBillingSummary, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
@@ -58,6 +58,7 @@ export function BillingWorkspace() {
   const recordPayment = useServerFn(recordInvoicePayment);
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
   const getPaymentHistory = useServerFn(getInvoicePaymentHistory);
+  const getBillingSummary = useServerFn(getFirmBillingSummary);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -70,6 +71,11 @@ export function BillingWorkspace() {
   const [paymentDate, setPaymentDate] = useState(localDateValue());
   const [paymentNotice, setPaymentNotice] = useState('');
 
+  const billingSummaryQuery = useQuery({
+    queryKey: ['firm', firmId, 'billing-summary'],
+    queryFn: () => getBillingSummary({ data: { firmId } }),
+    enabled: !!firmId && permitted,
+  });
   const invoicesQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'invoices'],
     initialPageParam: 0,
@@ -137,8 +143,10 @@ export function BillingWorkspace() {
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
   const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
-  const outstandingValue = outstanding.reduce((sum, invoice) => sum + getBalance(invoice), 0);
-  const overdueValue = overdue.reduce((sum, invoice) => sum + getBalance(invoice), 0);
+  const outstandingValue = billingSummaryQuery.data?.outstandingCents ?? outstanding.reduce((sum, invoice) => sum + getBalance(invoice), 0);
+  const overdueValue = billingSummaryQuery.data?.overdueCents ?? overdue.reduce((sum, invoice) => sum + getBalance(invoice), 0);
+  const outstandingCount = billingSummaryQuery.data?.outstandingInvoices ?? outstanding.length;
+  const overdueCount = billingSummaryQuery.data?.overdueInvoices ?? overdue.length;
   const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
   const visiblePayments = recentPayments.filter(payment => {
     const invoice = invoices.find(item => item.id === payment.invoice_id);
@@ -159,6 +167,7 @@ export function BillingWorkspace() {
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'payments'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-totals'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-history'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
       ]);
     },
   });
@@ -190,9 +199,9 @@ export function BillingWorkspace() {
     </PageHeading>
     {!permitted ? <div className="notice-band">Billing information is restricted to firm owners and solicitors.</div> : <>
       <div className="billing-metrics">
-        <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{money(outstandingValue)}</strong><small>{outstanding.length} unpaid invoice{outstanding.length === 1 ? '' : 's'}</small></article>
-        <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{money(overdueValue)}</strong><small>{overdue.length} overdue invoice{overdue.length === 1 ? '' : 's'}</small></article>
-        <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments recorded</span><strong>{money(collected)}</strong><small>{payments.length} payment record{payments.length === 1 ? '' : 's'} loaded</small></article>
+        <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{money(outstandingValue)}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`}</small></article>
+        <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{money(overdueValue)}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : `${overdueCount} overdue invoice${overdueCount === 1 ? '' : 's'}`}</small></article>
+        <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments recorded</span><strong>{money(collected)}</strong><small>{paymentsQuery.hasNextPage ? `${payments.length} loaded · more available` : `${payments.length} payment record${payments.length === 1 ? '' : 's'} loaded`}</small></article>
         <article className="billing-metric"><span><FileText size={15}/> Invoices</span><strong>{invoices.length}</strong><small>{invoicesQuery.hasNextPage ? 'More invoices available' : 'Loaded firm invoices'}</small></article>
       </div>
       <div className="billing-workspace">
