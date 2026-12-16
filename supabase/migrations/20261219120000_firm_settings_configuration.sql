@@ -73,7 +73,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then
     raise exception 'An authenticated actor is required to change firm settings.' using errcode = '42501';
@@ -82,7 +82,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.stamp_firm_settings_actor() from public, anon, authenticated;
 
@@ -219,7 +219,7 @@ begin
   end if;
 
   insert into public.firm_settings as current_settings (
-    firm_id, branding, practice, workflows, billing, client_experience, security, documents, updated_by, updated_at
+    firm_id, branding, practice, workflows, billing, client_experience, security, documents
   )
   values (
     _firm,
