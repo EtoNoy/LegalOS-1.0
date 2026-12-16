@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
 const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
-const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261219120000_firm_settings_configuration.sql'), 'utf8');
-const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261219130000_firm_settings_history_actor_identity.sql'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115039_firm_settings_configuration.sql'), 'utf8');
+const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115043_firm_settings_history_actor_identity.sql'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
