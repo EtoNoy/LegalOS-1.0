@@ -118,6 +118,8 @@
 - [x] Add a matter-level document filter alongside client, status and category filters.
 - [x] Surface existing document categories as navigable folders so custom legal categories are not hidden outside the main library.
 - [x] Add collapsible persistent folder-tree navigation with nested visibility and cycle-safe rendering.
+- [x] Memoize folder breadcrumb paths and index descendants once so sorting and move-target discovery avoid repeated full-tree scans.
+- [x] Make document-detail folder locations clickable and synchronise the client/matter filters to the selected folder's filing destination.
 - [x] Restrict folder move targets to the exact same filing destination, exclude descendants, and validate the destination again on the server before moving.
 - [x] Create nested folders using the selected parent folder's destination rather than unrelated page filters; validate parent scope and client/matter relationship server-side.
 - [x] Add progress, explicit failure feedback and retry to full document relationship-integrity reviews.
