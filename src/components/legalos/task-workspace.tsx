@@ -16,7 +16,7 @@ import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/tas
 
 type TaskRow = {
   id: string; matter_id: string | null; enquiry_id: string | null; enquiry_name?: string | null; title: string; due_at: string | null;
-  assignee_id: string | null; completed: boolean; created_at: string;
+  assignee_id: string | null; completed: boolean; completed_at: string | null; created_at: string;
 };
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
 type MemberRow = { user_id: string; role: string; full_name: string | null; email: string | null };
@@ -210,9 +210,9 @@ export function TaskWorkspace() {
       const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
       const member = task.assignee_id ? memberById.get(task.assignee_id) : undefined;
       const overdue = isTaskOverdue(task, now);
-      return [task.title, matter?.title ?? 'General firm task', task.enquiry_name ?? '', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'];
+      return [task.title, matter?.title ?? 'General firm task', task.enquiry_name ?? '', member?.full_name ?? member?.email ?? 'Unassigned', task.due_at ?? '', task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open', task.completed_at ?? ''];
     });
-    const csv = buildCrmCsv(['Task', 'Matter', 'Enquiry', 'Assignee', 'Due date', 'Status'], rows);
+    const csv = buildCrmCsv(['Task', 'Matter', 'Enquiry', 'Assignee', 'Due date', 'Status', 'Completed at'], rows);
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = 'legalos-tasks.csv'; link.click();
@@ -298,7 +298,7 @@ export function TaskWorkspace() {
             <div className="min-w-0 flex-1">
               <h3>{task.title}</h3>
               <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'}{task.enquiry_name ? ` · Enquiry: ${task.enquiry_name}` : ''} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
-              <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{dueLabel(task.due_at)}</small>
+              <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + dueLabel(task.completed_at) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + dueLabel(task.due_at) : dueLabel(task.due_at)}</small>
             </div>
             <Button variant="ghost" size="icon" aria-label={`Edit task: ${task.title}`} onClick={() => openTaskEditor(task)}><Pencil size={16}/></Button>
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>

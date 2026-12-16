@@ -249,7 +249,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const [tasks, matters, memberships, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
       context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,created_at', { count: 'exact' })
+        .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,completed_at,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
