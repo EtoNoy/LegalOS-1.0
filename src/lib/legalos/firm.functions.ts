@@ -413,7 +413,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       const page = await context.supabase.from('matters')
         .select('id,title,reference,client_id,status,opened_on')
         .eq('firm_id', data.firmId).neq('status', 'closed')
-        .order('opened_on', { ascending: true }).range(offset, offset + 499);
+        .order('opened_on', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
       fail(page.error);
       openMattersRows.push(...(page.data ?? []));
       if (!page.data || page.data.length < 500) break;
@@ -422,7 +422,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     for (let offset = 0; ; offset += 1000) {
       const page = await context.supabase.from('tasks')
         .select('matter_id').eq('firm_id', data.firmId).eq('completed', false)
-        .not('matter_id', 'is', null).range(offset, offset + 999);
+        .not('matter_id', 'is', null).order('id', { ascending: true }).range(offset, offset + 999);
       fail(page.error);
       for (const task of page.data ?? []) if (task.matter_id) mattersWithTasks.add(task.matter_id);
       if (!page.data || page.data.length < 1000) break;
