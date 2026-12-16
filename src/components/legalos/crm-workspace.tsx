@@ -36,7 +36,7 @@ type ClientRecord = {
   client_type: string; status: string; created_at: string;
 };
 type EnquiryRecord = {
-  id: string; name: string; email: string | null; phone: string | null;
+  id: string; client_id: string | null; name: string; email: string | null; phone: string | null;
   practice_area: string | null; message: string | null; status: string; created_at: string;
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
@@ -665,7 +665,7 @@ export function CrmWorkspace() {
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
                   <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
                   <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
-                  <div className="flex flex-wrap gap-1">{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + row.name); setFollowUpAssignee(userId ?? ''); }}><ListTodo size={13}/> Follow up</Button></div>
+                  <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + row.name); setFollowUpAssignee(userId ?? ''); }}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}
                 {!stageRows.length && <p className="text-xs text-muted-foreground text-center py-5">No enquiries in this stage.</p>}
               </div>
@@ -683,9 +683,9 @@ export function CrmWorkspace() {
           {historyQuery.data.map(event => {
             const before = event.old_data && typeof event.old_data === 'object' && !Array.isArray(event.old_data) ? event.old_data as Record<string, unknown> : null;
             const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
-            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at', 'pipeline_id', 'pipeline_stage_id'] as const;
+            const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'client_id', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at', 'pipeline_id', 'pipeline_stage_id'] as const;
             const changed = before && after ? fields.filter(field => before[field] !== after[field]) : [];
-            const changedLabels = changed.map(field => field === 'pipeline_id' ? 'pipeline' : field === 'pipeline_stage_id' ? 'pipeline stage' : field.replaceAll('_', ' '));
+            const changedLabels = changed.map(field => field === 'pipeline_id' ? 'pipeline' : field === 'pipeline_stage_id' ? 'pipeline stage' : field === 'client_id' ? 'linked client' : field.replaceAll('_', ' '));
             const oldStatus = before?.['status'];
             const newStatus = after?.['status'];
             const resolveStage = (pipelineId: unknown, stageId: unknown) => {
