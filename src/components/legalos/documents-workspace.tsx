@@ -463,7 +463,7 @@ export function DocumentsWorkspace() {
   const saveDocumentSavedView = useServerFn(saveFirmDocumentSavedView);
   const deleteDocumentSavedView = useServerFn(deleteFirmDocumentSavedView);
   const importDocumentSavedViews = useServerFn(importFirmDocumentSavedViews);
-  const legacySavedViewsImportStarted = useRef(false);
+  const legacySavedViewsImportStarted = useRef('');
   const savedDocumentViewsQuery = useQuery({
     queryKey: ['firm', firmId, 'document-saved-views'],
     queryFn: () => getDocumentSavedViews({ data: { firmId } }),
@@ -471,8 +471,8 @@ export function DocumentsWorkspace() {
   });
   const savedDocumentViews: SavedDocumentView[] = savedDocumentViewsQuery.data ?? [];
   useEffect(() => {
-    if (!firmId || !savedDocumentViewsQuery.isSuccess || savedDocumentViews.length > 0 || legacySavedViewsImportStarted.current) return;
-    legacySavedViewsImportStarted.current = true;
+    if (!firmId || !savedDocumentViewsQuery.isSuccess || savedDocumentViews.length > 0 || legacySavedViewsImportStarted.current === firmId) return;
+    legacySavedViewsImportStarted.current = firmId;
     let parsed: unknown;
     try {
       const raw = window.localStorage.getItem(getSavedDocumentViewStorageKey(firmId));
@@ -517,7 +517,7 @@ export function DocumentsWorkspace() {
         toast.success(`Imported ${count} existing saved document view${count === 1 ? '' : 's'} to your account.`);
       }
     }).catch(() => {
-      legacySavedViewsImportStarted.current = false;
+      legacySavedViewsImportStarted.current = '';
       toast.error('Your existing browser-saved document views could not be imported yet. They have been kept on this device.');
     });
   }, [firmId, savedDocumentViewsQuery.isSuccess, savedDocumentViews.length, importDocumentSavedViews, queryClient]);
