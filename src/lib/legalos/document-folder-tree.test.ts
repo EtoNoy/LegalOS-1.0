@@ -152,6 +152,7 @@ describe('document folder move safeguards', () => {
     expect(handler).toContain('parent.data.scope !== folder.data.scope');
     expect(handler).toContain('parent.data.client_id !== folder.data.client_id');
     expect(handler).toContain('parent.data.matter_id !== folder.data.matter_id');
+    expect(handler).toContain('wouldCreateDocumentFolderCycle(folderTree.data ?? [], data.folderId, data.parentId)');
     expect(handler).toContain("select('id,parent_id').eq('firm_id', data.firmId)");
     expect(handler).toContain('wouldCreateDocumentFolderCycle(folderTree.data ?? [], data.folderId, data.parentId)');
     expect(handler).toContain('This move would create a circular folder structure.');
@@ -203,6 +204,8 @@ describe('document folder move safeguards', () => {
     expect(handler).toContain('parent.data.scope !== data.scope');
     expect(handler).toContain('parent.data.client_id !== (clientId || null)');
     expect(handler).toContain('parent.data.matter_id !==');
+    expect(handler).toContain("wouldCreateDocumentFolderCycle(folderTree.data ?? [], '__new_document_folder__', data.parentId)");
+    expect(handler).toContain('Repair the folder hierarchy before creating a subfolder here.');
   });
 
   it('offers only compatible, non-descendant folders in the move selector', () => {
