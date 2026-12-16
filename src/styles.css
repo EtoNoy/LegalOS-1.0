@@ -990,6 +990,8 @@
 .firm-calendar-task.completed { opacity:.62; }
 .firm-calendar-task.completed .firm-calendar-task-title { text-decoration:line-through; }
 .firm-calendar-task.overdue { border-left:3px solid var(--primary); }
+.firm-calendar-task.conflict { border-left:3px solid var(--destructive); background:color-mix(in srgb,var(--destructive) 5%,var(--card)); }
+.firm-calendar-task.conflict .firm-calendar-task-flag { color:var(--destructive); }
 .firm-calendar-task-flag { color:var(--primary); font:9px var(--font-mono); text-transform:uppercase; }
 .firm-calendar-task.compact { padding:7px; gap:3px; border-radius:4px; }
 .firm-calendar-task.compact .firm-calendar-task-time { font-size:9px; }

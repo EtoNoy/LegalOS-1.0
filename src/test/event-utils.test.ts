@@ -42,6 +42,14 @@ describe('event utils', () => {
     expect(new Date(overdueEvents(events, now)[0]?.starts_at ?? now).getTime()).toBeLessThan(now.getTime() - 14 * 24 * 3600 * 1000);
   });
 
+  it('detects an event starting inside another recorded interval even when its end time is unknown', () => {
+    const events = [
+      { id: 'a', starts_at: at(24), ends_at: at(26), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'b', starts_at: at(25), ends_at: null, status: 'scheduled', responsible_user_id: 'lawyer-1' },
+    ];
+    expect(findCourtDateConflicts(events).map(conflict => [conflict.first.id, conflict.second.id])).toEqual([['a', 'b']]);
+  });
+
   it('finds the next scheduled date for a matter', () => {
     const events = [
       { id: 'a', matter_id: 'm1', starts_at: at(100), status: 'scheduled' },
