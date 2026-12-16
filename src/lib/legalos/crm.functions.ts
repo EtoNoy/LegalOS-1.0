@@ -217,7 +217,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     if (!clientResult.data) throw new Error('Client not found or you do not have permission to view it.');
     const [mattersResult, communicationsResult, membersResult] = await Promise.all([
       context.supabase.from('matters')
-        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at')
+        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at')
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('created_at', { ascending: false }).limit(100),
       context.supabase.from('communications')
