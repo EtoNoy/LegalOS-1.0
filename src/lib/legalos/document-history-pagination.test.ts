@@ -12,6 +12,8 @@ describe('Document history pagination', () => {
     expect(handler).toContain("{ count: 'exact' }");
     expect(handler).toContain(".order('version_number', { ascending: false }).range(data.offset, data.offset + data.limit - 1)");
     expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
+    expect(handler).toContain("version.status === 'uploading' && version.uploaded_by === context.userId");
+    expect(handler).toContain('version.storage_path : null');
     expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });
 
