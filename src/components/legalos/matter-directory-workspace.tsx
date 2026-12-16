@@ -36,7 +36,7 @@ export function MatterDirectoryWorkspace() {
   const [responsibleFilter, setResponsibleFilter] = useState('all');
   const [openOnly, setOpenOnly] = useState(true);
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
-  const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>('overview');
+  const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>('overview');
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);

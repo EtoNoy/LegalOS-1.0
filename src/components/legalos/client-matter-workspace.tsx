@@ -8,7 +8,7 @@ import { Modal } from '@/components/legalos/primitives';
 import { MatterDates } from '@/components/legalos/matter-dates';
 import { MatterParties } from '@/components/legalos/matter-parties';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference } from '@/lib/legalos/crm.functions';
+import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference, addMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 
@@ -18,7 +18,7 @@ type DocumentRecord = { id: string; matter_id: string | null; name: string; cate
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
-type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
+type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };\ntype TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
 const taskDueLabel = (task: Task) => {
@@ -29,7 +29,7 @@ const taskDueLabel = (task: Task) => {
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
 const localDateInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' }) {
+export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
   const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -41,7 +41,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const createDocument = useServerFn(addMatterDocumentRecord);
   const completeTask = useServerFn(setClientFollowUpCompleted);
   const createInvoice = useServerFn(createMatterInvoice);
-  const addPayment = useServerFn(recordInvoicePayment);
+  const addPayment = useServerFn(recordInvoicePayment);\n  const addTimeEntry = useServerFn(addMatterTimeEntry);
   const [openedMatterId, setOpenedMatterId] = useState('');
   const [editMatterOpen, setEditMatterOpen] = useState(false);
   const [editMatterTitle, setEditMatterTitle] = useState('');
@@ -51,7 +51,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterAssignee, setEditMatterAssignee] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
   const [reference, setReference] = useState('');
@@ -78,7 +78,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentInvoice, setPaymentInvoice] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [paymentDate, setPaymentDate] = useState(localDateInput());
+  const [paymentDate, setPaymentDate] = useState(localDateInput());\n  const [timeEntryOpen, setTimeEntryOpen] = useState(false);\n  const [timeDescription, setTimeDescription] = useState('');\n  const [timeDuration, setTimeDuration] = useState('30');\n  const [timeDate, setTimeDate] = useState(localDateInput());\n  const [timeBillable, setTimeBillable] = useState(true);
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
@@ -100,7 +100,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const documents = ((profile.data as { documents?: DocumentRecord[] } | undefined)?.documents ?? []) as DocumentRecord[];
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
-  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
+  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];\n  const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
   const selectedPaymentInvoice = invoices.find(invoice => invoice.id === paymentInvoice);
   const selectedPaymentBalanceCents = selectedPaymentInvoice
     ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - payments.filter(payment => payment.invoice_id === selectedPaymentInvoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0))
@@ -108,7 +108,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
-  const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
+  const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];\n  const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
   const focusedOutstandingCents = focusedInvoices.reduce((total, invoice) => {
     const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
     return total + Math.max(0, Number(invoice.amount_cents) - paid);
@@ -117,7 +117,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     ...communications.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
     ...tasks.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `task-${item.id}`, at: item.created_at, title: `Task: ${item.title}`, detail: `${item.completed ? 'Completed' : 'Open'} · ${item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date'}`, kind: 'task' })),
     ...documents.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `document-${item.id}`, at: item.created_at, title: `Document record: ${item.name}`, detail: `${item.category || 'Uncategorised'} · ${item.status}`, kind: 'document' })),
-    ...invoices.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `invoice-${item.id}`, at: item.created_at, title: `Invoice created: ${item.number}`, detail: `${aud(item.amount_cents, item.currency)} · ${item.status.replaceAll('_', ' ')}`, kind: 'invoice' })),
+    ...invoices.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `invoice-${item.id}`, at: item.created_at, title: `Invoice created: ${item.number}`, detail: `${aud(item.amount_cents, item.currency)} · ${item.status.replaceAll('_', ' ')}`, kind: 'invoice' })),\n    ...timeEntries.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `time-${item.id}`, at: item.created_at, title: `Time recorded · ${item.duration_minutes} min`, detail: `${item.description} · ${item.billable ? 'Billable' : 'Non-billable'}`, kind: 'time' })),
     ...payments.filter(item => !activeMatterId || invoices.some(invoice => invoice.id === item.invoice_id && invoice.matter_id === activeMatterId)).map(item => { const invoice = invoices.find(candidate => candidate.id === item.invoice_id); return invoice ? { id: `payment-${item.id}`, at: item.paid_on, title: `Payment recorded: ${invoice.number}`, detail: `${aud(item.amount_cents, invoice.currency)} · ${(item.method ?? 'Payment').replaceAll('_', ' ')}`, kind: 'payment' } : null; }).filter((item): item is { id: string; at: string; title: string; detail: string; kind: string } => !!item),
   ].filter(item => !!item.at).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 15);
   const refresh = async () => {
@@ -164,6 +164,18 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onSuccess: async () => { await refresh(); setPaymentOpen(false); setPaymentAmount(''); toast.success('Payment recorded.'); },
     onError: error => toast.error(error.message),
   });
+  const timeEntryMutation = useMutation({
+    mutationFn: () => {
+      if (!activeMatterId) throw new Error('Open a matter before recording time.');
+      return addTimeEntry({ data: { firmId, matterId: activeMatterId, description: timeDescription, durationMinutes: Number(timeDuration), workDate: timeDate, billable: timeBillable } });
+    },
+    onSuccess: async () => {
+      await refresh();
+      setTimeEntryOpen(false); setTimeDescription(''); setTimeDuration('30'); setTimeDate(localDateInput()); setTimeBillable(true);
+      toast.success('Time entry recorded.');
+    },
+    onError: error => toast.error(error.message),
+  });
   const taskCompletion = useMutation({
     mutationFn: (task: Task) => completeTask({ data: { firmId, taskId: task.id, completed: !task.completed } }),
     onSuccess: refresh,
@@ -184,7 +196,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     <div className="section-heading"><div><h2>{activeMatterId ? 'Matter workspace' : 'Matters & work'}</h2><p>{activeMatterId ? 'A focused workspace for this matter’s legal work, documents, deadlines and billing.' : `${matters.length} matter ${matters.length === 1 ? 'record' : 'records'} · manage legal work and responsibility.`}</p></div><div className="heading-actions">{activeMatterId && !initialMatterId && <Button size="sm" variant="ghost" onClick={() => { setOpenedMatterId(''); setActiveMatterTab('overview'); }}><ArrowLeft size={14}/> Back to matters</Button>}{canManage && activeMatterId && <Button size="sm" variant="outline" onClick={openMatterEditor}><Pencil size={14}/> Edit matter</Button>}{canManage && !activeMatterId && <Button size="sm" onClick={() => setMatterOpen(true)}><Plus size={14}/> Open matter</Button>}</div></div>
     {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>DOCUMENT RECORDS</span><strong>{focusedDocuments.length}</strong></div><div><span>OUTSTANDING INVOICES</span><strong>{aud(focusedOutstandingCents)}</strong></div></div>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : ''}</Button>)}
+      {([{ id: 'overview', label: 'Overview' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
     {workspaceMatters.length > 0 && !activeMatterId && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search matter title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
     {workspaceMatters.length === 0 ? (
@@ -254,6 +266,20 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             <Button size="sm" variant="outline" onClick={() => { setMatterSearch(''); setMatterStatusFilter('all'); }}>Clear filters</Button>
           </div>
         )}
+        {activeMatterId && activeMatterTab === 'time' && <section className="profile-section matter-time-section">
+          <div className="section-heading"><div><h2>Time recording</h2><p>Work logged against this matter. Time entries are separate from invoice totals.</p></div><Button size="sm" onClick={() => setTimeEntryOpen(true)}><Plus size={14}/> Record time</Button></div>
+          {focusedTimeEntries.length ? <>
+            <div className="stats-row">
+              <div className="stat"><div className="stat-label">Total time</div><div className="stat-number">{Math.floor(focusedTimeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0) / 60)}h {focusedTimeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0) % 60}m</div></div>
+              <div className="stat"><div className="stat-label">Billable time</div><div className="stat-number">{Math.floor(focusedTimeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0) / 60)}h {focusedTimeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0) % 60}m</div></div>
+              <div className="stat"><div className="stat-label">Entries</div><div className="stat-number">{focusedTimeEntries.length}</div></div>
+            </div>
+            <div className="profile-list">{focusedTimeEntries.map(entry => <article className="matter-invoice-card" key={entry.id}>
+              <div className="matter-invoice-heading"><div><strong>{entry.description}</strong><span>{dateLabel(entry.work_date)} · {memberLabel(entry.user_id)}</span></div><span className={'invoice-status ' + (entry.billable ? 'partially_paid' : 'draft')}>{entry.billable ? 'Billable' : 'Non-billable'}</span></div>
+              <div className="text-sm font-medium tabular-nums">{Math.floor(entry.duration_minutes / 60)}h {entry.duration_minutes % 60}m</div>
+            </article>)}</div>
+          </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>No time has been recorded for this matter.</p></div>}
+        </section>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId}/>}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">
@@ -293,6 +319,16 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {activeMatterId && activeMatterTab === 'billing' && !canManage && <div className="notice-band">Billing records are restricted to firm owners and solicitors.</div>}
 
 
+    {timeEntryOpen && activeMatterId && <Modal title="Record matter time" onClose={() => setTimeEntryOpen(false)}>
+      <form className="form-stack" onSubmit={event => { event.preventDefault(); timeEntryMutation.mutate(); }}>
+        <label>Work description<textarea className="field" required maxLength={1000} rows={3} value={timeDescription} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work completed"/></label>
+        <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} onChange={event => setTimeDuration(event.target.value)}/></label>
+        <label>Work date<input className="field" type="date" required max={localDateInput()} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+        <label className="inline-check"><input type="checkbox" checked={timeBillable} onChange={event => setTimeBillable(event.target.checked)}/> Billable work</label>
+        <p className="sample-note">This records duration and billable status only. It does not calculate fees or add time to an invoice.</p>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTimeEntryOpen(false)}>Cancel</Button><Button type="submit" disabled={timeEntryMutation.isPending}>{timeEntryMutation.isPending ? 'Saving…' : 'Save time entry'}</Button></div>
+      </form>
+    </Modal>}
     {editMatterOpen && focusedMatter && <Modal title="Edit matter details" onClose={() => setEditMatterOpen(false)} wide>
       <form className="form-stack" onSubmit={submitEditMatter}>
         <label>Matter name<input className="field" required maxLength={200} value={editMatterTitle} onChange={event => setEditMatterTitle(event.target.value)}/></label>

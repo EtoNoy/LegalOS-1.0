@@ -282,8 +282,36 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         payments = paymentResult.data ?? [];
       }
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members, invoices, payments };
+    let timeEntries: Array<{ id: string; firm_id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; updated_at: string }> = [];
+    if (matterIds.length) {
+      const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      const timeResult = await rpc('get_matter_time_entries', { _firm_id: data.firmId, _matter_ids: matterIds });
+      fail(timeResult.error);
+      timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
+    }
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], tasks, documents, members, invoices, payments, timeEntries };
   });
+
+export const addMatterTimeEntry = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmIdSchema.extend({
+    matterId: z.uuid(),
+    description: z.string().trim().min(1).max(1000),
+    durationMinutes: z.number().int().min(1).max(1440),
+    workDate: z.iso.date(),
+    billable: z.boolean().default(true),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const result = await rpc('record_matter_time_entry', {
+      _firm_id: data.firmId, _matter_id: data.matterId, _description: data.description,
+      _duration_minutes: data.durationMinutes, _work_date: data.workDate, _billable: data.billable,
+    });
+    fail(result.error);
+    return result.data as { id: string; firm_id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; updated_at: string };
+  });
+
 
 const activityInput = firmIdSchema.extend({
   clientId: z.uuid(),
