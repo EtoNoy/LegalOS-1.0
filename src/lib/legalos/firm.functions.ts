@@ -1130,7 +1130,7 @@ export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
       _filename: data.fileName,
       _mime_type: mimeType,
       _file_size: data.fileSize,
-      _version_note: data.versionNote ?? null,
+      _version_note: data.versionNote ?? undefined,
     });
     fail(result.error);
     return result.data;
