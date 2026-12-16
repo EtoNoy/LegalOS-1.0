@@ -159,6 +159,8 @@
 - [ ] Verify Australian data-residency requirements, private storage policies, firm membership checks and cross-firm isolation before real client documents are uploaded.
 
 
+- [x] Show recorded file size in the document register and cards, allow file-size sorting, and distinguish unknown size from zero bytes.
+
 ## Calendar and scheduling
 - [x] Replace the authenticated sample calendar with live firm task deadlines in Week, Month, Day and Agenda views.
 - [x] Add staff filtering, completed-task visibility, overdue indicators and progressive loading.
