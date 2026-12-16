@@ -349,11 +349,15 @@ export function CrmWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
-  const historyQuery = useQuery({
+  const historyQuery = useInfiniteQuery({
     queryKey: ['crm', firmId, 'enquiry-history', historyEnquiry?.id],
-    queryFn: () => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id } }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadEnquiryHistory({ data: { firmId, enquiryId: historyEnquiry!.id, offset: pageParam, limit: 50 } }),
+    getNextPageParam: lastPage => lastPage.nextOffset ?? undefined,
     enabled: !!firmId && !!historyEnquiry && role === 'owner',
   });
+  const historyEvents = historyQuery.data?.pages.flatMap(page => page.records) ?? [];
+  const historyTotal = historyQuery.data?.pages[0]?.total ?? 0;
   const clients = (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[];
   const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[];
   useEffect(() => {
@@ -679,8 +683,9 @@ export function CrmWorkspace() {
 
       {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
         
-        {historyQuery.isPending ? <p role="status">Loading enquiry history…</p> : historyQuery.error ? <p role="alert">{historyQuery.error.message}</p> : historyQuery.data?.length ? <ol className="space-y-4">
-          {historyQuery.data.map(event => {
+        <p className="muted-copy mb-4">{historyEvents.length} of {historyTotal} audit records loaded</p>
+        {historyQuery.isPending ? <p role="status">Loading enquiry history…</p> : historyQuery.error && historyEvents.length === 0 ? <p role="alert">{historyQuery.error.message}<Button size="sm" variant="outline" onClick={() => historyQuery.refetch()}>Retry</Button></p> : historyEvents.length ? <ol className="space-y-4">
+          {historyEvents.map(event => {
             const before = event.old_data && typeof event.old_data === 'object' && !Array.isArray(event.old_data) ? event.old_data as Record<string, unknown> : null;
             const after = event.new_data && typeof event.new_data === 'object' && !Array.isArray(event.new_data) ? event.new_data as Record<string, unknown> : null;
             const fields = ['name', 'email', 'phone', 'practice_area', 'message', 'status', 'client_id', 'lead_source', 'referral_details', 'urgency', 'conflict_check_status', 'consultation_at', 'pipeline_id', 'pipeline_stage_id'] as const;
@@ -702,6 +707,8 @@ export function CrmWorkspace() {
             </li>;
           })}
         </ol> : <p className="muted-copy">No audit events were found for this enquiry.</p>}
+        {historyQuery.error && historyEvents.length > 0 && <p role="alert" className="notice-band">{historyQuery.error.message}</p>}
+        {historyQuery.hasNextPage && <div className="heading-actions mt-4"><Button size="sm" variant="outline" disabled={historyQuery.isFetchingNextPage} onClick={() => historyQuery.fetchNextPage()}>{historyQuery.isFetchingNextPage ? 'Loading…' : 'Load older history'}</Button></div>}
         <div className="heading-actions mt-5"><Button variant="outline" onClick={() => setHistoryEnquiry(null)}>Close</Button></div>
       </Modal>}
       {convertTarget && <Modal title={`Convert enquiry · ${convertTarget.name}`} onClose={() => setConvertTarget(null)} wide>

@@ -653,7 +653,11 @@ export const addCrmEnquiryNote = createServerFn({ method: 'POST' })
 
 export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .inputValidator((input) => firmIdSchema.extend({
+    enquiryId: z.uuid(),
+    offset: z.number().int().min(0).max(10000000).default(0),
+    limit: z.number().int().min(1).max(100).default(50),
+  }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const permission = await context.supabase.rpc('has_firm_role', {
@@ -663,14 +667,21 @@ export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
     if (!permission.data) throw new Error('Only firm owners can view enquiry audit history.');
 
     const result = await context.supabase.from('audit_events')
-      .select('id,actor_id,action,old_data,new_data,created_at')
+      .select('id,actor_id,action,old_data,new_data,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId)
       .eq('table_name', 'enquiries')
       .eq('record_id', data.enquiryId)
       .order('created_at', { ascending: false })
-      .limit(50);
+      .order('id', { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
     fail(result.error);
-    return result.data ?? [];
+    const records = result.data ?? [];
+    const total = result.count ?? 0;
+    return {
+      records,
+      total,
+      nextOffset: data.offset + records.length < total ? data.offset + data.limit : null,
+    };
   });
 
 const searchTermSchema = z.string().trim().min(2, 'Enter at least two characters').max(100);
