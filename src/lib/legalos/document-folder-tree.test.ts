@@ -50,6 +50,17 @@ describe('document folder hierarchy', () => {
   });
 });
 
+describe('document integrity review feedback', () => {
+  it('shows progress and allows retry when the full relationship review cannot load', () => {
+    const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+    expect(workspace).toContain('relationshipReviewLoading');
+    expect(workspace).toContain('relationshipReviewError');
+    expect(workspace).toContain('documents loaded so far');
+    expect(workspace).toContain('Retry review');
+    expect(workspace).toContain('The complete document register could not be loaded.');
+  });
+});
+
 describe('document folder move safeguards', () => {
   const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
   const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
