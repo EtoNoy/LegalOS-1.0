@@ -3,6 +3,23 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { z } from 'zod';
 
+const paymentHistoryInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+
+export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => paymentHistoryInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
+    if (permission.error) throw new Error(permission.error.message);
+    if (!permission.data) throw new Error('Billing information is restricted to firm owners and solicitors.');
+    const result = await context.supabase.from('payments')
+      .select('id,invoice_id,amount_cents,method,paid_on,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId).eq('invoice_id', data.invoiceId)
+      .order('paid_on', { ascending: false }).order('created_at', { ascending: false }).limit(500);
+    if (result.error) throw new Error(result.error.message);
+    return { records: result.data ?? [], total: result.count ?? 0 };
+  });
+
 const paymentTotalsInput = z.object({ firmId: z.uuid(), invoiceIds: z.array(z.uuid()).max(10000) });
 
 export const getInvoicePaymentTotals = createServerFn({ method: 'GET' })
