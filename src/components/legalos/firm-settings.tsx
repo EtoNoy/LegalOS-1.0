@@ -149,6 +149,7 @@ function PersonalSettings() {
   const [preferences, setPreferences] = useState<PersonalPreferenceState>(defaultPersonalPreferences);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const storageKey = `legalos-preferences:${userId ?? 'local'}`;
   useEffect(() => {
     try {
@@ -172,8 +173,8 @@ function PersonalSettings() {
   }, [storageKey]);
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); localStorage.setItem('legalos-theme', preferences.theme); setSaved(true); }
-    catch { setSaved(false); }
+    try { localStorage.setItem(storageKey, JSON.stringify(preferences)); localStorage.setItem('legalos-theme', preferences.theme); setSaved(true); setSaveError(false); }
+    catch { setSaved(false); setSaveError(true); }
   }, [loaded, preferences, storageKey]);
   useEffect(() => {
     if (!loaded) return;
@@ -207,10 +208,12 @@ function PersonalSettings() {
   const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
     setPreferences(current => ({ ...current, [key]: value }));
     setSaved(false);
+    setSaveError(false);
   };
   const toggleNotification = (key: keyof PersonalPreferenceState['notifications'], checked: boolean) => {
     setPreferences(current => ({ ...current, notifications: { ...current.notifications, [key]: checked } }));
     setSaved(false);
+    setSaveError(false);
   };
   const initials = (profile?.full_name || profile?.email || 'LegalOS').split(/[\\s@._-]+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   return <div className="space-y-5">
@@ -235,7 +238,7 @@ function PersonalSettings() {
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
-      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved on this device.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
+      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved on this device.':saveError?'Preferences could not be saved in this browser. Check storage permissions.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Regional & calendar preferences" subtitle="Use consistent dates and working-week conventions throughout your own workspace."/>
