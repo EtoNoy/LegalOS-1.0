@@ -931,6 +931,7 @@ export function DocumentsWorkspace() {
         client: client?.name ?? '',
         matter: matter?.title ?? '',
         matterReference: matter?.reference ?? '',
+        fileSize: doc.file_size == null ? '' : String(doc.file_size),
         createdAt: doc.created_at,
         id: doc.id,
       };
