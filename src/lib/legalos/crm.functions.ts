@@ -259,7 +259,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
         .order('due_at', { ascending: true }).limit(200);
       fail(taskResult.error);
-      tasks = taskResult.data ?? [];
+      tasks = (taskResult.data ?? []) as unknown as typeof tasks;
     }
     const canViewBilling = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     fail(canViewBilling.error);
