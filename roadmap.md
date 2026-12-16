@@ -49,6 +49,7 @@
 - [x] Align private storage policies with immutable version paths so initial uploads, resumable revisions, historical downloads and failed-upload cleanup use the version record as the authority, while preserving uploader ownership and matter ethical walls.
 - [x] Remove legacy permissive Storage policy names left by the immutable-version migration; PostgreSQL combines permissive policies with OR, so replacement policies alone were insufficient to tighten the effective policy set.
 - [x] Make failed-upload cleanup state and its audit event atomic, with an idempotent retry path; ensure the cleanup timestamp column exists in the forward migration.
+- [x] Expose a recovery action for failed uploads whose storage-cleanup timestamp exists but whose audit event may be missing.
 - [x] Extend Document Centre server-side search to find records through their filing-folder names.
 
 
