@@ -117,6 +117,11 @@
 - [x] Group the folder navigation into collapsible Client work, Legal work and Administration sections.
 - [x] Add a matter-level document filter alongside client, status and category filters.
 - [x] Surface existing document categories as navigable folders so custom legal categories are not hidden outside the main library.
+- [x] Add collapsible persistent folder-tree navigation with nested visibility and cycle-safe rendering.
+- [x] Restrict folder move targets to the exact same filing destination, exclude descendants, and validate the destination again on the server before moving.
+- [x] Create nested folders using the selected parent folder's destination rather than unrelated page filters; validate parent scope and client/matter relationship server-side.
+- [x] Add progress, explicit failure feedback and retry to full document relationship-integrity reviews.
+- [ ] Replace full-browser relationship-integrity scans with database-side counts and keyset-paginated issue results for very large document libraries.
 - [x] Add at-a-glance document status views for all records, items needing review (draft/received), final records and archived records.
 - [x] Add an uncategorised-document quick view so records without a filing category can be reviewed separately.
 - [x] Add a no-matter-linked quick view and distinguish general filings from records whose matter/client relationship cannot be resolved.
