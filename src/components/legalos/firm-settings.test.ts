@@ -53,6 +53,13 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('not yet a firm-wide security policy editor');
   });
 
+  it('renders each settings category once and keeps personal preferences separate from firm administration', () => {
+    expect(source).toContain("{active==='personal'&&<PersonalSettings/>}");
+    expect(source).toContain('function PersonalSettings()');
+    expect(source).not.toContain('function OtherSettings');
+    expect(source).toContain('Enquiry pipelines');
+  });
+
   it('describes the new settings workspace in route metadata', () => {
     expect(route).toContain('Configure firm identity, team access, workflows, client experience and security.');
   });
