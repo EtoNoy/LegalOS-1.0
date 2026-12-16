@@ -212,6 +212,13 @@ function PersonalSettings() {
     if (preferencesQuery.isError) setSaveError(true);
   }, [userId, preferencesQuery.isSuccess, preferencesQuery.isError, preferencesQuery.data, storageKey]);
   useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(preferences));
+      localStorage.setItem('legalos-theme', preferences.theme);
+    } catch { /* The database remains the primary preference store. */ }
+  }, [loaded, preferences, storageKey]);
+  useEffect(() => {
     if (!loaded || !userId) return;
     const timeout = window.setTimeout(() => preferencesMutation.mutate(preferences), 500);
     return () => window.clearTimeout(timeout);
