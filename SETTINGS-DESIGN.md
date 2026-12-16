@@ -19,7 +19,7 @@ Settings should be the control centre for how a legal practice configures LegalO
 - **Audit & compliance:** configuration change history, access events, review registers and evidence.
 
 ### Personal preferences (available to each member)
-- Account identity and professional profile.
+- Account identity and professional profile. Display-name editing is now saved to the authenticated user's own profile; account email remains managed by the authentication provider.
 - Appearance: system/light/dark theme, accent colour and comfortable/compact density.
 - Regional preferences: timezone, date format and calendar week start.
 - Notifications: categories, channels, reminder lead times and quiet hours.
