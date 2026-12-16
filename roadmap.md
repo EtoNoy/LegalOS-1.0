@@ -159,6 +159,8 @@
 ## Notifications and attention
 - [x] Replace sample notification content with live overdue-task, overdue partially-paid-invoice and recent new-enquiry attention items.
 - [x] Add a notification count badge based on live firm records and refresh the attention summary periodically.
+- [x] Include scheduled court dates in the past that still need an outcome, with exact counts and matter context; preserve ethical-wall filtering and tolerate an uninstalled matter-events migration.
+- [x] Surface enquiries left in new/contacted status for more than 48 hours in the attention centre, and use exact new-enquiry counts instead of the five-item preview count.
 - [ ] Add persistent notification read/unread state, assignment notifications, email/push delivery and reminder scheduling after notification event design.
 
 
