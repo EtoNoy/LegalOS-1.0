@@ -53,6 +53,17 @@ describe('document folder hierarchy', () => {
     expect(buildDocumentFolderPathMap(cyclic).get('cycle-a')).toContain('cycle-a');
   });
 
+  it('resolves deep folder visibility with cached ancestors', () => {
+    const deep = Array.from({ length: 250 }, (_, index) => folder(
+      'depth-' + index,
+      index === 0 ? null : 'depth-' + (index - 1),
+    ));
+    const expanded = deep.slice(0, -1).map(item => item.id);
+    const visible = getVisibleDocumentFolderIds(deep, expanded);
+    expect(visible.size).toBe(deep.length);
+    expect(getVisibleDocumentFolderIds(deep, []).size).toBe(1);
+  });
+
   it('hides malformed cyclic branches rather than looping forever', () => {
     const cyclic = [folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a'), folder('safe-root', null)];
     expect([...getVisibleDocumentFolderIds(cyclic, ['cycle-a', 'cycle-b'])]).toEqual(['safe-root']);

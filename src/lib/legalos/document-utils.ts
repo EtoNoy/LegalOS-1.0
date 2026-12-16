@@ -76,21 +76,32 @@ export function getVisibleDocumentFolderIds<T extends DocumentFolderDestination>
 ): Set<string> {
   const byId = new Map(folders.map(item => [item.id, item]));
   const expanded = new Set(expandedFolderIds);
-  const visible = new Set<string>();
-  for (const folder of folders) {
-    let parentId = folder.parent_id;
-    let isVisible = true;
+  const visibility = new Map<string, boolean>();
+  const isVisible = (id: string): boolean => {
+    const cached = visibility.get(id);
+    if (cached !== undefined) return cached;
+    const chain: T[] = [];
     const visited = new Set<string>();
-    while (parentId) {
-      if (visited.has(parentId)) { isVisible = false; break; }
-      visited.add(parentId);
-      const parent = byId.get(parentId);
-      if (!parent) break;
-      if (!expanded.has(parent.id)) { isVisible = false; break; }
-      parentId = parent.parent_id;
+    let current = byId.get(id);
+    let cycleDetected = false;
+    while (current && !visibility.has(current.id) && !visited.has(current.id)) {
+      visited.add(current.id);
+      chain.push(current);
+      current = current.parent_id ? byId.get(current.parent_id) : undefined;
+      if (current && visited.has(current.id)) cycleDetected = true;
     }
-    if (isVisible) visible.add(folder.id);
-  }
+    let parentVisible = cycleDetected ? false : current ? visibility.get(current.id) ?? false : true;
+    for (let index = chain.length - 1; index >= 0; index -= 1) {
+      const item = chain[index]!;
+      if (item.parent_id && byId.has(item.parent_id)) {
+        parentVisible = parentVisible && expanded.has(item.parent_id);
+      }
+      visibility.set(item.id, parentVisible);
+    }
+    return visibility.get(id) ?? false;
+  };
+  const visible = new Set<string>();
+  for (const folder of folders) if (isVisible(folder.id)) visible.add(folder.id);
   return visible;
 }
 
