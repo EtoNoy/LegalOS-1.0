@@ -201,7 +201,6 @@ export const searchFirmWorkspace = createServerFn({ method: 'GET' })
 
     const escaped = data.query.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
     const pattern = `%${escaped}%`;
-    const documentSearchFilter = buildSearchOrFilter(['name', 'description', 'category'], data.query);
     const [clientsByName, clientsByEmail, clientsByPhone, enquiriesByName, enquiriesByEmail, enquiriesByPhone, mattersByTitle, mattersByReference, tasksByTitle, activityBySubject, activityByBody] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('name', pattern).order('created_at', { ascending: false }).limit(4),
       context.supabase.from('clients').select('id,name,email,created_at').eq('firm_id', data.firmId).ilike('email', pattern).order('created_at', { ascending: false }).limit(4),
