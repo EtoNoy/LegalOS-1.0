@@ -82,6 +82,7 @@ describe('Firm settings workspace', () => {
     expect(calendar).toContain('getCalendarMonthGrid(cursor, weekStart)');
     expect(calendar).toContain('const dateLocale = dateFormat === \'mm/dd/yyyy\' ? \'en-US\'');
     expect(calendar).toContain('setDateFormat(preferences.dateFormat)');
+    expect(calendar).toContain("setWeekStart('monday');\n    setDateFormat('dd/mm/yyyy');\n    setView('week');");
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
