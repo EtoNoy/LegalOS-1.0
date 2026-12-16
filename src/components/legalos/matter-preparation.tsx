@@ -12,6 +12,7 @@ type MatterParty = { id: string; name: string; role: string; notes: string | nul
 
 const dateKey = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const displayDate = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+const isOverdue = (value: string | null) => !!value && Number.isFinite(new Date(value).getTime()) && new Date(value).getTime() < Date.now();
 
 export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents }: {
   matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[];
@@ -20,7 +21,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
   const nextCourt = useMemo(() => events.filter(event => event.status === 'scheduled' && new Date(event.starts_at).getTime() >= Date.now())
     .sort((a,b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0], [events]);
   const openTasks = tasks.filter(task => !task.completed);
-  const overdueTasks = openTasks.filter(task => task.due_at && task.due_at.slice(0,10) < today);
+  const overdueTasks = openTasks.filter(task => isOverdue(task.due_at));
   const outstanding = disclosures.filter(item => ['requested','part_received'].includes(item.status));
   const overdueDisclosure = outstanding.filter(item => item.due_on && item.due_on < today);
   const unfiledEvidence = evidence.filter(item => !item.document_id);
@@ -53,7 +54,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <article className="matter-invoice-card"><h3 className="font-semibold">Evidence register</h3>{evidence.length ? <ul className="mt-3 space-y-2">{evidence.map(item => <li key={item.id} className="text-sm"><strong>{item.exhibit_reference ? item.exhibit_reference+' · ' : ''}{item.title}</strong><p className="muted-copy">{item.evidence_type.replaceAll('_',' ')} · {item.document_id ? documentName(item.document_id) : 'No Document Centre file linked'}</p></li>)}</ul> : <p className="muted-copy mt-2">No evidence registered.</p>}{unfiledEvidence.length > 0 && <p className="text-sm mt-3"><AlertTriangle size={14} className="inline"/> {unfiledEvidence.length} item(s) lack a linked file.</p>}</article>
     </div>
     <article className="matter-invoice-card mt-4"><h3 className="font-semibold">People involved</h3>{parties.length ? <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{parties.map(person => <li key={person.id} className="text-sm"><strong>{person.name}</strong><p className="muted-copy">{person.role.replaceAll('_',' ')}{person.notes ? ' · '+person.notes : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No additional people are recorded for this matter.</p>}</article>
-    <article className="matter-invoice-card mt-4"><h3 className="font-semibold">Outstanding work</h3>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={task.due_at && task.due_at.slice(0,10) < today ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{task.due_at && task.due_at.slice(0,10) < today ? ' · OVERDUE' : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No open tasks.</p>}</article>
+    <article className="matter-invoice-card mt-4"><h3 className="font-semibold">Outstanding work</h3>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={isOverdue(task.due_at) ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{isOverdue(task.due_at) ? ' · OVERDUE' : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No open tasks.</p>}</article>
     <p className="sample-note mt-4">Verify all dates, disclosure status, evidence links and substantive case information against original sources before relying on this snapshot.</p>
   </section>;
 }
