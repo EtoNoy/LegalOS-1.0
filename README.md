@@ -11,7 +11,8 @@ Built with [Lovable](https://lovable.dev), TanStack Start, Supabase (auth, Postg
 - CRM: enquiry pipeline, conflict and duplicate warnings, enquiry-to-client conversion
 - Clients, matters, tasks, communications log, calendar of task deadlines
 - Document centre with private storage and immutable versions
-- Invoices and payments (owners and solicitors only), audit history, ethical walls
+- Invoices and payments (owners and solicitors only), idempotent payment recording, matter time capture and audited time corrections
+- Audit history, matter ethical walls and permission-checked operational workflows
 
 Reputation, Client Portal and Analytics are sample-data previews. They are hidden from the firm navigation and only show on their own sample routes.
 
@@ -21,7 +22,7 @@ See `SECURITY-REVIEW.md`. The migrations and row-level security policies still n
 
 ## Current development priorities
 
-The core practice workflows are in place. Current development is focused on making the Document Centre dependable at scale: document integrity, retrieval, search, upload recovery, auditability and security verification. Metadata search now runs as a firm-scoped, ethical-wall-aware database operation; OCR and full-text document-content search are not yet implemented. See `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md` for scope and outstanding requirements.
+Current development is focused on deepening the matter workspace, making billing and time capture reliable, and building the secure document-processing pipeline. Metadata search is firm-scoped and ethical-wall-aware; OCR and full-text document-content search are not yet implemented. See `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md` for scope and outstanding requirements.
 
 ## Development
 
@@ -34,5 +35,3 @@ bun run build
 
 GitHub is the source of truth for application code and forward-only Supabase migrations. Review and apply migrations to a non-production Supabase project first; a committed migration is not evidence that it has been applied. Follow `AGENTS.md` for schema, generated types, security and testing rules. Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
 
-- Matter-level time recording with billable flags, ethical-wall-aware access and an audited work history.
-- Atomic enquiry-to-client conversion with durable links, safe retries and optional matter opening.

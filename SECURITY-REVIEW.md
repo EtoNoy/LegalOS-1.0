@@ -147,3 +147,12 @@ Matter time-entry safeguards were tightened: a database trigger rejects future-d
 ## Conflict-search completeness — 16 December 2026
 
 The conflict-search server function now requests exact counts for clients, enquiries, matters, communications and matter parties. It returns up to 100 records per category and fails the entire search if any category has more than 100 matches. It does not display a truncated subset as though it were a complete result. The response remains firm-scoped, uses the authenticated Supabase client, and is marked `private, no-store`. This reduces silent truncation risk; it does not replace a lawyer's full conflict assessment or guarantee that every spelling, alias or relationship has been identified.
+
+
+## Matter time correction and payment consistency — 16 December 2026
+
+Matter time entries can now be corrected or removed from the matter workspace. The authenticated server functions scope each operation to the firm, matter and entry ID; the database's existing RLS policies remain the authority for own-entry and owner/solicitor permissions, including matter ethical-wall access. The existing database audit trigger records inserts, corrections and removals without copying the time description into the audit snapshot. A successful correction or deletion therefore remains visible in the matter audit history.
+
+The matter workspace previously used a legacy payment path that inserted into `payments` directly and updated the invoice in a separate request. This bypassed the newer atomic payment RPC and could fail after direct payment writes were revoked, or leave partial state if the second request failed. It now uses the same six-argument `record_invoice_payment` RPC as the Billing workspace, including a stable idempotency key across retries. The UI maps its card option to the database's `card_external` value. The RPC remains the transaction boundary for invoice locking, balance validation, payment insertion and invoice status update.
+
+No new migration is required for these application changes: they rely on the existing `20261217200000_matter_time_entries.sql` and `20261217130000_invoice_payment_idempotency.sql` definitions. Those migrations are committed in the repository but their application to the connected Supabase project remains unverified. Confirm both migrations and test the relevant RLS policies before using these workflows with real client records.
