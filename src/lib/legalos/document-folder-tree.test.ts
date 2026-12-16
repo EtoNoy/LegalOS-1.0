@@ -152,6 +152,9 @@ describe('document folder move safeguards', () => {
     expect(handler).toContain('parent.data.scope !== folder.data.scope');
     expect(handler).toContain('parent.data.client_id !== folder.data.client_id');
     expect(handler).toContain('parent.data.matter_id !== folder.data.matter_id');
+    expect(handler).toContain("select('id,parent_id').eq('firm_id', data.firmId)");
+    expect(handler).toContain('wouldCreateDocumentFolderCycle(folderTree.data ?? [], data.folderId, data.parentId)');
+    expect(handler).toContain('This move would create a circular folder structure.');
   });
 
   it('keeps the database trigger as the final authority for folder scope and cycles', () => {
@@ -168,6 +171,17 @@ describe('document folder move safeguards', () => {
     expect(workspace).toContain('setUploadFolderId(activeFolder?.id ?? \'\')');
     expect(workspace).toContain('setUploadClient(destinationClientId)');
     expect(workspace).toContain('setUploadMatter(destinationMatterId)');
+  });
+
+  it('translates sibling-name uniqueness conflicts into a useful filing message', () => {
+    const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+    expect(server).toContain("if (error?.code === '23505') throw new Error('A folder with this name already exists at this level.");
+    const create = server.slice(server.indexOf('export const createFirmDocumentFolder'), server.indexOf('export const moveFirmDocumentFolder'));
+    const move = server.slice(server.indexOf('export const moveFirmDocumentFolder'), server.indexOf('export const deleteFirmDocumentFolder'));
+    const rename = server.slice(server.indexOf('export const renameFirmDocumentFolder'), server.indexOf('export const getFirmDocumentVersions'));
+    expect(create).toContain('failDocumentFolderWrite(result.error)');
+    expect(move).toContain('failDocumentFolderWrite(result.error)');
+    expect(rename).toContain('failDocumentFolderWrite(result.error)');
   });
 
   it('creates subfolders using the selected parent folder destination rather than unrelated page filters', () => {
