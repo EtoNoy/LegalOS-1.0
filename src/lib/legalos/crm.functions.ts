@@ -264,11 +264,11 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     if (matterIds.length) {
       const [disclosureResult, evidenceResult, custodyResult] = await Promise.all([
         context.supabase.from('matter_disclosure_items')
-          .select('id,matter_id,title,source,status,requested_on,due_on,received_on,created_at')
+          .select('id,matter_id,title,source,status,requested_on,due_on,received_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
         context.supabase.from('matter_evidence_items')
-          .select('id,matter_id,title,exhibit_reference,evidence_type,obtained_on,created_at')
+          .select('id,matter_id,title,exhibit_reference,evidence_type,obtained_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
         context.supabase.from('matter_evidence_custody_events')
