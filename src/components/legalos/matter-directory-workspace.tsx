@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useServerFn } from '@tanstack/react-start';
 import { BriefcaseBusiness, Download, Eye, Plus, Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getFirmMatterDirectory, getMembers, getMatterAccess, getMatterAccessActivity, setMatterAccess } from '@/lib/legalos/firm.functions';
@@ -10,7 +11,7 @@ import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createClientMatter, getMatterCreationClients, suggestMatterReference } from '@/lib/legalos/crm.functions';
+import { createClientMatter, getMatterCreationClients } from '@/lib/legalos/crm.functions';
 
 const PAGE_SIZE = 100;
 type MatterRecord = {
@@ -36,7 +37,6 @@ export function MatterDirectoryWorkspace() {
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const getClients = useServerFn(getMatterCreationClients);
   const createMatter = useServerFn(createClientMatter);
-  const suggestReference = useServerFn(suggestMatterReference);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [responsibleFilter, setResponsibleFilter] = useState('all');
@@ -79,6 +79,7 @@ export function MatterDirectoryWorkspace() {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] });
       setCreateOpen(false); setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
+      toast.success('Matter created and linked to the selected client.');
     },
   });
   const openCreateModal = () => {
@@ -148,7 +149,7 @@ export function MatterDirectoryWorkspace() {
     {createOpen && <Modal title="Create a matter" onClose={() => setCreateOpen(false)} wide>
       <form className="form-stack" onSubmit={event => { event.preventDefault(); createMatterMutation.mutate(); }}>
         <p className="muted-copy">Every matter must belong to an existing client. Select the client first; you cannot create an unlinked matter here.</p>
-        {clientChoicesQuery.isPending ? <p role="status">Loading clients…</p> : clientChoicesQuery.error ? <div className="notice-band" role="alert">{clientChoicesQuery.error.message}</div> : <label>Client<select required className="select-field" value={createClientId} onChange={event => { setCreateClientId(event.target.value); setDuplicateConfirmed(false); }}><option value="">Select an existing client</option>{clientChoices.map(client => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}</select></label>}
+        {clientChoicesQuery.isPending ? <p role="status">Loading clients…</p> : clientChoicesQuery.error ? <div className="notice-band" role="alert">{clientChoicesQuery.error.message}</div> : clientChoices.length === 0 ? <div className="notice-band">There are no clients available yet. Create the client in the Clients section first, then return here to open their matter.</div> : <label>Client<select required className="select-field" value={createClientId} onChange={event => { setCreateClientId(event.target.value); setDuplicateConfirmed(false); }}><option value="">Select an existing client</option>{clientChoices.map(client => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}</select></label>}
         {selectedClient?.existingMatters.length ? <div className="notice-band" role="group" aria-label="Existing matters confirmation">
           <strong>{selectedClient.name} already has {selectedClient.existingMatters.length} matter{selectedClient.existingMatters.length === 1 ? '' : 's'}.</strong>
           <p>Check whether this work belongs in an existing matter. Only continue if this is a genuinely separate legal engagement.</p>
