@@ -9,6 +9,7 @@ import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
 import { getTaskCountWindow, isTaskOverdue } from '@/lib/legalos/task-utils';
 import { getFirmEvents } from '@/lib/legalos/events.functions';
+import { getUserPreferences } from '@/lib/legalos/firm.functions';
 import { EVENT_KIND_LABELS, eventUrgency, findCourtDateConflicts, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
 import { toast } from 'sonner';
 import { useFirm } from './firm-context';
@@ -61,28 +62,34 @@ export function FirmCalendar() {
   const [view, setView] = useState<CalendarView>('week');
   const [weekStart, setWeekStart] = useState<'monday' | 'sunday'>('monday');
   const [dateFormat, setDateFormat] = useState<'dd/mm/yyyy' | 'yyyy-mm-dd' | 'mm/dd/yyyy'>('dd/mm/yyyy');
+  const getPersonalPreferences = useServerFn(getUserPreferences);
+  const personalPreferencesQuery = useQuery({
+    queryKey: ['user-preferences', userId],
+    queryFn: () => getPersonalPreferences(),
+    enabled: !!userId,
+    staleTime: 60_000,
+  });
   useEffect(() => {
-    setWeekStart('monday');
-    setDateFormat('dd/mm/yyyy');
-    setView('week');
+    if (!personalPreferencesQuery.isSuccess && !personalPreferencesQuery.isError) return;
+    const preferences = personalPreferencesQuery.data;
+    if (preferences) {
+      setWeekStart(preferences.weekStart);
+      setDateFormat(preferences.dateFormat);
+      setView(preferences.calendarView);
+      return;
+    }
     try {
       const raw = localStorage.getItem(`legalos-preferences:${userId ?? 'local'}`);
-      if (!raw) {
-        setWeekStart('monday');
-        setDateFormat('dd/mm/yyyy');
-        setView('week');
-        return;
-      }
-      const preferences = JSON.parse(raw) as { weekStart?: unknown; calendarView?: unknown; dateFormat?: unknown };
-      if (preferences.weekStart === 'monday' || preferences.weekStart === 'sunday') setWeekStart(preferences.weekStart);
-      if (preferences.dateFormat === 'dd/mm/yyyy' || preferences.dateFormat === 'yyyy-mm-dd' || preferences.dateFormat === 'mm/dd/yyyy') setDateFormat(preferences.dateFormat);
-      if (preferences.calendarView === 'day' || preferences.calendarView === 'week' || preferences.calendarView === 'month' || preferences.calendarView === 'agenda') setView(preferences.calendarView);
+      const legacy = raw ? JSON.parse(raw) as { weekStart?: unknown; calendarView?: unknown; dateFormat?: unknown } : {};
+      setWeekStart(legacy.weekStart === 'sunday' ? 'sunday' : 'monday');
+      setDateFormat(legacy.dateFormat === 'yyyy-mm-dd' || legacy.dateFormat === 'mm/dd/yyyy' ? legacy.dateFormat : 'dd/mm/yyyy');
+      setView(legacy.calendarView === 'day' || legacy.calendarView === 'month' || legacy.calendarView === 'agenda' ? legacy.calendarView : 'week');
     } catch {
       setWeekStart('monday');
       setDateFormat('dd/mm/yyyy');
       setView('week');
     }
-  }, [userId]);
+  }, [personalPreferencesQuery.isSuccess, personalPreferencesQuery.isError, personalPreferencesQuery.data, userId]);
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => calendarDateKey(new Date()));
   const [staff, setStaff] = useState('all');
