@@ -25,6 +25,7 @@ describe('Invoice payment idempotency', () => {
     expect(functions).toContain('_idempotency_key: data.idempotencyKey');
     expect(workspace).toContain('paymentRequestKeys.current.get(selected.id) ?? crypto.randomUUID()');
     expect(workspace).toContain('paymentRequestKeys.current.delete(selected.id)');
-    expect(workspace).toContain('idempotencyKey: paymentRequestKey.current');
+    expect(workspace).toContain('paymentRequestKeys.current.set(selected.id, idempotencyKey)');
+    expect(workspace).toContain('idempotencyKey });');
   });
 });

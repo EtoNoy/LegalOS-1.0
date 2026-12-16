@@ -732,13 +732,13 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       const folderFilter = buildSearchOrFilter(['name'], term);
       const [matchingClients, matchingMatters, matchingFolders, matchingTaggedDocuments] = await Promise.all([
         clientFilter
-          ? context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(100)
+          ? context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(1000)
           : Promise.resolve({ data: [], error: null }),
         matterFilter
-          ? context.supabase.from('matters').select('id').eq('firm_id', data.firmId).or(matterFilter).limit(100)
+          ? context.supabase.from('matters').select('id').eq('firm_id', data.firmId).or(matterFilter).limit(1000)
           : Promise.resolve({ data: [], error: null }),
         folderFilter
-          ? context.supabase.from('document_folders').select('id').eq('firm_id', data.firmId).or(folderFilter).limit(100)
+          ? context.supabase.from('document_folders').select('id').eq('firm_id', data.firmId).or(folderFilter).limit(1000)
           : Promise.resolve({ data: [], error: null }),
         term.length <= 40
           ? context.supabase.from('documents').select('id').eq('firm_id', data.firmId).contains('tags', [term]).limit(100)
@@ -794,11 +794,27 @@ export const getFirmDocumentFolders = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const result = await context.supabase.from('document_folders')
-      .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at')
-      .eq('firm_id', data.firmId).order('name', { ascending: true }).limit(2000);
-    fail(result.error);
-    return result.data ?? [];
+    const folders: Array<{
+      id: string; firm_id: string; parent_id: string | null; name: string; scope: string;
+      client_id: string | null; matter_id: string | null; created_at: string; updated_at: string;
+    }> = [];
+    const pageSize = 1000;
+    const maximumFolders = 20000;
+    for (let offset = 0; offset <= maximumFolders; offset += pageSize) {
+      const result = await context.supabase.from('document_folders')
+        .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at')
+        .eq('firm_id', data.firmId)
+        .order('name', { ascending: true }).order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      fail(result.error);
+      const page = result.data ?? [];
+      folders.push(...page);
+      if (page.length < pageSize) return folders;
+      if (offset >= maximumFolders) {
+        throw new Error('This firm has more than 20,000 document folders. Narrow the filing structure before continuing.');
+      }
+    }
+    return folders;
   });
 
 export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
