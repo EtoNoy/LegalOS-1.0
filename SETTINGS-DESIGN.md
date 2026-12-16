@@ -28,7 +28,7 @@ Settings should be the control centre for how a legal practice configures LegalO
 
 ## Current implementation
 
-The Settings workspace currently has a firm/personal navigation split and owner-gates firm administration. Existing firm profile and membership actions remain server-backed. Team membership supports listing, adding an existing LegalOS user, searching, status filtering, role changes and suspension/revocation with confirmation.
+The Settings workspace currently has a firm/personal navigation split and owner-gates firm administration. Existing firm profile and membership actions remain server-backed. Team membership supports listing, adding an existing LegalOS user, searching, status filtering, role changes and suspension/revocation with confirmation. The roster highlights active owners, confirms owner assignment, and disables changes to the last active owner before the database invariant is reached.
 
 Personal appearance and regional preferences are currently stored in browser local storage under a user-scoped key. Theme selection supports system, light and dark; accent selection supports terracotta, slate, forest and ocean; density supports comfortable and compact. Timezone, date format and week-start values are saved as preferences but are not yet consumed by every calendar/date component. Notification category toggles are saved preferences only: no email, push, SMS or scheduled delivery is implied.
 
