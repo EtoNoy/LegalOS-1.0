@@ -907,6 +907,10 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     fail(document.error);
     const records = (result.data ?? []).map(version => ({
       ...version,
+      // Only return an object key when this caller can actually resume its
+      // own pending upload. Available and other members' paths stay server-side.
+      storage_path: version.status === 'uploading' && version.uploaded_by === context.userId
+        ? version.storage_path : null,
       is_current: version.id === document.data?.current_version_id,
       can_cleanup: version.status === 'failed' && version.uploaded_by === context.userId,
       can_resume: version.status === 'uploading' && version.uploaded_by === context.userId,
