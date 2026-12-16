@@ -324,16 +324,14 @@ export const updateMatterTimeEntry = createServerFn({ method: 'POST' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const result = await context.supabase.from('matter_time_entries').update({
-      description: data.description,
-      duration_minutes: data.durationMinutes,
-      work_date: data.workDate,
-      billable: data.billable,
-    }).eq('id', data.entryId).eq('firm_id', data.firmId).eq('matter_id', data.matterId)
-      .select('id,firm_id,matter_id,user_id,description,duration_minutes,work_date,billable,created_at,updated_at').maybeSingle();
+    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const result = await rpc('update_matter_time_entry', {
+      _firm_id: data.firmId, _entry_id: data.entryId, _matter_id: data.matterId,
+      _description: data.description, _duration_minutes: data.durationMinutes,
+      _work_date: data.workDate, _billable: data.billable,
+    });
     fail(result.error);
-    if (!result.data) throw new Error('Time entry not found or you do not have permission to correct it.');
-    return result.data;
+    return result.data as { id: string; firm_id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; updated_at: string };
   });
 
 export const deleteMatterTimeEntry = createServerFn({ method: 'POST' })
@@ -341,14 +339,13 @@ export const deleteMatterTimeEntry = createServerFn({ method: 'POST' })
   .inputValidator(input => firmIdSchema.extend({ entryId: z.uuid(), matterId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const result = await context.supabase.from('matter_time_entries').delete()
-      .eq('id', data.entryId).eq('firm_id', data.firmId).eq('matter_id', data.matterId)
-      .select('id').maybeSingle();
+    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const result = await rpc('delete_matter_time_entry', {
+      _firm_id: data.firmId, _entry_id: data.entryId, _matter_id: data.matterId,
+    });
     fail(result.error);
-    if (!result.data) throw new Error('Time entry not found or you do not have permission to remove it.');
-    return { id: result.data.id };
+    return { id: result.data as string };
   });
-
 
 const activityInput = firmIdSchema.extend({
   clientId: z.uuid(),

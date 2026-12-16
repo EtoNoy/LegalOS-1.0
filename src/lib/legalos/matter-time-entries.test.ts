@@ -14,6 +14,8 @@ describe('Matter time recording', () => {
     expect(migration).toContain('matter_time_entries_history_idx');
     expect(migration).toContain('billable boolean not null default true');
     expect(migration).toContain('description_changed');
+    expect(migration).toContain('update_matter_time_entry');
+    expect(migration).toContain('delete_matter_time_entry');
     expect(migration).toContain('public.capture_matter_time_entry_activity');
     expect(migration).not.toContain('execute function public.write_audit_event()');
   });
@@ -34,8 +36,8 @@ describe('Matter time recording', () => {
 
   it('supports permission-checked corrections and audited removal through the authenticated server functions', () => {
     expect(source).toContain('export const updateMatterTimeEntry');
-    expect(source).toContain("from('matter_time_entries').update");
-    expect(source).toContain("from('matter_time_entries').delete");
+    expect(source).toContain("rpc('update_matter_time_entry'");
+    expect(source).toContain("rpc('delete_matter_time_entry'");
     expect(source).toContain("eq('matter_id', data.matterId)");
     expect(ui).toContain('updateTimeEntry({ data: { ...input, entryId: editingTimeEntryId } })');
     expect(ui).toContain("window.confirm('Remove this time entry?");
