@@ -1113,7 +1113,13 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
       const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
       fail(removed.error);
     }
-    const completed = await context.supabase.rpc('complete_failed_document_version_cleanup', {
+    // This RPC is introduced by a repository migration; keep the cast narrow
+    // until generated Supabase types are refreshed from the deployed schema.
+    const cleanupRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: boolean | null; error: { message: string } | null }>;
+    const completed = await cleanupRpc('complete_failed_document_version_cleanup', {
       _firm_id: data.firmId, _version_id: data.versionId,
     });
     fail(completed.error);
