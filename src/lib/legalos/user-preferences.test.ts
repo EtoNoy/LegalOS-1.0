@@ -38,6 +38,8 @@ describe('account-level personal preferences', () => {
     expect(settings).toContain('These preferences follow your account across browsers and devices.');
     expect(workspace).toContain("queryKey: ['user-preferences', userId]");
     expect(workspace).toContain("document.documentElement.dataset['accent'] = preferences.accent");
+    expect(workspace).toContain('savePersonalPreferencesMutation.mutate');
+    expect(workspace).toContain('saveUserPreferences');
     expect(calendar).toContain('setWeekStart(preferences.weekStart)');
     expect(calendar).toContain('setDateFormat(preferences.dateFormat)');
     expect(calendar).toContain('setView(preferences.calendarView)');
