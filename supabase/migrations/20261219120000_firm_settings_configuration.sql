@@ -189,11 +189,11 @@ begin
   if _section not in ('branding','practice','workflows','billing','client_experience','security','documents') then
     raise exception 'Unsupported firm settings section.';
   end if;
-  if jsonb_typeof(_value) <> 'object' or pg_column_size(_value) > 65536 then
+  if _value is null or jsonb_typeof(_value) is distinct from 'object' or pg_column_size(_value) > 65536 then
     raise exception 'Settings must be a JSON object no larger than 64 KB.';
   end if;
 
-  insert into public.firm_settings (
+  insert into public.firm_settings as current_settings (
     firm_id, branding, practice, workflows, billing, client_experience, security, documents, updated_by, updated_at
   )
   values (
@@ -209,13 +209,13 @@ begin
     now()
   )
   on conflict (firm_id) do update set
-    branding = case when _section = 'branding' then _value else public.firm_settings.branding end,
-    practice = case when _section = 'practice' then _value else public.firm_settings.practice end,
-    workflows = case when _section = 'workflows' then _value else public.firm_settings.workflows end,
-    billing = case when _section = 'billing' then _value else public.firm_settings.billing end,
-    client_experience = case when _section = 'client_experience' then _value else public.firm_settings.client_experience end,
-    security = case when _section = 'security' then _value else public.firm_settings.security end,
-    documents = case when _section = 'documents' then _value else public.firm_settings.documents end,
+    branding = case when _section = 'branding' then _value else current_settings.branding end,
+    practice = case when _section = 'practice' then _value else current_settings.practice end,
+    workflows = case when _section = 'workflows' then _value else current_settings.workflows end,
+    billing = case when _section = 'billing' then _value else current_settings.billing end,
+    client_experience = case when _section = 'client_experience' then _value else current_settings.client_experience end,
+    security = case when _section = 'security' then _value else current_settings.security end,
+    documents = case when _section = 'documents' then _value else current_settings.documents end,
     updated_by = auth.uid(),
     updated_at = now()
   returning updated_at into updated;
