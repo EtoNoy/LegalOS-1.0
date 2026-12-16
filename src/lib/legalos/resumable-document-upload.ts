@@ -155,7 +155,6 @@ export async function uploadLegalDocument(
   onProgress?.(offset, file.size);
 
   while (offset < file.size) {
-    const end = Math.min(offset + CHUNK_SIZE, file.size);
     let confirmed = false;
     let lastError: unknown;
 
@@ -163,6 +162,9 @@ export async function uploadLegalDocument(
       const retryDelay = RETRY_DELAYS[attempt] ?? 0;
       if (retryDelay > 0) await wait(retryDelay);
       try {
+        // Recalculate after every retry because recovery may move the offset
+        // forward or restart a newly-created session at byte zero.
+        const end = Math.min(offset + CHUNK_SIZE, file.size);
         const response = await fetch(uploadUrl, {
           method: 'PATCH',
           headers: {
