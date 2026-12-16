@@ -12,6 +12,10 @@ const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
 const status = z.enum(['active', 'suspended', 'revoked']);
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
+function failDocumentFolderWrite(error: { code?: string; message: string } | null) {
+  if (error?.code === '23505') throw new Error('A folder with this name already exists at this level. Choose a different name.');
+  fail(error);
+}
 function isMissingRelation(error: { code?: string; message: string } | null, relation: string) {
   if (!error) return false;
   return error.code === 'PGRST205' || error.code === '42P01' || (error.message.toLowerCase().includes(relation) && /does not exist|schema cache|could not find/i.test(error.message));
@@ -831,7 +835,7 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
       client_id: clientId || null, matter_id: data.scope === 'matter' ? data.matterId || null : null,
       parent_id: data.parentId || null,
     }).select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
-    fail(result.error); return result.data;
+    failDocumentFolderWrite(result.error); return result.data;
   });
 
 
@@ -875,7 +879,7 @@ export const moveFirmDocumentFolder = createServerFn({ method: 'POST' })
       .update({ parent_id: data.parentId || null })
       .eq('id', data.folderId).eq('firm_id', data.firmId)
       .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
-    fail(result.error);
+    failDocumentFolderWrite(result.error);
     return result.data;
   });
 
@@ -921,7 +925,7 @@ export const renameFirmDocumentFolder = createServerFn({ method: 'POST' })
     const result = await context.supabase.from('document_folders').update({ name: data.name })
       .eq('id', data.folderId).eq('firm_id', data.firmId)
       .select('id,firm_id,parent_id,name,scope,client_id,matter_id,created_at,updated_at').single();
-    fail(result.error); return result.data;
+    failDocumentFolderWrite(result.error); return result.data;
   });
 
 
