@@ -29,7 +29,10 @@ begin
   if _method is null or length(btrim(_method)) = 0 or length(_method) > 60 then
     raise exception 'Choose a valid payment method';
   end if;
-  if _paid_on is null or _paid_on > current_date then
+  if _method not in ('bank_transfer', 'cash', 'card_external', 'cheque', 'other') then
+    raise exception 'Choose a supported payment method';
+  end if;
+  if _paid_on is null or _paid_on > (now() at time zone 'Australia/Sydney')::date then
     raise exception 'Payment date cannot be in the future';
   end if;
 
