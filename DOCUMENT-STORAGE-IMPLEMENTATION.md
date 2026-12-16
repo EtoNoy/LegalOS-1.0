@@ -10,7 +10,7 @@ This document describes the implementation currently present in the repository. 
 - The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
 - Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
-- Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer.
+- Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
 - Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
 - Version history and document activity are shown in the document detail view.
 - Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
@@ -44,6 +44,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 13. `20261216210000_remove_legacy_document_storage_policies.sql`
 14. `20261216220000_atomic_failed_document_cleanup.sql`
 15. `20261216230000_harden_document_download_audit_rpc.sql`
+16. `20261217090000_prevent_stale_document_version_finalization.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
