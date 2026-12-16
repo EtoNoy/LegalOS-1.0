@@ -10,11 +10,15 @@ security invoker
 set search_path = public
 as $$
 begin
-  if new.completed then
-    if tg_op = 'INSERT' or old.completed is distinct from true then
+  if tg_op = 'INSERT' then
+    if new.completed then
       new.completed_at := now();
+    else
+      new.completed_at := null;
     end if;
-  else
+  elsif new.completed and old.completed is distinct from true then
+    new.completed_at := now();
+  elsif not new.completed then
     new.completed_at := null;
   end if;
   return new;
