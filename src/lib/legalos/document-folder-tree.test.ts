@@ -64,6 +64,8 @@ describe('document integrity review feedback', () => {
     const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
     expect(workspace).toContain('document-detail-location-link');
     expect(workspace).toContain('selectPersistentFolder(selectedDoc.folder_id!)');
+    expect(workspace).toContain("setClientFilter(target.client_id ?? 'all')");
+    expect(workspace).toContain("setMatterFilter(target.matter_id ?? 'all')");
   });
 
   it('shows progress and allows retry when the full relationship review cannot load', () => {
