@@ -116,3 +116,10 @@ Migration: `20261217150000_document_search_trigram_indexes.sql`. It enables the 
 The document register's stable newest-first page order is supported by a composite index on `(firm_id, created_at DESC, id DESC)`. Folder-tree retrieval's deterministic name/ID order is supported by `(firm_id, name, id)`. These complement the trigram indexes for substring matching. Actual query plans and index size should still be monitored with representative firm data.
 
 Migration: `20261217160000_document_library_pagination_indexes.sql`. It is committed but has not been verified as applied to the connected Supabase project.
+
+
+## Complete version and activity history — 16 December 2026
+
+Version history and document activity now use server-side, bounded pages of 50 records, with exact totals and explicit controls to load older entries. The earlier fixed 100-row ceiling is removed. Activity ordering is deterministic by timestamp and event ID, and the new `document_activity_history_stable_idx` index matches that query. Both endpoints set private, no-store response headers and remain subject to the authenticated Supabase client and table RLS, including the matter ethical-wall restrictive policy.
+
+Migration: `20261217170000_document_activity_history_index.sql`. It replaces the prior activity-history index with one that includes the stable ID tie-breaker. It is committed but not verified as applied to the connected Supabase project.
