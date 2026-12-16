@@ -499,3 +499,8 @@ The current folder's root-to-current breadcrumb is now shown in the library tool
 
 
 Filing navigation and upload continuity: opening a folder from a document record or breadcrumb automatically expands its ancestor chain, so the selected location is visible in the tree. After a folder move, the moved folder remains selected and its new parent is expanded. The Prepare filing action now inherits the current folder, client or matter destination, reducing misfiling caused by losing context between browsing and uploading. The server validates ancestry when moving folders and when creating nested folders; the existing database trigger remains the final authority. Duplicate sibling names are reported as a clear folder-level conflict rather than a raw database error.
+
+
+## Document file overview clarity — 16 December 2026
+
+The document detail panel now distinguishes three materially different states: a filing record with no stored file, an available original file, and a failed latest upload. It no longer labels every document as “Preview unavailable” when a secure preview may actually be opened from version history. Guidance is based on the current MIME type and only advertises inline preview for PDF, JPEG, PNG, WebP and GIF. When a later upload fails, the panel explicitly explains that an earlier available version may still be present in version history. This is presentation guidance only; file availability and access remain determined by the version records and server-side authorization.
