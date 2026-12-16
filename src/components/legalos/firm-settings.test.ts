@@ -27,6 +27,10 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Save profile');
     expect(source).toContain('Email changes must be completed through the account authentication provider');
     expect(source).toContain('useServerFn(getMembers)');
+    expect(source).toContain('useServerFn(getMembershipHistory)');
+    expect(source).toContain('Recent membership activity');
+    expect(firmFunctions).toContain(".eq('table_name', 'firm_memberships')");
+    expect(firmFunctions).toContain('Only active firm owners can view membership history.');
     expect(source).toContain('useServerFn(addMember)');
     expect(source).toContain('Filter team role');
     expect(source).toContain('Showing {visible.length} of {rows.length} memberships.');
