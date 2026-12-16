@@ -866,6 +866,58 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
 
 
 
+
+const documentLibraryPreferencesSchema = z.object({
+  columns: z.object({
+    client: z.boolean(),
+    matter: z.boolean(),
+    folder: z.boolean(),
+    category: z.boolean(),
+    status: z.boolean(),
+    fileSize: z.boolean(),
+    dateAdded: z.boolean(),
+  }),
+  viewMode: z.enum(['list','grid']),
+  density: z.enum(['comfortable','compact']),
+  expandedFolderIds: z.array(z.uuid()).max(5000),
+});
+
+export const getFirmDocumentLibraryPreferences = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('firm_member_preferences')
+      .select('value').eq('firm_id', data.firmId).eq('user_id', context.userId)
+      .eq('section', 'document_library').maybeSingle();
+    fail(result.error);
+    return result.data ? documentLibraryPreferencesSchema.parse(result.data.value) : null;
+  });
+
+export const saveFirmDocumentLibraryPreferences = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    value: documentLibraryPreferencesSchema,
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const result = await context.supabase.from('firm_member_preferences').upsert({
+      firm_id: data.firmId,
+      user_id: context.userId,
+      section: 'document_library',
+      value: data.value,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'firm_id,user_id,section' }).select('updated_at').single();
+    fail(result.error);
+    if (!result.data) throw new Error('Your document library preferences could not be saved.');
+    return { updatedAt: result.data.updated_at };
+  });
+
 const documentSavedViewFiltersSchema = z.object({
   search: z.string().max(100),
   folder: z.string().max(100),
