@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const auditMigration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261215181000_document_activity_audit.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063327_document_activity_audit.sql'),
   'utf8',
 );
 const ethicalWallMigration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261215190000_matter_ethical_walls.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063340_matter_ethical_walls.sql'),
   'utf8',
 );
 
