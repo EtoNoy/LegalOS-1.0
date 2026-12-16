@@ -643,7 +643,9 @@ export function DocumentsWorkspace() {
   const getClientMatters = (clientId: string) => matters.filter(matter => matter.client_id === clientId);
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
-  const relationshipReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError && (!needsMatterRelationshipReview || (!mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError));
+  const documentIntegrityReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
+  const matterRelationshipReviewComplete = documentIntegrityReviewComplete && !mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError;
+  const relationshipReviewComplete = needsMatterRelationshipReview ? matterRelationshipReviewComplete : documentIntegrityReviewComplete;
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
       const client = getClient(doc);
@@ -693,7 +695,7 @@ export function DocumentsWorkspace() {
   });
   const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
-    return { ...doc, matter_client_id: relationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: relationshipReviewComplete ? !!matter : undefined };
+    return { ...doc, matter_client_id: matterRelationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: matterRelationshipReviewComplete ? !!matter : undefined };
   }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }, [search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
   useEffect(() => {
@@ -953,7 +955,7 @@ export function DocumentsWorkspace() {
         </details>}
       </div>
     </div>}
-    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => setRelationshipReviewRequested(false)}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
+    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor('matter-relationships'); void loadAllRelationshipRecords(true); }}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
@@ -970,9 +972,9 @@ export function DocumentsWorkspace() {
            {relationshipReviewLoading ? <span>Checking all accessible {needsMatterRelationshipReview ? 'matters and documents' : 'documents'}… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor(needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'); void loadAllRelationshipRecords(needsMatterRelationshipReview); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
          </div>}
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
-         <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{relationshipReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
-         <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{relationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
-         <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
+         <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{documentIntegrityReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
+         <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{matterRelationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
+         <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{matterRelationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
         <div className="documents-side-title documents-side-subtitle">FOLDERS</div>
         <div className="document-folder-create-row"><Button size="sm" variant="outline" onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button>{availableFolderParentIds.size > 0 && <><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([...availableFolderParentIds])}>Expand all</Button><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([])}>Collapse all</Button></>}</div>
         {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
