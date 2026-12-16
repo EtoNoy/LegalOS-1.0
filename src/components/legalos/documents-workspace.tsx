@@ -296,11 +296,17 @@ export function DocumentsWorkspace() {
             description: uploadDescription.trim(),
             tags: parseDocumentTags(uploadTags),
           } });
-          if (!pendingDocumentUploads[queueKey]) {
-            setPendingDocumentUploads(current => ({ ...current, [queueKey]: record }));
-          }
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
+          }
+          if (!pendingDocumentUploads[queueKey]) {
+            setPendingDocumentUploads(current => ({
+              ...current,
+              [queueKey]: {
+                id: record.id, storage_path: record.storage_path,
+                mime_type: record.mime_type, version_id: record.version_id,
+              },
+            }));
           }
           try {
             await uploadLegalDocument(file, record.storage_path, record.mime_type, (uploadedBytes, totalBytes) => {
