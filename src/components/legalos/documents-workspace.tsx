@@ -693,7 +693,12 @@ export function DocumentsWorkspace() {
       if (sortBy === 'matter') return (getMatter(a.matter_id)?.title ?? 'No matter linked').localeCompare(getMatter(b.matter_id)?.title ?? 'No matter linked') || a.name.localeCompare(b.name);
       if (sortBy === 'category') return getFolder(a).localeCompare(getFolder(b)) || a.name.localeCompare(b.name);
       if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
-      if (sortBy === 'size') return (a.file_size ?? -1) - (b.file_size ?? -1) || a.name.localeCompare(b.name);
+      if (sortBy === 'size') {
+        if (a.file_size == null && b.file_size == null) return a.name.localeCompare(b.name);
+        if (a.file_size == null) return 1;
+        if (b.file_size == null) return -1;
+        return a.file_size - b.file_size || a.name.localeCompare(b.name);
+      }
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
   }, [docs, clients, matters, documentFolders, relationshipReviewComplete, search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
