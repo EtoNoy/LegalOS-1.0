@@ -478,9 +478,9 @@ export function DocumentsWorkspace() {
   });
   const docsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'documents-library', documentSearchQuery],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, offset: pageParam, limit: 100, search: documentSearchQuery || undefined } }),
-    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    initialPageParam: null as { createdAt: string; id: string } | null,
+    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, before: pageParam ?? undefined, limit: 100, search: documentSearchQuery || undefined } }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: !!firmId,
   });
   const clientsQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-clients'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'clients', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });

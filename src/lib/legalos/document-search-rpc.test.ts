@@ -20,13 +20,15 @@ describe('Document Centre server-side search', () => {
 
     expect(searchHandler).toContain("searchRpc('search_firm_documents'");
     expect(searchHandler).toContain('_firm_id: data.firmId');
-    expect(searchHandler).toContain('_offset: data.offset');
+    expect(searchHandler).toContain('_before_created_at: data.before?.createdAt ?? null');
+    expect(searchHandler).toContain('_before_id: data.before?.id ?? null');
     expect(searchHandler).toContain('_limit: data.limit');
     expect(searchHandler).not.toContain('.limit(1000)');
   });
 
   it('enforces active membership, firm scope and ethical-wall access in SQL', () => {
     expect(migration).toContain('security invoker');
+    expect(migration).toContain('drop function if exists public.search_firm_documents(uuid, text, integer, integer)');
     expect(migration).toContain('public.is_firm_member(_firm_id)');
     expect(migration).toContain('public.can_access_document(d.id, d.firm_id)');
     expect(migration).toContain('d.firm_id = _firm_id');
@@ -42,8 +44,10 @@ describe('Document Centre server-side search', () => {
     expect(migration).toContain('public.matters m');
     expect(migration).toContain('public.document_folders f');
     expect(migration).toContain('count(*)::bigint as total');
-    expect(migration).toContain('offset _offset');
-    expect(migration).toContain('limit _limit');
+    expect(migration).toContain('(_before_created_at, _before_id)');
+    expect(migration).toContain('limit _limit + 1');
+    expect(migration).toContain('nextCursor');
+    expect(migration).not.toContain('offset _offset');
   });
 
   it('escapes LIKE metacharacters so user search text is literal', () => {

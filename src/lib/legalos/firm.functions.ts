@@ -709,7 +709,7 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
 export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
-    offset: z.number().int().min(0).max(10000000).default(0),
+    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
     limit: z.number().int().min(1).max(100).default(100),
     search: z.string().trim().max(100).optional(),
   }).parse(input))
@@ -718,20 +718,20 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     const searchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number } | null; error: { message: string } | null }>;
+    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number; nextCursor: { createdAt: string; id: string } | null } | null; error: { message: string } | null }>;
     const result = await searchRpc('search_firm_documents', {
       _firm_id: data.firmId,
       _search: data.search?.trim() ?? '',
-      _offset: data.offset,
+      _before_created_at: data.before?.createdAt ?? null,
+      _before_id: data.before?.id ?? null,
       _limit: data.limit,
     });
     fail(result.error);
-    const payload = result.data ?? { records: [], total: 0 };
-    const total = Number(payload.total ?? 0);
+    const payload = result.data ?? { records: [], total: 0, nextCursor: null };
     return {
       records: (payload.records ?? []) as unknown as Tables<'documents'>[],
-      total,
-      nextOffset: getNextDocumentOffset(data.offset, data.limit, total),
+      total: Number(payload.total ?? 0),
+      nextCursor: payload.nextCursor ?? null,
     };
   });
 

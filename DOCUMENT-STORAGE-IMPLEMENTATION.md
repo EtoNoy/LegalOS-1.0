@@ -49,7 +49,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 18. `20261217110000_accessible_document_duplicate_detection.sql`
 19. `20261217120000_document_version_history_index.sql`
 20. `20261217130000_invoice_payment_idempotency.sql`
-21. `20261217140000_server_side_document_search.sql`
+21. `20261217140000_server_side_document_search.sql (superseded by `20261217220000_document_search_keyset_pagination.sql`)`
 22. `20261217150000_document_search_trigram_indexes.sql`
 23. `20261217160000_document_library_pagination_indexes.sql`
 24. `20261217170000_document_activity_history_index.sql`
