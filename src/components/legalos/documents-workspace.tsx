@@ -464,16 +464,16 @@ export function DocumentsWorkspace() {
   const foldersQuery = useQuery({ queryKey: ['firm', firmId, 'document-folders'], queryFn: () => getDocumentFolders({ data: { firmId } }), enabled: !!firmId });
   const documentVersionsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'document-versions', selectedDoc?.id],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDocumentVersions({ data: { firmId, documentId: selectedDoc?.id ?? '', offset: pageParam, limit: 50 } }),
-    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam }) => getDocumentVersions({ data: { firmId, documentId: selectedDoc?.id ?? '', beforeVersionNumber: pageParam ?? undefined, limit: 50 } }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: !!firmId && !!selectedDoc?.id,
   });
   const documentActivityQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'document-activity', selectedDoc?.id],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => getDocumentActivity({ data: { firmId, documentId: selectedDoc?.id ?? '', offset: pageParam, limit: 50 } }),
-    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    initialPageParam: null as { createdAt: string; id: string } | null,
+    queryFn: ({ pageParam }) => getDocumentActivity({ data: { firmId, documentId: selectedDoc?.id ?? '', before: pageParam ?? undefined, limit: 50 } }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: !!firmId && !!selectedDoc?.id,
   });
   const docsQuery = useInfiniteQuery({

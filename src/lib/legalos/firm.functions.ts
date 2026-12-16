@@ -883,7 +883,7 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     documentId: z.uuid(),
-    offset: z.number().int().min(0).max(10000000).default(0),
+    beforeVersionNumber: z.number().int().positive().optional(),
     limit: z.number().int().min(1).max(100).default(50),
   }).parse(input))
   .handler(async ({ data, context }) => {
@@ -891,12 +891,16 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const result = await context.supabase.from('document_versions')
-      .select('id,document_id,version_number,original_filename,mime_type,file_size,storage_path,uploaded_by,uploaded_at,version_note,status,storage_cleaned_at,content_sha256', { count: 'exact' })
+    let query = context.supabase.from('document_versions')
+      .select('id,document_id,version_number,original_filename,mime_type,file_size,storage_path,uploaded_by,uploaded_at,version_note,status,storage_cleaned_at,content_sha256', data.beforeVersionNumber === undefined ? { count: 'exact' } : {})
       .eq('firm_id', data.firmId).eq('document_id', data.documentId)
-      .order('version_number', { ascending: false }).range(data.offset, data.offset + data.limit - 1);
+      .order('version_number', { ascending: false });
+    if (data.beforeVersionNumber !== undefined) query = query.lt('version_number', data.beforeVersionNumber);
+    const result = await query.limit(data.limit + 1);
     fail(result.error);
-    const uploaderIds = [...new Set((result.data ?? []).map(version => version.uploaded_by))];
+    const hasMore = (result.data?.length ?? 0) > data.limit;
+    const pageRecords = (result.data ?? []).slice(0, data.limit);
+    const uploaderIds = [...new Set(pageRecords.map(version => version.uploaded_by))];
     const profiles = uploaderIds.length
       ? await context.supabase.from('profiles').select('id,full_name,email').in('id', uploaderIds)
       : { data: [], error: null };
@@ -905,10 +909,8 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
     const document = await context.supabase.from('documents')
       .select('current_version_id').eq('id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
     fail(document.error);
-    const records = (result.data ?? []).map(version => ({
+    const records = pageRecords.map(version => ({
       ...version,
-      // Only return an object key when this caller can actually resume its
-      // own pending upload. Available and other members' paths stay server-side.
       storage_path: version.status === 'uploading' && version.uploaded_by === context.userId
         ? version.storage_path : null,
       is_current: version.id === document.data?.current_version_id,
@@ -917,8 +919,11 @@ export const getFirmDocumentVersions = createServerFn({ method: 'GET' })
       uploader_name: profileById.get(version.uploaded_by)?.full_name
         || profileById.get(version.uploaded_by)?.email || 'Firm member',
     }));
-    const total = result.count ?? 0;
-    return { records, total, nextOffset: getNextDocumentOffset(data.offset, data.limit, total) };
+    return {
+      records,
+      total: data.beforeVersionNumber === undefined ? result.count ?? 0 : 0,
+      nextCursor: hasMore ? pageRecords[pageRecords.length - 1]?.version_number ?? null : null,
+    };
   });
 
 export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
@@ -1017,7 +1022,7 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     documentId: z.uuid(),
-    offset: z.number().int().min(0).max(10000000).default(0),
+    before: z.object({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   }).parse(input))
   .handler(async ({ data, context }) => {
@@ -1025,19 +1030,24 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const result = await context.supabase.from('document_activity')
-      .select('id,document_id,version_id,actor_id,action,details,created_at', { count: 'exact' })
+    let query = context.supabase.from('document_activity')
+      .select('id,document_id,version_id,actor_id,action,details,created_at', data.before ? {} : { count: 'exact' })
       .eq('firm_id', data.firmId).eq('document_id', data.documentId)
-      .order('created_at', { ascending: false }).order('id', { ascending: false })
-      .range(data.offset, data.offset + data.limit - 1);
+      .order('created_at', { ascending: false }).order('id', { ascending: false });
+    if (data.before) {
+      query = query.or(`created_at.lt.${data.before.createdAt},and(created_at.eq.${data.before.createdAt},id.lt.${data.before.id})`);
+    }
+    const result = await query.limit(data.limit + 1);
     fail(result.error);
-    const actorIds = [...new Set((result.data ?? []).map(event => event.actor_id).filter((id): id is string => !!id))];
+    const hasMore = (result.data?.length ?? 0) > data.limit;
+    const pageRecords = (result.data ?? []).slice(0, data.limit);
+    const actorIds = [...new Set(pageRecords.map(event => event.actor_id).filter((id): id is string => !!id))];
     const profiles = actorIds.length
       ? await context.supabase.from('profiles').select('id,full_name,email').in('id', actorIds)
       : { data: [], error: null };
     fail(profiles.error);
     const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile]));
-    const records = (result.data ?? []).map(event => {
+    const records = pageRecords.map(event => {
       const details = (event.details ?? {}) as Record<string, unknown>;
       const labels: Record<string, string> = {
         upload_started: 'Upload started',
@@ -1064,8 +1074,12 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
           : 'Former member',
       };
     });
-    const total = result.count ?? 0;
-    return { records, total, nextOffset: getNextDocumentOffset(data.offset, data.limit, total) };
+    const last = pageRecords[pageRecords.length - 1];
+    return {
+      records,
+      total: data.before ? 0 : result.count ?? 0,
+      nextCursor: hasMore && last ? { createdAt: last.created_at, id: last.id } : null,
+    };
   });
 
 export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POST' })

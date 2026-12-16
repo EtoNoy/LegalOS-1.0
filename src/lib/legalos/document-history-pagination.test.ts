@@ -10,7 +10,11 @@ describe('Document history pagination', () => {
     const handler = server.slice(server.indexOf('export const getFirmDocumentVersions'), server.indexOf('export const createFirmDocumentVersion'));
     expect(handler).toContain("limit: z.number().int().min(1).max(100).default(50)");
     expect(handler).toContain("{ count: 'exact' }");
-    expect(handler).toContain(".order('version_number', { ascending: false }).range(data.offset, data.offset + data.limit - 1)");
+    expect(handler).toContain(".order('version_number', { ascending: false })");
+    expect(handler).toContain('beforeVersionNumber');
+    expect(handler).toContain('query.limit(data.limit + 1)');
+    expect(handler).toContain('nextCursor');
+    expect(handler).not.toContain('.range(');
     expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
     expect(handler).toContain("version.status === 'uploading' && version.uploaded_by === context.userId");
     expect(handler).toContain('version.storage_path : null');
@@ -21,7 +25,12 @@ describe('Document history pagination', () => {
     const handler = server.slice(server.indexOf('export const getFirmDocumentActivity'), server.indexOf('export const createFirmDocumentVersionPreviewUrl'));
     expect(handler).toContain("{ count: 'exact' }");
     expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
-    expect(handler).toContain('.range(data.offset, data.offset + data.limit - 1)');
+    expect(handler).toContain(".order('created_at', { ascending: false }).order('id', { ascending: false })");
+    expect(handler).toContain('created_at.lt.');
+    expect(handler).toContain('id.lt.');
+    expect(handler).toContain('query.limit(data.limit + 1)');
+    expect(handler).toContain('nextCursor');
+    expect(handler).not.toContain('.range(');
     expect(handler).toContain('getNextDocumentOffset(data.offset, data.limit, total)');
     expect(handler).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });
@@ -39,6 +48,8 @@ describe('Document history pagination', () => {
     expect(ui).toContain('versions loaded');
     expect(ui).toContain('events loaded');
     expect(ui).toContain('documentVersionsQuery.data?.pages[0]?.total');
+    expect(ui).toContain('beforeVersionNumber: pageParam ?? undefined');
+    expect(ui).toContain('before: pageParam ?? undefined');
     expect(ui).toContain('documentActivityQuery.data?.pages[0]?.total');
   });
 });
