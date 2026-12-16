@@ -176,6 +176,8 @@ describe('document folder move safeguards', () => {
     expect(workspace).toContain('availableFolderParentIds');
     expect(workspace).toContain('doc.folder_id === selectedFolderId || selectedFolderDescendantIds.has');
     expect(workspace).toContain('documents-folder-breadcrumbs');
+    expect(workspace).toContain('role="navigation" aria-label="Folder path"');
+    expect(workspace).not.toContain('<nav className="documents-folder-breadcrumbs"');
     expect(workspace).toContain('selectPersistentFolder(crumb.id)');
     expect(workspace).toContain('useMemo(() => getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds)');
     expect(workspace).toContain('useMemo(() => availableFolders.filter(item => visiblePersistentFolderIds.has(item.id))');
