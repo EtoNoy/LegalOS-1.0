@@ -456,3 +456,8 @@ This is an initial matter-level wall, not yet a full ethical-screening or confli
 Each document now stores an optional description and up to 20 tags. The filing form applies its batch description and tags to each uploaded document; tags are trimmed, de-duplicated case-insensitively and limited to 40 characters. Document details can display and edit these fields independently of folder, category and status. They are persisted on document records and included in the append-only metadata-change activity history. The CSV filing manifest remains available.
 
 Migration `20261216110000_document_descriptions_and_tags.sql` adds these fields and extends the document activity audit. Apply it after the existing document migrations before using these fields against Supabase.
+
+
+## Privileged version RPC ethical-wall hardening
+
+Migration `20261216120000_document_version_ethical_wall_rpc_hardening.sql` closes a gap in the SECURITY DEFINER upload lifecycle functions. These functions bypass ordinary table RLS, so checking firm membership alone was not sufficient when a matter became restricted during an upload or a caller attempted a direct RPC request. Version creation, finalisation, failure marking and failed-object cleanup now independently check `can_access_document` for the parent matter. Function execution is explicitly restricted to authenticated users. This is defence in depth alongside the restrictive document, version and Storage RLS policies. Apply this migration after `20261215190000_matter_ethical_walls.sql` and before real restricted-matter files are used.
