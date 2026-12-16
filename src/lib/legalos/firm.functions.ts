@@ -996,6 +996,7 @@ export const findFirmDocumentDuplicates = createServerFn({ method: 'GET' })
     excludeDocumentId: z.uuid().optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
     const duplicateRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
