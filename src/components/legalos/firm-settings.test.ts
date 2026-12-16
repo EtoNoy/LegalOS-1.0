@@ -21,9 +21,13 @@ describe('Firm settings workspace', () => {
 
   it('retains the existing server-backed firm profile and membership operations', () => {
     expect(source).toContain('useServerFn(saveFirm)');
+    expect(source).toContain('useServerFn(updateProfile)');
+    expect(source).toContain('Save profile');
+    expect(source).toContain('Email changes must be completed through the account authentication provider');
     expect(source).toContain('useServerFn(getMembers)');
     expect(source).toContain('useServerFn(addMember)');
     expect(source).toContain('useServerFn(changeMember)');
+    expect(source).toContain('export const updateProfile');
     expect(source).toContain("queryKey:['firm',id,'members']");
   });
 
@@ -52,8 +56,8 @@ describe('Firm settings workspace', () => {
       expect(source).toContain(option);
     }
     expect(source).toContain('legalos-preferences:');
-    expect(source).toContain("document.documentElement.dataset.accent = preferences.accent");
-    expect(source).toContain("document.documentElement.dataset.density = preferences.density");
+    expect(source).toContain("document.documentElement.dataset['accent'] = preferences.accent");
+    expect(source).toContain("document.documentElement.dataset['density'] = preferences.density");
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
