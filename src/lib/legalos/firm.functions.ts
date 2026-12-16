@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { getNextDocumentOffset } from '@/lib/legalos/document-utils';
+import type { Tables } from '@/integrations/supabase/types';
 const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
 const status = z.enum(['active', 'suspended', 'revoked']);
@@ -730,7 +731,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     const payload = result.data ?? { records: [], total: 0 };
     const total = Number(payload.total ?? 0);
     return {
-      records: payload.records ?? [],
+      records: (payload.records ?? []) as unknown as Tables<'documents'>[],
       total,
       nextOffset: getNextDocumentOffset(data.offset, data.limit, total),
     };
