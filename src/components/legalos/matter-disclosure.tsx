@@ -5,6 +5,7 @@ import { FileText, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from './firm-context';
+import { getDisclosureSummary, isDisclosureOverdue, localDateKey } from '@/lib/legalos/disclosure-utils';
 import { createMatterDisclosure, deleteMatterDisclosure, getMatterDisclosure, updateMatterDisclosure } from '@/lib/legalos/disclosure.functions';
 
 const SOURCES = ['prosecution', 'police', 'court', 'other'] as const;
@@ -29,7 +30,7 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [source, setSource] = useState<(typeof SOURCES)[number]>('prosecution');
-  const [requestedOn, setRequestedOn] = useState(new Date().toLocaleDateString('en-CA'));
+  const [requestedOn, setRequestedOn] = useState(localDateKey());
   const [dueOn, setDueOn] = useState('');
   const [notes, setNotes] = useState('');
   const [documentId, setDocumentId] = useState('');
@@ -50,19 +51,18 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
     onError: error => toast.error(error.message),
   });
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
-  const today = new Date().toISOString().slice(0, 10);
-  const overdue = (item: Disclosure) => item.status === 'requested' && !!item.due_on && item.due_on < today;
-  const receivedCount = (query.data ?? []).filter(item => item.status === 'received').length;
-  const openCount = (query.data ?? []).filter(item => ['requested', 'part_received'].includes(item.status)).length;
+  const today = localDateKey();
+  const overdue = (item: Disclosure) => isDisclosureOverdue(item, today);
+  const summary = getDisclosureSummary((query.data ?? []) as Disclosure[], today);
 
   return <section className="profile-section matter-disclosure-section">
     <div className="section-heading"><div><h2>Disclosure register</h2><p>Track each request and production separately. Link a received item to its filed document.</p></div><Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> Add disclosure item</Button></div>
     {query.isPending ? <p role="status">Loading disclosure register…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : <>
       <div className="stats-row">
-        <div className="stat"><div className="stat-label">Items tracked</div><div className="stat-number">{query.data.length}</div></div>
-        <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-number">{openCount}</div></div>
-        <div className="stat"><div className="stat-label">Received</div><div className="stat-number">{receivedCount}</div></div>
-        <div className="stat"><div className="stat-label">Overdue</div><div className="stat-number">{query.data.filter(overdue).length}</div></div>
+        <div className="stat"><div className="stat-label">Items tracked</div><div className="stat-number">{summary.total}</div></div>
+        <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-number">{summary.outstanding}</div></div>
+        <div className="stat"><div className="stat-label">Received</div><div className="stat-number">{summary.received}</div></div>
+        <div className="stat"><div className="stat-label">Overdue</div><div className="stat-number">{summary.overdue}</div></div>
       </div>
       {adding && <form className="form-stack mt-4" onSubmit={submit}>
         <label>What was requested?<input className="field" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Body-worn camera footage"/></label>
