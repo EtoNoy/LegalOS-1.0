@@ -54,10 +54,13 @@ This review is based on source inspection. It has not established that the SQL m
 The RLS design is the correct architectural direction, but source code alone is not proof of tenant isolation. Database execution, adversarial RLS tests and runtime verification are still required before production use.
 
 
-## Document storage implementation boundary
+## Document storage implementation and remaining verification
 
-A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. Database migrations are maintained directly in `supabase/migrations/`; storage provisioning and policies still need implementation and review before real client files are uploaded.
+The repository now contains a private `legal-documents` bucket migration, firm/document/version-scoped object paths, immutable `document_versions`, uploader-bound pending writes, available-version-only reads, signed download links, upload finalisation/failure routines, document activity logging, and resumable large-file upload support in the application. Initial document metadata and its first pending version are created atomically. Matter ethical-wall checks are applied when a document is filed against a restricted matter.
 
+These are committed code and migration definitions, not proof that the connected Supabase project has applied them or that storage is configured correctly in the deployed environment. Do not store real client files until the migrations and bucket configuration have been applied and verified against the actual project, including adversarial tests for cross-firm access, restricted matters, pending/failed uploads, signed-link expiry, and cleanup.
+
+Known operational gaps include malware scanning, OCR and full-text extraction, retention/legal-hold controls, storage quotas, Australian data-residency confirmation, and automated cleanup/reconciliation of expired resumable uploads. MIME and extension validation is a metadata allowlist, not malware detection or proof of file contents.
 
 ## Priority 2 — Operational interface changes
 - CRM and task CSV exports are generated in the browser from the already-loaded, firm-scoped records; they do not send records to a third-party service.
