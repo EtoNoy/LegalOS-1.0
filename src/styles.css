@@ -2300,3 +2300,23 @@
 .today-record-open:hover,.today-item-open:hover { background:hsl(var(--muted)/.45); border-color:hsl(var(--primary)/.45); }
 .today-record-open:focus-visible,.today-item-open:focus-visible,.today-side-record:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
 .today-side-record { text-decoration:none; }
+
+
+/* Print a clean matter-preparation handout without the surrounding application shell. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body:has(.matter-preparation-section) * { visibility: hidden !important; }
+  body:has(.matter-preparation-section) .matter-preparation-section,
+  body:has(.matter-preparation-section) .matter-preparation-section * { visibility: visible !important; }
+  body:has(.matter-preparation-section) .matter-preparation-section {
+    position: absolute !important; inset: 0 !important; width: 100% !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important;
+    box-shadow: none !important; background: white !important; color: black !important;
+  }
+  .matter-preparation-section .section-heading button { display: none !important; }
+  .matter-preparation-section .matter-invoice-card,
+  .matter-preparation-section .stat { break-inside: avoid; box-shadow: none !important; }
+  .matter-preparation-section .stats-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .matter-preparation-section .muted-copy,
+  .matter-preparation-section .sample-note { color: #444 !important; }
+}
