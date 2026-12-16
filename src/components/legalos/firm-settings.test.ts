@@ -40,7 +40,7 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Promote this member to firm owner?');
     expect(source).toContain('Revoke this person’s firm membership?');
     expect(source).toContain("legalos-theme-change");
-    expect(source).toContain('Saved on this device.');
+    expect(source).toContain('Preferences saved on this device.');
     expect(source).toContain("localStorage.setItem(storageKey, JSON.stringify(preferences))");
     expect(source).toContain("window.matchMedia('(prefers-color-scheme: dark)')");
     expect(workspace).toContain("window.addEventListener('legalos-theme-change', syncTheme)");
