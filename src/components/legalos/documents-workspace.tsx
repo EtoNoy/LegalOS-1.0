@@ -630,8 +630,8 @@ export function DocumentsWorkspace() {
   const selectedMatterClientId = matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.client_id ?? null : null;
   const availableFolders = useMemo(() => documentFolders.filter(item => (item.scope === 'firm' && clientFilter === 'all' && matterFilter === 'all') || (item.scope === 'client' && item.client_id === (matterFilter !== 'all' ? selectedMatterClientId : clientFilter)) || (item.scope === 'matter' && item.matter_id === matterFilter)).sort((a,b) => (folderPathById.get(a.id) ?? '').localeCompare(folderPathById.get(b.id) ?? '')), [documentFolders, clientFilter, matterFilter, selectedMatterClientId, folderPathById]);
   const availableFolderParentIds = useMemo(() => new Set(availableFolders.flatMap(item => item.parent_id ? [item.parent_id] : [])), [availableFolders]);
-  const visiblePersistentFolderIds = getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds);
-  const visiblePersistentFolders = availableFolders.filter(item => visiblePersistentFolderIds.has(item.id));
+  const visiblePersistentFolderIds = useMemo(() => getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds), [availableFolders, expandedPersistentFolderIds]);
+  const visiblePersistentFolders = useMemo(() => availableFolders.filter(item => visiblePersistentFolderIds.has(item.id)), [availableFolders, visiblePersistentFolderIds]);
   const compatibleFolderParents = (folderId: string) => getCompatibleDocumentFolderParents(availableFolders, folderId);
   const uploadDestinationFolders = documentFolders.filter(item => (uploadScope === 'general' && item.scope === 'firm') || (uploadScope === 'client' && item.scope === 'client' && item.client_id === uploadClient) || (uploadScope === 'matter' && item.scope === 'matter' && item.matter_id === uploadMatter));
   const statuses = [...new Set(docs.map(doc => doc.status).filter(Boolean))].sort();
