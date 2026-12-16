@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261216210000_remove_legacy_document_storage_policies.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063623_remove_legacy_document_storage_policies.sql'),
   'utf8',
 );
 
