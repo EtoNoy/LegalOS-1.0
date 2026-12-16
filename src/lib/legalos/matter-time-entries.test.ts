@@ -25,7 +25,7 @@ describe('Matter time recording', () => {
   it('validates and records time through a database transaction boundary', () => {
     expect(migration).toContain('public.record_matter_time_entry');
     expect(migration).toContain('auth.uid(), btrim(_description)');
-    expect(migration).toContain('_work_date > (now() at time zone 'Australia/Sydney')::date');
+    expect(migration).toContain("_work_date > (now() at time zone 'Australia/Sydney')::date");
     expect(source).toContain("rpc('record_matter_time_entry'");
   });
 
