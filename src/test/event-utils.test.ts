@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventUrgency, formatEventWhen, isActiveEvent, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
+import { eventUrgency, findCourtDateConflicts, formatEventWhen, isActiveEvent, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
 
 const now = new Date('2026-12-15T10:00:00');
 const at = (offsetHours: number) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
@@ -51,6 +51,27 @@ describe('event utils', () => {
     ];
     expect(nextEventForMatter(events, 'm1', now)?.id).toBe('b');
     expect(nextEventForMatter(events, 'm3', now)).toBeNull();
+  });
+
+
+  it('flags overlapping scheduled court dates for the same responsible solicitor only', () => {
+    const events = [
+      { id: 'a', starts_at: at(24), ends_at: at(26), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'b', starts_at: at(25), ends_at: at(27), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'c', starts_at: at(24), ends_at: at(26), status: 'scheduled', responsible_user_id: 'lawyer-2' },
+      { id: 'd', starts_at: at(24), ends_at: at(26), status: 'completed', responsible_user_id: 'lawyer-1' },
+      { id: 'e', starts_at: at(28), ends_at: at(29), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+    ];
+    expect(findCourtDateConflicts(events).map(conflict => [conflict.first.id, conflict.second.id])).toEqual([['a', 'b']]);
+  });
+
+  it('flags exact start-time collisions when court dates have no recorded end time', () => {
+    const events = [
+      { id: 'a', starts_at: at(24), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'b', starts_at: at(24), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+      { id: 'c', starts_at: at(25), status: 'scheduled', responsible_user_id: 'lawyer-1' },
+    ];
+    expect(findCourtDateConflicts(events).map(conflict => [conflict.first.id, conflict.second.id])).toEqual([['a', 'b']]);
   });
 
   it('describes dates relative to today', () => {

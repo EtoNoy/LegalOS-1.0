@@ -33,7 +33,7 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     const rows = events.data ?? [];
     const matterIds = [...new Set(rows.map(row => row.matter_id))];
     const matters = matterIds.length
-      ? await context.supabase.from('matters').select('id,title,reference,client_id').eq('firm_id', data.firmId).in('id', matterIds)
+      ? await context.supabase.from('matters').select('id,title,reference,client_id,responsible_user_id').eq('firm_id', data.firmId).in('id', matterIds)
       : { data: [], error: null };
     fail(matters.error);
     const clientIds = [...new Set((matters.data ?? []).map(matter => matter.client_id).filter((id): id is string => !!id))];
@@ -41,11 +41,17 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
       : { data: [], error: null };
     fail(clients.error);
+    const responsibleIds = [...new Set((matters.data ?? []).map(matter => matter.responsible_user_id).filter((id): id is string => !!id))];
+    const profiles = responsibleIds.length
+      ? await context.supabase.from('profiles').select('id,full_name,email').in('id', responsibleIds)
+      : { data: [], error: null };
+    fail(profiles.error);
     const clientById = new Map((clients.data ?? []).map(client => [client.id, client.name]));
+    const profileById = new Map((profiles.data ?? []).map(profile => [profile.id, profile.full_name || profile.email || 'Firm member']));
     const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
     return rows.map(row => {
       const matter = matterById.get(row.matter_id);
-      return { ...row, matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null };
+      return { ...row, matter_title: matter?.title ?? null, matter_reference: matter?.reference ?? null, client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null, responsible_user_id: matter?.responsible_user_id ?? null, responsible_name: matter?.responsible_user_id ? profileById.get(matter.responsible_user_id) ?? null : null };
     });
   });
 

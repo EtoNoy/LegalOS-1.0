@@ -71,3 +71,48 @@ export function formatEventWhen(startsAt: string, now: Date = new Date()) {
   if (days === -1) return `Yesterday ${time}`;
   return `${date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
+
+
+export type AssignedCourtEvent = {
+  id: string;
+  starts_at: string;
+  ends_at?: string | null;
+  status: string;
+  responsible_user_id?: string | null;
+};
+
+/**
+ * Finds possible double-bookings for the same matter-responsible solicitor.
+ * Missing end times are not guessed: they only conflict with another event
+ * at the exact same start time, or when that start falls inside a known interval.
+ */
+export function findCourtDateConflicts<T extends AssignedCourtEvent>(events: T[]) {
+  const scheduled = events.filter(event =>
+    event.status === 'scheduled' &&
+    !!event.responsible_user_id &&
+    Number.isFinite(new Date(event.starts_at).getTime()),
+  );
+  const conflicts: Array<{ first: T; second: T; responsibleUserId: string }> = [];
+
+  for (let i = 0; i < scheduled.length; i += 1) {
+    const first = scheduled[i]!;
+    const firstStart = new Date(first.starts_at).getTime();
+    const firstEnd = first.ends_at ? new Date(first.ends_at).getTime() : null;
+    for (let j = i + 1; j < scheduled.length; j += 1) {
+      const second = scheduled[j]!;
+      if (first.responsible_user_id !== second.responsible_user_id) continue;
+      const secondStart = new Date(second.starts_at).getTime();
+      const secondEnd = second.ends_at ? new Date(second.ends_at).getTime() : null;
+      if (!Number.isFinite(secondStart)) continue;
+
+      const sameStart = firstStart === secondStart;
+      const secondStartsDuringFirst = firstEnd !== null && secondStart >= firstStart && secondStart < firstEnd;
+      const firstStartsDuringSecond = secondEnd !== null && firstStart >= secondStart && firstStart < secondEnd;
+      if (sameStart || secondStartsDuringFirst || firstStartsDuringSecond) {
+        conflicts.push({ first, second, responsibleUserId: first.responsible_user_id! });
+      }
+    }
+  }
+
+  return conflicts;
+}

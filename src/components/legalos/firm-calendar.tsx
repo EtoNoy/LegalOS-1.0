@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, Plus } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { getFirmEvents } from '@/lib/legalos/events.functions';
-import { EVENT_KIND_LABELS, eventUrgency, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
+import { EVENT_KIND_LABELS, eventUrgency, findCourtDateConflicts, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
 import { toast } from 'sonner';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
@@ -91,13 +91,17 @@ export function FirmCalendar() {
     enabled: !!firmId,
   });
   const courtEvents = eventsQuery.data ?? [];
+  const courtConflicts = findCourtDateConflicts(courtEvents);
+  const conflictEventIds = new Set(courtConflicts.flatMap(conflict => [conflict.first.id, conflict.second.id]));
   const eventsForDate = (date: Date) => courtEvents.filter(event => taskDateKey(event.starts_at) === calendarDateKey(date));
   const renderEvent = (event: (typeof courtEvents)[number], compact = false) => {
     const urgent = isActiveEvent(event) && eventUrgency(event.starts_at) === 'urgent';
-    return <div key={event.id} className={'firm-calendar-task ' + (urgent ? 'overdue ' : '') + (isActiveEvent(event) ? '' : 'completed ') + (compact ? 'compact' : '')} title={[event.client_name, event.matter_title, event.court].filter(Boolean).join(' · ')}>
+    const conflict = conflictEventIds.has(event.id);
+    return <div key={event.id} className={'firm-calendar-task ' + (urgent ? 'overdue ' : '') + (conflict ? 'conflict ' : '') + (isActiveEvent(event) ? '' : 'completed ') + (compact ? 'compact' : '')} title={[event.client_name, event.matter_title, event.court, conflict ? 'Potential overlap for responsible solicitor' : ''].filter(Boolean).join(' · ')}>
       <span className="firm-calendar-task-time">{taskTime(event.starts_at)}</span>
       <span className="firm-calendar-task-title">{EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}: {event.client_name ?? event.matter_title ?? event.title}</span>
-      {!compact && <span className="firm-calendar-task-context">{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title}{event.court ? ' · ' + event.court : ''}{event.status !== 'scheduled' ? ' · ' + event.status : ''}</span>}
+      {!compact && <span className="firm-calendar-task-context">{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title}{event.court ? ' · ' + event.court : ''}{event.responsible_name ? ' · ' + event.responsible_name : ''}{event.status !== 'scheduled' ? ' · ' + event.status : ''}</span>}
+      {conflict && <span className="firm-calendar-task-flag">Possible overlap</span>}
     </div>;
   };
 
@@ -263,6 +267,7 @@ export function FirmCalendar() {
       <Button size="sm" disabled={query.isPending || !members.length} onClick={openCreate}><Plus size={14}/> Add deadline</Button>
     </PageHeading>
     <div className="notice-band"><CalendarDays size={15}/> Task deadlines and court dates (shown first, red within 48 hours). Add court dates from each matter’s Dates tab. Use Phone reminders to get alerts in your phone’s calendar.</div>
+    {!!courtConflicts.length && <div className="notice-band mt-4" role="alert"><AlertTriangle size={16}/><div><strong>{courtConflicts.length} potential court scheduling conflict{courtConflicts.length === 1 ? '' : 's'}</strong><p className="mt-1">These scheduled matters share the same responsible solicitor and have overlapping recorded times. Confirm actual attendance and travel arrangements; the responsible solicitor is not necessarily the attending lawyer.</p><ul className="mt-2 space-y-1">{courtConflicts.slice(0, 10).map(conflict => <li key={conflict.first.id + ':' + conflict.second.id}>{conflict.first.responsible_name || conflict.first.responsible_user_id} · {dateTitle(new Date(conflict.first.starts_at), { day: 'numeric', month: 'short' })} · {conflict.first.matter_reference || conflict.first.matter_title} / {conflict.second.matter_reference || conflict.second.matter_title}</li>)}</ul>{courtConflicts.length > 10 && <p className="mt-1">Showing 10 of {courtConflicts.length} possible conflicts.</p>}</div></div>}
     <div className="stats-row firm-calendar-stats">
       <div className="stat"><div className="stat-label">Overdue deadlines</div><div className="stat-number">{overdueCount}</div></div>
       <div className="stat"><div className="stat-label">Due today</div><div className="stat-number">{dueTodayCount}</div></div>
