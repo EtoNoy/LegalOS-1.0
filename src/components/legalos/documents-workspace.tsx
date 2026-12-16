@@ -707,7 +707,7 @@ export function DocumentsWorkspace() {
     }
   };
   useEffect(() => {
-    const isRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
+    const isRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file';
     if (!isRelationshipReview) {
       if (relationshipReviewRequested) setRelationshipReviewRequested(false);
       return;
@@ -886,7 +886,7 @@ export function DocumentsWorkspace() {
         <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
          <div className="documents-side-title documents-side-subtitle">RECORD CHECKS</div>
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
-         <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{quickViewCounts.noFile}</span></button>
+         <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{relationshipReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
          <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{relationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
          <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{relationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
         <div className="documents-side-title documents-side-subtitle">FOLDERS</div>
