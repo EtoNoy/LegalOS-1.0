@@ -28,6 +28,8 @@ describe('account-synced document saved views', () => {
     expect(functions).toContain('export const getFirmDocumentSavedViews');
     expect(functions).toContain('export const saveFirmDocumentSavedView');
     expect(functions).toContain('export const deleteFirmDocumentSavedView');
+    expect(functions).toContain('export const importFirmDocumentSavedViews');
+    expect(functions).toContain(".max(50)");
     expect(functions).toContain('user_id: context.userId');
     expect(functions).toContain(".eq('user_id', context.userId)");
     expect(functions).toContain("z.enum(['all','unlinked','client','matter'])");
@@ -38,6 +40,8 @@ describe('account-synced document saved views', () => {
     expect(workspace).toContain('saveDocumentSavedViewMutation');
     expect(workspace).toContain('deleteDocumentSavedViewMutation');
     expect(workspace).toContain('crypto.randomUUID()');
+    expect(workspace).toContain('importDocumentSavedViews');
+    expect(workspace).toContain('getSavedDocumentViewStorageKey(firmId)');
     expect(workspace).not.toContain('legalos:document-saved-views:v1:');
     expect(workspace).not.toContain('setSavedDocumentViews');
   });
