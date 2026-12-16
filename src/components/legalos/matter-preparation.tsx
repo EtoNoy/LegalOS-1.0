@@ -17,7 +17,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
   matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[];
 }) {
   const today = dateKey();
-  const nextCourt = useMemo(() => events.filter(event => event.status !== 'vacated' && new Date(event.starts_at).getTime() >= Date.now())
+  const nextCourt = useMemo(() => events.filter(event => event.status === 'scheduled' && new Date(event.starts_at).getTime() >= Date.now())
     .sort((a,b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0], [events]);
   const openTasks = tasks.filter(task => !task.completed);
   const overdueTasks = openTasks.filter(task => task.due_at && task.due_at.slice(0,10) < today);

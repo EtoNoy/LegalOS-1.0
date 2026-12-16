@@ -12,6 +12,7 @@ describe('matter court preparation snapshot', () => {
     expect(component).toContain('window.print()');
     expect(component).toContain('Disclosure requiring attention');
     expect(component).toContain('Evidence register');
+    expect(component).toContain("event.status === 'scheduled'");
   });
   it('loads disclosure and evidence document links through matter-scoped queries', () => {
     expect(profile).toContain("select('id,matter_id,title,source,status,requested_on,due_on,received_on,document_id,created_at')");
