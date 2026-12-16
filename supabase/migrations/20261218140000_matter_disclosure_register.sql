@@ -26,7 +26,7 @@ create table if not exists public.matter_disclosure_items (
   constraint matter_disclosure_matter_firm_fk foreign key (matter_id, firm_id)
     references public.matters(id, firm_id) on delete cascade,
   constraint matter_disclosure_document_firm_fk foreign key (document_id, firm_id)
-    references public.documents(id, firm_id) on delete set null
+    references public.documents(id, firm_id) on delete set null (document_id)
 );
 
 create index if not exists matter_disclosure_matter_status_due_idx

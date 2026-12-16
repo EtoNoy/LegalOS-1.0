@@ -15,7 +15,7 @@ function fail(error: { message: string } | null) { if (error) throw new Error(er
 async function assertMatterAccess(supabase: any, firmId: string, matterId: string) {
   const [member, access] = await Promise.all([
     supabase.rpc('is_firm_member', { _firm: firmId }),
-    supabase.rpc('can_access_matter', { _matter: matterId }),
+    supabase.rpc('can_access_matter', { _matter_id: matterId }),
   ]);
   fail(member.error);
   fail(access.error);
