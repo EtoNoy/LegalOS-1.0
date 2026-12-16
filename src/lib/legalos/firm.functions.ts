@@ -550,40 +550,30 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
       if (folder.data.scope === 'matter' && folder.data.matter_id !== data.matterId) throw new Error('Choose a folder belonging to the selected matter.');
     }
 
-    const documentId = crypto.randomUUID();
-    const safeName = data.name.normalize('NFKC').replace(/[\\/]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\.{2,}/g, '.').trim();
-    const result = await context.supabase.from('documents').insert({
-      id: documentId,
-      firm_id: data.firmId,
-      created_by: context.userId,
-      name: data.name,
-      category: data.category || null,
-      description: data.description?.trim() || null,
-      tags: data.tags ?? [],
-      status: data.status,
-      client_id: clientId || null,
-      matter_id: data.matterId || null,
-      folder_id: data.folderId || null,
-    }).select('id,name').single();
-    fail(result.error);
-    if (!result.data) throw new Error('The document record could not be created.');
-    const version = await context.supabase.rpc('create_document_version', {
+    const created = await context.supabase.rpc('create_document_upload', {
       _firm_id: data.firmId,
-      _document_id: documentId,
-      _filename: safeName,
-      _mime_type: mimeType,
+      _name: data.name,
+      _category: data.category || null,
+      _status: data.status,
+      _client_id: clientId || null,
+      _matter_id: data.matterId || null,
+      _folder_id: data.folderId || null,
       _file_size: data.fileSize,
-      _version_note: null,
+      _description: data.description?.trim() || null,
+      _tags: data.tags ?? [],
+      _filename: data.name,
+      _mime_type: mimeType,
     });
-    fail(version.error);
-    if (!version.data) throw new Error('The document version record could not be created.');
+    fail(created.error);
+    const record = created.data?.[0];
+    if (!record) throw new Error('The secure document upload record could not be created.');
     return {
-      id: result.data.id,
-      name: result.data.name,
-      storage_path: version.data.storage_path,
-      file_size: version.data.file_size,
-      mime_type: version.data.mime_type,
-      version_id: version.data.id,
+      id: record.document_id,
+      name: record.document_name,
+      storage_path: record.storage_path,
+      file_size: record.file_size,
+      mime_type: record.mime_type,
+      version_id: record.version_id,
     };
   });
 
