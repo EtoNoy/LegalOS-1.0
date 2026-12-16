@@ -76,6 +76,7 @@ describe('Firm settings workspace', () => {
     expect(source).toContain("document.documentElement.classList.toggle('high-contrast', preferences.highContrast)");
     expect(source).toContain('Reduce motion');
     expect(source).toContain('Higher contrast');
+    expect(source).toContain('Calendar now uses your selected week start and default view.');
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
