@@ -1,3 +1,4 @@
+import { findMattersWithoutNextAction } from './dashboard-utils';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -427,7 +428,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       for (const task of page.data ?? []) if (task.matter_id) mattersWithTasks.add(task.matter_id);
       if (!page.data || page.data.length < 1000) break;
     }
-    const noNextAction = openMattersRows.filter(matter => !mattersWithTasks.has(matter.id));
+    const noNextAction = findMattersWithoutNextAction(openMattersRows, mattersWithTasks);
     const noActionClientIds = [...new Set(noNextAction.slice(0, 6).map(matter => matter.client_id).filter((id): id is string => !!id))];
     const noActionClients = noActionClientIds.length
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', noActionClientIds)
