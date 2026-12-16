@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FilePlus, FileText, Pencil, Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, FilePlus, FileText, Pencil, Plus, Receipt, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/legalos/primitives';
@@ -388,7 +388,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             <div className="activity-timeline">
               {matterActivity.map(item => (
                 <article className="activity-item" key={item.id}>
-                  <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : item.kind === 'court' ? <BriefcaseBusiness size={15}/> : <FileText size={15}/>}</div>
+                  <div className="activity-icon">{item.kind === 'payment' || item.kind === 'invoice' ? <Receipt size={15}/> : item.kind === 'task' ? <CheckCircle2 size={15}/> : item.kind === 'court' ? <BriefcaseBusiness size={15}/> : item.kind === 'disclosure' ? <ClipboardList size={15}/> : item.kind === 'evidence' || item.kind === 'custody' ? <ShieldCheck size={15}/> : <FileText size={15}/>}</div>
                   <div className="activity-content"><div className="activity-meta"><strong>{item.title}</strong><time>{dateLabel(item.at)}</time></div><p>{item.detail}</p></div>
                 </article>
               ))}
