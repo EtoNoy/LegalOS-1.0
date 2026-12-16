@@ -25,6 +25,8 @@ type Payment = { id: string; invoice_id: string; amount_cents: number; method: s
 type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
 type MatterEvent = { id: string; matter_id: string; title: string; kind: string; starts_at: string; ends_at: string | null; court: string | null; location: string | null; status: string; outcome: string | null };
 type TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
+type DisclosureActivity = { id: string; matter_id: string; title: string; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; created_at: string };
+type EvidenceActivity = { id: string; matter_id: string; title: string; exhibit_reference: string | null; evidence_type: string; obtained_on: string | null; document_id: string | null; created_at: string };
 type DisclosureActivity = { id: string; matter_id: string; title: string; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; created_at: string };
 type EvidenceActivity = { id: string; matter_id: string; title: string; exhibit_reference: string | null; evidence_type: string; obtained_on: string | null; created_at: string };
 type CustodyActivity = { id: string; matter_id: string; evidence_id: string; event_type: string; occurred_at: string; to_person: string | null; location: string | null; notes: string | null };
@@ -132,6 +134,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
   const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
+  const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
+  const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
   const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
   const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
   const evidenceCustodyEvents = ((profile.data as { evidenceCustodyEvents?: CustodyActivity[] } | undefined)?.evidenceCustodyEvents ?? []) as CustodyActivity[];
