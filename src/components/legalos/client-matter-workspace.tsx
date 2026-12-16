@@ -14,7 +14,7 @@ import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalo
 import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null };
-type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; created_at: string; assignee_id: string | null };
+type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; completed_at: string | null; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
@@ -287,7 +287,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
                         const overdue = isTaskOverdue(task);
                         return <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}>
                           <input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/>
-                          <span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{overdue ? 'Overdue · ' : ''}{taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span>
+                          <span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + new Date(task.completed_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + taskDueLabel(task) : taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span>
                         </label>;
                       }) : <p className="muted-copy">No tasks for this matter.</p>}
                     </div>}

@@ -252,10 +252,10 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(documentsResult.error);
       documents = documentsResult.data ?? [];
     }
-    let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;assignee_id:string|null;completed:boolean;created_at:string}> = [];
+    let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;assignee_id:string|null;completed:boolean;completed_at:string|null;created_at:string}> = [];
     if (matterIds.length) {
       const taskResult = await context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at')
+        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,completed_at,created_at')
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
         .order('due_at', { ascending: true }).limit(200);
       fail(taskResult.error);
