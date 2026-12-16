@@ -7,6 +7,10 @@ const RETRY_DELAYS = [0, 3000, 5000, 10000, 20000];
 
 type UploadProgress = (uploaded: number, total: number) => void;
 
+export class ResumableUploadPausedError extends Error {
+  constructor(message: string) { super(message); this.name = 'ResumableUploadPausedError'; }
+}
+
 function base64Utf8(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let binary = '';
@@ -209,7 +213,7 @@ export async function uploadLegalDocument(
 
     if (!confirmed && offset < file.size) {
       const reason = lastError instanceof Error ? lastError.message : 'The connection could not be restored.';
-      throw new Error('Large-file upload paused at ' + Math.round((offset / file.size) * 100) + '%. ' + reason + ' Try the same file again to resume.');
+      throw new ResumableUploadPausedError('Large-file upload paused at ' + Math.round((offset / file.size) * 100) + '%. ' + reason + ' Try the same file again to resume.');
     }
   }
 

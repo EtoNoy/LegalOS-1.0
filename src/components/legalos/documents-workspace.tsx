@@ -10,7 +10,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
-import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
+import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; created_at: string };
@@ -127,9 +127,11 @@ export function DocumentsWorkspace() {
   const cleanupDocumentVersion = useServerFn(cleanupFailedFirmDocumentVersion);
   const [versionFileInput, setVersionFileInput] = useState<HTMLInputElement | null>(null);
   const [versionUploadPending, setVersionUploadPending] = useState(false);
+  const [pendingVersionUploads, setPendingVersionUploads] = useState<Record<string, { documentId: string; fileName: string; fileSize: number; lastModified: number; versionId: string; storagePath: string; mimeType: string }>>({});
   const [previewingVersionId, setPreviewingVersionId] = useState('');
   const [previewedDocument, setPreviewedDocument] = useState<{ documentId: string; versionId: string; url: string; mimeType: string; name: string } | null>(null);
   const [uploadProgress, setUploadProgress] = useState('');
+  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { id: string; storage_path: string; mime_type: string; version_id: string }>>({});
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const previewDocumentVersion = async (versionId: string) => {
     if (!selectedDoc) return;
@@ -166,25 +168,41 @@ export function DocumentsWorkspace() {
   const uploadNewDocumentVersion = async (file: File) => {
     if (!selectedDoc) return;
     setVersionUploadPending(true);
-    let versionId = '';
+    const pendingKey = selectedDoc.id + ':' + fileQueueKey(file);
+    const existing = pendingVersionUploads[pendingKey];
+    let versionId = existing?.versionId ?? '';
     try {
-      const version = await createDocumentVersion({ data: {
+      const version = existing ?? await createDocumentVersion({ data: {
         firmId, documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
       } });
       if (!version) throw new Error('The new version record could not be created.');
       versionId = version.id;
+      if (!existing) {
+        setPendingVersionUploads(current => ({
+          ...current,
+          [pendingKey]: {
+            documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
+            lastModified: file.lastModified, versionId: version.id,
+            storagePath: version.storage_path, mimeType: version.mime_type ?? 'application/octet-stream',
+          },
+        }));
+      }
       await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
       await finalizeDocumentVersion({ data: { firmId, versionId } });
+      setPendingVersionUploads(current => { const next = { ...current }; delete next[pendingKey]; return next; });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
       toast.success('New document version uploaded.');
     } catch (error) {
-      if (versionId) {
-        try { await failDocumentVersion({ data: { firmId, versionId } }); } catch { /* preserve upload error */ }
-        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
-        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
+      if (!(error instanceof ResumableUploadPausedError)) {
+        if (versionId) {
+          try { await failDocumentVersion({ data: { firmId, versionId } }); } catch { /* preserve upload error */ }
+          setPendingVersionUploads(current => { const next = { ...current }; delete next[pendingKey]; return next; });
+        }
       }
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', selectedDoc.id] });
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
       toast.error(error instanceof Error ? error.message : 'The new version could not be uploaded.');
     } finally {
       setVersionUploadPending(false);
@@ -224,11 +242,12 @@ export function DocumentsWorkspace() {
       for (const file of selectedFiles) {
         try {
           setUploadProgress('Preparing ' + file.name);
-          const record = await createDocumentUpload({ data: {
+          const queueKey = fileQueueKey(file);
+          const record = pendingDocumentUploads[queueKey] ?? await createDocumentUpload({ data: {
             firmId,
             name: file.name,
-            category: fileCategories[fileQueueKey(file)] ?? uploadFolder,
-            status: fileStatuses[fileQueueKey(file)] ?? 'received',
+            category: fileCategories[queueKey] ?? uploadFolder,
+            status: fileStatuses[queueKey] ?? 'received',
             clientId: uploadScope === 'general' ? '' : uploadClient,
             matterId: uploadScope === 'matter' ? uploadMatter : '',
             folderId: uploadFolderId,
@@ -236,6 +255,9 @@ export function DocumentsWorkspace() {
             description: uploadDescription.trim(),
             tags: parseDocumentTags(uploadTags),
           } });
+          if (!pendingDocumentUploads[queueKey]) {
+            setPendingDocumentUploads(current => ({ ...current, [queueKey]: record }));
+          }
           if (!record?.storage_path || !record.id || !record.mime_type || !record.version_id) {
             throw new Error('The secure upload record could not be prepared.');
           }
@@ -245,17 +267,22 @@ export function DocumentsWorkspace() {
               setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
             });
           } catch (uploadError) {
-            try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
-            try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+            if (!(uploadError instanceof ResumableUploadPausedError)) {
+              try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
+              try { await markDocumentUploadFailed({ data: { firmId, documentId: record.id } }); } catch { /* retain original upload error */ }
+              setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
+            }
             throw uploadError;
           }
           try {
             await finalizeDocumentVersion({ data: { firmId, versionId: record.version_id } });
           } catch (finalizeError) {
             try { await failDocumentVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* retain original upload error */ }
+            setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
             throw finalizeError;
           }
-          uploaded.push(fileQueueKey(file));
+          setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
+          uploaded.push(queueKey);
           setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
           setUploadProgress(uploaded.length + ' of ' + total + ' uploaded');
         } catch (error) {
@@ -268,6 +295,7 @@ export function DocumentsWorkspace() {
     onSuccess: async count => {
       setUploadProgress('');
       setSelectedFiles([]);
+      setPendingDocumentUploads({});
       setFileCategories({});
       setFileStatuses({});
       setShowUpload(false);
