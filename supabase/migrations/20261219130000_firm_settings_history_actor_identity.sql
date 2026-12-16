@@ -1,34 +1,36 @@
--- Include the responsible account identity in the owner-only settings history.
+-- Ensure the owner-only history RPC remains invoker-secured and reads immutable actor snapshots.
 create or replace function public.get_firm_settings_history(_firm uuid)
 returns jsonb
 language plpgsql
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
 declare
   result jsonb;
 begin
-  if not public.has_firm_role(_firm, array['owner']::text[]) then
+  if auth.uid() is null then
+    raise exception 'Authentication is required to view firm settings history.' using errcode = '42501';
+  end if;
+  if not public.has_firm_role(_firm, array['owner']::public.firm_role[]) then
     raise exception 'Only active firm owners can view firm settings history.' using errcode = '42501';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', recent.id,
-    'section', recent.section,
-    'actor_id', recent.actor_id,
-    'actor_name', coalesce(profiles.full_name, 'Former member or unavailable account'),
-    'previous_value', recent.previous_value,
-    'new_value', recent.new_value,
-    'created_at', recent.created_at
-  ) order by recent.created_at desc, recent.id desc), '[]'::jsonb)
+    'id', id,
+    'section', section,
+    'actor_id', actor_id,
+    'actor_name', actor_name,
+    'previous_value', previous_value,
+    'new_value', new_value,
+    'created_at', created_at
+  ) order by created_at desc, id desc), '[]'::jsonb)
   into result
   from (
-    select id, section, actor_id, previous_value, new_value, created_at
+    select id, section, actor_id, actor_name, previous_value, new_value, created_at
     from public.firm_settings_history
     where firm_id = _firm
     order by created_at desc, id desc
     limit 100
-  ) recent
-  left join public.profiles profiles on profiles.id = recent.actor_id;
+  ) recent;
   return result;
 end;
 $$;
