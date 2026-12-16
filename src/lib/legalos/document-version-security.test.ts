@@ -15,7 +15,7 @@ describe('Document version privileged RPC ethical-wall enforcement', () => {
     expect(body).toContain('for share');
   });
   it('does not grant privileged RPC execution to anonymous or public roles', () => {
-    expect(migration.match(/revoke execute on function public\\./g)).toHaveLength(4);
+    expect(migration.match(/revoke execute on function public\./g)).toHaveLength(4);
     expect(migration.match(/grant execute on function public\\./g)).toHaveLength(4);
   });
 });
