@@ -85,6 +85,8 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
           {item.notes && <p className="muted-copy mt-1">{item.notes}</p>}
           <div className="flex flex-wrap items-center gap-2 mt-2">
             <select className="select-field w-auto" aria-label={'Disclosure status for ' + item.title} value={item.status} disabled={change.isPending} onChange={event => change.mutate({ ...item, patch: { status: event.target.value as typeof STATUSES[number], receivedOn: event.target.value === 'received' ? (item.received_on || today) : item.received_on } })}>{STATUSES.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}</select>
+            <label className="text-xs muted-copy">Received date <input className="field mt-1" aria-label={'Received date for ' + item.title} type="date" value={item.received_on ?? ''} onChange={event => change.mutate({ ...item, patch: { receivedOn: event.target.value || null } })}/></label>
+            <label className="text-xs muted-copy">Linked document <select className="select-field mt-1" aria-label={'Linked document for ' + item.title} value={item.document_id ?? ''} onChange={event => change.mutate({ ...item, patch: { documentId: event.target.value || null } })}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
             {canManage && <Button size="sm" variant="ghost" aria-label={'Remove ' + item.title} onClick={() => { if (window.confirm('Remove this disclosure record? The audit history will retain the change.')) del.mutate(item.id); }}><Trash2 size={13}/></Button>}
           </div>
         </div>
