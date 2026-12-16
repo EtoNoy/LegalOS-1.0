@@ -117,7 +117,7 @@ begin
   if _duration_minutes is null or _duration_minutes not between 1 and 1440 then
     raise exception 'Time must be between 1 minute and 24 hours.';
   end if;
-  if _work_date is null or _work_date > current_date then
+  if _work_date is null or _work_date > (now() at time zone 'Australia/Sydney')::date then
     raise exception 'Time entries cannot be dated in the future.';
   end if;
 

@@ -18,7 +18,8 @@ type DocumentRecord = { id: string; matter_id: string | null; name: string; cate
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at?: string };
-type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };\ntype TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
+type Communication = { id: string; matter_id: string | null; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string };
+type TimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
 const taskDueLabel = (task: Task) => {
@@ -41,7 +42,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const createDocument = useServerFn(addMatterDocumentRecord);
   const completeTask = useServerFn(setClientFollowUpCompleted);
   const createInvoice = useServerFn(createMatterInvoice);
-  const addPayment = useServerFn(recordInvoicePayment);\n  const addTimeEntry = useServerFn(addMatterTimeEntry);
+  const addPayment = useServerFn(recordInvoicePayment);
+  const addTimeEntry = useServerFn(addMatterTimeEntry);
   const [openedMatterId, setOpenedMatterId] = useState('');
   const [editMatterOpen, setEditMatterOpen] = useState(false);
   const [editMatterTitle, setEditMatterTitle] = useState('');
@@ -78,7 +80,12 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentInvoice, setPaymentInvoice] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [paymentDate, setPaymentDate] = useState(localDateInput());\n  const [timeEntryOpen, setTimeEntryOpen] = useState(false);\n  const [timeDescription, setTimeDescription] = useState('');\n  const [timeDuration, setTimeDuration] = useState('30');\n  const [timeDate, setTimeDate] = useState(localDateInput());\n  const [timeBillable, setTimeBillable] = useState(true);
+  const [paymentDate, setPaymentDate] = useState(localDateInput());
+  const [timeEntryOpen, setTimeEntryOpen] = useState(false);
+  const [timeDescription, setTimeDescription] = useState('');
+  const [timeDuration, setTimeDuration] = useState('30');
+  const [timeDate, setTimeDate] = useState(localDateInput());
+  const [timeBillable, setTimeBillable] = useState(true);
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
@@ -100,7 +107,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const documents = ((profile.data as { documents?: DocumentRecord[] } | undefined)?.documents ?? []) as DocumentRecord[];
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
-  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];\n  const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
+  const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
+  const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
   const selectedPaymentInvoice = invoices.find(invoice => invoice.id === paymentInvoice);
   const selectedPaymentBalanceCents = selectedPaymentInvoice
     ? Math.max(0, Number(selectedPaymentInvoice.amount_cents) - payments.filter(payment => payment.invoice_id === selectedPaymentInvoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0))
@@ -108,7 +116,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const communications = ((profile.data as { communications?: Communication[] } | undefined)?.communications ?? []) as Communication[];
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
-  const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];\n  const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
+  const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
+  const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
   const focusedOutstandingCents = focusedInvoices.reduce((total, invoice) => {
     const paid = payments.filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0);
     return total + Math.max(0, Number(invoice.amount_cents) - paid);
@@ -117,7 +126,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     ...communications.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `communication-${item.id}`, at: item.occurred_at, title: item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_', ' ')), detail: item.body || '', kind: item.channel })),
     ...tasks.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `task-${item.id}`, at: item.created_at, title: `Task: ${item.title}`, detail: `${item.completed ? 'Completed' : 'Open'} · ${item.due_at ? `Due ${dateLabel(item.due_at)}` : 'No due date'}`, kind: 'task' })),
     ...documents.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `document-${item.id}`, at: item.created_at, title: `Document record: ${item.name}`, detail: `${item.category || 'Uncategorised'} · ${item.status}`, kind: 'document' })),
-    ...invoices.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `invoice-${item.id}`, at: item.created_at, title: `Invoice created: ${item.number}`, detail: `${aud(item.amount_cents, item.currency)} · ${item.status.replaceAll('_', ' ')}`, kind: 'invoice' })),\n    ...timeEntries.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `time-${item.id}`, at: item.created_at, title: `Time recorded · ${item.duration_minutes} min`, detail: `${item.description} · ${item.billable ? 'Billable' : 'Non-billable'}`, kind: 'time' })),
+    ...invoices.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `invoice-${item.id}`, at: item.created_at, title: `Invoice created: ${item.number}`, detail: `${aud(item.amount_cents, item.currency)} · ${item.status.replaceAll('_', ' ')}`, kind: 'invoice' })),
+    ...timeEntries.filter(item => item.matter_id && (!activeMatterId || item.matter_id === activeMatterId)).map(item => ({ id: `time-${item.id}`, at: item.created_at, title: `Time recorded · ${item.duration_minutes} min`, detail: `${item.description} · ${item.billable ? 'Billable' : 'Non-billable'}`, kind: 'time' })),
     ...payments.filter(item => !activeMatterId || invoices.some(invoice => invoice.id === item.invoice_id && invoice.matter_id === activeMatterId)).map(item => { const invoice = invoices.find(candidate => candidate.id === item.invoice_id); return invoice ? { id: `payment-${item.id}`, at: item.paid_on, title: `Payment recorded: ${invoice.number}`, detail: `${aud(item.amount_cents, invoice.currency)} · ${(item.method ?? 'Payment').replaceAll('_', ' ')}`, kind: 'payment' } : null; }).filter((item): item is { id: string; at: string; title: string; detail: string; kind: string } => !!item),
   ].filter(item => !!item.at).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 15);
   const refresh = async () => {

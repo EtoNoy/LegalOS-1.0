@@ -194,3 +194,10 @@
 Enquiries now have a durable, firm-scoped `client_id` relationship. Conversion runs through one database transaction: it locks the enquiry, verifies the active firm and any selected client, creates or links the client, records the source enquiry as an internal client note, optionally opens a matter for an owner/solicitor, and marks the enquiry converted with its won pipeline stage. A retry returns the existing relationship rather than creating a second client or matter. Existing legacy conversion notes are backfilled only when they identify exactly one client, avoiding ambiguous links.
 
 Migration: `20261217190000_atomic_enquiry_conversion.sql`. It is committed to the repository and must be applied and verified in the connected Supabase project before using the new conversion path. This does not itself verify the live database.
+
+
+## Matter time recording — 16 December 2026
+
+Matter workspaces now include a dedicated time tab. Firm members can record a work description, duration, work date and billable/non-billable flag. Entries are scoped to the matter and firm, visible only to members who can access the matter, and the database prevents future-dated entries using the Australia/Sydney business date. Users can update or delete their own entries; owners and solicitors can manage entries for the firm. This is time capture only: it does not set hourly rates, calculate fees, generate invoice lines or perform trust accounting.
+
+Migration: `20261217200000_matter_time_entries.sql`. It is committed but not verified as applied to the connected Supabase project.

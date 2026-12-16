@@ -133,3 +133,10 @@ The enquiry conversion path now uses a firm-scoped `enquiries.client_id` foreign
 The application also rejects attempts to create a new enquiry already marked converted or to change an unconverted enquiry to converted through the ordinary edit endpoint. The conversion action is the only application workflow that establishes the client relationship and converted state. The CRM now exposes a direct link from a converted enquiry to its client.
 
 Migration `20261217190000_atomic_enquiry_conversion.sql` is committed but has not been applied or verified against the connected Supabase project. Before production use, apply it to a non-production database and test concurrent retries, cross-firm client IDs, staff attempts to open matters, transaction rollback, and legacy ambiguous conversion notes. Existing converted enquiries without an unambiguous historical note remain unlinked and require manual review; the migration deliberately does not guess their client.
+
+
+## Matter time recording — 16 December 2026
+
+The new `matter_time_entries` table is firm- and matter-scoped with a composite matter/firm foreign key, bounded descriptions and durations, chronological indexes, updated-at and firm-lock triggers, and audit events. RLS requires active firm membership and `can_access_matter` for reads; members can create entries only as themselves; members can update/delete their own entries, while owners and solicitors can manage firm entries. The SECURITY DEFINER recording RPC independently validates the caller, firm membership, matter existence, ethical-wall access, description, duration and Australia/Sydney work date. The history RPC is SECURITY INVOKER and remains subject to table RLS.
+
+Migration `20261217200000_matter_time_entries.sql` is committed but has not been applied or verified against the connected Supabase project. Time capture does not yet include rates, invoice allocation, payroll, or trust accounting. The generic audit trigger stores row snapshots, including the time description; review this data duplication and retention behavior before production use.
