@@ -16,6 +16,7 @@ describe('Conflict search completeness', () => {
     expect(handler).toContain("select('id,matter_id,name,role,notes,email,phone'");
     expect(handler).toContain('if (!isMissingColumn(current.error)) return current');
     expect(handler).toContain("buildSearchOrFilter(['name', 'notes'], data.term)");
+    expect(handler).toContain('partyContactSearchAvailable = false');
     expect(handler).toContain("if ((parties.count ?? 0) > 100) capped.push('matter parties')");
     expect(handler).toContain('No partial result has been treated as complete');
   });

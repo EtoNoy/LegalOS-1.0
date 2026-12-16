@@ -29,7 +29,7 @@ type TimeEntry = { id: string; matter_id: string; user_id: string; description: 
 type DisclosureActivity = { id: string; matter_id: string; title: string; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; created_at: string };
 type EvidenceActivity = { id: string; matter_id: string; title: string; exhibit_reference: string | null; evidence_type: string; obtained_on: string | null; document_id: string | null; created_at: string };
 type MatterPartyActivity = { id: string; matter_id: string; name: string; role: string; notes: string | null; email: string | null; phone: string | null };
-type PreparationAvailability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean };
+type PreparationAvailability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean; partyContactDetails: boolean };
 type CustodyActivity = { id: string; matter_id: string; evidence_id: string; event_type: string; occurred_at: string; to_person: string | null; location: string | null; notes: string | null };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
 const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -284,7 +284,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     </section>}
     {!activeMatterId && <section className="profile-section client-related-information">
       <div className="section-heading"><div><h2>Related Information</h2><p>People connected to this client through their matters, including witnesses, family members, co-accused and support contacts. Matter access restrictions continue to apply.</p></div></div>
-      {!preparationAvailability.parties ? <p className="muted-copy">The related-people register is unavailable until the matter-parties database migration is applied.</p> : matterParties.length ? <div className="task-list mt-3">{matterParties.map(person => {
+      {!preparationAvailability.parties ? <p className="muted-copy">The related-people register is unavailable until the matter-parties database migration is applied.</p> : <>{!preparationAvailability.partyContactDetails && <p className="muted-copy">Email and phone fields will appear after the related-person contact migration is applied.</p>}{matterParties.length ? <div className="task-list mt-3">{matterParties.map(person => {
         const relatedMatter = matters.find(item => item.id === person.matter_id);
         return <article className="task-item" key={person.id}>
           <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>
@@ -295,7 +295,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
           </div>
           {relatedMatter && <Button size="sm" variant="outline" onClick={() => { setOpenedMatterId(relatedMatter.id); setActiveMatterTab('people'); }}>Open matter</Button>}
         </article>;
-      })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}
+      })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}</>}
     </section>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
       {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}

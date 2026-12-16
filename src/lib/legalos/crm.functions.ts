@@ -300,7 +300,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     let evidenceItems: Array<{id:string;matter_id:string;title:string;exhibit_reference:string|null;evidence_type:string;obtained_on:string|null;document_id:string|null;created_at:string}> = [];
     let evidenceCustodyEvents: Array<{id:string;matter_id:string;evidence_id:string;event_type:string;occurred_at:string;to_person:string|null;location:string|null;notes:string|null}> = [];
     let matterParties: Array<{id:string;matter_id:string;name:string;role:string;notes:string|null;email:string|null;phone:string|null}> = [];
-    let preparationAvailability = { disclosure: true, evidence: true, custody: true, parties: true };
+    let preparationAvailability = { disclosure: true, evidence: true, custody: true, parties: true, partyContactDetails: true };
     if (matterIds.length) {
       const recordsDb = context.supabase as any;
       const [disclosureResult, evidenceResult, custodyResult, partiesResult] = await Promise.all([
@@ -321,20 +321,29 @@ export const getClientProfile = createServerFn({ method: 'GET' })
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
       ]);
+      let availablePartiesResult = partiesResult;
+      if (isMissingColumn(partiesResult.error)) {
+        availablePartiesResult = await recordsDb.from('matter_parties')
+          .select('id,matter_id,name,role,notes')
+          .eq('firm_id', data.firmId).in('matter_id', matterIds)
+          .order('created_at', { ascending: false }).limit(300);
+      }
       preparationAvailability = {
         disclosure: !isMissingRelation(disclosureResult.error, 'matter_disclosure_items'),
         evidence: !isMissingRelation(evidenceResult.error, 'matter_evidence_items'),
         custody: !isMissingRelation(custodyResult.error, 'matter_evidence_custody_events'),
         parties: !isMissingRelation(partiesResult.error, 'matter_parties'),
+        partyContactDetails: !isMissingColumn(partiesResult.error),
       };
       if (disclosureResult.error && preparationAvailability.disclosure) fail(disclosureResult.error);
       if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error);
       if (custodyResult.error && preparationAvailability.custody) fail(custodyResult.error);
-      if (partiesResult.error && preparationAvailability.parties) fail(partiesResult.error);
+      if (partiesResult.error && preparationAvailability.parties && !isMissingColumn(partiesResult.error)) fail(partiesResult.error);
+      if (availablePartiesResult.error && preparationAvailability.parties) fail(availablePartiesResult.error);
       disclosureItems = disclosureResult.data ?? [];
       evidenceItems = evidenceResult.data ?? [];
       evidenceCustodyEvents = custodyResult.data ?? [];
-      matterParties = partiesResult.data ?? [];
+      matterParties = (availablePartiesResult.data ?? []).map((person: { email?: string | null; phone?: string | null }) => ({ ...person, email: person.email ?? null, phone: person.phone ?? null }));
     }
     const canViewBilling = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     fail(canViewBilling.error);
@@ -831,10 +840,12 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const commFilter = buildSearchOrFilter(['subject', 'body'], data.term);
     const partyFilter = buildSearchOrFilter(['name', 'notes', 'email', 'phone'], data.term);
     if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
+    let partyContactSearchAvailable = true;
     const loadParties = async () => {
       const recordsDb = context.supabase as any;
       const current = await recordsDb.from('matter_parties').select('id,matter_id,name,role,notes,email,phone', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99);
       if (!isMissingColumn(current.error)) return current;
+      partyContactSearchAvailable = false;
       const legacyFilter = buildSearchOrFilter(['name', 'notes'], data.term);
       if (!legacyFilter) return current;
       return await recordsDb.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(legacyFilter).order('created_at', { ascending: false }).range(0, 99);
@@ -876,6 +887,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     return {
       term: data.term,
       searchedAt: new Date().toISOString(),
+      partyContactSearchAvailable,
       clients: clients.data ?? [],
       enquiries: enquiries.data ?? [],
       matters: (matters.data ?? []).map(row => ({ ...row, client_name: row.client_id ? clientNames[row.client_id] ?? null : null })),
