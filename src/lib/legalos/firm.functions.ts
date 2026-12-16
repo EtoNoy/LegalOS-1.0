@@ -398,17 +398,36 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     const endOfDay = new Date(startOfDay); endOfDay.setDate(endOfDay.getDate() + 1);
     const in7Days = new Date(startOfDay); in7Days.setDate(in7Days.getDate() + 8);
     const staleCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-    const [dueTodayResult, dueSoonResult, staleEnquiries, openMattersResult, openMatterTasks, awaitingClient] = await Promise.all([
+    const [dueTodayResult, dueSoonResult, staleEnquiries, awaitingClient] = await Promise.all([
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', startOfDay.toISOString()).lt('due_at', endOfDay.toISOString()),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', endOfDay.toISOString()).lt('due_at', in7Days.toISOString()),
       context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).in('status', ['new', 'contacted']).lt('created_at', staleCutoff),
-      context.supabase.from('matters').select('id,title,reference,client_id,status,opened_on').eq('firm_id', data.firmId).neq('status', 'closed').order('opened_on', { ascending: true }).limit(500),
-      context.supabase.from('tasks').select('matter_id').eq('firm_id', data.firmId).eq('completed', false).not('matter_id', 'is', null).limit(5000),
       context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'awaiting_client'),
     ]);
-    for (const result of [dueTodayResult, dueSoonResult, staleEnquiries, openMattersResult, openMatterTasks, awaitingClient]) fail(result.error);
-    const mattersWithTasks = new Set((openMatterTasks.data ?? []).map(task => task.matter_id));
-    const noNextAction = (openMattersResult.data ?? []).filter(matter => !mattersWithTasks.has(matter.id));
+    for (const result of [dueTodayResult, dueSoonResult, staleEnquiries, awaitingClient]) fail(result.error);
+
+    // Supabase applies a response row cap. Page through both datasets so the
+    // "no next action" metric cannot silently become wrong in larger firms.
+    const openMattersRows: Array<{ id: string; title: string; reference: string | null; client_id: string | null; status: string; opened_on: string | null }> = [];
+    for (let offset = 0; ; offset += 500) {
+      const page = await context.supabase.from('matters')
+        .select('id,title,reference,client_id,status,opened_on')
+        .eq('firm_id', data.firmId).neq('status', 'closed')
+        .order('opened_on', { ascending: true }).range(offset, offset + 499);
+      fail(page.error);
+      openMattersRows.push(...(page.data ?? []));
+      if (!page.data || page.data.length < 500) break;
+    }
+    const mattersWithTasks = new Set<string>();
+    for (let offset = 0; ; offset += 1000) {
+      const page = await context.supabase.from('tasks')
+        .select('matter_id').eq('firm_id', data.firmId).eq('completed', false)
+        .not('matter_id', 'is', null).range(offset, offset + 999);
+      fail(page.error);
+      for (const task of page.data ?? []) if (task.matter_id) mattersWithTasks.add(task.matter_id);
+      if (!page.data || page.data.length < 1000) break;
+    }
+    const noNextAction = openMattersRows.filter(matter => !mattersWithTasks.has(matter.id));
     const noActionClientIds = [...new Set(noNextAction.slice(0, 6).map(matter => matter.client_id).filter((id): id is string => !!id))];
     const noActionClients = noActionClientIds.length
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', noActionClientIds)
