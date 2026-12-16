@@ -67,7 +67,18 @@ export const getFirmBillingSummary = createServerFn({ method: 'GET' })
   .inputValidator((input) => z.object({ firmId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const result = await context.supabase.rpc('get_firm_billing_summary', {
+    // This RPC is introduced by a repository migration; keep the cast narrow
+    // until generated Supabase types are refreshed from the deployed schema.
+    const summaryRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: Array<{
+      outstanding_invoices: number | string;
+      overdue_invoices: number | string;
+      outstanding_cents: number | string;
+      overdue_cents: number | string;
+    }> | null; error: { message: string } | null }>;
+    const result = await summaryRpc('get_firm_billing_summary', {
       _firm_id: data.firmId,
     });
     if (result.error) throw new Error(result.error.message);
