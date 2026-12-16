@@ -490,3 +490,6 @@ Integrity-review efficiency update: the "No stored file" review now loads the co
 
 
 Folder-tree counting and filtering are now indexed from the loaded document/folder snapshots. Descendant membership is computed once for the selected folder, and document counts are aggregated through each document's ancestor chain once per data update. This avoids filtering the full document list separately for every folder row and avoids repeated linear folder lookups when checking whether a document belongs to a selected folder. Counts remain marked as provisional until the complete unfiltered document library has loaded.
+
+
+The expanded/collapsed folder navigation state is saved per firm on the current device, alongside the existing local display preferences. It is not a shared firm-wide preference and does not sync across devices. Folder counts and selected-folder descendant filters are memoized from the current accessible document/folder data; counts remain provisional until the unfiltered document register has fully loaded.
