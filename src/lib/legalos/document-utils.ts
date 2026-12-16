@@ -23,19 +23,48 @@ export function getCompatibleDocumentFolderParents<T extends DocumentFolderDesti
   const folder = folders.find(item => item.id === folderId);
   if (!folder) return [];
   const byId = new Map(folders.map(item => [item.id, item]));
+  const childrenByParent = new Map<string, string[]>();
+  for (const item of folders) {
+    if (!item.parent_id) continue;
+    const children = childrenByParent.get(item.parent_id) ?? [];
+    children.push(item.id);
+    childrenByParent.set(item.parent_id, children);
+  }
   const descendants = new Set<string>();
-  const queue = folders.filter(item => item.parent_id === folderId).map(item => item.id);
-  while (queue.length) {
-    const id = queue.shift()!;
+  const queue = [...(childrenByParent.get(folderId) ?? [])];
+  for (let index = 0; index < queue.length; index += 1) {
+    const id = queue[index]!;
     if (descendants.has(id)) continue;
     descendants.add(id);
-    for (const child of folders) if (child.parent_id === id) queue.push(child.id);
+    queue.push(...(childrenByParent.get(id) ?? []));
   }
   return folders.filter(candidate =>
     candidate.id !== folderId &&
     !descendants.has(candidate.id) &&
     canNestDocumentFolder(folder, candidate),
   );
+}
+
+export function buildDocumentFolderPathMap<T extends DocumentFolderDestination & { name: string }>(folders: T[]): Map<string, string> {
+  const byId = new Map(folders.map(item => [item.id, item]));
+  const paths = new Map<string, string>();
+  const resolvePath = (id: string): string => {
+    const cached = paths.get(id);
+    if (cached !== undefined) return cached;
+    const names: string[] = [];
+    const visited = new Set<string>();
+    let current = byId.get(id);
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      names.push(current.name);
+      current = current.parent_id ? byId.get(current.parent_id) : undefined;
+    }
+    const path = names.reverse().join(' / ');
+    paths.set(id, path);
+    return path;
+  };
+  for (const item of folders) resolvePath(item.id);
+  return paths;
 }
 
 export function getVisibleDocumentFolderIds<T extends DocumentFolderDestination>(

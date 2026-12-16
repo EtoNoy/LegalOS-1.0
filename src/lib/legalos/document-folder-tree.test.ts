@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  buildDocumentFolderPathMap,
   canNestDocumentFolder,
   getCompatibleDocumentFolderParents,
   getVisibleDocumentFolderIds,
@@ -42,6 +43,14 @@ describe('document folder hierarchy', () => {
     expect([...getVisibleDocumentFolderIds(folders, [])]).toEqual(['client-root', 'other-client', 'matter-root', 'firm-root']);
     expect([...getVisibleDocumentFolderIds(folders, ['client-root'])]).toEqual(['client-root', 'client-child', 'other-client', 'matter-root', 'firm-root']);
     expect([...getVisibleDocumentFolderIds(folders, ['client-root', 'client-child'])]).toContain('client-grandchild');
+  });
+
+  it('builds cached, cycle-safe folder paths for nested filing navigation', () => {
+    const paths = buildDocumentFolderPathMap(folders);
+    expect(paths.get('client-grandchild')).toBe('client-root / client-child / client-grandchild');
+    expect(paths.get('matter-child')).toBe('matter-root / matter-child');
+    const cyclic = [folder('cycle-a', 'cycle-b'), folder('cycle-b', 'cycle-a')];
+    expect(buildDocumentFolderPathMap(cyclic).get('cycle-a')).toContain('cycle-a');
   });
 
   it('hides malformed cyclic branches rather than looping forever', () => {

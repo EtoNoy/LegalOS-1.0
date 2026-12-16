@@ -12,7 +12,7 @@ import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocu
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
-import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
@@ -492,6 +492,7 @@ export function DocumentsWorkspace() {
   const documentActivity = documentActivityQuery.data?.pages.flatMap(page => page.records) ?? [];
   const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
   const documentFolders = (foldersQuery.data ?? []) as DocumentFolder[];
+  const folderPathById = useMemo(() => buildDocumentFolderPathMap(documentFolders), [documentFolders]);
   const selectedDocumentsForBulk = docs.filter(document => selectedDocumentIds.includes(document.id));
   const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document => {
     const nextMatterId = bulkMatter !== '__unchanged__'
@@ -607,7 +608,7 @@ export function DocumentsWorkspace() {
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
   const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Uncategorised';
   const activeFolder = documentFolders.find(item => item.id === selectedFolderId);
-  const getFolderPath = (folderId: string) => { const names: string[] = []; let current = documentFolders.find(item => item.id === folderId); while (current) { names.unshift(current.name); current = documentFolders.find(item => item.id === current?.parent_id); } return names.join(' / '); };
+  const getFolderPath = (folderId: string) => folderPathById.get(folderId) ?? '';
   const folderContains = (documentFolderId: string | null, rootFolderId: string) => { let current = documentFolders.find(item => item.id === documentFolderId); while (current) { if (current.id === rootFolderId) return true; current = documentFolders.find(item => item.id === current?.parent_id); } return false; };
   // Counts derived from the infinite-query pages are only authoritative once the
   // full, unfiltered library has loaded. Never display a partial count as a total.
