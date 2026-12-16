@@ -9,6 +9,7 @@ const partiesServer = readFileSync('src/lib/legalos/parties.functions.ts', 'utf8
 const roles = readFileSync('src/lib/legalos/party-utils.ts', 'utf8');
 const migration = readFileSync('supabase/migrations/20261216115031_matter_related_people_roles.sql', 'utf8');
 const contactMigration = readFileSync('supabase/migrations/20261216115035_matter_party_contact_details.sql', 'utf8');
+const ethicalWallFix = readFileSync('supabase/migrations/20261216120232_fix_matter_creation_ethical_wall.sql', 'utf8');
 
 describe('criminal matter profile fields', () => {
   it('loads the persisted defence details into the client matter workspace', () => {
@@ -68,6 +69,17 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain("from('clients').select('id,name,email').eq('firm_id', data.firmId)");
     expect(source).toContain('if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter)');
     expect(component).toContain('confirmExistingMatter: matterDuplicateConfirmed');
+  });
+
+  it('creates matters without INSERT RETURNING and preserves ethical-wall access rules', () => {
+    expect(source).toContain('const matterId = crypto.randomUUID()');
+    expect(source).toContain('id: matterId');
+    expect(source).toContain(".eq('id', matterId).eq('firm_id', data.firmId).single()");
+    expect(ethicalWallFix).toContain('Matter ethical wall insert');
+    expect(ethicalWallFix).toContain('Matter ethical wall select');
+    expect(ethicalWallFix).toContain('public.can_access_matter(id)');
+    expect(ethicalWallFix).toContain('revoke update on public.matters from authenticated');
+    expect(ethicalWallFix).toContain('title');
   });
 
   it('preserves defence metadata when older quick-edit callers omit those fields', () => {

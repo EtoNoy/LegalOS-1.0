@@ -555,7 +555,11 @@ export const createClientMatter = createServerFn({ method: 'POST' })
       fail(duplicate.error);
       if (duplicate.data) throw new Error(`Matter reference ${data.reference} is already in use.`);
     }
+    // Do not request INSERT RETURNING here: Postgres also evaluates the SELECT
+    // ethical-wall policy against the not-yet-visible row. Read it in a second request.
+    const matterId = crypto.randomUUID();
     const result = await context.supabase.from('matters').insert({
+      id: matterId,
       firm_id: data.firmId, client_id: data.clientId, title: data.title,
       reference: data.reference || null, practice_area: data.practiceArea || null,
       status: data.status, responsible_user_id: data.responsibleUserId || context.userId,
@@ -564,9 +568,13 @@ export const createClientMatter = createServerFn({ method: 'POST' })
       legal_aid_reference: data.legalAidReference || null,
       opened_on: data.openedOn || new Date().toISOString().slice(0, 10),
       created_by: context.userId,
-    }).select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at').single();
+    });
     fail(result.error);
-    return result.data;
+    const created = await context.supabase.from('matters')
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at')
+      .eq('id', matterId).eq('firm_id', data.firmId).single();
+    fail(created.error);
+    return created.data;
   });
 
 export const updateClientMatter = createServerFn({ method: 'POST' })
