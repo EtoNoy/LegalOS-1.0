@@ -37,6 +37,11 @@ const enquiryFields = {
 function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
+function isMissingColumn(error: { code?: string; message: string } | null) {
+  if (!error) return false;
+  return error.code === 'PGRST204' || error.code === '42703' || /column .* does not exist|could not find .* column|schema cache/i.test(error.message);
+}
+
 function isMissingRelation(error: { code?: string; message: string } | null, table: string) {
   if (!error) return false;
   const message = error.message.toLowerCase();
@@ -826,12 +831,19 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
     const commFilter = buildSearchOrFilter(['subject', 'body'], data.term);
     const partyFilter = buildSearchOrFilter(['name', 'notes', 'email', 'phone'], data.term);
     if (!people || !enquiryFilter || !matterFilter || !commFilter || !partyFilter) throw new Error('Enter at least two letters or digits.');
+    const loadParties = async () => {
+      const current = await context.supabase.from('matter_parties').select('id,matter_id,name,role,notes,email,phone', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99);
+      if (!isMissingColumn(current.error)) return current;
+      const legacyFilter = buildSearchOrFilter(['name', 'notes'], data.term);
+      if (!legacyFilter) return current;
+      return await context.supabase.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(legacyFilter).order('created_at', { ascending: false }).range(0, 99);
+    };
     const [clients, enquiries, matters, communications, parties] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,phone,client_type,status', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
       context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at', { count: 'exact' }).eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).range(0, 99),
       context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status', { count: 'exact' }).eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).range(0, 99),
       context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at', { count: 'exact' }).eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).range(0, 99),
-      context.supabase.from('matter_parties').select('id,matter_id,name,role,notes,email,phone', { count: 'exact' }).eq('firm_id', data.firmId).or(partyFilter).order('created_at', { ascending: false }).range(0, 99),
+      loadParties(),
     ]);
     fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
     const capped = [

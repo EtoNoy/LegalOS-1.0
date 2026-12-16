@@ -7,6 +7,10 @@ import { PARTY_ROLES } from '@/lib/legalos/party-utils';
 
 const firmInput = z.object({ firmId: z.uuid() });
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
+function isMissingContactColumns(error: { code?: string; message: string } | null) {
+  if (!error) return false;
+  return error.code === 'PGRST204' || error.code === '42703' || /column .* does not exist|could not find .* column|schema cache/i.test(error.message);
+}
 
 export const getMatterParties = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
@@ -14,10 +18,14 @@ export const getMatterParties = createServerFn({ method: 'GET' })
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const recordsDb = context.supabase as any;
-    const result = await recordsDb.from('matter_parties').select('id,name,role,notes,email,phone,created_at')
+    let result = await recordsDb.from('matter_parties').select('id,name,role,notes,email,phone,created_at')
       .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: true }).limit(200);
+    if (isMissingContactColumns(result.error)) {
+      result = await recordsDb.from('matter_parties').select('id,name,role,notes,created_at')
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: true }).limit(200);
+    }
     fail(result.error);
-    return result.data ?? [];
+    return (result.data ?? []).map((person: { email?: string | null; phone?: string | null }) => ({ ...person, email: person.email ?? null, phone: person.phone ?? null }));
   });
 
 export const addMatterParty = createServerFn({ method: 'POST' })
