@@ -43,7 +43,9 @@ alter table public.firm_settings_history enable row level security;
 
 revoke all on public.firm_settings from public, anon, authenticated;
 revoke all on public.firm_settings_history from public, anon, authenticated;
-grant select, insert, update on public.firm_settings to authenticated;
+grant select on public.firm_settings to authenticated;
+grant insert (firm_id, branding, practice, workflows, billing, client_experience, security, documents) on public.firm_settings to authenticated;
+grant update (branding, practice, workflows, billing, client_experience, security, documents) on public.firm_settings to authenticated;
 grant select on public.firm_settings_history to authenticated;
 
 create policy firm_settings_owner_select
@@ -65,6 +67,29 @@ create policy firm_settings_history_owner_select
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
+
+create or replace function private.stamp_firm_settings_actor()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'An authenticated actor is required to change firm settings.' using errcode = '42501';
+  end if;
+  new.updated_by := auth.uid();
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+revoke all on function private.stamp_firm_settings_actor() from public, anon, authenticated;
+
+drop trigger if exists firm_settings_stamp_actor on public.firm_settings;
+create trigger firm_settings_stamp_actor
+  before insert or update on public.firm_settings
+  for each row execute function private.stamp_firm_settings_actor();
 
 create or replace function private.capture_firm_settings_history()
 returns trigger
@@ -204,9 +229,7 @@ begin
     case when _section = 'billing' then _value else '{}'::jsonb end,
     case when _section = 'client_experience' then _value else '{}'::jsonb end,
     case when _section = 'security' then _value else '{}'::jsonb end,
-    case when _section = 'documents' then _value else '{}'::jsonb end,
-    auth.uid(),
-    now()
+    case when _section = 'documents' then _value else '{}'::jsonb end
   )
   on conflict (firm_id) do update set
     branding = case when _section = 'branding' then _value else current_settings.branding end,
@@ -215,9 +238,7 @@ begin
     billing = case when _section = 'billing' then _value else current_settings.billing end,
     client_experience = case when _section = 'client_experience' then _value else current_settings.client_experience end,
     security = case when _section = 'security' then _value else current_settings.security end,
-    documents = case when _section = 'documents' then _value else current_settings.documents end,
-    updated_by = auth.uid(),
-    updated_at = now()
+    documents = case when _section = 'documents' then _value else current_settings.documents end
   returning updated_at into updated;
 
   return jsonb_build_object('section', _section, 'value', _value, 'updated_at', updated);
