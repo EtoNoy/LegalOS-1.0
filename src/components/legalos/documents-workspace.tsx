@@ -748,7 +748,7 @@ export function DocumentsWorkspace() {
       const refreshed = await docsQuery.refetch();
       if (refreshed.isError) return;
       const lastPage = refreshed.data?.pages[refreshed.data.pages.length - 1];
-      hasMoreDocuments = !!lastPage?.nextOffset;
+      hasMoreDocuments = !!lastPage?.nextCursor;
     }
     if (hasMoreDocuments) {
       let result = await docsQuery.fetchNextPage();
