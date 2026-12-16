@@ -27,6 +27,9 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Email changes must be completed through the account authentication provider');
     expect(source).toContain('useServerFn(getMembers)');
     expect(source).toContain('useServerFn(addMember)');
+    expect(source).toContain('Filter team role');
+    expect(source).toContain('Showing {visible.length} of {rows.length} memberships.');
+    expect(source).toContain('It does not send an email invitation');
     expect(source).toContain('useServerFn(changeMember)');
     expect(firmFunctions).toContain('export const updateProfile');
     expect(firmFunctions).toContain(".eq('id', context.userId)");
