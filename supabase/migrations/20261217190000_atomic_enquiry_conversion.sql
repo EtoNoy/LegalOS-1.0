@@ -109,78 +109,7 @@ begin
        or length(coalesce(_client_email, '')) > 254
        or length(coalesce(_client_phone, '')) > 50
        or (nullif(btrim(_client_email), '') is not null
-         and (btrim(_client_email) not like '%@%.%' or btrim(_client_email) like '% %'))) then
-      raise exception 'The new client details are invalid.';
-    end if;
-    insert into public.clients (
-      firm_id, name, email, phone, client_type, status, created_by
-    ) values (
-      _firm_id, btrim(_client_name), nullif(btrim(_client_email), ''),
-      nullif(btrim(_client_phone), ''), _client_type, 'active', auth.uid()
-    ) returning id into target_client_id;
-  else
-    if _client_id is null then raise exception 'Choose an existing client.'; end if;
-    select id into target_client_id
-    from public.clients
-    where id = _client_id and firm_id = _firm_id;
-    if target_client_id is null then
-      raise exception 'Client not found in this firm.';
-    end if;
-  end if;
-
-  received_label := to_char(enquiry_row.created_at at time zone 'Australia/Sydney', 'DD Mon YYYY');
-  insert into public.communications (
-    firm_id, client_id, channel, direction, subject, body, occurred_at
-  ) values (
-    _firm_id, target_client_id, 'internal_note', 'internal',
-    'Converted from enquiry',
-    'Enquiry from ' || enquiry_row.name || ' received ' || received_label
-      || case when enquiry_row.practice_area is not null then ' (' || enquiry_row.practice_area || ')' else '' end
-      || case when enquiry_row.message is not null then E'\n\n' || enquiry_row.message else '' end
-      || E'\n\n[enquiry:' || _enquiry_id::text || ']',
-    now()
-  );
-
-  if nullif(btrim(_matter_title), '') is not null then
-    insert into public.matters (
-      firm_id, client_id, title, practice_area, status,
-      responsible_user_id, opened_on, created_by
-    ) values (
-      _firm_id, target_client_id, btrim(_matter_title),
-      nullif(btrim(_matter_practice_area), ''), 'new',
-      auth.uid(), current_date, auth.uid()
-    ) returning id into target_matter_id;
-  end if;
-
-  select id into won_stage_id
-  from public.crm_pipeline_stages
-  where firm_id = _firm_id
-    and pipeline_id = enquiry_row.pipeline_id
-    and stage_type = 'won'
-  order by sort_order
-  limit 1;
-
-  update public.enquiries
-  set client_id = target_client_id,
-      status = 'converted',
-      pipeline_stage_id = coalesce(won_stage_id, pipeline_stage_id)
-  where id = _enquiry_id and firm_id = _firm_id;
-
-  return jsonb_build_object(
-    'clientId', target_client_id,
-    'matterId', target_matter_id,
-    'alreadyLinked', false
-  );
-end;
-$$;
-
-revoke execute on function public.convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text) from public, anon;
-grant execute on function public.convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text) to authenticated;
-
-comment on column public.enquiries.client_id is 'Durable client relationship created or selected during atomic enquiry conversion.';
-comment on function public.convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text)
-  is 'Atomically converts a firm enquiry to a client, optionally opening a matter, with enquiry-row locking for idempotent retries.';
-) then
+         and (btrim(_client_email) not like '%@%.%' or btrim(_client_email) like '% %')) then
       raise exception 'The new client details are invalid.';
     end if;
     insert into public.clients (
