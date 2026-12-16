@@ -117,5 +117,8 @@ describe('document folder move safeguards', () => {
     expect(workspace).toContain('compatibleFolderParents(item.id).map');
     expect(workspace).toContain('getVisibleDocumentFolderIds(availableFolders, expandedPersistentFolderIds)');
     expect(workspace).toContain('expandedPersistentFolderIds.includes(item.id)');
+    expect(workspace).toContain('Expand all');
+    expect(workspace).toContain('Collapse all');
+    expect(workspace).toContain('availableFolderParentIds');
   });
 });
