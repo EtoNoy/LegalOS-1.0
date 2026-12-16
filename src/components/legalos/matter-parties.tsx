@@ -8,6 +8,8 @@ import { useFirm } from './firm-context';
 import { addMatterParty, deleteMatterParty, getMatterParties, updateMatterParty } from '@/lib/legalos/parties.functions';
 import { PARTY_ROLES, PARTY_ROLE_LABELS, partyRoleLabel, type PartyRole } from '@/lib/legalos/party-utils';
 
+type MatterPartyRecord = { id: string; name: string; role: string; email: string | null; phone: string | null; notes: string | null; created_at: string };
+
 export function MatterParties({ matterId, onChanged }: { matterId: string; onChanged?: () => void | Promise<void> }) {
   const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
@@ -24,7 +26,7 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
   const [phone, setPhone] = useState('');
   const [editingPerson, setEditingPerson] = useState<{ id: string; name: string; role: PartyRole; email: string; phone: string; notes: string } | null>(null);
   const queryKey = ['firm', firmId, 'matter-parties', matterId];
-  const query = useQuery({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId });
+  const query = useQuery<MatterPartyRecord[]>({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId });
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, name, role: partyRole, notes, email, phone } }),
     onSuccess: async () => { setName(''); setNotes(''); setEmail(''); setPhone(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
@@ -60,12 +62,12 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
       : <div className="task-list mt-3">{query.data.map(person => <article className="task-item" key={person.id}>
         {editingPerson?.id === person.id ? <form className="form-stack min-w-0 flex-1" onSubmit={event => { event.preventDefault(); edit.mutate(); }}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label>Name<input className="field" required maxLength={200} value={editingPerson.name} onChange={event => setEditingPerson(current => current ? { ...current, name: event.target.value } : current)}/></label>
-            <label>Role<select className="select-field" value={editingPerson.role} onChange={event => setEditingPerson(current => current ? { ...current, role: event.target.value as PartyRole } : current)}>{PARTY_ROLES.map(value => <option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}</select></label>
-            <label>Email<input className="field" type="email" maxLength={254} value={editingPerson.email} onChange={event => setEditingPerson(current => current ? { ...current, email: event.target.value } : current)}/></label>
-            <label>Phone<input className="field" type="tel" maxLength={40} value={editingPerson.phone} onChange={event => setEditingPerson(current => current ? { ...current, phone: event.target.value } : current)}/></label>
+            <label>Name<input className="field" required maxLength={200} value={editingPerson?.name ?? ''} onChange={event => setEditingPerson(current => current ? { ...current, name: event.target.value } : current)}/></label>
+            <label>Role<select className="select-field" value={editingPerson?.role ?? 'other'} onChange={event => setEditingPerson(current => current ? { ...current, role: event.target.value as PartyRole } : current)}>{PARTY_ROLES.map(value => <option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}</select></label>
+            <label>Email<input className="field" type="email" maxLength={254} value={editingPerson?.email ?? ''} onChange={event => setEditingPerson(current => current ? { ...current, email: event.target.value } : current)}/></label>
+            <label>Phone<input className="field" type="tel" maxLength={40} value={editingPerson?.phone ?? ''} onChange={event => setEditingPerson(current => current ? { ...current, phone: event.target.value } : current)}/></label>
           </div>
-          <label>Relationship / context<textarea className="field" rows={2} maxLength={2000} value={editingPerson.notes} onChange={event => setEditingPerson(current => current ? { ...current, notes: event.target.value } : current)}/></label>
+          <label>Relationship / context<textarea className="field" rows={2} maxLength={2000} value={editingPerson?.notes ?? ''} onChange={event => setEditingPerson(current => current ? { ...current, notes: event.target.value } : current)}/></label>
           <div className="heading-actions"><Button type="button" size="sm" variant="outline" onClick={() => setEditingPerson(null)}><X size={13}/> Cancel</Button><Button type="submit" size="sm" disabled={edit.isPending}><Check size={13}/> {edit.isPending ? 'Saving…' : 'Save changes'}</Button></div>
         </form> : <>
           <div className="min-w-0 flex-1"><h3>{person.name} <small className="muted-copy">· {partyRoleLabel(person.role)}</small></h3>{person.email && <p><a className="text-link" href={`mailto:${person.email}`}>{person.email}</a></p>}{person.phone && <p><a className="text-link" href={`tel:${person.phone}`}>{person.phone}</a></p>}{person.notes && <p className="muted-copy">{person.notes}</p>}</div>
