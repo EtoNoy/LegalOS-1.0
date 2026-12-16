@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
+import { createFirmTask, createFirmTasksBatch, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
@@ -59,6 +59,7 @@ export function TaskWorkspace() {
   const [templateAssignee, setTemplateAssignee] = useState('');
   const [templateStartDate, setTemplateStartDate] = useState(() => localDateInput());
   const createTask = useServerFn(createFirmTask);
+  const createTasksBatch = useServerFn(createFirmTasksBatch);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
   const taskCountWindow = useMemo(() => {
@@ -131,23 +132,16 @@ export function TaskWorkspace() {
       if (!templateStartDate) throw new Error('Choose a start date.');
       const tasksToCreate = template.tasks.filter(item => selectedTemplateTaskTitles.includes(item.title));
       if (!tasksToCreate.length) throw new Error('Select at least one checklist task.');
-      let created = 0;
-      const failures: string[] = [];
-      for (const item of tasksToCreate) {
-        try {
-          await createTask({ data: {
-            firmId,
-            title: item.title,
-            matterId: templateMatter,
-            dueAt: getTaskTemplateDueDate(templateStartDate, item.dueDays),
-            assigneeId: templateAssignee || userId || '',
-          } });
-          created += 1;
-        } catch (error) {
-          failures.push(`${item.title}: ${error instanceof Error ? error.message : 'Could not create task.'}`);
-        }
-      }
-      return { created, failures, templateTitle: template.title };
+      const result = await createTasksBatch({ data: {
+        firmId,
+        matterId: templateMatter,
+        assigneeId: templateAssignee || userId || '',
+        tasks: tasksToCreate.map(item => ({
+          title: item.title,
+          dueAt: getTaskTemplateDueDate(templateStartDate, item.dueDays),
+        })),
+      } });
+      return { created: result.created, templateTitle: template.title };
     },
     onSuccess: async result => {
       await Promise.all([
@@ -156,9 +150,7 @@ export function TaskWorkspace() {
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
       setTemplateOpen(false);
-      if (result.created > 0) toast.success(`Created ${result.created} tasks from ${result.templateTitle}.`);
-      if (result.failures.length > 0) toast.warning(`${result.failures.length} tasks could not be created. ${result.failures[0]}`);
-      if (result.created === 0) toast.error('No checklist tasks were created. Review the errors and try again.');
+      toast.success(`Created ${result.created} tasks from ${result.templateTitle}.`);
     },
     onError: error => toast.error(error.message),
   });

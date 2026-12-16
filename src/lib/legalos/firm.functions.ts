@@ -331,6 +331,48 @@ export const createFirmTask = createServerFn({ method: 'POST' })
     return result.data;
   });
 
+
+/** Creates a matter checklist in one database transaction; no partial checklist is left behind. */
+export const createFirmTasksBatch = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    matterId: z.uuid(),
+    assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
+    tasks: z.array(z.object({
+      title: z.string().trim().min(1).max(200),
+      dueAt: z.iso.datetime(),
+    })).min(1).max(50),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const matter = await context.supabase.from('matters').select('id')
+      .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
+    fail(matter.error);
+    if (!matter.data) throw new Error('Matter not found or access is restricted.');
+    const assigneeId = data.assigneeId || context.userId;
+    const membership = await context.supabase.from('firm_memberships').select('user_id')
+      .eq('firm_id', data.firmId).eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
+    fail(membership.error);
+    if (!membership.data) throw new Error('Choose an active member of this firm as the assignee.');
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: { id: string }[] | null; error: { message: string } | null }>;
+    const result = await rpc('create_firm_tasks_batch', {
+      _firm_id: data.firmId,
+      _matter_id: data.matterId,
+      _assignee_id: assigneeId,
+      _tasks: data.tasks.map(task => ({ title: task.title, due_at: task.dueAt })),
+    });
+    fail(result.error);
+    if (!result.data || result.data.length !== data.tasks.length) {
+      throw new Error('The checklist could not be created completely. No partial checklist was saved.');
+    }
+    return { created: result.data.length };
+  });
+
 export const getFirmDashboard = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.parse(input))
