@@ -7,8 +7,8 @@ const directory = readFileSync('src/components/legalos/matter-directory-workspac
 const parties = readFileSync('src/components/legalos/matter-parties.tsx', 'utf8');
 const partiesServer = readFileSync('src/lib/legalos/parties.functions.ts', 'utf8');
 const roles = readFileSync('src/lib/legalos/party-utils.ts', 'utf8');
-const migration = readFileSync('supabase/migrations/20261219100000_matter_related_people_roles.sql', 'utf8');
-const contactMigration = readFileSync('supabase/migrations/20261219110000_matter_party_contact_details.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261216115031_matter_related_people_roles.sql', 'utf8');
+const contactMigration = readFileSync('supabase/migrations/20261216115035_matter_party_contact_details.sql', 'utf8');
 
 describe('criminal matter profile fields', () => {
   it('loads the persisted defence details into the client matter workspace', () => {
