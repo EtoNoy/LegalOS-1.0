@@ -944,6 +944,38 @@ export const saveFirmDocumentSavedView = createServerFn({ method: 'POST' })
     };
   });
 
+
+export const importFirmDocumentSavedViews = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    views: z.array(z.object({
+      name: z.string().trim().min(1).max(80),
+      filters: documentSavedViewFiltersSchema,
+    })).min(1).max(50),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const names = data.views.map(view => view.name.toLocaleLowerCase());
+    if (new Set(names).size !== names.length) throw new Error('Imported saved views must have unique names.');
+    const existing = await context.supabase.from('document_saved_views')
+      .select('id', { count: 'exact', head: true })
+      .eq('firm_id', data.firmId).eq('user_id', context.userId);
+    fail(existing.error);
+    if ((existing.count ?? 0) > 0) return 0;
+    const rows = data.views.map(view => ({
+      firm_id: data.firmId,
+      user_id: context.userId,
+      name: view.name,
+      filters: view.filters,
+    }));
+    const result = await context.supabase.from('document_saved_views').insert(rows).select('id');
+    if (result.error?.code === '23505') throw new Error('Some imported saved view names already exist.');
+    fail(result.error);
+    return result.data?.length ?? 0;
+  });
+
 export const deleteFirmDocumentSavedView = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ viewId: z.uuid() }).parse(input))
