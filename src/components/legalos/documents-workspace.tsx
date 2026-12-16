@@ -35,7 +35,7 @@ const defaultDocumentColumns: Record<DocumentColumnKey, boolean> = {
   client: true, matter: true, folder: true, category: true, status: true, fileSize: true, dateAdded: true,
 };
 type SavedDocumentViewFilters = {
-  search: string; folder: string; folderId?: string; clientFilter: string; matterFilter: string;
+  search: string; folder: string; folderId: string; clientFilter: string; matterFilter: string;
   statusFilter: string; categoryFilter: string; sortBy: string; quickView: DocumentQuickView;
   recentOnly: boolean; dateRange: DocumentDateRange; filingScope: 'all' | 'unlinked' | 'client' | 'matter';
 };
