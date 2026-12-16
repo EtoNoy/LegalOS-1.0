@@ -1103,14 +1103,16 @@ export const cleanupFailedFirmDocumentVersion = createServerFn({ method: 'POST' 
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const version = await context.supabase.from('document_versions')
-      .select('storage_path,status,uploaded_by')
+      .select('storage_path,status,uploaded_by,storage_cleaned_at')
       .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
     if (!version.data || version.data.status !== 'failed' || version.data.uploaded_by !== context.userId) {
       throw new Error('Only your own failed upload can be cleaned up.');
     }
-    const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
-    fail(removed.error);
+    if (!version.data.storage_cleaned_at) {
+      const removed = await context.supabase.storage.from('legal-documents').remove([version.data.storage_path]);
+      fail(removed.error);
+    }
     const completed = await context.supabase.rpc('complete_failed_document_version_cleanup', {
       _firm_id: data.firmId, _version_id: data.versionId,
     });
