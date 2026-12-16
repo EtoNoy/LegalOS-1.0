@@ -6,6 +6,10 @@ const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261216200000_align_storage_policies_with_document_versions.sql'),
   'utf8',
 );
+const cleanupMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261216220000_atomic_failed_document_cleanup.sql'),
+  'utf8',
+);
 
 describe('Version-aware private document storage policies', () => {
   it('replaces the logical-document current-path checks with immutable version paths', () => {
@@ -29,7 +33,9 @@ describe('Version-aware private document storage policies', () => {
   it('limits reads to available versions and cleanup to the uploader’s own failed version', () => {
     expect(migration).toContain("v.status = 'available'");
     expect(migration).toContain("v.status = 'failed'");
-    expect(migration).toContain('v.storage_cleaned_at is null');
     expect(migration).toContain('public.can_access_document(v.document_id, v.firm_id)');
+    expect(migration).not.toContain('v.storage_cleaned_at');
+    expect(cleanupMigration).toContain('add column if not exists storage_cleaned_at timestamptz');
+    expect(cleanupMigration).toContain('public.complete_failed_document_version_cleanup');
   });
 });
