@@ -122,6 +122,7 @@ type PersonalPreferenceState = {
   density: 'comfortable' | 'compact';
   timezone: string;
   weekStart: 'monday' | 'sunday';
+  calendarView: 'day' | 'week' | 'month' | 'agenda';
   dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd' | 'mm/dd/yyyy';
   notifications: { tasks: boolean; court: boolean; enquiries: boolean; billing: boolean; documents: boolean };
   reducedMotion: boolean;
@@ -129,7 +130,7 @@ type PersonalPreferenceState = {
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
   theme: 'system', accent: 'terracotta', density: 'comfortable', timezone: 'Australia/Sydney',
-  weekStart: 'monday', dateFormat: 'dd/mm/yyyy',
+  weekStart: 'monday', calendarView: 'week', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
   reducedMotion: false,
   highContrast: false,
@@ -247,8 +248,9 @@ function PersonalSettings() {
         <label className="form-stack text-sm">Timezone<select className="select-field w-full" value={preferences.timezone} onChange={event=>update('timezone',event.target.value)}><option value="Australia/Sydney">Australia — Sydney / Melbourne</option><option value="Australia/Brisbane">Australia — Brisbane</option><option value="Australia/Adelaide">Australia — Adelaide</option><option value="Australia/Perth">Australia — Perth</option><option value="Pacific/Auckland">New Zealand — Auckland</option><option value="UTC">UTC</option><option value="Europe/London">United Kingdom — London</option><option value="America/New_York">United States — New York</option><option value="America/Los_Angeles">United States — Los Angeles</option></select></label>
         <label className="form-stack text-sm">Date format<select className="select-field w-full" value={preferences.dateFormat} onChange={event=>update('dateFormat',event.target.value as PersonalPreferenceState['dateFormat'])}><option value="dd/mm/yyyy">DD/MM/YYYY (Australia)</option><option value="yyyy-mm-dd">YYYY-MM-DD (ISO)</option><option value="mm/dd/yyyy">MM/DD/YYYY (United States)</option></select></label>
         <label className="form-stack text-sm">Week starts on<select className="select-field w-full" value={preferences.weekStart} onChange={event=>update('weekStart',event.target.value as PersonalPreferenceState['weekStart'])}><option value="monday">Monday</option><option value="sunday">Sunday</option></select></label>
+        <label className="form-stack text-sm">Default calendar view<select className="select-field w-full" value={preferences.calendarView} onChange={event=>update('calendarView',event.target.value as PersonalPreferenceState['calendarView'])}><option value="week">Week</option><option value="month">Month</option><option value="day">Day</option><option value="agenda">Agenda</option></select></label>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Saved for your account in this browser. Calendar rendering and date formatting will adopt these values as those modules are connected to personal preferences.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Saved for your account in this browser. Calendar now uses your selected week start and default view. Timezone and date format are saved here but are not yet applied to every date and time display.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Notification preferences" subtitle="Choose which kinds of firm activity you want to be notified about when delivery channels are available."/>
