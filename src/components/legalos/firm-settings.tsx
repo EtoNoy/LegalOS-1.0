@@ -123,11 +123,15 @@ type PersonalPreferenceState = {
   weekStart: 'monday' | 'sunday';
   dateFormat: 'dd/mm/yyyy' | 'yyyy-mm-dd' | 'mm/dd/yyyy';
   notifications: { tasks: boolean; court: boolean; enquiries: boolean; billing: boolean; documents: boolean };
+  reducedMotion: boolean;
+  highContrast: boolean;
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
   theme: 'system', accent: 'terracotta', density: 'comfortable', timezone: 'Australia/Sydney',
   weekStart: 'monday', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
+  reducedMotion: false,
+  highContrast: false,
 };
 function PersonalSettings() {
   const { profile, userId } = useFirm();
@@ -197,7 +201,9 @@ function PersonalSettings() {
     if (!loaded) return;
     document.documentElement.dataset['accent'] = preferences.accent;
     document.documentElement.dataset['density'] = preferences.density;
-  }, [loaded, preferences.accent, preferences.density]);
+    document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
+    document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
+  }, [loaded, preferences.accent, preferences.density, preferences.reducedMotion, preferences.highContrast]);
   const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
     setPreferences(current => ({ ...current, [key]: value }));
     setSaved(false);
@@ -227,6 +233,8 @@ function PersonalSettings() {
       <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Accent colour</h3><p>Change the highlight colour used across the workspace.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>update('accent',option.key)} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
+      <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
+      <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
       <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved on this device.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
