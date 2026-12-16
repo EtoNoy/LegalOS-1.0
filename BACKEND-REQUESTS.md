@@ -30,7 +30,7 @@ Request:
 Request:
 - `time_entries (id, firm_id, matter_id, user_id, entry_date, minutes int, description, rate_cents, billable bool, invoice_id uuid null, created_at)` with RLS: members read/write own, owners and solicitors read all.
 - `invoice_lines (id, firm_id, invoice_id, kind ('fee','disbursement'), description, quantity, unit_cents, time_entry_id null)`.
-- Replace the multi-write `recordInvoicePayment` with an RPC that locks the invoice and inserts the payment and status change in one transaction (already listed as an open risk in roadmap.md).
+- The current Billing workspace is a read-only ledger: it lists invoice and payment rows but has no payment-entry UI or `recordInvoicePayment` operation. When payment entry is designed, implement it as one atomic database transaction/RPC that locks the invoice, validates the amount against the remaining balance, inserts the payment and updates invoice status. Reject overpayments unless an explicit reviewed workflow is designed; do not silently permit concurrent payments to exceed the invoice total.
 - Trust accounting must not be built as ordinary tables. It needs a separate design reviewed against the applicable state legal-profession rules (trust ledgers, receipts, reconciliations, authorised signatories). Do not present any trust feature as compliant until reviewed.
 
 ## 4. Matter detail and key dates
