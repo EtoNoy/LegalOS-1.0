@@ -110,6 +110,7 @@
 - [x] Make the current backend boundary explicit: the filing panel is a frontend preview and does not upload or persist files/folders.
 - [x] Add document status/category filters, sorting, and expanded search across document, client and matter details (frontend only).
 - [x] Add a document detail view with filing metadata, accurate stored-file/failed-upload states, MIME-aware preview guidance and version-history continuity; cover the messaging with focused tests.
+- [x] Clear stale signed preview state whenever the user switches or closes document records, and make version-history actions responsive on narrow screens with focused regression tests.
 - [x] Expand the filing preview with description, tags, file metadata and a live filing summary without persisting anything.
 - [x] Improve local file-selection review with readable file sizes, extension identification, last-modified date and a clear-file action; metadata remains browser-only.
 - [x] Add a dedicated client-profile document list, sorted newest first and showing each record's matter, category and status.
