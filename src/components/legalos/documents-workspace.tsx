@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -83,7 +83,7 @@ export function DocumentsWorkspace() {
   const [matterFilter, setMatterFilter] = useState('all');
   const [expandedFolderGroups, setExpandedFolderGroups] = useState<string[]>(['Client work', 'Legal work', 'Administration']);
   const [expandedPersistentFolderIds, setExpandedPersistentFolderIds] = useState<string[]>([]);
-  const [expandedFoldersLoadedFirmId, setExpandedFoldersLoadedFirmId] = useState('');
+  const [documentPreferencesLoadedFirmId, setDocumentPreferencesLoadedFirmId] = useState('');
   const [clientSearch, setClientSearch] = useState('');
   const [expandedClientIds, setExpandedClientIds] = useState<string[]>([]);
   const [relationshipReviewRequestedFor, setRelationshipReviewRequestedFor] = useState('');
@@ -104,7 +104,6 @@ export function DocumentsWorkspace() {
   const [documentViewMode, setDocumentViewMode] = useState<'list' | 'grid'>('list');
   const [documentDensity, setDocumentDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [visibleDocumentColumns, setVisibleDocumentColumns] = useState<Record<DocumentColumnKey, boolean>>(defaultDocumentColumns);
-  const [displayPreferencesLoadedFirmId, setDisplayPreferencesLoadedFirmId] = useState('');
   const [activeSavedViewId, setActiveSavedViewId] = useState('');
   const [showSaveDocumentView, setShowSaveDocumentView] = useState(false);
   const [newSavedDocumentViewName, setNewSavedDocumentViewName] = useState('');
@@ -407,58 +406,26 @@ export function DocumentsWorkspace() {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-activity', updated.id] });
     },
   });
-  useEffect(() => {
-    if (!firmId) return;
-    try {
-      const saved = window.localStorage.getItem(`legalos:document-display:v1:${firmId}`);
-      const parsed = saved ? JSON.parse(saved) : {};
-      const legacyColumns = !saved ? window.localStorage.getItem('legalos:document-columns:v1') : null;
-      const columns = parsed.columns ?? (legacyColumns ? JSON.parse(legacyColumns) : {});
-      setVisibleDocumentColumns(Object.fromEntries(documentColumnOptions.map(option => [
-        option.key,
-        typeof columns[option.key] === 'boolean' ? columns[option.key] : defaultDocumentColumns[option.key],
-      ])) as Record<DocumentColumnKey, boolean>);
-      if (parsed.viewMode === 'list' || parsed.viewMode === 'grid') setDocumentViewMode(parsed.viewMode);
-      else setDocumentViewMode('list');
-      if (parsed.density === 'comfortable' || parsed.density === 'compact') setDocumentDensity(parsed.density);
-      else setDocumentDensity('comfortable');
-    } catch {
-      setVisibleDocumentColumns(defaultDocumentColumns);
-      setDocumentViewMode('list');
-      setDocumentDensity('comfortable');
-    }
-    setDisplayPreferencesLoadedFirmId(firmId);
-  }, [firmId]);
-  useEffect(() => {
-    if (!firmId || displayPreferencesLoadedFirmId !== firmId) return;
-    try {
-      window.localStorage.setItem(`legalos:document-display:v1:${firmId}`, JSON.stringify({
-        columns: visibleDocumentColumns, viewMode: documentViewMode, density: documentDensity,
-      }));
-    } catch { /* Display preferences are optional local settings. */ }
-  }, [firmId, displayPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity]);
-
-  useEffect(() => {
-    if (!firmId) return;
-    try {
-      const raw = window.localStorage.getItem(`legalos:document-folder-tree:v1:${firmId}`);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setExpandedPersistentFolderIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
-    } catch {
-      setExpandedPersistentFolderIds([]);
-    }
-    setExpandedFoldersLoadedFirmId(firmId);
-  }, [firmId]);
-  useEffect(() => {
-    if (!firmId || expandedFoldersLoadedFirmId !== firmId) return;
-    try {
-      window.localStorage.setItem(`legalos:document-folder-tree:v1:${firmId}`, JSON.stringify(expandedPersistentFolderIds));
-    } catch { /* Folder navigation preferences are optional. */ }
-  }, [firmId, expandedFoldersLoadedFirmId, expandedPersistentFolderIds]);
 
   const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
     const getDocumentPage = useServerFn(getFirmDocumentPage);
+  const getDocumentLibraryPreferences = useServerFn(getFirmDocumentLibraryPreferences);
+  const saveDocumentLibraryPreferences = useServerFn(saveFirmDocumentLibraryPreferences);
+  const documentLibraryPreferencesQuery = useQuery({
+    queryKey: ['firm', firmId, 'document-library-preferences'],
+    queryFn: () => getDocumentLibraryPreferences({ data: { firmId } }),
+    enabled: !!firmId,
+  });
+  const saveDocumentLibraryPreferencesMutation = useMutation({
+    mutationFn: (value: {
+      columns: Record<DocumentColumnKey, boolean>;
+      viewMode: 'list' | 'grid';
+      density: 'comfortable' | 'compact';
+      expandedFolderIds: string[];
+    }) => saveDocumentLibraryPreferences({ data: { firmId, value } }),
+    onError: (error) => toast.error(error.message || 'Document library preferences could not be saved.'),
+  });
   const getDocumentSavedViews = useServerFn(getFirmDocumentSavedViews);
   const saveDocumentSavedView = useServerFn(saveFirmDocumentSavedView);
   const deleteDocumentSavedView = useServerFn(deleteFirmDocumentSavedView);
@@ -470,6 +437,55 @@ export function DocumentsWorkspace() {
     enabled: !!firmId,
   });
   const savedDocumentViews: SavedDocumentView[] = savedDocumentViewsQuery.data ?? [];
+  useEffect(() => {
+    if (!firmId || !documentLibraryPreferencesQuery.isSuccess || documentPreferencesLoadedFirmId === firmId) return;
+    const saved = documentLibraryPreferencesQuery.data;
+    if (saved) {
+      setVisibleDocumentColumns(saved.columns);
+      setDocumentViewMode(saved.viewMode);
+      setDocumentDensity(saved.density);
+      setExpandedPersistentFolderIds(saved.expandedFolderIds);
+    } else {
+      try {
+        const rawDisplay = window.localStorage.getItem(`legalos:document-display:v1:${firmId}`);
+        const parsedDisplay = rawDisplay ? JSON.parse(rawDisplay) : {};
+        const legacyColumns = !rawDisplay ? window.localStorage.getItem('legalos:document-columns:v1') : null;
+        const columns = parsedDisplay.columns ?? (legacyColumns ? JSON.parse(legacyColumns) : {});
+        setVisibleDocumentColumns(Object.fromEntries(documentColumnOptions.map(option => [
+          option.key,
+          typeof columns[option.key] === 'boolean' ? columns[option.key] : defaultDocumentColumns[option.key],
+        ])) as Record<DocumentColumnKey, boolean>);
+        setDocumentViewMode(parsedDisplay.viewMode === 'grid' ? 'grid' : 'list');
+        setDocumentDensity(parsedDisplay.density === 'compact' ? 'compact' : 'comfortable');
+      } catch {
+        setVisibleDocumentColumns(defaultDocumentColumns);
+        setDocumentViewMode('list');
+        setDocumentDensity('comfortable');
+      }
+      try {
+        const rawFolders = window.localStorage.getItem(`legalos:document-folder-tree:v1:${firmId}`);
+        const parsedFolders = rawFolders ? JSON.parse(rawFolders) : [];
+        setExpandedPersistentFolderIds(Array.isArray(parsedFolders) ? parsedFolders.filter((id): id is string => typeof id === 'string') : []);
+      } catch {
+        setExpandedPersistentFolderIds([]);
+      }
+    }
+    setDocumentPreferencesLoadedFirmId(firmId);
+  }, [firmId, documentLibraryPreferencesQuery.isSuccess, documentLibraryPreferencesQuery.data, documentPreferencesLoadedFirmId]);
+
+  useEffect(() => {
+    if (!firmId || documentPreferencesLoadedFirmId !== firmId) return;
+    const timeout = window.setTimeout(() => {
+      saveDocumentLibraryPreferencesMutation.mutate({
+        columns: visibleDocumentColumns,
+        viewMode: documentViewMode,
+        density: documentDensity,
+        expandedFolderIds: expandedPersistentFolderIds,
+      });
+    }, 450);
+    return () => window.clearTimeout(timeout);
+  }, [firmId, documentPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity, expandedPersistentFolderIds]);
+
   useEffect(() => {
     if (!firmId || !savedDocumentViewsQuery.isSuccess || savedDocumentViews.length > 0 || legacySavedViewsImportStarted.current === firmId) return;
     legacySavedViewsImportStarted.current = firmId;
