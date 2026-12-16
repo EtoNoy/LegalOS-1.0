@@ -40,9 +40,33 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Promote this member to firm owner?');
     expect(source).toContain('Revoke this person’s firm membership?');
     expect(source).toContain("legalos-theme-change");
-    expect(source).toContain('stored locally');
+    expect(source).toContain('Saved on this device.');
+    expect(source).toContain("localStorage.setItem(storageKey, JSON.stringify(preferences))");
+    expect(source).toContain("window.matchMedia('(prefers-color-scheme: dark)')");
     expect(workspace).toContain("window.addEventListener('legalos-theme-change', syncTheme)");
     expect(workspace).toContain("window.removeEventListener('legalos-theme-change', syncTheme)");
+  });
+
+  it('offers personal theme, accent, density and regional preferences with per-user local persistence', () => {
+    for (const option of ['system', 'terracotta', 'slate', 'forest', 'ocean', 'comfortable', 'compact', 'Australia/Sydney', 'dd/mm/yyyy', 'monday']) {
+      expect(source).toContain(option);
+    }
+    expect(source).toContain('legalos-preferences:');
+    expect(source).toContain("document.documentElement.dataset.accent = preferences.accent");
+    expect(source).toContain("document.documentElement.dataset.density = preferences.density");
+  });
+
+  it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
+    expect(source).toContain('Notification preferences');
+    expect(source).toContain('Email, browser push, SMS, quiet hours and scheduled delivery are not connected yet');
+    expect(source).toContain('tasks: boolean; court: boolean; enquiries: boolean; billing: boolean; documents: boolean');
+  });
+
+  it('explains current team roles and access safeguards without claiming granular permissions exist', () => {
+    expect(source).toContain('Role guide');
+    expect(source).toContain('Membership safeguards');
+    expect(source).toContain('Your own membership cannot be changed from this screen.');
+    expect(source).toContain('not a configurable permissions matrix');
   });
 
   it('does not present planned settings as functioning controls', () => {
