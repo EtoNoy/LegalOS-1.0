@@ -42,7 +42,7 @@ describe('account-synced document saved views', () => {
     expect(workspace).toContain('crypto.randomUUID()');
     expect(workspace).toContain('importDocumentSavedViews');
     expect(workspace).toContain('getSavedDocumentViewStorageKey(firmId)');
-    expect(workspace).not.toContain('legalos:document-saved-views:v1:');
+    expect(workspace).toContain('legalos:document-saved-views:v1:');
     expect(workspace).not.toContain('setSavedDocumentViews');
   });
 
