@@ -22,6 +22,17 @@ async function assertMatterAccess(supabase: any, firmId: string, matterId: strin
   if (!member.data || !access.data) throw new Error('Matter not found or you do not have permission to access it.');
 }
 
+async function assertDisclosureDocument(supabase: any, firmId: string, matterId: string, documentId: string | null | undefined) {
+  if (!documentId) return;
+  // The document query itself is subject to document RLS and its ethical-wall policy.
+  const result = await supabase.from('documents').select('id,matter_id')
+    .eq('id', documentId).eq('firm_id', firmId).maybeSingle();
+  fail(result.error);
+  if (!result.data || (result.data.matter_id && result.data.matter_id !== matterId)) {
+    throw new Error('Choose a document filed to this matter or a general firm document that you can access.');
+  }
+}
+
 export const getMatterDisclosure = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator(input => base.parse(input))
@@ -54,6 +65,7 @@ export const createMatterDisclosure = createServerFn({ method: 'POST' })
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
     if (data.dueOn && data.dueOn < data.requestedOn) throw new Error('The due date cannot be before the request date.');
     if (data.receivedOn && data.receivedOn < data.requestedOn) throw new Error('The received date cannot be before the request date.');
+    await assertDisclosureDocument(context.supabase, data.firmId, data.matterId, data.documentId);
     const db = context.supabase as any;
     const result = await db.from('matter_disclosure_items').insert({
       firm_id: data.firmId, matter_id: data.matterId, title: data.title, description: data.description,
@@ -74,6 +86,7 @@ export const updateMatterDisclosure = createServerFn({ method: 'POST' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
+    await assertDisclosureDocument(context.supabase, data.firmId, data.matterId, data.documentId);
     const db = context.supabase as any;
     const current = await db.from('matter_disclosure_items').select('id,requested_on')
       .eq('id', data.id).eq('firm_id', data.firmId).eq('matter_id', data.matterId).maybeSingle();
