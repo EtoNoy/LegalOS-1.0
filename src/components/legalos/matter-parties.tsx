@@ -38,7 +38,7 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
     <form className="filter-bar" onSubmit={submit}>
       <input className="field" required maxLength={200} placeholder="Full name" aria-label="Name" value={name} onChange={event => setName(event.target.value)}/>
       <select className="select-field" aria-label="Role" value={partyRole} onChange={event => setPartyRole(event.target.value as PartyRole)}>{PARTY_ROLES.map(value => <option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}</select>
-      <input className="field" maxLength={2000} placeholder="Note (optional)" aria-label="Note" value={notes} onChange={event => setNotes(event.target.value)}/>
+      <input className="field" maxLength={2000} placeholder="Relationship / context (optional)" aria-label="Relationship or context note" value={notes} onChange={event => setNotes(event.target.value)}/>
       <Button type="submit" size="sm" disabled={create.isPending}><UserPlus size={14}/> Add</Button>
     </form>
     {query.isPending ? <p role="status">Loading…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : query.data.length === 0

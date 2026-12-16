@@ -83,6 +83,7 @@ export function MatterDirectoryWorkspace() {
     },
   });
   const openCreateModal = () => {
+    createMatterMutation.reset();
     setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
     setCreateOpen(true);
   };
@@ -149,7 +150,7 @@ export function MatterDirectoryWorkspace() {
     {createOpen && <Modal title="Create a matter" onClose={() => setCreateOpen(false)} wide>
       <form className="form-stack" onSubmit={event => { event.preventDefault(); createMatterMutation.mutate(); }}>
         <p className="muted-copy">Every matter must belong to an existing client. Select the client first; you cannot create an unlinked matter here.</p>
-        {clientChoicesQuery.isPending ? <p role="status">Loading clients…</p> : clientChoicesQuery.error ? <div className="notice-band" role="alert">{clientChoicesQuery.error.message}</div> : clientChoices.length === 0 ? <div className="notice-band">There are no clients available yet. Create the client in the Clients section first, then return here to open their matter.</div> : <label>Client<select required className="select-field" value={createClientId} onChange={event => { setCreateClientId(event.target.value); setDuplicateConfirmed(false); }}><option value="">Select an existing client</option>{clientChoices.map(client => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}</select></label>}
+        {clientChoicesQuery.isPending ? <p role="status">Loading clients…</p> : clientChoicesQuery.error ? <div className="notice-band" role="alert">{clientChoicesQuery.error.message}</div> : clientChoices.length === 0 ? <div className="notice-band">There are no clients available yet. Create the client in the Clients section first, then return here to open their matter.</div> : <label>Client<select required className="select-field" value={createClientId} onChange={event => { setCreateClientId(event.target.value); setDuplicateConfirmed(false); createMatterMutation.reset(); }}><option value="">Select an existing client</option>{clientChoices.map(client => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}</select></label>}
         {selectedClient?.existingMatters.length ? <div className="notice-band" role="group" aria-label="Existing matters confirmation">
           <strong>{selectedClient.name} already has {selectedClient.existingMatters.length} matter{selectedClient.existingMatters.length === 1 ? '' : 's'}.</strong>
           <p>Check whether this work belongs in an existing matter. Only continue if this is a genuinely separate legal engagement.</p>

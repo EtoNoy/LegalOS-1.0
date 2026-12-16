@@ -52,6 +52,8 @@ describe('criminal matter profile fields', () => {
     expect(directory).toContain('Create additional matter');
     expect(directory).toContain('confirmExistingMatter: duplicateConfirmed');
     expect(source).toContain('confirmExistingMatter: z.boolean().default(false)');
+    expect(source).toContain('export const getMatterCreationClients');
+    expect(source).toContain("from('clients').select('id,name,email').eq('firm_id', data.firmId)");
     expect(source).toContain('if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter)');
     expect(component).toContain('confirmExistingMatter: matterDuplicateConfirmed');
   });
