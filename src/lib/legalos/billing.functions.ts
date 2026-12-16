@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => paymentHistoryInput.parse(input))
   .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
     const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     if (permission.error) throw new Error(permission.error.message);
     if (!permission.data) throw new Error('Billing information is restricted to firm owners and solicitors.');
@@ -26,6 +28,7 @@ export const getInvoicePaymentTotals = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => paymentTotalsInput.parse(input))
   .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
     if (!data.invoiceIds.length) return [];
     const result = await context.supabase.rpc('get_invoice_payment_totals', {
       _firm_id: data.firmId,
