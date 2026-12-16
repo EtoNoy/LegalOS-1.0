@@ -829,6 +829,12 @@ export const createFirmDocumentFolder = createServerFn({ method: 'POST' })
       if (parent.data.scope !== data.scope || parent.data.client_id !== (clientId || null) || parent.data.matter_id !== (data.scope === 'matter' ? data.matterId || null : null)) {
         throw new Error('A new folder must use the same filing destination as its parent. Choose a matching parent folder or create it at the root of this destination.');
       }
+      const folderTree = await context.supabase.from('document_folders')
+        .select('id,parent_id').eq('firm_id', data.firmId);
+      fail(folderTree.error);
+      if (wouldCreateDocumentFolderCycle(folderTree.data ?? [], '__new_document_folder__', data.parentId)) {
+        throw new Error('This parent belongs to a circular folder structure. Repair the folder hierarchy before creating a subfolder here.');
+      }
     }
     const result = await context.supabase.from('document_folders').insert({
       firm_id: data.firmId, name: data.name, scope: data.scope,
