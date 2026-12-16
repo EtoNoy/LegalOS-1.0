@@ -45,7 +45,7 @@
 - [x] Assign new general tasks to any active firm member and display the assignee’s name.
 - [x] Edit existing task descriptions, matter links, assignees and due dates with firm-scoped validation.
 - [x] Add direct email and click-to-call links to client and enquiry contact details.
-- [ ] Defer actual document uploads, storage and sharing. See `DOCUMENT-STORAGE-IMPLEMENTATION.md`; retain metadata-only document records for now.
+- [x] Create initial document filing records and first immutable versions atomically; failed version creation no longer leaves orphaned metadata-only document rows.
 
 
 # Priority 2 — Daily operations and visibility

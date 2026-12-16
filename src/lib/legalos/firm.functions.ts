@@ -525,66 +525,41 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
     const extension = data.name.split('.').pop()?.toLowerCase() ?? '';
     const mimeType = legalDocumentMimeTypes[extension];
     if (!mimeType) throw new Error('This file type is not permitted for secure document storage.');
-    let clientId = data.clientId;
-    if (data.matterId) {
-      const matter = await context.supabase.from('matters').select('id,client_id')
-        .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
-      fail(matter.error);
-      if (!matter.data) throw new Error('Choose a matter belonging to this firm.');
-      if (clientId && matter.data.client_id !== clientId) throw new Error('The selected matter must belong to the selected client.');
-      clientId = matter.data.client_id ?? '';
-    }
-    if (clientId) {
-      const client = await context.supabase.from('clients').select('id')
-        .eq('id', clientId).eq('firm_id', data.firmId).maybeSingle();
-      fail(client.error);
-      if (!client.data) throw new Error('Choose a client belonging to this firm.');
-    }
-    if (data.folderId) {
-      const folder = await context.supabase.from('document_folders')
-        .select('id,scope,client_id,matter_id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
-      fail(folder.error);
-      if (!folder.data) throw new Error('Choose a folder belonging to this firm.');
-      if (folder.data.scope === 'firm' && (clientId || data.matterId)) throw new Error('Firm folders are only for general firm documents.');
-      if (folder.data.scope === 'client' && folder.data.client_id !== clientId) throw new Error('Choose a folder belonging to the selected client.');
-      if (folder.data.scope === 'matter' && folder.data.matter_id !== data.matterId) throw new Error('Choose a folder belonging to the selected matter.');
-    }
-
-    const documentId = crypto.randomUUID();
     const safeName = data.name.normalize('NFKC').replace(/[\\/]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\.{2,}/g, '.').trim();
-    const result = await context.supabase.from('documents').insert({
-      id: documentId,
-      firm_id: data.firmId,
-      created_by: context.userId,
-      name: data.name,
-      category: data.category || null,
-      description: data.description?.trim() || null,
-      tags: data.tags ?? [],
-      status: data.status,
-      client_id: clientId || null,
-      matter_id: data.matterId || null,
-      folder_id: data.folderId || null,
-    }).select('id,name').single();
-    fail(result.error);
-    if (!result.data) throw new Error('The document record could not be created.');
-    const version = await context.supabase.rpc('create_document_version', {
-      _firm_id: data.firmId,
-      _document_id: documentId,
-      _filename: safeName,
-      _mime_type: mimeType,
-      _file_size: data.fileSize,
-      _version_note: null,
-    });
-    fail(version.error);
-    if (!version.data) throw new Error('The document version record could not be created.');
-    return {
-      id: result.data.id,
-      name: result.data.name,
-      storage_path: version.data.storage_path,
-      file_size: version.data.file_size,
-      mime_type: version.data.mime_type,
-      version_id: version.data.id,
+
+    // Keep this narrow result type until the repository's Supabase type-generation
+    // workflow can regenerate the schema from the connected database.
+    type InitialDocumentUpload = {
+      id: string;
+      name: string;
+      storage_path: string;
+      file_size: number;
+      mime_type: string;
+      version_id: string;
     };
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: InitialDocumentUpload | null; error: { message: string } | null }>;
+    const result = await rpc('create_document_with_initial_version', {
+      _firm_id: data.firmId,
+      _name: data.name,
+      _category: data.category || null,
+      _status: data.status,
+      _client_id: data.clientId || null,
+      _matter_id: data.matterId || null,
+      _folder_id: data.folderId || null,
+      _file_size: data.fileSize,
+      _description: data.description?.trim() || null,
+      _tags: data.tags ?? [],
+      _mime_type: mimeType,
+      _filename: safeName,
+    });
+    fail(result.error);
+    if (!result.data?.id || !result.data.storage_path || !result.data.version_id) {
+      throw new Error('The secure upload record could not be prepared.');
+    }
+    return result.data;
   });
 
 

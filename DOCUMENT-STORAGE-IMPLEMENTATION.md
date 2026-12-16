@@ -18,7 +18,7 @@ This document describes the implementation currently present in the repository. 
 
 ## Important implementation boundaries
 
-- The initial logical document row and first version row are currently created in two database operations. If version creation fails after the document insert, a metadata record may remain without a version. A future database transaction should create both atomically. Project instructions require database/schema changes to be made through Lovable rather than hand-editing migration files.
+- Initial filing uses `create_document_with_initial_version`, a SECURITY DEFINER RPC that validates firm membership, matter access, client/matter/folder relationships, file size, extension/MIME pairing and tags, then creates the logical document and first pending immutable version in one transaction. If either insert fails, both roll back.
 - The app's upload limit is 50 MiB per file. This is an application limit, not a statement about the Supabase project's overall storage quota.
 - Resumable upload URLs are browser-local and temporary. They are not shared between devices or browsers. A user must reselect the original file to resume.
 - There is no malware scanning, OCR, document text indexing, automatic redaction, retention scheduler or legal hold workflow yet.
@@ -27,7 +27,7 @@ This document describes the implementation currently present in the repository. 
 
 ## Key migrations already in the repository
 
-Apply these through the project's approved database workflow, in timestamp order, after the foundational schema migrations:
+Apply these migrations in timestamp order after the foundational schema migrations:
 
 1. `20261215150000_add_direct_client_document_filing.sql`
 2. `20261215160000_add_document_folder_hierarchy.sql`
@@ -38,6 +38,7 @@ Apply these through the project's approved database workflow, in timestamp order
 7. `20261215190000_matter_ethical_walls.sql`
 8. `20261216110000_document_descriptions_and_tags.sql`
 9. `20261216120000_document_version_ethical_wall_rpc_hardening.sql`
+10. `20261216170000_atomic_document_upload_creation.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
@@ -53,7 +54,6 @@ This list identifies repository files only. It does not confirm that any migrati
 
 ## Not yet implemented
 
-- Atomic creation of the logical document and first version row.
 - Malware scanning and file-content validation.
 - OCR and searchable document contents.
 - Retention schedules, legal holds and automated disposition.
