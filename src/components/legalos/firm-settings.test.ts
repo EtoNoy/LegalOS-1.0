@@ -44,6 +44,10 @@ describe('Firm settings workspace', () => {
 
   it('requires confirmation before high-impact membership changes and synchronises personal theme changes', () => {
     expect(source).toContain('Promote this member to firm owner?');
+    expect(source).toContain('Add this person as a firm owner?');
+    expect(source).toContain("['Active owners',rows.filter(m=>m.status==='active'&&m.role==='owner').length]");
+    expect(source).toContain('isLastActiveOwner');
+    expect(source).toContain('A firm must retain at least one active owner.');
     expect(source).toContain('Revoke this person’s firm membership?');
     expect(source).toContain("legalos-theme-change");
     expect(source).toContain('Preferences saved on this device.');
