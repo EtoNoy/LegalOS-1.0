@@ -35,7 +35,7 @@ begin
   end if;
   clean_name := regexp_replace(normalize(_filename, NFKC), '[[:cntrl:]]', '_', 'g');
   clean_name := replace(replace(clean_name, '/', '_'), chr(92), '_');
-  clean_name := regexp_replace(clean_name, '\\.\\.+', '.', 'g');
+  clean_name := regexp_replace(clean_name, '\.\.+', '.', 'g');
   if clean_name = '' then raise exception 'A valid filename is required.'; end if;
   select coalesce(max(version_number), 0) + 1 into next_number
     from public.document_versions where document_id = _document_id;
