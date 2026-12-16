@@ -60,6 +60,10 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('legalos-preferences:');
     expect(source).toContain("document.documentElement.dataset['accent'] = preferences.accent");
     expect(source).toContain("document.documentElement.dataset['density'] = preferences.density");
+    expect(source).toContain("document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion)");
+    expect(source).toContain("document.documentElement.classList.toggle('high-contrast', preferences.highContrast)");
+    expect(source).toContain('Reduce motion');
+    expect(source).toContain('Higher contrast');
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
