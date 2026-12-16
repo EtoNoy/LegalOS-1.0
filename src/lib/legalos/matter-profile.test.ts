@@ -8,6 +8,7 @@ const parties = readFileSync('src/components/legalos/matter-parties.tsx', 'utf8'
 const partiesServer = readFileSync('src/lib/legalos/parties.functions.ts', 'utf8');
 const roles = readFileSync('src/lib/legalos/party-utils.ts', 'utf8');
 const migration = readFileSync('supabase/migrations/20261219100000_matter_related_people_roles.sql', 'utf8');
+const contactMigration = readFileSync('supabase/migrations/20261219110000_matter_party_contact_details.sql', 'utf8');
 
 describe('criminal matter profile fields', () => {
   it('loads the persisted defence details into the client matter workspace', () => {
@@ -46,8 +47,8 @@ describe('criminal matter profile fields', () => {
     expect(parties).toContain('family members, friends and support contacts');
     expect(roles).toContain("family_member: 'Family member'");
     expect(migration).toContain("'other_contact'");
-    expect(migration).toContain('add column if not exists email');
-    expect(migration).toContain('add column if not exists phone');
+    expect(contactMigration).toContain('add column if not exists email');
+    expect(contactMigration).toContain('add column if not exists phone');
     expect(source).toContain(".select('id,matter_id,name,role,notes,email,phone')");
     expect(parties).toContain('email, phone');
     expect(parties).toContain('updateMatterParty');
