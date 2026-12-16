@@ -1022,7 +1022,7 @@ export const getFirmDocumentActivity = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     documentId: z.uuid(),
-    before: z.object({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
+    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   }).parse(input))
   .handler(async ({ data, context }) => {
