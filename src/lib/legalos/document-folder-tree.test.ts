@@ -144,6 +144,7 @@ describe('document folder move safeguards', () => {
   const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
   const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
   const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063213_add_document_folder_hierarchy.sql'), 'utf8');
+  const folderGrantsMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216120556_restore_document_folder_api_grants.sql'), 'utf8');
 
   it('validates folder destination on the server before attempting the move', () => {
     const handler = server.slice(server.indexOf('export const moveFirmDocumentFolder'), server.indexOf('export const deleteFirmDocumentFolder'));
@@ -156,6 +157,11 @@ describe('document folder move safeguards', () => {
     expect(handler).toContain("select('id,parent_id').eq('firm_id', data.firmId)");
     expect(handler).toContain('wouldCreateDocumentFolderCycle(folderTree.data ?? [], data.folderId, data.parentId)');
     expect(handler).toContain('This move would create a circular folder structure.');
+  });
+
+  it('grants authenticated folder CRUD while leaving membership and matter RLS in force', () => {
+    expect(folderGrantsMigration).toContain('grant select, insert, update, delete on public.document_folders to authenticated');
+    expect(folderGrantsMigration).toContain('permissive membership policies and restrictive matter ethical wall');
   });
 
   it('keeps the database trigger as the final authority for folder scope and cycles', () => {
