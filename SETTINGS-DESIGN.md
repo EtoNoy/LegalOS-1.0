@@ -54,3 +54,30 @@ The current firm role set is owner, solicitor and staff. The role guide is expla
 6. Notification rules and channel delivery only after provider, consent, retry and delivery-history design.
 7. Firm branding assets and reusable letterhead/document template integration.
 8. Configuration audit history and a reviewable security/access dashboard.
+
+
+## Settings implementation update — 16 December 2026
+
+The owner-only configuration foundation is now implemented in the main branch.
+
+- A firm-scoped `firm_settings` record stores separate JSON configuration sections for branding, practice, workflows, billing, client experience, security and documents.
+- A dedicated `firm_settings_history` table records the actor, section, previous value, new value and timestamp for every save.
+- Reads and writes are exposed through authenticated server functions and owner-checked database RPCs. Direct table access is revoked from ordinary authenticated and anonymous clients; the RPC validates the active owner role and limits each JSON section to 64 KB.
+- Settings forms now provide editable fields, save states, loading and error states for all seven configuration sections.
+- The Audit & compliance category displays the latest 100 configuration changes. Team membership history remains separate and owner-only.
+- Firm profile, team membership, client intake, personal preferences and the integrations directory retain their existing behaviour. The profile now includes firm branding and correspondence settings.
+
+The configuration values are deliberately not described as operational enforcement. Matter taxonomy and numbering, workflow execution, invoice defaults, review requests, authentication policies and document lifecycle rules still require integration with the relevant production modules. The security page is a policy register, not a control plane; no setting here weakens or overrides server-side authorisation, MFA, ethical walls or storage policies.
+
+## Remaining implementation work
+
+1. Connect practice areas, matter types, custom-field definitions and reference conventions to matter/client creation with safe handling of existing records.
+2. Connect saved workflow templates to task/checklist creation, approvals, assignment, retries and an auditable automation queue.
+3. Apply billing defaults to invoice creation and reminders, with jurisdiction-specific tax validation. Do not imply trust accounting support.
+4. Connect document folder templates, metadata defaults and naming conventions to upload/filing flows; implement legal holds and retention as separate guarded lifecycle workflows.
+5. Implement provider-specific OAuth connections and health monitoring; until then every integration remains explicitly planned and disconnected.
+6. Build a server-enforced permissions model and access-review workflow alongside ethical-wall checks; do not expose a cosmetic permissions matrix.
+7. Expand audit and compliance coverage to access events, data exports, policy reviews and evidence records.
+8. Synchronise personal preferences across devices and apply timezone/date-format preferences consistently across every date/time surface.
+9. Add firm logo/media storage and render firm branding in letterheads and generated correspondence.
+10. Run the full automated test suite, TypeScript check and production build after each integration batch.
