@@ -12,7 +12,7 @@ describe('Document detail preview lifecycle', () => {
   it('clears a previous secure preview before opening another document', () => {
     expect(source).toContain('setPreviewedDocument(null); setSelectedDoc(doc);');
     expect(source).toContain('setPreviewedDocument(null); setSelectedDoc(document);');
-    expect(source).toContain('setPreviewedDocument(null); setSelectedDoc(match);');
+    expect(source).toContain('setPreviewedDocument(null);\n      setSelectedDoc(match);');
   });
 
   it('clears the preview when the document detail panel is closed', () => {
