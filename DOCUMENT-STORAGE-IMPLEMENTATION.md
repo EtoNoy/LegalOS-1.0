@@ -8,7 +8,7 @@ This document describes the implementation currently present in the repository. 
 - `documents` stores the logical filing record: firm, client, matter, folder, category, description, tags and workflow status.
 - `document_versions` stores immutable file revisions. A successful upload becomes the current version; a new revision receives a new storage path rather than overwriting the previous file.
 - The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
-- Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset.
+- Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset. If a session expires between the resume check and a chunk request, the uploader creates one replacement session and restarts safely from byte zero; a second expiry is surfaced for manual recovery.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
 - Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
 - Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
@@ -21,7 +21,7 @@ This document describes the implementation currently present in the repository. 
 - Initial filing uses `create_document_with_initial_version`, a SECURITY DEFINER RPC that validates firm membership, matter access, client/matter/folder relationships, file size, extension/MIME pairing and tags, then creates the logical document and first pending immutable version in one transaction. If either insert fails, both roll back.
 - The app's upload limit is 50 MiB per file. This is an application limit, not a statement about the Supabase project's overall storage quota.
 - Resumable upload URLs are browser-local and temporary. They are not shared between devices or browsers. A user must reselect the original file to resume.
-- There is no malware scanning, OCR, document text indexing, automatic redaction, retention scheduler or legal hold workflow yet.
+- The browser validates file signatures for supported PDF, Office, image, RTF and text formats before upload. This is a format-consistency check, not malware scanning or server-side content sanitisation. OCR, document text indexing, automatic redaction, retention scheduler and legal hold workflow are not implemented yet.
 - The Supabase project's actual region and Australian data-residency status have not been verified. Do not upload real client files until the firm confirms the project's region, applicable privacy obligations, backup/retention arrangements and contractual terms.
 - A successful application build does not prove that the required migrations have been applied to the connected Supabase project. Confirm live schema and storage policies before real use.
 
@@ -56,7 +56,7 @@ This list identifies repository files only. It does not confirm that any migrati
 - Test small uploads, large TUS uploads, interruption/reselection, expired TUS sessions, failed upload cleanup, version replacement, preview and download.
 - Verify that a failed or interrupted upload is never presented as an available current version.
 - Decide and document backup, retention, deletion, legal hold, breach response and access-review procedures.
-- Consider malware scanning and content inspection before making uploaded files available to other members.
+- Consider server-side malware scanning and deeper content inspection before making uploaded files available to other members. Browser-side signature checks can be bypassed by a modified client and are not a security substitute.
 
 ## Not yet implemented
 

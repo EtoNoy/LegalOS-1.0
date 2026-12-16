@@ -95,6 +95,10 @@ async function getUploadOffset(url: string, accessToken: string): Promise<number
   return offset;
 }
 
+export function isExpiredResumableUploadStatus(status: number): boolean {
+  return status === 404 || status === 410;
+}
+
 function wait(milliseconds: number): Promise<void> {
   return new Promise(resolve => window.setTimeout(resolve, milliseconds));
 }
@@ -131,6 +135,7 @@ export async function uploadLegalDocument(
   const fingerprint = 'legalos:tus:v1:' + storagePath + ':' + file.size + ':' + file.lastModified + ':' + file.name;
   let uploadUrl = readSavedUpload(fingerprint);
   let offset = 0;
+  let expiredSessionRecreated = false;
 
   if (uploadUrl) {
     const savedOffset = await getUploadOffset(uploadUrl, accessToken);
@@ -179,9 +184,20 @@ export async function uploadLegalDocument(
           break;
         }
 
-        if (response.status === 404 || response.status === 410) {
+        if (isExpiredResumableUploadStatus(response.status)) {
           clearSavedUpload(fingerprint);
-          throw new PermanentUploadError('The resumable upload expired. Start the upload again.');
+          if (expiredSessionRecreated) {
+            throw new PermanentUploadError('The replacement resumable upload also expired. Start the upload again.');
+          }
+          // A session can expire after the preceding HEAD check. Create one fresh
+          // session and restart from byte zero; never append to an unknown offset.
+          uploadUrl = await createUploadUrl(endpoint, file, storagePath, contentType, accessToken);
+          saveUpload(fingerprint, uploadUrl);
+          offset = 0;
+          expiredSessionRecreated = true;
+          onProgress?.(0, file.size);
+          lastError = new Error('The previous resumable session expired; a fresh session was started.');
+          continue;
         }
 
         if (response.status === 409 || response.status >= 500 || response.status === 429) {
