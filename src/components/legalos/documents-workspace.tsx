@@ -1115,8 +1115,8 @@ export function DocumentsWorkspace() {
           <span><Folder size={13}/>{selectedUploadFolder ? getFolderPath(selectedUploadFolder.id) : 'No physical folder selected'}</span>
           <span><Tag size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
-          {uploadDescription.trim() && <span><FileText size={13}/>{'Description: ' + uploadDescription.trim()}</span>}
-          {parseDocumentTags(uploadTags).length > 0 && <span><Tag size={13}/>{'Tags: ' + parseDocumentTags(uploadTags).join(', ')}</span>}
+          {uploadDescription.trim() && <span><FileText size={13}/>{'Default description (unless overridden per file): ' + uploadDescription.trim()}</span>}
+          {parseDocumentTags(uploadTags).length > 0 && <span><Tag size={13}/>{'Default tags (unless overridden per file): ' + parseDocumentTags(uploadTags).join(', ')}</span>}
           <span><FileText size={13}/>{selectedFiles.length} files · {formatDocumentFileSize(queueTotalBytes)} total</span>
         </div>
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}

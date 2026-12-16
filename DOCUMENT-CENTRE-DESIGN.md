@@ -122,7 +122,7 @@ The storage migration also adds non-negative file-size and MIME metadata fields 
 ### Security limits still outstanding
 
 - Matter-level ethical walls are implemented in `20261215190000_matter_ethical_walls.sql` and cover document rows, immutable versions, activity, matter folders and private Storage. This migration must be applied and tested with separate owner, granted-member and ungranted-member accounts before real restricted files are used. Per-document overrides and approval workflows are not implemented.
-- Uploads use the standard Supabase upload method, not resumable TUS uploads; large-file reliability needs separate work.
+- Uploads use standard Supabase uploads for files up to 6 MiB and resumable TUS transfers above that threshold. Large transfers support confirmed progress, retries and resuming while the saved upload URL remains valid; expired-upload reconciliation is still outstanding.
 - A failed initial upload leaves an explicit `upload_failed` document and failed version record. The detail panel offers a retry action and lets the original uploader remove any orphaned object while retaining the failed version record. Automatic abandoned-upload reconciliation remains outstanding.
 - Short-lived signed downloads and inline previews for PDF, JPEG, PNG, WebP and GIF versions use private 60-second signed URLs. Office documents, TIFF, page navigation, zoom and text search are not yet supported; do not create public URLs.
 - The migrations and policies require non-production cross-firm tests before real client files are enabled. Version mutation is routed through membership- and uploader-checked database functions; ordinary authenticated users cannot directly update or delete version rows.
@@ -462,6 +462,12 @@ Migration `20261216110000_document_descriptions_and_tags.sql` adds these fields 
 
 Migration `20261216120000_document_version_ethical_wall_rpc_hardening.sql` closes a gap in the SECURITY DEFINER upload lifecycle functions. These functions bypass ordinary table RLS, so checking firm membership alone was not sufficient when a matter became restricted during an upload or a caller attempted a direct RPC request. Version creation, finalisation, failure marking and failed-object cleanup now independently check `can_access_document` for the parent matter. They also lock the parent document and take a shared lock on its matter row before finalising state changes. The owner-only matter-access function takes an update lock on that same matter row, so an access change and a version finalisation are serialised rather than racing each other. Function execution is explicitly restricted to authenticated users. This is defence in depth alongside the restrictive document, version and Storage RLS policies. Apply this migration after `20261215190000_matter_ethical_walls.sql` and before real restricted-matter files are used.
 
+
+
+
+## Per-file filing metadata — implementation update
+
+The multi-file filing queue now supports an individual description and tag set for every selected file, alongside the existing per-file category and status. Batch-level description and tags remain available as defaults, and each file can override them independently. The filing manifest reflects each file's effective metadata. This avoids assigning one generic description or tag set to an entire mixed evidence bundle.
 
 ## Resumable large-file transfers — implementation update
 
