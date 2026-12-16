@@ -37,6 +37,11 @@ const enquiryFields = {
 function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
+function isMissingRelation(error: { code?: string; message: string } | null, table: string) {
+  if (!error) return false;
+  const message = error.message.toLowerCase();
+  return error.code === '42P01' || (error.code === 'PGRST205' && message.includes(table.toLowerCase())) || (message.includes('relation') && message.includes(table.toLowerCase()) && message.includes('does not exist'));
+}
 
 async function requireActiveFirm(context: { supabase: SupabaseClient<Database> }, firmId: string) {
   const access = await context.supabase.rpc('is_firm_member', { _firm: firmId });
@@ -262,6 +267,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     let evidenceItems: Array<{id:string;matter_id:string;title:string;exhibit_reference:string|null;evidence_type:string;obtained_on:string|null;document_id:string|null;created_at:string}> = [];
     let evidenceCustodyEvents: Array<{id:string;matter_id:string;evidence_id:string;event_type:string;occurred_at:string;to_person:string|null;location:string|null;notes:string|null}> = [];
     let matterParties: Array<{id:string;matter_id:string;name:string;role:string;notes:string|null}> = [];
+    let preparationAvailability = { disclosure: true, evidence: true, custody: true, parties: true };
     if (matterIds.length) {
       const recordsDb = context.supabase as any;
       const [disclosureResult, evidenceResult, custodyResult, partiesResult] = await Promise.all([
@@ -282,7 +288,16 @@ export const getClientProfile = createServerFn({ method: 'GET' })
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
       ]);
-      fail(disclosureResult.error); fail(evidenceResult.error); fail(custodyResult.error); fail(partiesResult.error);
+      preparationAvailability = {
+        disclosure: !isMissingRelation(disclosureResult.error, 'matter_disclosure_items'),
+        evidence: !isMissingRelation(evidenceResult.error, 'matter_evidence_items'),
+        custody: !isMissingRelation(custodyResult.error, 'matter_evidence_custody_events'),
+        parties: !isMissingRelation(partiesResult.error, 'matter_parties'),
+      };
+      if (disclosureResult.error && preparationAvailability.disclosure) fail(disclosureResult.error);
+      if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error);
+      if (custodyResult.error && preparationAvailability.custody) fail(custodyResult.error);
+      if (partiesResult.error && preparationAvailability.parties) fail(partiesResult.error);
       disclosureItems = disclosureResult.data ?? [];
       evidenceItems = evidenceResult.data ?? [];
       evidenceCustodyEvents = custodyResult.data ?? [];
@@ -316,7 +331,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, members, invoices, payments, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
