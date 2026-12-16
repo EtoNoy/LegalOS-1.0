@@ -56,7 +56,8 @@ export function Workspace({ children }: { children: ReactNode }) {
   const dashboard = dashboardQuery.data;
   const overdueNotificationTasks = (dashboard?.tasks ?? []).filter(task => !task.completed && !!task.due_at && new Date(task.due_at).getTime() < Date.now()).slice(0, 5);
   const newEnquiryNotifications = (dashboard?.enquiries ?? []).filter(enquiry => enquiry.status === 'new').slice(0, 5);
-  const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + (dashboard?.counts.newEnquiries ?? newEnquiryNotifications.length);
+  const pastCourtDateNotifications = dashboard?.pastCourtDates ?? [];
+  const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + (dashboard?.counts.newEnquiries ?? newEnquiryNotifications.length) + (dashboard?.counts.unresolvedCourtDates ?? 0);
 
   const openSearchDestination = (result: { id: string; kind: string; title: string; destination: SearchDestination }) => {
     setSearchRequest(result);
@@ -92,6 +93,10 @@ export function Workspace({ children }: { children: ReactNode }) {
       <div className="notice-band">Live firm attention items · Email, push notifications and automated reminders are not connected.</div>
       {pathname === '/sample' ? <p className="notification-empty">Live attention items are available in a connected firm workspace.</p> : dashboardQuery.isPending ? <p role="status">Loading firm attention items…</p> : dashboardQuery.error ? <div className="notice-band" role="alert">{dashboardQuery.error.message}</div> : dashboard && <div className="notification-centre">
         <section>
+          <div className="notification-section-heading"><h3>Past court dates · outcome needed <span>{dashboard.counts.unresolvedCourtDates}</span></h3><Link to="/calendar" onClick={() => setNotifications(false)}>Review court dates</Link></div>
+          {!dashboard.courtDatesAvailable ? <p className="notification-empty">Court-date attention is unavailable until the matter-events migration is installed.</p> : pastCourtDateNotifications.length ? <>{pastCourtDateNotifications.map(event => <Link to="/calendar" className="notification-item" key={event.id} onClick={() => setNotifications(false)}><div><strong>{event.title}</strong><small>{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title ?? 'Matter'}{event.court ? ' · ' + event.court : ''}</small></div><time>{new Date(event.starts_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</time></Link>)}{dashboard.counts.unresolvedCourtDates > pastCourtDateNotifications.length && <p className="notification-empty">Showing the oldest {pastCourtDateNotifications.length} unresolved dates of {dashboard.counts.unresolvedCourtDates}. Review the calendar for the complete queue.</p>}</> : <p className="notification-empty">No past court dates are waiting for an outcome.</p>}
+        </section>
+        <section>
           <div className="notification-section-heading"><h3>Overdue tasks <span>{dashboard.counts.overdueTasks}</span></h3><Link to="/tasks" onClick={() => setNotifications(false)}>View task queue</Link></div>
           {overdueNotificationTasks.length ? <>
             {overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id} onClick={() => setNotifications(false)}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) : ''}</time></Link>)}
@@ -103,13 +108,13 @@ export function Workspace({ children }: { children: ReactNode }) {
           <p className="notification-empty">{dashboard.counts.overdueInvoices ? dashboard.counts.overdueInvoices + ' unpaid invoices are past their due date.' : 'No invoices are past due.'}</p>
         </section>}
         <section>
-          <div className="notification-section-heading"><h3>New enquiries <span>{newEnquiryNotifications.length}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>View clients & enquiries</Link></div>
+          <div className="notification-section-heading"><h3>New enquiries <span>{dashboard.counts.newEnquiries}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>View clients & enquiries</Link></div>
           {newEnquiryNotifications.length ? <>
             {newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id} onClick={() => setNotifications(false)}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</small></div></Link>)}
             {dashboard.counts.newEnquiries > newEnquiryNotifications.length && <p className="notification-empty">Showing the latest {newEnquiryNotifications.length} of {dashboard.counts.newEnquiries} new enquiries.</p>}
           </> : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
         </section>
-        {notificationCount === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue invoices or recent new enquiries requiring attention.</p></div>}
+        {notificationCount === 0 && dashboard.counts.staleEnquiries === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue invoices or recent new enquiries requiring attention.</p></div>}
       </div>}
     </Modal>}
   </div>;

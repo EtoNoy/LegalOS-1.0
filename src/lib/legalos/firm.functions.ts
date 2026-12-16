@@ -11,6 +11,10 @@ const firmInput = z.object({ firmId: z.uuid() });
 const role = z.enum(['owner', 'solicitor', 'staff']);
 const status = z.enum(['active', 'suspended', 'revoked']);
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
+function isMissingRelation(error: { code?: string; message: string } | null, relation: string) {
+  if (!error) return false;
+  return error.code === 'PGRST205' || error.code === '42P01' || (error.message.toLowerCase().includes(relation) && /does not exist|schema cache|could not find/i.test(error.message));
+}
 export const getWorkspace = createServerFn({ method: 'GET' }).middleware([attachFirmSession, requireSupabaseAuth]).handler(async ({ context }) => {
   setResponseHeader('Cache-Control', 'private, no-store');
   const memberships = await context.supabase.from('firm_memberships').select('*').eq('user_id', context.userId).eq('status','active').order('created_at').limit(100);
@@ -346,7 +350,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const [clients, matters, enquiries, newEnquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling] = await Promise.all([
+    const [clients, matters, enquiries, newEnquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling, pastCourtEvents] = await Promise.all([
       context.supabase.from('clients').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId),
       context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId),
       context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")'),
@@ -356,8 +360,21 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       context.supabase.from('tasks').select('id,title,due_at,completed,matter_id,assignee_id').eq('firm_id', data.firmId).eq('completed', false).order('due_at', { ascending: true, nullsFirst: false }).limit(6),
       context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at').eq('firm_id', data.firmId).not('status', 'in', '("converted","declined")').order('created_at', { ascending: false }).limit(5),
       context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] }),
+      context.supabase.from('matter_events').select('id,matter_id,title,starts_at,court', { count: 'exact' })
+        .eq('firm_id', data.firmId).eq('status', 'scheduled').lt('starts_at', new Date().toISOString())
+        .order('starts_at', { ascending: true }).order('id', { ascending: true }).limit(5),
     ]);
     for (const result of [clients, matters, enquiries, newEnquiries, openTasks, overdueTasks, recentTasks, recentEnquiries, canViewBilling]) fail(result.error);
+    const courtDatesAvailable = !isMissingRelation(pastCourtEvents.error, 'matter_events');
+    if (pastCourtEvents.error && courtDatesAvailable) fail(pastCourtEvents.error);
+    const pastCourtRows = courtDatesAvailable ? (pastCourtEvents.data ?? []) : [];
+    const pastCourtMatterIds = [...new Set(pastCourtRows.map(event => event.matter_id))];
+    const pastCourtMatters = pastCourtMatterIds.length
+      ? await context.supabase.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', pastCourtMatterIds)
+      : { data: [], error: null };
+    fail(pastCourtMatters.error);
+    const pastCourtMatterById = new Map((pastCourtMatters.data ?? []).map(matter => [matter.id, matter]));
+    const dashboardPastCourtDates = pastCourtRows.map(event => ({ ...event, matter_title: pastCourtMatterById.get(event.matter_id)?.title ?? null, matter_reference: pastCourtMatterById.get(event.matter_id)?.reference ?? null }));
 
     const recentTaskRows = recentTasks.data ?? [];
     const recentMatterIds = [...new Set(recentTaskRows.map(task => task.matter_id).filter((id): id is string => !!id))];
@@ -460,6 +477,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         newEnquiries: newEnquiries.count ?? 0,
         openTasks: openTasks.count ?? 0,
         overdueTasks: overdueTasks.count ?? 0,
+        unresolvedCourtDates: courtDatesAvailable ? pastCourtEvents.count ?? 0 : 0,
         outstandingInvoices,
         overdueInvoices,
         outstandingCents,
@@ -472,6 +490,8 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         canViewBilling: !!canViewBilling.data,
       },
       mattersWithoutNextAction,
+      courtDatesAvailable,
+      pastCourtDates: dashboardPastCourtDates,
       tasks: dashboardTasks,
       enquiries: recentEnquiries.data ?? [],
     };
