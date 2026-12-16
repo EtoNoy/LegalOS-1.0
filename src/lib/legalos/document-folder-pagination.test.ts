@@ -26,6 +26,8 @@ describe('Document folder pagination', () => {
       source.indexOf('export const getFirmDocumentPage'),
       source.indexOf('export const getFirmDocumentFolders'),
     );
-    expect(handler.match(/\.limit\(1000\)/g)).toHaveLength(3);
+    expect(handler).toContain("searchRpc('search_firm_documents'");
+    expect(handler).not.toContain('.limit(1000)');
+    expect(handler).toContain('_search: data.search?.trim() ?? \'\'');
   });
 });
