@@ -42,7 +42,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   useEffect(() => { const syncTheme = (event: Event) => { const value = (event as CustomEvent<{ dark?: boolean }>).detail?.dark; if (typeof value === 'boolean') setDark(value); }; window.addEventListener('legalos-theme-change', syncTheme); return () => window.removeEventListener('legalos-theme-change', syncTheme); }, []);
   useEffect(() => { setMobileOpen(false); setSearch(''); setNotifications(false); }, [pathname]);
   useEffect(() => { const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250); return () => window.clearTimeout(timeout); }, [search]);
-  const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark: value } })); };
+  const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark: value, source: 'workspace' } })); };
   const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
   const settledQuery = debouncedSearch.toLowerCase();
