@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
-Review branch: `phase-1/crm-workflows`
-Base: Lovable's Priority 1 changes on `main`
+Review branch: `main`
+Latest reviewed change: atomic invoice payment recording (`de0b4b9`)
 
 ## Change made in this review
 
@@ -29,14 +29,14 @@ All seven functions now run `attachFirmSession` before `requireSupabaseAuth`. Th
 - Create matters directly from a client profile, with a reference, practice area, status and responsible active firm owner/solicitor.
 - Update matter status and manage assigned tasks against the matter; task assignees must be active firm members.
 - Maintain a matter document register with category and status metadata. Actual file upload, storage and secure sharing are not implemented.
-- Create draft invoices against matters, record payments, calculate outstanding balances and show payment history. Billing reads and writes are limited to active firm owners and solicitors; actual invoice delivery, card processing and accounting integrations are not implemented.
+- Create draft invoices against matters, calculate outstanding balances and show payment history. Payment entry now goes through `record_invoice_payment`, an owner/solicitor-authorised database RPC that locks the invoice, rejects overpayments and inserts the payment plus invoice status update in one transaction. Actual invoice delivery, card processing and accounting integrations are not implemented.
 - Client profile document queries are restricted to the selected client’s matters; member assignment options are based on active firm memberships.
 - Matter creation and updates check the owner/solicitor role server-side; all records remain subject to the existing Supabase RLS policies.
 - Internal notes are visible to authorised members of the firm; they are not a separate solicitor-only or privileged-note permission tier.
 
 ## Important verification limits
 
-This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions have not yet been run through a TypeScript build, lint or automated test suite. Payment recording checks the outstanding balance server-side, but concurrent simultaneous payment submissions are not protected by a database transaction and need a transactional database implementation before production use.
+This review is based on source inspection. It has not established that the SQL migrations have successfully run against the external Supabase project, that the live database has the expected policies, or that the app builds and passes tests. Do not enter real client or matter information until those checks have been completed. The CRM, matter-management and billing additions have not yet been run through a TypeScript build, lint or automated test suite. The new atomic payment migration has not yet been applied to the external Supabase project or tested there. The earlier direct-write payment path is closed by revoking authenticated INSERT/UPDATE on `payments`; the RPC is intended to be the sole application write path after the migration is applied.
 
 ## Remaining checks before Priority 1 can be called complete
 
@@ -56,7 +56,7 @@ The RLS design is the correct architectural direction, but source code alone is 
 
 ## Document storage implementation boundary
 
-A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. The repository's `AGENTS.md` prohibits hand-editing Lovable-managed migrations, so storage provisioning and policies must be performed through the supported Lovable-managed workflow before implementation.
+A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the required private-bucket architecture, firm-scoped object keys, server-authorized signed upload/download flow, storage policy requirements, audit/lifecycle controls and acceptance tests. No storage bucket or object policies are present in the checked migrations. Actual file upload and download remain disabled. Database migrations are maintained directly in `supabase/migrations/`; storage provisioning and policies still need implementation and review before real client files are uploaded.
 
 
 ## Priority 2 — Operational interface changes
@@ -76,12 +76,12 @@ A separate `DOCUMENT-STORAGE-IMPLEMENTATION.md` specification records the requir
 ## Priority 4 — Matter activity visibility
 - The matter workspace now derives a read-only recent-activity feed from the existing firm-scoped communications, tasks, document metadata, invoices and payments returned for the selected client.
 - Events are limited to the selected client's matter records and sorted newest-first. The feed is a convenience view, not a new audit log; task dates use due dates, while communication entries use their recorded occurrence timestamps.
-- Payment recording remains a multi-write operation (insert payment, then update invoice status). This interface work does not resolve the documented concurrency/transaction risk; use a database RPC/transaction before production billing.
+- Payment recording now uses one database RPC transaction. The RPC locks the invoice before reading the payment total, so concurrent calls serialise and a later call must re-check the reduced outstanding balance. The migration still needs to be applied and verified against the actual Supabase project.
 
 
 ## Migration check (scratch database)
 
-All 16 migrations, including `20261215200000_matter_events_and_defence_fields.sql`, were applied in order to a throwaway PostgreSQL 16 database with minimal stand-ins for Supabase's `auth` and `storage` schemas and roles, and they ran without errors. Against that database, `matter_events` was exercised as real roles: another firm's owner could not read or insert, staff could read and add dates but not delete, the end-before-start check fired, a restricted matter hid its dates from staff without a grant, and audit rows were written. This is not a substitute for running the migrations and adversarial tests on the real Supabase project (see the checks above).
+The earlier migrations, including `20261215200000_matter_events_and_defence_fields.sql`, were applied in order to a throwaway PostgreSQL 16 database with minimal stand-ins for Supabase's `auth` and `storage` schemas and roles, and they ran without errors. The later atomic invoice payment migration has not yet been included in that scratch-database run. Against that database, `matter_events` was exercised as real roles: another firm's owner could not read or insert, staff could read and add dates but not delete, the end-before-start check fired, a restricted matter hid its dates from staff without a grant, and audit rows were written. This is not a substitute for running the migrations and adversarial tests on the real Supabase project (see the checks above).
 
 
 ## Calendar feed
