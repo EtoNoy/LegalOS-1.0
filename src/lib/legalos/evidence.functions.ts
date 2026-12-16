@@ -56,15 +56,25 @@ export const createMatterEvidence = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
     await assertEvidenceDocument(context.supabase, data.firmId, data.matterId, data.documentId);
-    const db = context.supabase as any;
-    const result = await db.from('matter_evidence_items').insert({
-      firm_id: data.firmId, matter_id: data.matterId, title: data.title,
-      exhibit_reference: data.exhibitReference, evidence_type: data.evidenceType,
-      source_name: data.sourceName, source_reference: data.sourceReference,
-      obtained_on: data.obtainedOn ?? null, document_id: data.documentId ?? null, description: data.description,
-    }).select('id').single();
+    const rpc = context.supabase.rpc as unknown as (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await rpc('create_matter_evidence_with_receipt', {
+      _firm_id: data.firmId,
+      _matter_id: data.matterId,
+      _title: data.title,
+      _exhibit_reference: data.exhibitReference,
+      _evidence_type: data.evidenceType,
+      _source_name: data.sourceName,
+      _source_reference: data.sourceReference,
+      _obtained_on: data.obtainedOn ?? null,
+      _document_id: data.documentId ?? null,
+      _description: data.description,
+    });
     fail(result.error);
-    return result.data;
+    if (!result.data) throw new Error('Evidence item could not be created.');
+    return { id: result.data };
   });
 
 export const updateMatterEvidence = createServerFn({ method: 'POST' })
