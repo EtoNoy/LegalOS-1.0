@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const evidenceMigration = readFileSync('supabase/migrations/20261218150000_matter_evidence_register.sql', 'utf8');
-const atomicEvidenceMigration = readFileSync('supabase/migrations/20261218160000_atomic_evidence_receipt.sql', 'utf8');
-const disclosureMigration = readFileSync('supabase/migrations/20261218140000_matter_disclosure_register.sql', 'utf8');
+const evidenceMigration = readFileSync('supabase/migrations/20261216115024_matter_evidence_register.sql', 'utf8');
+const atomicEvidenceMigration = readFileSync('supabase/migrations/20261216115027_atomic_evidence_receipt.sql', 'utf8');
+const disclosureMigration = readFileSync('supabase/migrations/20261216115020_matter_disclosure_register.sql', 'utf8');
 const evidenceFunctions = readFileSync('src/lib/legalos/evidence.functions.ts', 'utf8');
 const disclosureFunctions = readFileSync('src/lib/legalos/disclosure.functions.ts', 'utf8');
 
