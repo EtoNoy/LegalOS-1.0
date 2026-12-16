@@ -230,6 +230,7 @@ type DocumentCsvRow = {
   client: string;
   matter: string;
   matterReference: string;
+  fileSize?: string;
   createdAt: string;
   id: string;
 };
@@ -272,7 +273,7 @@ export function buildDocumentFilingManifestCsv(rows: DocumentFilingManifestRow[]
 }
 
 export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
-  const headers = ['Document', 'Description', 'Tags', 'Folder', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'Date added', 'Record ID'];
+  const headers = ['Document', 'Description', 'Tags', 'Folder', 'Category', 'Status', 'Client', 'Matter', 'Matter reference', 'File size (bytes)', 'Date added', 'Record ID'];
   const lines = rows.map(row => [
     row.name,
     row.description,
@@ -283,6 +284,7 @@ export function buildDocumentCsv(rows: DocumentCsvRow[]): string {
     row.client,
     row.matter,
     row.matterReference,
+    row.fileSize,
     row.createdAt,
     row.id,
   ]);
