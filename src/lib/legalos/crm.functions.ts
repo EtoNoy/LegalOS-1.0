@@ -429,6 +429,11 @@ const matterInput = firmIdSchema.extend({
   status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']),
   responsibleUserId: z.union([z.uuid(), z.literal('')]).optional(),
   openedOn: z.iso.date().optional(),
+  court: z.string().trim().max(200).optional(),
+  charges: z.string().trim().max(4000).optional(),
+  bailStatus: z.enum(['n/a','bail','remand','none']).optional(),
+  legalAidStatus: z.enum(['none','applied','granted','refused']).optional(),
+  legalAidReference: z.string().trim().max(120).optional(),
 });
 
 export const createClientMatter = createServerFn({ method: 'POST' })
@@ -459,6 +464,9 @@ export const createClientMatter = createServerFn({ method: 'POST' })
       firm_id: data.firmId, client_id: data.clientId, title: data.title,
       reference: data.reference || null, practice_area: data.practiceArea || null,
       status: data.status, responsible_user_id: data.responsibleUserId || context.userId,
+      court: data.court || null, charges: data.charges || null,
+      bail_status: data.bailStatus ?? 'n/a', legal_aid_status: data.legalAidStatus ?? 'none',
+      legal_aid_reference: data.legalAidReference || null,
       opened_on: data.openedOn || new Date().toISOString().slice(0, 10),
       created_by: context.userId,
     }).select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at').single();
@@ -475,6 +483,11 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
     practiceArea: z.string().trim().max(120).optional(),
     status: z.enum(['new', 'in_progress', 'awaiting_client', 'in_review', 'closed']),
     responsibleUserId: z.union([z.uuid(), z.literal('')]).optional(),
+    court: z.string().trim().max(200).optional(),
+    charges: z.string().trim().max(4000).optional(),
+    bailStatus: z.enum(['n/a','bail','remand','none']).optional(),
+    legalAidStatus: z.enum(['none','applied','granted','refused']).optional(),
+    legalAidReference: z.string().trim().max(120).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const permission = await context.supabase.rpc('has_firm_role', {
@@ -492,8 +505,11 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
       title: data.title, reference: data.reference || null,
       practice_area: data.practiceArea || null, status: data.status,
       responsible_user_id: data.responsibleUserId || null,
+      court: data.court || null, charges: data.charges || null,
+      bail_status: data.bailStatus ?? 'n/a', legal_aid_status: data.legalAidStatus ?? 'none',
+      legal_aid_reference: data.legalAidReference || null,
     }).eq('id', data.matterId).eq('firm_id', data.firmId)
-      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at').maybeSingle();
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('Matter not found or you do not have permission to update it.');
     return result.data;
