@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -40,6 +40,7 @@ type SavedDocumentViewFilters = {
   recentOnly: boolean; dateRange: DocumentDateRange; filingScope: 'all' | 'unlinked' | 'client' | 'matter';
 };
 type SavedDocumentView = { id: string; name: string; filters: SavedDocumentViewFilters; updatedAt: string };
+const getSavedDocumentViewStorageKey = (firmId: string) => `legalos:document-saved-views:v1:${firmId}`;
 
 export function DocumentsWorkspace() {
   const { firm } = useFirm();
@@ -461,12 +462,66 @@ export function DocumentsWorkspace() {
   const getDocumentSavedViews = useServerFn(getFirmDocumentSavedViews);
   const saveDocumentSavedView = useServerFn(saveFirmDocumentSavedView);
   const deleteDocumentSavedView = useServerFn(deleteFirmDocumentSavedView);
+  const importDocumentSavedViews = useServerFn(importFirmDocumentSavedViews);
+  const legacySavedViewsImportStarted = useRef(false);
   const savedDocumentViewsQuery = useQuery({
     queryKey: ['firm', firmId, 'document-saved-views'],
     queryFn: () => getDocumentSavedViews({ data: { firmId } }),
     enabled: !!firmId,
   });
   const savedDocumentViews: SavedDocumentView[] = savedDocumentViewsQuery.data ?? [];
+  useEffect(() => {
+    if (!firmId || !savedDocumentViewsQuery.isSuccess || savedDocumentViews.length > 0 || legacySavedViewsImportStarted.current) return;
+    legacySavedViewsImportStarted.current = true;
+    let parsed: unknown;
+    try {
+      const raw = window.localStorage.getItem(getSavedDocumentViewStorageKey(firmId));
+      if (!raw) return;
+      parsed = JSON.parse(raw);
+    } catch { return; }
+    if (!Array.isArray(parsed)) return;
+    const imported = parsed.flatMap((candidate): Array<{ name: string; filters: SavedDocumentViewFilters }> => {
+      if (!candidate || typeof candidate !== 'object') return [];
+      const view = candidate as { name?: unknown; filters?: unknown };
+      if (typeof view.name !== 'string' || !view.name.trim() || !view.filters || typeof view.filters !== 'object') return [];
+      const filters = view.filters as Record<string, unknown>;
+      const quickViews: DocumentQuickView[] = ['all','review','final','archived','uncategorised','no-matter','needs-filing','unfiled','missing-client','orphaned-matter','no-file'];
+      const dateRanges: DocumentDateRange[] = ['all','7','30','90'];
+      const filingScopes: SavedDocumentViewFilters['filingScope'][] = ['all','unlinked','client','matter'];
+      if (typeof filters.search !== 'string' || typeof filters.folder !== 'string' ||
+        typeof filters.clientFilter !== 'string' || typeof filters.matterFilter !== 'string' ||
+        typeof filters.statusFilter !== 'string' || typeof filters.categoryFilter !== 'string' ||
+        typeof filters.sortBy !== 'string' || !quickViews.includes(filters.quickView as DocumentQuickView) ||
+        typeof filters.recentOnly !== 'boolean' || !dateRanges.includes(filters.dateRange as DocumentDateRange) ||
+        !filingScopes.includes(filters.filingScope as SavedDocumentViewFilters['filingScope'])) return [];
+      return [{
+        name: view.name.trim().slice(0, 80),
+        filters: {
+          search: filters.search, folder: filters.folder,
+          folderId: typeof filters.folderId === 'string' ? filters.folderId : '',
+          clientFilter: filters.clientFilter, matterFilter: filters.matterFilter,
+          statusFilter: filters.statusFilter, categoryFilter: filters.categoryFilter,
+          sortBy: filters.sortBy, quickView: filters.quickView as DocumentQuickView,
+          recentOnly: filters.recentOnly, dateRange: filters.dateRange as DocumentDateRange,
+          filingScope: filters.filingScope as SavedDocumentViewFilters['filingScope'],
+        },
+      }];
+    });
+    const unique = imported.filter((view, index) =>
+      imported.findIndex(candidate => candidate.name.toLowerCase() === view.name.toLowerCase()) === index);
+    if (!unique.length) return;
+    void importDocumentSavedViews({ data: { firmId, views: unique } }).then(async count => {
+      if (count > 0) {
+        window.localStorage.removeItem(getSavedDocumentViewStorageKey(firmId));
+        await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-saved-views'] });
+        toast.success(`Imported ${count} existing saved document view${count === 1 ? '' : 's'} to your account.`);
+      }
+    }).catch(() => {
+      legacySavedViewsImportStarted.current = false;
+      toast.error('Your existing browser-saved document views could not be imported yet. They have been kept on this device.');
+    });
+  }, [firmId, savedDocumentViewsQuery.isSuccess, savedDocumentViews.length, importDocumentSavedViews, queryClient]);
+
   const saveDocumentSavedViewMutation = useMutation({
     mutationFn: (view: SavedDocumentView) => saveDocumentSavedView({ data: { firmId, ...view } }),
     onSuccess: async (view) => {
