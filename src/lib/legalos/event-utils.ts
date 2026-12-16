@@ -26,6 +26,15 @@ export const DISCLOSURE_LABELS: Record<(typeof DISCLOSURE_STATUSES)[number], str
 export type EventLike = { id: string; starts_at: string; status: string; matter_id?: string | null };
 export type EventUrgency = 'past' | 'urgent' | 'soon' | 'later';
 
+/** Court-event end times must be strictly later than their start times. */
+export function isValidEventInterval(startsAt: string, endsAt?: string | null): boolean {
+  const start = new Date(startsAt).getTime();
+  if (!Number.isFinite(start)) return false;
+  if (endsAt == null) return true;
+  const end = new Date(endsAt).getTime();
+  return Number.isFinite(end) && end > start;
+}
+
 const HOUR = 3600 * 1000;
 
 /** Only a scheduled date is still active. An adjourned date is historical; its replacement is a new scheduled record. */

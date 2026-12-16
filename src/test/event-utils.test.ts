@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { eventUrgency, findCourtDateConflicts, formatEventWhen, isActiveEvent, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
+import { eventUrgency, findCourtDateConflicts, formatEventWhen, isActiveEvent, isValidEventInterval, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
 
 const now = new Date('2026-12-15T10:00:00');
 const at = (offsetHours: number) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
 
 describe('event utils', () => {
+  it('requires an optional end time to be strictly later than the start', () => {
+    expect(isValidEventInterval(at(1))).toBe(true);
+    expect(isValidEventInterval(at(1), at(2))).toBe(true);
+    expect(isValidEventInterval(at(1), at(1))).toBe(false);
+    expect(isValidEventInterval(at(2), at(1))).toBe(false);
+    expect(isValidEventInterval('not a date', at(2))).toBe(false);
+    expect(isValidEventInterval(at(1), 'not a date')).toBe(false);
+  });
+
   it('classifies urgency around the 48 hour and 7 day boundaries', () => {
     expect(eventUrgency(at(-1), now)).toBe('past');
     expect(eventUrgency(at(1), now)).toBe('urgent');

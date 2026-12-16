@@ -9,7 +9,7 @@ import { useFirm } from './firm-context';
 import { adjournMatterEvent, createMatterEvent, deleteMatterEvent, getMatterDates, updateMatterDefenceDetails, updateMatterEvent } from '@/lib/legalos/events.functions';
 import {
   BAIL_LABELS, BAIL_STATUSES, DISCLOSURE_LABELS, DISCLOSURE_STATUSES, EVENT_KINDS, EVENT_KIND_LABELS, LEGAL_AID_LABELS, LEGAL_AID_STATUSES,
-  eventUrgency, formatEventWhen, isActiveEvent, type EventKind,
+  eventUrgency, formatEventWhen, isActiveEvent, isValidEventInterval, type EventKind,
 } from '@/lib/legalos/event-utils';
 
 type Draft = { kind: EventKind; title: string; startsAt: string; endsAt: string; court: string; location: string; notes: string };
@@ -65,7 +65,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
       const startsAt = new Date(draft.startsAt);
       if (Number.isNaN(startsAt.getTime())) throw new Error('Enter the date and time.');
       const endsAt = draft.endsAt ? new Date(draft.endsAt) : null;
-      if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt < startsAt)) throw new Error('The end time must be after the start time.');
+      if (!isValidEventInterval(startsAt.toISOString(), endsAt?.toISOString() ?? null)) throw new Error('The end time must be later than the start time.');
       const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null, court: draft.court, location: draft.location, notes: draft.notes };
       if (editingId) return updateEvent({ data: { ...eventData, id: editingId } });
       if (adjournedId) return adjournEvent({ data: { ...eventData, id: adjournedId } });

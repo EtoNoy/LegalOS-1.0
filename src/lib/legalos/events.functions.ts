@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
-import { BAIL_STATUSES, DISCLOSURE_STATUSES, EVENT_KINDS, EVENT_STATUSES, LEGAL_AID_STATUSES } from '@/lib/legalos/event-utils';
+import { BAIL_STATUSES, DISCLOSURE_STATUSES, EVENT_KINDS, EVENT_STATUSES, LEGAL_AID_STATUSES, isValidEventInterval } from '@/lib/legalos/event-utils';
 
 const firmInput = z.object({ firmId: z.uuid() });
 const text = (max: number) => z.string().trim().max(max);
@@ -112,6 +112,9 @@ export const createMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).extend(eventFields.shape).parse(input))
   .handler(async ({ data, context }) => {
+    if (!isValidEventInterval(data.startsAt, data.endsAt ?? null)) {
+      throw new Error('The end time must be later than the start time.');
+    }
     const result = await context.supabase.from('matter_events').insert({
       firm_id: data.firmId, matter_id: data.matterId, kind: data.kind, title: data.title,
       starts_at: data.startsAt, ends_at: data.endsAt ?? null, court: data.court ?? null, location: data.location ?? null, notes: data.notes ?? null,
@@ -134,6 +137,9 @@ export const adjournMatterEvent = createServerFn({ method: 'POST' })
     notes: optionalText(4000).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
+    if (!isValidEventInterval(data.startsAt, data.endsAt ?? null)) {
+      throw new Error('The end time must be later than the start time.');
+    }
     const result = await context.supabase.rpc('adjourn_matter_event', {
       _firm_id: data.firmId,
       _event_id: data.id,
@@ -166,6 +172,17 @@ export const updateMatterEvent = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     if (data.status === 'completed' && !data.outcome?.trim()) {
       throw new Error('Enter the court outcome before marking this date completed.');
+    }
+    if (data.startsAt !== undefined || data.endsAt !== undefined) {
+      const current = await context.supabase.from('matter_events').select('starts_at,ends_at')
+        .eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
+      fail(current.error);
+      if (!current.data) throw new Error('Court date not found.');
+      const startsAt = data.startsAt ?? current.data.starts_at;
+      const endsAt = data.endsAt !== undefined ? data.endsAt : current.data.ends_at;
+      if (!isValidEventInterval(startsAt, endsAt)) {
+        throw new Error('The end time must be later than the start time.');
+      }
     }
     const patch: Database['public']['Tables']['matter_events']['Update'] = {};
     if (data.status !== undefined) patch.status = data.status;
