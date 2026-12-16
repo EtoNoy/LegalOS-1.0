@@ -218,10 +218,14 @@ export function DocumentsWorkspace() {
     if (!selectedDoc) return;
     const version = documentVersionsQuery.data?.find(item => item.id === versionId);
     if (!version || !version.can_resume || !version.storage_path) {
+      const input = resumeVersionInputs.current[versionId];
+      if (input) input.value = '';
       toast.error('This upload is no longer available to resume.');
       return;
     }
     if (file.name !== version.original_filename || file.size !== version.file_size) {
+      const input = resumeVersionInputs.current[versionId];
+      if (input) input.value = '';
       toast.error('Choose the original file with the same filename and size to resume this upload.');
       return;
     }
