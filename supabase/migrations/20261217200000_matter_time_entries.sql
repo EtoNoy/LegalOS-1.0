@@ -34,14 +34,14 @@ create or replace function public.validate_matter_time_entry_date()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if new.work_date > (now() at time zone 'Australia/Sydney')::date then
     raise exception 'Time entries cannot be dated in the future.';
   end if;
   return new;
 end;
-$;
+$$;
 revoke execute on function public.validate_matter_time_entry_date() from public, anon, authenticated;
 
 drop trigger if exists matter_time_entries_validate_date on public.matter_time_entries;
@@ -54,7 +54,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   entry_firm_id uuid;
   entry_id uuid;
@@ -100,7 +100,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$$;
 revoke execute on function public.capture_matter_time_entry_activity() from public, anon, authenticated;
 
 drop trigger if exists audit_matter_time_entries on public.matter_time_entries;
