@@ -21,6 +21,7 @@ create table if not exists public.matter_evidence_items (
   constraint evidence_source_reference_length check (source_reference is null or char_length(source_reference) <= 200),
   constraint evidence_description_length check (description is null or char_length(description) <= 4000),
   constraint evidence_type_check check (evidence_type in ('document','photograph','video','audio','physical','digital','forensic','other')),
+  constraint evidence_item_matter_firm_unique unique (id, matter_id, firm_id),
   constraint evidence_matter_firm_fk foreign key (matter_id, firm_id)
     references public.matters(id, firm_id) on delete cascade,
   constraint evidence_document_firm_fk foreign key (document_id, firm_id)
@@ -30,7 +31,10 @@ create table if not exists public.matter_evidence_items (
 create index if not exists matter_evidence_matter_idx
   on public.matter_evidence_items (firm_id, matter_id, created_at desc);
 create index if not exists matter_evidence_exhibit_idx
-  on public.matter_evidence_items (firm_id, matter_id, exhibit_reference)
+  on public.matter_evidence_items (firm_id, matter_id, lower(exhibit_reference))
+  where exhibit_reference is not null;
+create unique index if not exists matter_evidence_exhibit_unique_idx
+  on public.matter_evidence_items (firm_id, matter_id, lower(exhibit_reference))
   where exhibit_reference is not null;
 
 create table if not exists public.matter_evidence_custody_events (

@@ -12,6 +12,8 @@ type Doc = { id: string; name: string; category: string | null };
 type Evidence = { id: string; exhibit_reference: string | null; title: string; evidence_type: string; source_name: string | null; source_reference: string | null; obtained_on: string | null; document_id: string | null; description: string | null; created_at: string };
 type Custody = { id: string; evidence_id: string; event_type: string; occurred_at: string; from_person: string | null; to_person: string | null; location: string | null; notes: string | null };
 
+const localDateTimeInput = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+
 export function MatterEvidence({ matterId, documents }: { matterId: string; documents: Doc[] }) {
   const { firm } = useFirm();
   const firmId = firm?.id ?? '';
@@ -37,7 +39,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const [toPerson, setToPerson] = useState('');
   const [location, setLocation] = useState('');
   const [custodyNotes, setCustodyNotes] = useState('');
-  const [occurredAt, setOccurredAt] = useState(() => new Date().toISOString().slice(0,16));
+  const [occurredAt, setOccurredAt] = useState(localDateTimeInput);
   const refresh = async () => queryClient.invalidateQueries({ queryKey });
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, title, exhibitReference: exhibit, evidenceType: type, sourceName: source, sourceReference, obtainedOn: obtainedOn || null, documentId: documentId || null, description } }),
