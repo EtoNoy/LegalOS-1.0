@@ -504,3 +504,8 @@ Filing navigation and upload continuity: opening a folder from a document record
 ## Document file overview clarity — 16 December 2026
 
 The document detail panel now distinguishes three materially different states: a filing record with no stored file, an available original file, and a failed latest upload. It no longer labels every document as “Preview unavailable” when a secure preview may actually be opened from version history. Guidance is based on the current MIME type and only advertises inline preview for PDF, JPEG, PNG, WebP and GIF. When a later upload fails, the panel explicitly explains that an earlier available version may still be present in version history. This is presentation guidance only; file availability and access remain determined by the version records and server-side authorization.
+
+
+## Preview lifecycle and version identity — 16 December 2026
+
+Opening another document or closing the detail panel clears the previous signed preview URL from the active UI state. This avoids leaving an unrelated document preview attached to a newly selected record. The preview heading also identifies the exact version number, whether it is current or historical, and its upload date; the short-lived signed-link expiry remains visible. On narrow screens, version actions stack into full-width controls so Preview, Download, Resume and cleanup actions remain practical without horizontal crowding. These are UI lifecycle and presentation safeguards, not replacements for server-side authorization or signed URL expiry.
