@@ -9,6 +9,8 @@ describe('account-level personal preferences', () => {
   const functions = read('src/lib/legalos/firm.functions.ts');
   const settings = read('src/components/legalos/firm-settings.tsx');
   const types = read('src/integrations/supabase/types.ts');
+  const workspace = read('src/components/legalos/workspace.tsx');
+  const calendar = read('src/components/legalos/firm-calendar.tsx');
 
   it('stores one bounded preference document per authenticated account', () => {
     expect(migration).toContain('user_id uuid primary key references auth.users(id)');
@@ -34,6 +36,11 @@ describe('account-level personal preferences', () => {
     expect(settings).toContain('preferencesMutation.mutate(preferences)');
     expect(settings).toContain('Preferences saved to your account.');
     expect(settings).toContain('These preferences follow your account across browsers and devices.');
+    expect(workspace).toContain("queryKey: ['user-preferences', userId]");
+    expect(workspace).toContain("document.documentElement.dataset['accent'] = preferences.accent");
+    expect(calendar).toContain('setWeekStart(preferences.weekStart)');
+    expect(calendar).toContain('setDateFormat(preferences.dateFormat)');
+    expect(calendar).toContain('setView(preferences.calendarView)');
   });
 
   it('includes the account preference table in generated database types', () => {
