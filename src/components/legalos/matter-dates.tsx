@@ -157,7 +157,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
 
     {outcomeFor && <Modal title={outcomeFor.status === 'vacated' ? 'Mark as vacated' : 'Record outcome'} onClose={() => setOutcomeFor(null)}>
       <form className="form-stack" onSubmit={e => { e.preventDefault(); update.mutate({ id: outcomeFor.id, status: outcomeFor.status, outcome: outcomeFor.outcome }); }}>
-        <label>Outcome or note<textarea className="field" rows={4} maxLength={4000} value={outcomeFor.outcome} onChange={e => setOutcomeFor({ ...outcomeFor, outcome: e.target.value })}/></label>
+        <label>Outcome or note<textarea className="field" rows={4} maxLength={4000} required={outcomeFor.status === 'completed'} placeholder={outcomeFor.status === 'completed' ? 'Record what happened at court…' : 'Optional note about why the date was vacated…'} value={outcomeFor.outcome} onChange={e => setOutcomeFor({ ...outcomeFor, outcome: e.target.value })}/></label>
         <p className="muted-copy">After this, add the next date if there is one so the matter is never left without a date.</p>
         <Button type="submit" disabled={update.isPending}>{update.isPending ? 'Saving…' : outcomeFor.status === 'vacated' ? 'Mark vacated' : 'Mark completed'}</Button>
       </form>

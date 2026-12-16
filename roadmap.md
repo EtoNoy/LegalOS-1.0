@@ -137,6 +137,7 @@
 - [x] Add staff filtering, completed-task visibility, overdue indicators and progressive loading.
 - [x] Create task deadlines directly from the selected calendar date.
 - [x] Add tested date-range and safe month-navigation helpers.
+- [x] Require a non-empty court outcome before a scheduled event can be marked completed, enforced in both the UI/server function and a database trigger.
 - [x] Replace the capped client-side comparison for matters without future dates with one RLS-aware database anti-join, avoiding false warnings or omissions caused by the old 500-matter / 2,000-event limits.
 - [x] Add first-class court events (mentions, hearings, sentence, bail, trial, disclosure and filing deadlines) with a Dates tab on each matter, defence fields (court, charges, bail, Legal Aid, disclosure), calendar display, Today screen section and a "no upcoming date" warning. Migration: `20261215200000_matter_events_and_defence_fields.sql` (must be applied to Supabase).
 - [x] Flag possible overlapping scheduled court dates assigned to the same responsible solicitor in the firm calendar; only compare recorded intervals or exact start-time collisions and label them as possible conflicts.

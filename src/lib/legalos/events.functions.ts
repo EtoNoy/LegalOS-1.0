@@ -148,6 +148,9 @@ export const updateMatterEvent = createServerFn({ method: 'POST' })
     location: optionalText(200).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
+    if (data.status === 'completed' && !data.outcome?.trim()) {
+      throw new Error('Enter the court outcome before marking this date completed.');
+    }
     const patch: Database['public']['Tables']['matter_events']['Update'] = {};
     if (data.status !== undefined) patch.status = data.status;
     if (data.outcome !== undefined) patch.outcome = data.outcome;
