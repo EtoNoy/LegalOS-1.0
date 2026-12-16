@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217200000_matter_time_entries.sql'), 'utf8');
+const correctionMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217210000_matter_time_entry_corrections.sql'), 'utf8');
 const source = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
 const ui = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
 
@@ -14,8 +15,8 @@ describe('Matter time recording', () => {
     expect(migration).toContain('matter_time_entries_history_idx');
     expect(migration).toContain('billable boolean not null default true');
     expect(migration).toContain('description_changed');
-    expect(migration).toContain('update_matter_time_entry');
-    expect(migration).toContain('delete_matter_time_entry');
+    expect(correctionMigration).toContain('update_matter_time_entry');
+    expect(correctionMigration).toContain('delete_matter_time_entry');
     expect(migration).toContain('public.capture_matter_time_entry_activity');
     expect(migration).not.toContain('execute function public.write_audit_event()');
   });
