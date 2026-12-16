@@ -5,9 +5,10 @@ export function calendarDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function getCalendarWeekDates(date: Date): Date[] {
+export function getCalendarWeekDates(date: Date, weekStart: 'monday' | 'sunday' = 'monday'): Date[] {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  const firstDay = weekStart === 'sunday' ? 0 : 1;
+  start.setDate(start.getDate() - ((start.getDay() - firstDay + 7) % 7));
   return Array.from({ length: 7 }, (_, index) => {
     const day = new Date(start);
     day.setDate(start.getDate() + index);
@@ -15,10 +16,11 @@ export function getCalendarWeekDates(date: Date): Date[] {
   });
 }
 
-export function getCalendarMonthGrid(date: Date): Date[] {
+export function getCalendarMonthGrid(date: Date, weekStart: 'monday' | 'sunday' = 'monday'): Date[] {
   const first = new Date(date.getFullYear(), date.getMonth(), 1);
   const start = new Date(first);
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  const firstDay = weekStart === 'sunday' ? 0 : 1;
+  start.setDate(start.getDate() - ((start.getDay() - firstDay + 7) % 7));
   return Array.from({ length: 42 }, (_, index) => {
     const day = new Date(start);
     day.setDate(start.getDate() + index);
@@ -26,7 +28,7 @@ export function getCalendarMonthGrid(date: Date): Date[] {
   });
 }
 
-export function getCalendarDateRange(date: Date, view: CalendarView): { start: Date; end: Date } {
+export function getCalendarDateRange(date: Date, view: CalendarView, weekStart: 'monday' | 'sunday' = 'monday'): { start: Date; end: Date } {
   if (view === 'day') {
     const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const end = new Date(start);
@@ -34,7 +36,7 @@ export function getCalendarDateRange(date: Date, view: CalendarView): { start: D
     return { start, end };
   }
   if (view === 'week') {
-    const dates = getCalendarWeekDates(date);
+    const dates = getCalendarWeekDates(date, weekStart);
     const start = dates[0] ?? new Date(date);
     const end = new Date(start);
     end.setDate(end.getDate() + 7);
