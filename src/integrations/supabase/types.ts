@@ -59,114 +59,6 @@ export type Database = {
           },
         ]
       }
-      crm_enquiry_notes: {
-        Row: { id: string; firm_id: string; enquiry_id: string; author_id: string; body: string; created_at: string }
-        Insert: { id?: string; firm_id: string; enquiry_id: string; author_id: string; body: string; created_at?: string }
-        Update: { id?: string; firm_id?: string; enquiry_id?: string; author_id?: string; body?: string; created_at?: string }
-        Relationships: [
-          { foreignKeyName: "crm_enquiry_notes_enquiry_firm_fkey"; columns: ["enquiry_id", "firm_id"]; isOneToOne: false; referencedRelation: "enquiries"; referencedColumns: ["id", "firm_id"] },
-        ]
-      }
-      crm_pipelines: {
-        Row: {
-          applies_to_practice_areas: string[]
-          created_at: string
-          created_by: string | null
-          description: string | null
-          firm_id: string
-          id: string
-          is_active: boolean
-          is_default: boolean
-          name: string
-          updated_at: string
-        }
-        Insert: {
-          applies_to_practice_areas?: string[]
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          firm_id: string
-          id?: string
-          is_active?: boolean
-          is_default?: boolean
-          name: string
-          updated_at?: string
-        }
-        Update: {
-          applies_to_practice_areas?: string[]
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          firm_id?: string
-          id?: string
-          is_active?: boolean
-          is_default?: boolean
-          name?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "crm_pipelines_firm_id_fkey"
-            columns: ["firm_id"]
-            isOneToOne: false
-            referencedRelation: "firms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      crm_pipeline_stages: {
-        Row: {
-          colour: string
-          created_at: string
-          description: string | null
-          firm_id: string
-          id: string
-          is_entry_stage: boolean
-          is_terminal: boolean
-          name: string
-          pipeline_id: string
-          sort_order: number
-          stage_type: string
-          updated_at: string
-        }
-        Insert: {
-          colour?: string
-          created_at?: string
-          description?: string | null
-          firm_id: string
-          id?: string
-          is_entry_stage?: boolean
-          is_terminal?: boolean
-          name: string
-          pipeline_id: string
-          sort_order?: number
-          stage_type?: string
-          updated_at?: string
-        }
-        Update: {
-          colour?: string
-          created_at?: string
-          description?: string | null
-          firm_id?: string
-          id?: string
-          is_entry_stage?: boolean
-          is_terminal?: boolean
-          name?: string
-          pipeline_id?: string
-          sort_order?: number
-          stage_type?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "crm_pipeline_stages_pipeline_id_firm_id_fkey"
-            columns: ["pipeline_id", "firm_id"]
-            isOneToOne: false
-            referencedRelation: "crm_pipelines"
-            referencedColumns: ["id", "firm_id"]
-          },
-        ]
-      }
       calendar_feed_tokens: {
         Row: {
           created_at: string
@@ -193,7 +85,15 @@ export type Database = {
           token_hash?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "calendar_feed_tokens_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       clients: {
         Row: {
@@ -308,103 +208,341 @@ export type Database = {
           },
         ]
       }
-      document_versions: {
+      crm_enquiry_notes: {
         Row: {
+          author_id: string
+          body: string
+          created_at: string
+          enquiry_id: string
+          firm_id: string
           id: string
-          firm_id: string
-          document_id: string
-          version_number: number
-          storage_path: string
-          original_filename: string
-          mime_type: string | null
-          file_size: number | null
-          uploaded_by: string
-          uploaded_at: string
-          version_note: string | null
-          status: string
-          storage_cleaned_at: string | null
-          content_sha256: string | null
         }
+        ComputedFields: never
         Insert: {
-          id?: string
+          author_id: string
+          body: string
+          created_at?: string
+          enquiry_id: string
           firm_id: string
-          document_id: string
-          version_number: number
-          storage_path: string
-          original_filename: string
-          mime_type?: string | null
-          file_size?: number | null
-          uploaded_by: string
-          uploaded_at?: string
-          version_note?: string | null
-          status?: string
-          storage_cleaned_at?: string | null
-          content_sha256?: string | null
+          id?: string
         }
         Update: {
-          id?: string
+          author_id?: string
+          body?: string
+          created_at?: string
+          enquiry_id?: string
           firm_id?: string
-          document_id?: string
-          version_number?: number
-          storage_path?: string
-          original_filename?: string
-          mime_type?: string | null
-          file_size?: number | null
-          uploaded_by?: string
-          uploaded_at?: string
-          version_note?: string | null
-          status?: string
-          content_sha256?: string | null
+          id?: string
         }
         Relationships: [
-          { foreignKeyName: "document_versions_document_firm_fk"; columns: ["document_id", "firm_id"]; isOneToOne: false; referencedRelation: "documents"; referencedColumns: ["id", "firm_id"] },
-          { foreignKeyName: "document_versions_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+          {
+            foreignKeyName: "crm_enquiry_notes_enquiry_firm_fkey"
+            columns: ["enquiry_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "enquiries"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "crm_enquiry_notes_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_pipeline_stages: {
+        Row: {
+          colour: string
+          created_at: string
+          description: string | null
+          firm_id: string
+          id: string
+          is_entry_stage: boolean
+          is_terminal: boolean
+          name: string
+          pipeline_id: string
+          sort_order: number
+          stage_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          colour?: string
+          created_at?: string
+          description?: string | null
+          firm_id: string
+          id?: string
+          is_entry_stage?: boolean
+          is_terminal?: boolean
+          name: string
+          pipeline_id: string
+          sort_order?: number
+          stage_type?: string
+          updated_at?: string
+        }
+        Update: {
+          colour?: string
+          created_at?: string
+          description?: string | null
+          firm_id?: string
+          id?: string
+          is_entry_stage?: boolean
+          is_terminal?: boolean
+          name?: string
+          pipeline_id?: string
+          sort_order?: number
+          stage_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_pipeline_stages_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_pipeline_stages_pipeline_id_firm_id_fkey"
+            columns: ["pipeline_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "crm_pipelines"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      crm_pipelines: {
+        Row: {
+          applies_to_practice_areas: string[]
+          created_at: string
+          created_by: string | null
+          description: string | null
+          firm_id: string
+          id: string
+          is_active: boolean
+          is_default: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applies_to_practice_areas?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          firm_id: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          applies_to_practice_areas?: string[]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          firm_id?: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_pipelines_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
         ]
       }
       document_activity: {
         Row: {
-          id: string
-          firm_id: string
-          document_id: string
-          version_id: string | null
+          action: string
           actor_id: string | null
-          action: string
-          details: Json
           created_at: string
-        }
-        Insert: {
-          id?: string
-          firm_id: string
+          details: NonNullable<Json>
           document_id: string
-          version_id?: string | null
-          actor_id?: string | null
+          firm_id: string
+          id: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
           action: string
-          details?: Json
+          actor_id?: string | null
           created_at?: string
+          details?: NonNullable<Json>
+          document_id: string
+          firm_id: string
+          id?: string
+          version_id?: string | null
         }
         Update: {
-          id?: string
-          firm_id?: string
-          document_id?: string
-          version_id?: string | null
-          actor_id?: string | null
           action?: string
-          details?: Json
+          actor_id?: string | null
           created_at?: string
+          details?: NonNullable<Json>
+          document_id?: string
+          firm_id?: string
+          id?: string
+          version_id?: string | null
         }
         Relationships: [
-          { foreignKeyName: "document_activity_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
+          {
+            foreignKeyName: "document_activity_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_folders: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          firm_id: string
+          id: string
+          matter_id: string | null
+          name: string
+          parent_id: string | null
+          scope: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          firm_id: string
+          id?: string
+          matter_id?: string | null
+          name: string
+          parent_id?: string | null
+          scope?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          firm_id?: string
+          id?: string
+          matter_id?: string | null
+          name?: string
+          parent_id?: string | null
+          scope?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_folders_client_firm_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "document_folders_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_folders_matter_firm_fkey"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "document_folders_parent_firm_fkey"
+            columns: ["parent_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "document_folders"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      document_versions: {
+        Row: {
+          content_sha256: string | null
+          document_id: string
+          file_size: number | null
+          firm_id: string
+          id: string
+          mime_type: string | null
+          original_filename: string
+          status: string
+          storage_cleaned_at: string | null
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string
+          version_note: string | null
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          content_sha256?: string | null
+          document_id: string
+          file_size?: number | null
+          firm_id: string
+          id?: string
+          mime_type?: string | null
+          original_filename: string
+          status?: string
+          storage_cleaned_at?: string | null
+          storage_path: string
+          uploaded_at?: string
+          uploaded_by: string
+          version_note?: string | null
+          version_number: number
+        }
+        Update: {
+          content_sha256?: string | null
+          document_id?: string
+          file_size?: number | null
+          firm_id?: string
+          id?: string
+          mime_type?: string | null
+          original_filename?: string
+          status?: string
+          storage_cleaned_at?: string | null
+          storage_path?: string
+          uploaded_at?: string
+          uploaded_by?: string
+          version_note?: string | null
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_versions_document_firm_fk"
+            columns: ["document_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "document_versions_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
         ]
       }
       documents: {
         Row: {
           category: string | null
-          description: string | null
-          tags: string[]
-          current_version_id: string | null
           client_id: string | null
           created_at: string
           created_by: string | null
+          current_version_id: string | null
+          description: string | null
           file_size: number | null
           firm_id: string
           folder_id: string | null
@@ -414,17 +552,17 @@ export type Database = {
           name: string
           status: string
           storage_path: string | null
+          tags: string[]
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           category?: string | null
-          description?: string | null
-          tags?: string[]
-          current_version_id?: string | null
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          current_version_id?: string | null
+          description?: string | null
           file_size?: number | null
           firm_id: string
           folder_id?: string | null
@@ -434,16 +572,16 @@ export type Database = {
           name: string
           status?: string
           storage_path?: string | null
+          tags?: string[]
           updated_at?: string
         }
         Update: {
           category?: string | null
-          description?: string | null
-          tags?: string[]
-          current_version_id?: string | null
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          current_version_id?: string | null
+          description?: string | null
           file_size?: number | null
           firm_id?: string
           folder_id?: string | null
@@ -453,6 +591,7 @@ export type Database = {
           name?: string
           status?: string
           storage_path?: string | null
+          tags?: string[]
           updated_at?: string
         }
         Relationships: [
@@ -464,10 +603,10 @@ export type Database = {
             referencedColumns: ["id", "firm_id"]
           },
           {
-            foreignKeyName: "documents_folder_id_firm_id_fkey"
-            columns: ["folder_id", "firm_id"]
+            foreignKeyName: "documents_current_version_firm_fk"
+            columns: ["current_version_id", "firm_id"]
             isOneToOne: false
-            referencedRelation: "document_folders"
+            referencedRelation: "document_versions"
             referencedColumns: ["id", "firm_id"]
           },
           {
@@ -478,6 +617,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "documents_folder_id_firm_id_fkey"
+            columns: ["folder_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "document_folders"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
             foreignKeyName: "documents_matter_id_firm_id_fkey"
             columns: ["matter_id", "firm_id"]
             isOneToOne: false
@@ -486,21 +632,12 @@ export type Database = {
           },
         ]
       }
-      document_folders: {
-        Row: { client_id: string | null; created_at: string; firm_id: string; id: string; matter_id: string | null; name: string; parent_id: string | null; scope: string; updated_at: string }
-        Insert: { client_id?: string | null; created_at?: string; firm_id: string; id?: string; matter_id?: string | null; name: string; parent_id?: string | null; scope?: string; updated_at?: string }
-        Update: { client_id?: string | null; created_at?: string; firm_id?: string; id?: string; matter_id?: string | null; name?: string; parent_id?: string | null; scope?: string; updated_at?: string }
-        Relationships: [
-          { foreignKeyName: "document_folders_client_firm_fkey"; columns: ["client_id", "firm_id"]; isOneToOne: false; referencedRelation: "clients"; referencedColumns: ["id", "firm_id"] },
-          { foreignKeyName: "document_folders_matter_firm_fkey"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
-          { foreignKeyName: "document_folders_parent_firm_fkey"; columns: ["parent_id", "firm_id"]; isOneToOne: false; referencedRelation: "document_folders"; referencedColumns: ["id", "firm_id"] },
-        ]
-      }
       enquiries: {
         Row: {
           assigned_to: string | null
-          consultation_at: string | null
+          client_id: string | null
           conflict_check_status: string
+          consultation_at: string | null
           created_at: string
           email: string | null
           firm_id: string
@@ -514,14 +651,15 @@ export type Database = {
           practice_area: string | null
           referral_details: string | null
           status: string
-          urgency: string
           updated_at: string
+          urgency: string
         }
         ComputedFields: never
         Insert: {
           assigned_to?: string | null
-          consultation_at?: string | null
+          client_id?: string | null
           conflict_check_status?: string
+          consultation_at?: string | null
           created_at?: string
           email?: string | null
           firm_id: string
@@ -535,13 +673,14 @@ export type Database = {
           practice_area?: string | null
           referral_details?: string | null
           status?: string
-          urgency?: string
           updated_at?: string
+          urgency?: string
         }
         Update: {
           assigned_to?: string | null
-          consultation_at?: string | null
+          client_id?: string | null
           conflict_check_status?: string
+          consultation_at?: string | null
           created_at?: string
           email?: string | null
           firm_id?: string
@@ -555,8 +694,8 @@ export type Database = {
           practice_area?: string | null
           referral_details?: string | null
           status?: string
-          urgency?: string
           updated_at?: string
+          urgency?: string
         }
         Relationships: [
           {
@@ -565,6 +704,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "enquiries_client_id_firm_id_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
           },
           {
             foreignKeyName: "enquiries_firm_id_fkey"
@@ -621,6 +767,96 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "firm_memberships_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_settings: {
+        Row: {
+          billing: NonNullable<Json>
+          branding: NonNullable<Json>
+          client_experience: NonNullable<Json>
+          documents: NonNullable<Json>
+          firm_id: string
+          practice: NonNullable<Json>
+          security: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+          workflows: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          billing?: NonNullable<Json>
+          branding?: NonNullable<Json>
+          client_experience?: NonNullable<Json>
+          documents?: NonNullable<Json>
+          firm_id: string
+          practice?: NonNullable<Json>
+          security?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+          workflows?: NonNullable<Json>
+        }
+        Update: {
+          billing?: NonNullable<Json>
+          branding?: NonNullable<Json>
+          client_experience?: NonNullable<Json>
+          documents?: NonNullable<Json>
+          firm_id?: string
+          practice?: NonNullable<Json>
+          security?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+          workflows?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_settings_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: true
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_settings_history: {
+        Row: {
+          actor_id: string | null
+          actor_name: string
+          created_at: string
+          firm_id: string
+          id: number
+          new_value: NonNullable<Json>
+          previous_value: NonNullable<Json>
+          section: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          firm_id: string
+          id?: never
+          new_value?: NonNullable<Json>
+          previous_value?: NonNullable<Json>
+          section: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          firm_id?: string
+          id?: never
+          new_value?: NonNullable<Json>
+          previous_value?: NonNullable<Json>
+          section?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_settings_history_firm_id_fkey"
             columns: ["firm_id"]
             isOneToOne: false
             referencedRelation: "firms"
@@ -718,21 +954,169 @@ export type Database = {
         ]
       }
       matter_access_activity: {
-        Row: { id: string; firm_id: string; matter_id: string; actor_id: string | null; action: string; details: Json; created_at: string }
-        Insert: { id?: string; firm_id: string; matter_id: string; actor_id?: string | null; action: string; details?: Json; created_at?: string }
-        Update: { id?: string; firm_id?: string; matter_id?: string; actor_id?: string | null; action?: string; details?: Json; created_at?: string }
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          firm_id: string
+          id: string
+          matter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          firm_id: string
+          id?: string
+          matter_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          firm_id?: string
+          id?: string
+          matter_id?: string
+        }
         Relationships: [
-          { foreignKeyName: "matter_access_activity_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
-          { foreignKeyName: "matter_access_activity_matter_id_firm_id_fkey"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
+          {
+            foreignKeyName: "matter_access_activity_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_access_activity_matter_id_firm_id_fkey"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
         ]
       }
       matter_access_grants: {
-        Row: { id: string; firm_id: string; matter_id: string; user_id: string; granted_by: string | null; created_at: string }
-        Insert: { id?: string; firm_id: string; matter_id: string; user_id: string; granted_by?: string | null; created_at?: string }
-        Update: { id?: string; firm_id?: string; matter_id?: string; user_id?: string; granted_by?: string | null; created_at?: string }
+        Row: {
+          created_at: string
+          firm_id: string
+          granted_by: string | null
+          id: string
+          matter_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          firm_id: string
+          granted_by?: string | null
+          id?: string
+          matter_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          firm_id?: string
+          granted_by?: string | null
+          id?: string
+          matter_id?: string
+          user_id?: string
+        }
         Relationships: [
-          { foreignKeyName: "matter_access_grants_firm_id_fkey"; columns: ["firm_id"]; isOneToOne: false; referencedRelation: "firms"; referencedColumns: ["id"] },
-          { foreignKeyName: "matter_access_grants_matter_firm_fk"; columns: ["matter_id", "firm_id"]; isOneToOne: false; referencedRelation: "matters"; referencedColumns: ["id", "firm_id"] },
+          {
+            foreignKeyName: "matter_access_grants_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_access_grants_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      matter_disclosure_items: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          document_id: string | null
+          due_on: string | null
+          firm_id: string
+          id: string
+          matter_id: string
+          notes: string | null
+          received_on: string | null
+          requested_on: string
+          source: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          due_on?: string | null
+          firm_id: string
+          id?: string
+          matter_id: string
+          notes?: string | null
+          received_on?: string | null
+          requested_on?: string
+          source?: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          due_on?: string | null
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          notes?: string | null
+          received_on?: string | null
+          requested_on?: string
+          source?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_disclosure_document_firm_fk"
+            columns: ["document_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_disclosure_items_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_disclosure_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
         ]
       }
       matter_events: {
@@ -790,14 +1174,152 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "matter_events_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "matter_events_matter_firm_fk"
             columns: ["matter_id", "firm_id"]
             isOneToOne: false
             referencedRelation: "matters"
             referencedColumns: ["id", "firm_id"]
           },
+        ]
+      }
+      matter_evidence_custody_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          evidence_id: string
+          firm_id: string
+          from_person: string | null
+          id: string
+          location: string | null
+          matter_id: string
+          notes: string | null
+          occurred_at: string
+          recorded_by: string | null
+          to_person: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          evidence_id: string
+          firm_id: string
+          from_person?: string | null
+          id?: string
+          location?: string | null
+          matter_id: string
+          notes?: string | null
+          occurred_at?: string
+          recorded_by?: string | null
+          to_person?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          evidence_id?: string
+          firm_id?: string
+          from_person?: string | null
+          id?: string
+          location?: string | null
+          matter_id?: string
+          notes?: string | null
+          occurred_at?: string
+          recorded_by?: string | null
+          to_person?: string | null
+        }
+        Relationships: [
           {
-            foreignKeyName: "matter_events_firm_id_fkey"
+            foreignKeyName: "evidence_custody_item_fk"
+            columns: ["evidence_id", "matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matter_evidence_items"
+            referencedColumns: ["id", "matter_id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_evidence_custody_events_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matter_evidence_items: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          document_id: string | null
+          evidence_type: string
+          exhibit_reference: string | null
+          firm_id: string
+          id: string
+          matter_id: string
+          obtained_on: string | null
+          received_by: string | null
+          source_name: string | null
+          source_reference: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          evidence_type?: string
+          exhibit_reference?: string | null
+          firm_id: string
+          id?: string
+          matter_id: string
+          obtained_on?: string | null
+          received_by?: string | null
+          source_name?: string | null
+          source_reference?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          evidence_type?: string
+          exhibit_reference?: string | null
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          obtained_on?: string | null
+          received_by?: string | null
+          source_name?: string | null
+          source_reference?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evidence_document_firm_fk"
+            columns: ["document_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "evidence_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_evidence_items_firm_id_fkey"
             columns: ["firm_id"]
             isOneToOne: false
             referencedRelation: "firms"
@@ -809,11 +1331,13 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          email: string | null
           firm_id: string
           id: string
           matter_id: string
           name: string
           notes: string | null
+          phone: string | null
           role: string
           updated_at: string
         }
@@ -821,28 +1345,94 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          email?: string | null
           firm_id: string
           id?: string
           matter_id: string
           name: string
           notes?: string | null
+          phone?: string | null
           role?: string
           updated_at?: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          email?: string | null
           firm_id?: string
           id?: string
           matter_id?: string
           name?: string
           notes?: string | null
+          phone?: string | null
           role?: string
           updated_at?: string
         }
         Relationships: [
           {
+            foreignKeyName: "matter_parties_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "matter_parties_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      matter_time_entries: {
+        Row: {
+          billable: boolean
+          created_at: string
+          description: string
+          duration_minutes: number
+          firm_id: string
+          id: string
+          matter_id: string
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          billable?: boolean
+          created_at?: string
+          description: string
+          duration_minutes: number
+          firm_id: string
+          id?: string
+          matter_id: string
+          updated_at?: string
+          user_id: string
+          work_date?: string
+        }
+        Update: {
+          billable?: boolean
+          created_at?: string
+          description?: string
+          duration_minutes?: number
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          updated_at?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_time_entries_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_time_entries_matter_firm_fk"
             columns: ["matter_id", "firm_id"]
             isOneToOne: false
             referencedRelation: "matters"
@@ -938,6 +1528,7 @@ export type Database = {
           created_at: string
           firm_id: string
           id: string
+          idempotency_key: string | null
           invoice_id: string
           method: string | null
           paid_on: string
@@ -949,6 +1540,7 @@ export type Database = {
           created_at?: string
           firm_id: string
           id?: string
+          idempotency_key?: string | null
           invoice_id: string
           method?: string | null
           paid_on?: string
@@ -959,6 +1551,7 @@ export type Database = {
           created_at?: string
           firm_id?: string
           id?: string
+          idempotency_key?: string | null
           invoice_id?: string
           method?: string | null
           paid_on?: string
@@ -1010,13 +1603,14 @@ export type Database = {
         Row: {
           assignee_id: string | null
           completed: boolean
+          completed_at: string | null
           created_at: string
           created_by: string | null
           due_at: string | null
+          enquiry_id: string | null
           firm_id: string
           id: string
           matter_id: string | null
-          enquiry_id: string | null
           title: string
           updated_at: string
         }
@@ -1024,43 +1618,45 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           completed?: boolean
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           due_at?: string | null
+          enquiry_id?: string | null
           firm_id: string
           id?: string
           matter_id?: string | null
-          enquiry_id?: string | null
           title: string
           updated_at?: string
         }
         Update: {
           assignee_id?: string | null
           completed?: boolean
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           due_at?: string | null
+          enquiry_id?: string | null
           firm_id?: string
           id?: string
           matter_id?: string | null
-          enquiry_id?: string | null
           title?: string
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "tasks_firm_id_fkey"
-            columns: ["firm_id"]
-            isOneToOne: false
-            referencedRelation: "firms"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "tasks_enquiry_id_firm_id_fkey"
             columns: ["enquiry_id", "firm_id"]
             isOneToOne: false
             referencedRelation: "enquiries"
             referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "tasks_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "tasks_matter_id_firm_id_fkey"
@@ -1076,18 +1672,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_matters_without_future_date: {
-        Args: { _firm_id: string }
-        Returns: { id: string; title: string; reference: string | null; status: string }[]
-      }
-      get_invoice_payment_totals: {
-        Args: { _firm_id: string; _invoice_ids: string[] }
-        Returns: { invoice_id: string; paid_cents: number }[]
-      }
-      record_invoice_payment: {
-        Args: { _firm_id: string; _invoice_id: string; _amount_cents: number; _method: string; _paid_on: string }
-        Returns: string
-      }
       add_firm_member: {
         Args: {
           _email: string
@@ -1098,73 +1682,263 @@ export type Database = {
       }
       adjourn_matter_event: {
         Args: {
-          _firm_id: string
+          _court?: string
+          _ends_at?: string
           _event_id: string
+          _firm_id: string
           _kind: string
-          _title: string
+          _location?: string
+          _notes?: string
           _starts_at: string
-          _ends_at?: string | null
-          _court?: string | null
-          _location?: string | null
-          _notes?: string | null
+          _title: string
         }
         Returns: string
-      }
-      create_calendar_feed_token: {
-        Args: { _firm: string }
-        Returns: string
-      }
-      revoke_calendar_feed_token: {
-        Args: { _firm: string }
-        Returns: undefined
       }
       calendar_feed_events: {
         Args: { _token: string }
         Returns: {
+          client_name: string
+          court: string
+          ends_at: string
           id: string
           kind: string
-          title: string
+          location: string
+          matter_reference: string
+          matter_title: string
           starts_at: string
-          ends_at: string | null
-          court: string | null
-          location: string | null
+          title: string
           updated_at: string
-          matter_title: string | null
-          matter_reference: string | null
-          client_name: string | null
         }[]
       }
-      public_intake_firm: {
-        Args: { _firm: string }
-        Returns: { name: string; phone: string | null }[]
-      }
-      submit_public_enquiry: {
-        Args: { _firm: string; _name: string; _email: string; _phone: string; _message: string; _urgent?: boolean; _website?: string }
+      can_access_document: {
+        Args: { _document_id: string; _firm_id: string }
         Returns: boolean
+      }
+      can_access_matter: { Args: { _matter_id: string }; Returns: boolean }
+      complete_failed_document_version_cleanup: {
+        Args: { _firm_id: string; _version_id: string }
+        Returns: boolean
+      }
+      convert_enquiry_to_client: {
+        Args: {
+          _client_email?: string
+          _client_id?: string
+          _client_mode: string
+          _client_name?: string
+          _client_phone?: string
+          _client_type?: string
+          _enquiry_id: string
+          _firm_id: string
+          _matter_practice_area?: string
+          _matter_title?: string
+        }
+        Returns: Json
+      }
+      create_calendar_feed_token: { Args: { _firm: string }; Returns: string }
+      create_document_version: {
+        Args: {
+          _document_id: string
+          _file_size: number
+          _filename: string
+          _firm_id: string
+          _mime_type: string
+          _version_note?: string
+        }
+        Returns: {
+          content_sha256: string | null
+          document_id: string
+          file_size: number | null
+          firm_id: string
+          id: string
+          mime_type: string | null
+          original_filename: string
+          status: string
+          storage_cleaned_at: string | null
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string
+          version_note: string | null
+          version_number: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "document_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_document_with_initial_version: {
+        Args: {
+          _category: string
+          _client_id: string
+          _description: string
+          _file_size: number
+          _filename: string
+          _firm_id: string
+          _folder_id: string
+          _matter_id: string
+          _mime_type: string
+          _name: string
+          _status: string
+          _tags: string[]
+        }
+        Returns: Json
       }
       create_firm: {
         Args: { _contact_email?: string; _name: string; _phone?: string }
         Returns: string
       }
-      mark_failed_document_version_cleaned: {
-        Args: { _firm_id: string; _version_id: string }
-        Returns: boolean
+      create_firm_tasks_batch: {
+        Args: {
+          _assignee_id: string
+          _firm_id: string
+          _matter_id: string
+          _tasks: Json
+        }
+        Returns: {
+          assignee_id: string | null
+          completed: boolean
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          due_at: string | null
+          enquiry_id: string | null
+          firm_id: string
+          id: string
+          matter_id: string | null
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
-      create_document_version: {
-        Args: { _file_size: number; _filename: string; _firm_id: string; _document_id: string; _mime_type: string; _version_note?: string | null }
-        Returns: Database["public"]["Tables"]["document_versions"]["Row"]
+      create_matter_evidence_with_receipt: {
+        Args: {
+          _description: string
+          _document_id: string
+          _evidence_type: string
+          _exhibit_reference: string
+          _firm_id: string
+          _matter_id: string
+          _obtained_on: string
+          _source_name: string
+          _source_reference: string
+          _title: string
+        }
+        Returns: string
       }
-      record_document_version_checksum: {
-        Args: { _content_sha256: string; _firm_id: string; _version_id: string }
-        Returns: undefined
-      }
-      finalize_document_version: {
-        Args: { _firm_id: string; _version_id: string }
-        Returns: Database["public"]["Tables"]["document_versions"]["Row"]
+      delete_matter_time_entry: {
+        Args: { _entry_id: string; _firm_id: string; _matter_id: string }
+        Returns: string
       }
       fail_document_version: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined
+      }
+      finalize_document_version: {
+        Args: { _firm_id: string; _version_id: string }
+        Returns: {
+          content_sha256: string | null
+          document_id: string
+          file_size: number | null
+          firm_id: string
+          id: string
+          mime_type: string | null
+          original_filename: string
+          status: string
+          storage_cleaned_at: string | null
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string
+          version_note: string | null
+          version_number: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "document_versions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      find_accessible_document_duplicates: {
+        Args: {
+          _content_sha256: string
+          _exclude_document_id?: string
+          _firm_id: string
+        }
+        Returns: {
+          client_id: string
+          created_at: string
+          document_id: string
+          document_name: string
+          matter_id: string
+        }[]
+      }
+      get_firm_billing_summary: {
+        Args: { _firm_id: string }
+        Returns: {
+          outstanding_cents: number
+          outstanding_invoices: number
+          overdue_cents: number
+          overdue_invoices: number
+        }[]
+      }
+      get_firm_member_directory: {
+        Args: { _firm_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["firm_role"]
+          status: Database["public"]["Enums"]["membership_status"]
+          user_id: string
+        }[]
+      }
+      get_firm_settings: { Args: { _firm: string }; Returns: Json }
+      get_firm_settings_history: { Args: { _firm: string }; Returns: Json }
+      get_invoice_payment_totals: {
+        Args: { _firm_id: string; _invoice_ids: string[] }
+        Returns: {
+          invoice_id: string
+          paid_cents: number
+        }[]
+      }
+      get_matter_time_entries: {
+        Args: { _firm_id: string; _matter_ids: string[] }
+        Returns: Json
+      }
+      get_matters_without_future_date: {
+        Args: { _firm_id: string }
+        Returns: {
+          id: string
+          reference: string
+          status: string
+          title: string
+        }[]
+      }
+      has_firm_role: {
+        Args: {
+          _firm: string
+          _roles: Database["public"]["Enums"]["firm_role"][]
+        }
+        Returns: boolean
+      }
+      is_firm_member: { Args: { _firm: string }; Returns: boolean }
+      mark_failed_document_version_cleaned: {
+        Args: { _firm_id: string; _version_id: string }
+        Returns: boolean
+      }
+      public_intake_firm: {
+        Args: { _firm: string }
+        Returns: {
+          name: string
+          phone: string
+        }[]
       }
       record_document_download_link: {
         Args: { _document_id: string; _firm_id: string; _version_id: string }
@@ -1174,22 +1948,100 @@ export type Database = {
         Args: { _document_id: string; _firm_id: string; _version_id: string }
         Returns: undefined
       }
+      record_document_version_checksum: {
+        Args: { _content_sha256: string; _firm_id: string; _version_id: string }
+        Returns: undefined
+      }
       record_failed_document_file_removal: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined
       }
-      has_firm_role: {
+      record_invoice_payment:
+        | {
+            Args: {
+              _amount_cents: number
+              _firm_id: string
+              _invoice_id: string
+              _method: string
+              _paid_on: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _amount_cents: number
+              _firm_id: string
+              _idempotency_key: string
+              _invoice_id: string
+              _method: string
+              _paid_on: string
+            }
+            Returns: string
+          }
+      record_matter_time_entry: {
         Args: {
+          _billable?: boolean
+          _description: string
+          _duration_minutes: number
+          _firm_id: string
+          _matter_id: string
+          _work_date: string
+        }
+        Returns: Json
+      }
+      record_sign_in: { Args: Record<PropertyKey, never>; Returns: undefined }
+      revoke_calendar_feed_token: {
+        Args: { _firm: string }
+        Returns: undefined
+      }
+      save_firm_settings: {
+        Args: { _firm: string; _section: string; _value: Json }
+        Returns: Json
+      }
+      search_firm_documents: {
+        Args: {
+          _before_created_at?: string
+          _before_id?: string
+          _firm_id: string
+          _limit?: number
+          _search?: string
+        }
+        Returns: Json
+      }
+      set_matter_access: {
+        Args: {
+          _firm_id: string
+          _matter_id: string
+          _restricted: boolean
+          _user_ids?: string[]
+        }
+        Returns: undefined
+      }
+      submit_public_enquiry: {
+        Args: {
+          _email: string
           _firm: string
-          _roles: Database["public"]["Enums"]["firm_role"][]
+          _message: string
+          _name: string
+          _phone: string
+          _urgent?: boolean
+          _website?: string
         }
         Returns: boolean
       }
-      can_access_matter: { Args: { _matter_id: string }; Returns: boolean }
-      can_access_document: { Args: { _document_id: string; _firm_id: string }; Returns: boolean }
-      set_matter_access: { Args: { _firm_id: string; _matter_id: string; _restricted: boolean; _user_ids?: string[] }; Returns: undefined }
-      is_firm_member: { Args: { _firm: string }; Returns: boolean }
-      record_sign_in: { Args: Record<PropertyKey, never>; Returns: undefined }
+      update_matter_time_entry: {
+        Args: {
+          _billable: boolean
+          _description: string
+          _duration_minutes: number
+          _entry_id: string
+          _firm_id: string
+          _matter_id: string
+          _work_date: string
+        }
+        Returns: Json
+      }
+      valid_document_tags: { Args: { _tags: string[] }; Returns: boolean }
     }
     Enums: {
       firm_role: "owner" | "solicitor" | "staff"
