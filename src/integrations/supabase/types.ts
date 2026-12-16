@@ -323,6 +323,7 @@ export type Database = {
           version_note: string | null
           status: string
           storage_cleaned_at: string | null
+          content_sha256: string | null
         }
         Insert: {
           id?: string
@@ -338,6 +339,7 @@ export type Database = {
           version_note?: string | null
           status?: string
           storage_cleaned_at?: string | null
+          content_sha256?: string | null
         }
         Update: {
           id?: string
@@ -352,6 +354,7 @@ export type Database = {
           uploaded_at?: string
           version_note?: string | null
           status?: string
+          content_sha256?: string | null
         }
         Relationships: [
           { foreignKeyName: "document_versions_document_firm_fk"; columns: ["document_id", "firm_id"]; isOneToOne: false; referencedRelation: "documents"; referencedColumns: ["id", "firm_id"] },
@@ -1150,6 +1153,10 @@ export type Database = {
       create_document_version: {
         Args: { _file_size: number; _filename: string; _firm_id: string; _document_id: string; _mime_type: string; _version_note?: string | null }
         Returns: Database["public"]["Tables"]["document_versions"]["Row"]
+      }
+      record_document_version_checksum: {
+        Args: { _content_sha256: string; _firm_id: string; _version_id: string }
+        Returns: undefined
       }
       finalize_document_version: {
         Args: { _firm_id: string; _version_id: string }

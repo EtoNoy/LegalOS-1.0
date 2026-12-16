@@ -21,7 +21,7 @@ This document describes the implementation currently present in the repository. 
 - Initial filing uses `create_document_with_initial_version`, a SECURITY DEFINER RPC that validates firm membership, matter access, client/matter/folder relationships, file size, extension/MIME pairing and tags, then creates the logical document and first pending immutable version in one transaction. If either insert fails, both roll back.
 - The app's upload limit is 50 MiB per file. This is an application limit, not a statement about the Supabase project's overall storage quota.
 - Resumable upload URLs are browser-local and temporary. They are not shared between devices or browsers. A user must reselect the original file to resume.
-- The browser validates file signatures for supported PDF, Office, image, RTF and text formats before upload. This is a format-consistency check, not malware scanning or server-side content sanitisation. OCR, document text indexing, automatic redaction, retention scheduler and legal hold workflow are not implemented yet.
+- The browser validates file signatures for supported PDF, Office, image, RTF and text formats before upload. Each completed version records a client-computed SHA-256 digest, write-once while the version is uploading, to support later integrity comparisons and duplicate detection. This is a format-consistency check, not malware scanning or server-side content sanitisation. OCR, document text indexing, automatic redaction, retention scheduler and legal hold workflow are not implemented yet.
 - The Supabase project's actual region and Australian data-residency status have not been verified. Do not upload real client files until the firm confirms the project's region, applicable privacy obligations, backup/retention arrangements and contractual terms.
 - A successful application build does not prove that the required migrations have been applied to the connected Supabase project. Confirm live schema and storage policies before real use.
 
@@ -56,7 +56,7 @@ This list identifies repository files only. It does not confirm that any migrati
 - Test small uploads, large TUS uploads, interruption/reselection, expired TUS sessions, failed upload cleanup, version replacement, preview and download.
 - Verify that a failed or interrupted upload is never presented as an available current version.
 - Decide and document backup, retention, deletion, legal hold, breach response and access-review procedures.
-- Consider server-side malware scanning and deeper content inspection before making uploaded files available to other members. Browser-side signature checks can be bypassed by a modified client and are not a security substitute.
+- Consider server-side malware scanning and deeper content inspection before making uploaded files available to other members. Browser-side signature checks and client-computed checksums can be bypassed or falsified by a modified client; they are not server-side content verification or a security substitute.
 
 ## Not yet implemented
 

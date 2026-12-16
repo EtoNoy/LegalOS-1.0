@@ -973,6 +973,22 @@ export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
     return result.data;
   });
 
+export const recordFirmDocumentVersionChecksum = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({
+    versionId: z.uuid(),
+    contentSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc('record_document_version_checksum', {
+      _firm_id: data.firmId,
+      _version_id: data.versionId,
+      _content_sha256: data.contentSha256,
+    });
+    fail(result.error);
+    return true;
+  });
+
 export const finalizeFirmDocumentVersion = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({ versionId: z.uuid() }).parse(input))

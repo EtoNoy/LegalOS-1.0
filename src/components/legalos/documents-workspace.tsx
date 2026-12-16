@@ -8,8 +8,9 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
+import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
@@ -200,6 +201,7 @@ export function DocumentsWorkspace() {
         }));
       }
       await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
+      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256: await calculateDocumentSha256(file) } });
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       setPendingVersionUploads(current => { const next = { ...current }; delete next[pendingKey]; return next; });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
@@ -242,6 +244,7 @@ export function DocumentsWorkspace() {
         const percent = total > 0 ? Math.floor((uploaded / total) * 100) : 0;
         setVersionUploadProgress('Resuming ' + file.name + ': ' + percent + '%');
       });
+      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256: await calculateDocumentSha256(file) } });
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       setVersionUploadProgress('');
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
@@ -333,7 +336,8 @@ export function DocumentsWorkspace() {
             throw uploadError;
           }
           try {
-            await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
+            await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: validatedRecord.version_id, contentSha256: await calculateDocumentSha256(file) } });
+          await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
           } catch (finalizeError) {
             try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
             setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
