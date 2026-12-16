@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const migration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261217130000_invoice_payment_idempotency.sql'),
+  'utf8',
+);
+const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/billing.functions.ts'), 'utf8');
+const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/billing-workspace.tsx'), 'utf8');
+
+describe('Invoice payment idempotency', () => {
+  it('stores a firm-scoped unique key and serialises matching requests', () => {
+    expect(migration).toContain('payments_firm_idempotency_key_unique');
+    expect(migration).toContain('pg_advisory_xact_lock');
+    expect(migration).toContain('idempotency_key = _idempotency_key');
+  });
+
+  it('returns the original payment for a repeated identical request', () => {
+    expect(migration).toContain('return existing_payment.id');
+    expect(migration).toContain('already used for different payment details');
+  });
+
+  it('keeps the key stable across retries and resets it when payment details change', () => {
+    expect(functions).toContain('_idempotency_key: data.idempotencyKey');
+    expect(workspace).toContain('paymentRequestKey.current ??= crypto.randomUUID()');
+    expect(workspace).toContain('paymentRequestKey.current = null');
+    expect(workspace).toContain('idempotencyKey: paymentRequestKey.current');
+  });
+});

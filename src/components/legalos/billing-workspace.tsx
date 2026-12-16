@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet } from 'lucide-react';
@@ -70,6 +70,7 @@ export function BillingWorkspace() {
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateValue());
   const [paymentNotice, setPaymentNotice] = useState('');
+  const paymentRequestKey = useRef<string | null>(null);
 
   const billingSummaryQuery = useQuery({
     queryKey: ['firm', firmId, 'billing-summary'],
@@ -158,9 +159,10 @@ export function BillingWorkspace() {
     enabled: !!firmId && permitted && !!selected,
   });
   const paymentMutation = useMutation({
-    mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string }) => recordPayment({ data: { firmId, ...input } }),
+    mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string; idempotencyKey: string }) => recordPayment({ data: { firmId, ...input } }),
     onSuccess: async () => {
       setPaymentAmount('');
+      paymentRequestKey.current = null;
       setPaymentNotice('Payment recorded.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
@@ -184,7 +186,10 @@ export function BillingWorkspace() {
       setPaymentNotice('The payment cannot exceed the current outstanding balance.');
       return;
     }
-    paymentMutation.mutate({ invoiceId: selected.id, amountCents: cents, method: paymentMethod, paidOn: paymentDate });
+    // Reuse the same key after an uncertain network failure so retrying cannot
+    // create a second ledger entry for the same submission.
+    paymentRequestKey.current ??= crypto.randomUUID();
+    paymentMutation.mutate({ invoiceId: selected.id, amountCents: cents, method: paymentMethod, paidOn: paymentDate, idempotencyKey: paymentRequestKey.current });
   };
 
   if (!firm) return <FirmOnboarding/>;
@@ -221,11 +226,11 @@ export function BillingWorkspace() {
         </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2></div>}
       </div>
       <div className="billing-footnote"><CalendarClock size={14}/><span>Payment processing and trust accounting are not enabled. This screen is a firm ledger view, not a trust-account reconciliation tool.</span></div>
-      {selected && <Modal title={selected.number} onClose={() => { setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
+      {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending) return; paymentRequestKey.current = null; setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
         <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Created</dt><dd>{dateLabel(selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
-        {getBalance(selected) > 0 && !['draft', 'void'].includes(selected.status) && <section className="billing-payment-history"><div className="section-heading"><div><h2>Record a payment</h2><p className="muted-copy">Record money received against this invoice. This does not process a card payment.</p></div></div><form className="form-stack" onSubmit={submitPayment}><label>Amount received<input className="field" type="number" inputMode="decimal" min="0.01" max={(getBalance(selected) / 100).toFixed(2)} step="0.01" required value={paymentAmount} onChange={event => { setPaymentAmount(event.target.value); setPaymentNotice(''); }} placeholder={`Up to ${(getBalance(selected) / 100).toFixed(2)}`}/></label><label>Payment method<select className="select-field" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card_external">Card (processed externally)</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Date received<input className="field" type="date" required value={paymentDate} max={localDateValue()} onChange={event => setPaymentDate(event.target.value)}/></label><div className="flex flex-wrap items-center gap-3"><Button disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Recording…' : 'Record payment'}</Button><span className="muted-copy">Remaining: {money(getBalance(selected), selected.currency)}</span></div>{paymentNotice && <p role="status" className="notice-band">{paymentNotice}</p>}{paymentMutation.error && <p role="alert" className="notice-band">{paymentMutation.error.message}</p>}</form></section>}
+        {getBalance(selected) > 0 && !['draft', 'void'].includes(selected.status) && <section className="billing-payment-history"><div className="section-heading"><div><h2>Record a payment</h2><p className="muted-copy">Record money received against this invoice. This does not process a card payment.</p></div></div><form className="form-stack" onSubmit={submitPayment}><label>Amount received<input className="field" type="number" inputMode="decimal" min="0.01" max={(getBalance(selected) / 100).toFixed(2)} step="0.01" required value={paymentAmount} disabled={paymentMutation.isPending} onChange={event => { paymentRequestKey.current = null; setPaymentAmount(event.target.value); setPaymentNotice(''); }} placeholder={`Up to ${(getBalance(selected) / 100).toFixed(2)}`}/></label><label>Payment method<select className="select-field" value={paymentMethod} disabled={paymentMutation.isPending} onChange={event => { paymentRequestKey.current = null; setPaymentMethod(event.target.value); }}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card_external">Card (processed externally)</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Date received<input className="field" type="date" required value={paymentDate} max={localDateValue()} disabled={paymentMutation.isPending} onChange={event => { paymentRequestKey.current = null; setPaymentDate(event.target.value); }}/></label><div className="flex flex-wrap items-center gap-3"><Button disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Recording…' : 'Record payment'}</Button><span className="muted-copy">Remaining: {money(getBalance(selected), selected.currency)}</span></div>{paymentNotice && <p role="status" className="notice-band">{paymentNotice}</p>}{paymentMutation.error && <p role="alert" className="notice-band">{paymentMutation.error.message}</p>}</form></section>}
         <div className="billing-payment-history"><div className="section-heading"><div><h2>Payment history</h2></div></div>{selectedPaymentsQuery.isPending ? <p className="sample-note">Loading payment history…</p> : selectedPaymentsQuery.error ? <p className="notice-band" role="alert">{selectedPaymentsQuery.error.message}</p> : selectedPaymentsQuery.data?.records.length ? <>{selectedPaymentsQuery.data.records.map(payment => <div className="billing-payment-row" key={payment.id}><span className="billing-payment-icon"><CheckCircle2 size={15}/></span><div><strong>{money(payment.amount_cents, selected.currency)}</strong><small>{dateLabel(payment.paid_on)} · {paymentMethodLabel(payment.method)}</small></div><span className="billing-payment-reference">{payment.id.slice(0, 8)}</span></div>)}{selectedPaymentsQuery.data.total > selectedPaymentsQuery.data.records.length && <p className="sample-note">Showing the latest {selectedPaymentsQuery.data.records.length} of {selectedPaymentsQuery.data.total} payments.</p>}</> : <p className="sample-note">No payments recorded.</p>}</div>
       </Modal>}
     </>}
