@@ -31,7 +31,7 @@ export async function validateDocumentFileSignature(file: File, expectedMimeType
   let valid = false;
   switch (extension) {
     case 'pdf':
-      valid = containsAscii(header, '%PDF-') && header.indexOf(0) < 0;
+      valid = startsWithBytes(header, [0x25, 0x50, 0x44, 0x46, 0x2d]);
       break;
     case 'jpg':
     case 'jpeg':
@@ -69,7 +69,7 @@ export async function validateDocumentFileSignature(file: File, expectedMimeType
     case 'eml':
       try {
         valid = !header.includes(0);
-        if (valid) new TextDecoder('utf-8', { fatal: true }).decode(header);
+        if (valid) new TextDecoder('utf-8', { fatal: true }).decode(header, { stream: true });
       } catch { valid = false; }
       break;
   }
