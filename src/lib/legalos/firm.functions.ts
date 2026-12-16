@@ -374,9 +374,18 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     if (canViewBilling.data) {
       // Aggregate in Postgres so the dashboard remains exact regardless of the
       // number of invoices or payments; never infer ledger totals from a page.
-      const summary = await context.supabase.rpc('get_firm_billing_summary', { _firm_id: data.firmId });
+      // The generated Supabase schema types are refreshed from the live
+      // database; keep this new migration's result narrowly typed until then.
+      const billingRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+        functionName: string,
+        args: Record<string, unknown>,
+      ) => Promise<{
+        data: { outstanding_invoices: number; overdue_invoices: number; outstanding_cents: number; overdue_cents: number }[] | null;
+        error: { message: string } | null;
+      }>;
+      const summary = await billingRpc('get_firm_billing_summary', { _firm_id: data.firmId });
       fail(summary.error);
-      const totals = Array.isArray(summary.data) ? summary.data[0] : summary.data;
+      const totals = summary.data?.[0];
       if (totals) {
         outstandingInvoices = Number(totals.outstanding_invoices ?? 0);
         overdueInvoices = Number(totals.overdue_invoices ?? 0);
