@@ -29,14 +29,14 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
   useEffect(() => {
-    const mode = localStorage.getItem('legalos-theme') ?? 'system';
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const sync = () => setDark(mode === 'dark' || (mode === 'system' && media.matches));
+    const sync = () => {
+      const mode = localStorage.getItem('legalos-theme') ?? 'system';
+      setDark(mode === 'dark' || (mode === 'system' && media.matches));
+    };
     sync();
-    if (mode === 'system') {
-      media.addEventListener('change', sync);
-      return () => media.removeEventListener('change', sync);
-    }
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
   }, []);
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
   useEffect(() => { const syncTheme = (event: Event) => { const value = (event as CustomEvent<{ dark?: boolean }>).detail?.dark; if (typeof value === 'boolean') setDark(value); }; window.addEventListener('legalos-theme-change', syncTheme); return () => window.removeEventListener('legalos-theme-change', syncTheme); }, []);
