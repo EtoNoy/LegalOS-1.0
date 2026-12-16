@@ -65,14 +65,18 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('A firm must retain at least one active owner.');
     expect(source).toContain('Revoke this person’s firm membership?');
     expect(source).toContain("legalos-theme-change");
-    expect(source).toContain('Preferences saved on this device.');
-    expect(source).toContain("localStorage.setItem(storageKey, JSON.stringify(preferences))");
+    expect(source).toContain('Preferences saved to your account.');
+    expect(source).toContain('useServerFn(getUserPreferences)');
+    expect(source).toContain('useServerFn(saveUserPreferences)');
+    expect(source).toContain("queryKey: ['user-preferences', userId]");
+    expect(source).toContain('localStorage.getItem(storageKey)');
+    expect(source).not.toContain('localStorage.setItem(storageKey, JSON.stringify(preferences))');
     expect(source).toContain("window.matchMedia('(prefers-color-scheme: dark)')");
     expect(workspace).toContain("window.addEventListener('legalos-theme-change', syncTheme)");
     expect(workspace).toContain("window.removeEventListener('legalos-theme-change', syncTheme)");
   });
 
-  it('offers personal theme, accent, density and regional preferences with per-user local persistence', () => {
+  it('offers personal theme, accent, density and regional preferences with cross-device account persistence', () => {
     for (const option of ['system', 'terracotta', 'slate', 'forest', 'ocean', 'comfortable', 'compact', 'Australia/Sydney', 'dd/mm/yyyy', 'monday']) {
       expect(source).toContain(option);
     }
@@ -92,7 +96,7 @@ describe('Firm settings workspace', () => {
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
-    expect(source).toContain('Preferences could not be saved in this browser. Check storage permissions.');
+    expect(source).toContain('Preferences could not be saved to your account. Check your connection and try again.');
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
