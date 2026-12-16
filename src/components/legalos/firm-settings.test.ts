@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
+const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -33,6 +34,15 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('sample ratings and fictional requests');
     expect(source).not.toContain('4.9 / 5');
     expect(source).not.toContain('Emma Thompson');
+  });
+
+  it('requires confirmation before high-impact membership changes and synchronises personal theme changes', () => {
+    expect(source).toContain('Promote this member to firm owner?');
+    expect(source).toContain('Revoke this person’s firm membership?');
+    expect(source).toContain("legalos-theme-change");
+    expect(source).toContain('stored locally');
+    expect(workspace).toContain("window.addEventListener('legalos-theme-change', syncTheme)");
+    expect(workspace).toContain("window.removeEventListener('legalos-theme-change', syncTheme)");
   });
 
   it('does not present planned settings as functioning controls', () => {

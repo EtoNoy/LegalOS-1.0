@@ -30,6 +30,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState(false);
   useEffect(() => { setDark(localStorage.getItem('legalos-theme') === 'dark'); }, []);
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
+  useEffect(() => { const syncTheme = (event: Event) => { const value = (event as CustomEvent<{ dark?: boolean }>).detail?.dark; if (typeof value === 'boolean') setDark(value); }; window.addEventListener('legalos-theme-change', syncTheme); return () => window.removeEventListener('legalos-theme-change', syncTheme); }, []);
   useEffect(() => { setMobileOpen(false); setSearch(''); setNotifications(false); }, [pathname]);
   useEffect(() => { const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250); return () => window.clearTimeout(timeout); }, [search]);
   const toggleTheme = () => { const value = !dark; setDark(value); localStorage.setItem('legalos-theme', value ? 'dark' : 'light'); };
