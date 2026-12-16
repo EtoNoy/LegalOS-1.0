@@ -739,7 +739,13 @@ export function DocumentsWorkspace() {
   const selectClientWorkspace = (clientId: string) => { resetLibraryFilters(); setSelectedFolderId(''); setClientFilter(clientId); setExpandedClientIds(current => current.includes(clientId) ? current : [...current, clientId]); };
   const selectMatterWorkspace = (matter: Matter) => { resetLibraryFilters(); setSelectedFolderId(''); setClientFilter(matter.client_id ?? 'all'); setMatterFilter(matter.id); };
   const selectCategoryView = (category: string) => { resetLibraryFilters(); setSelectedFolderId(''); setFolder(category); };
-  const selectPersistentFolder = (folderId: string) => { setSearch(''); setFolder('All documents'); setSelectedFolderId(folderId); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
+  const selectPersistentFolder = (folderId: string) => {
+    const target = documentFolders.find(item => item.id === folderId);
+    if (target?.scope === 'firm') { setClientFilter('all'); setMatterFilter('all'); }
+    else if (target?.scope === 'client') { setClientFilter(target.client_id ?? 'all'); setMatterFilter('all'); }
+    else if (target?.scope === 'matter') { setClientFilter(target.client_id ?? 'all'); setMatterFilter(target.matter_id ?? 'all'); }
+    setSearch(''); setFolder('All documents'); setSelectedFolderId(folderId); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all');
+  };
   const loadAllRelationshipRecords = async () => {
     setRelationshipReviewLoading(true);
     setRelationshipReviewError('');
