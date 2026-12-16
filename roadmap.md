@@ -20,9 +20,13 @@
 # Priority 1 — Secure firm foundation
 - [ ] Database: firms, profiles, memberships, roles, core legal tables, audit events, with firm-level RLS.
 - [ ] Sign in, registration, password reset, sign out and protected pages.
-- [x] Expand personal settings with system/light/dark themes, four accent palettes, comfortable/compact density, timezone, date format, week start and locally saved notification categories. These remain browser-local preferences; regional values and notification choices are not yet wired into every service.
-- [x] Improve team settings with role guidance, membership counts and explicit safeguards around owner promotion, suspension and revocation.
-- [ ] Build account-profile editing, cross-device preference sync, invitations, granular permission presets, firm branding assets and auditable configuration history. See `SETTINGS-DESIGN.md`.
+- [x] Expand personal settings with system/light/dark themes, four accent palettes, comfortable/compact density, timezone, date format, week start, default calendar view, reduced motion, higher contrast and locally saved notification categories.
+- [x] Apply personal week-start, default calendar-view and date-format preferences to the firm calendar; reset defaults safely when the active account changes.
+- [ ] Apply personal timezone preferences consistently to calendar date grouping, task deadlines and all date/time displays.
+- [x] Add authenticated personal display-name editing; account email remains managed by the authentication provider.
+- [x] Improve team settings with role guidance, membership counts, role/status filters, explicit owner-promotion confirmation and last-active-owner safeguards.
+- [x] Add an owner-only recent membership audit trail using existing firm audit events.
+- [ ] Complete professional profile/signature details, cross-device preference sync, email invitations and invitation lifecycle, granular permission presets, firm branding assets and full auditable configuration history. See `SETTINGS-DESIGN.md`.
 - [ ] Firm onboarding, current-firm switcher, firm settings and member management for owners.
 - [ ] Automated security tests (cross-firm isolation, roles, suspension, self-elevation).
 
