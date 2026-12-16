@@ -172,7 +172,7 @@ export function nextMatterReference(existing: Array<string | null>, year = new D
 
 /** Canonicalise a firm's practice-area labels without changing their display casing. */
 export function normalizePracticeAreaKey(value: string | null | undefined): string {
-  return (value ?? '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+  return (value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
 
 /** Remove blank and case/spacing-equivalent practice-area labels while preserving first-seen order. */
@@ -180,7 +180,7 @@ export function normalizePracticeAreas(values: Array<string | null | undefined>)
   const seen = new Set<string>();
   const result: string[] = [];
   for (const value of values) {
-    const label = (value ?? '').trim().replace(/\\s+/g, ' ');
+    const label = (value ?? '').trim().replace(/\s+/g, ' ');
     const key = normalizePracticeAreaKey(label);
     if (!key || seen.has(key)) continue;
     seen.add(key);

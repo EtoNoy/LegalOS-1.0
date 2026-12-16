@@ -96,7 +96,8 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
     enabled: !!firmId,
   });
   const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
-  const selected = pipelines.find(pipeline => pipeline.id === editingId) ?? null;\n  const knownPracticeAreas = [...new Set(pipelines.flatMap(pipeline => pipeline.applies_to_practice_areas))].sort((a, b) => a.localeCompare(b));
+  const selected = pipelines.find(pipeline => pipeline.id === editingId) ?? null;
+  const knownPracticeAreas = [...new Set(pipelines.flatMap(pipeline => pipeline.applies_to_practice_areas))].sort((a, b) => a.localeCompare(b));
 
   useEffect(() => {
     if (creating) return;
