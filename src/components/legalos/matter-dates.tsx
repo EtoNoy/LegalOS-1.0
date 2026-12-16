@@ -65,6 +65,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
       const startsAt = new Date(draft.startsAt);
       if (Number.isNaN(startsAt.getTime())) throw new Error('Enter the date and time.');
       const endsAt = draft.endsAt ? new Date(draft.endsAt) : null;
+      if (endsAt && Number.isNaN(endsAt.getTime())) throw new Error('Enter a valid end date and time.');
       if (!isValidEventInterval(startsAt.toISOString(), endsAt?.toISOString() ?? null)) throw new Error('The end time must be later than the start time.');
       const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null, court: draft.court, location: draft.location, notes: draft.notes };
       if (editingId) return updateEvent({ data: { ...eventData, id: editingId } });
