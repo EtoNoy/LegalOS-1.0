@@ -14,7 +14,7 @@ export class ResumableUploadPausedError extends Error {
 function base64Utf8(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let binary = '';
-  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index] ?? 0);
   return btoa(binary);
 }
 
@@ -149,7 +149,8 @@ export async function uploadLegalDocument(
     let lastError: unknown;
 
     for (let attempt = 0; attempt < RETRY_DELAYS.length; attempt += 1) {
-      if (RETRY_DELAYS[attempt] > 0) await wait(RETRY_DELAYS[attempt]);
+      const retryDelay = RETRY_DELAYS[attempt] ?? 0;
+      if (retryDelay > 0) await wait(retryDelay);
       try {
         const response = await fetch(uploadUrl, {
           method: 'PATCH',
