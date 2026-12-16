@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
+import { loadFirmMemberDirectory } from '@/lib/legalos/member-directory';
 import { buildSearchOrFilter, nextMatterReference, normalizePracticeAreas, pipelineMatchesPracticeArea } from '@/lib/legalos/crm-utils';
 
 const firmIdSchema = z.object({ firmId: z.uuid() });

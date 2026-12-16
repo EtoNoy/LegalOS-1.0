@@ -47,6 +47,7 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
       : { data: [], error: null };
     fail(clients.error);
+    const clientById = new Map((clients.data ?? []).map(client => [client.id, client.name]));
     const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
     const profileById = new Map(directory.map(profile => [profile.user_id, profile.full_name || profile.email || 'Firm member']));
     const matterById = new Map((matters.data ?? []).map(matter => [matter.id, matter]));
