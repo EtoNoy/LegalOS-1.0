@@ -504,22 +504,22 @@ export function DocumentsWorkspace() {
       const quickViews: DocumentQuickView[] = ['all','review','final','archived','uncategorised','no-matter','needs-filing','unfiled','missing-client','orphaned-matter','no-file'];
       const dateRanges: DocumentDateRange[] = ['all','7','30','90'];
       const filingScopes: SavedDocumentViewFilters['filingScope'][] = ['all','unlinked','client','matter'];
-      if (typeof filters.search !== 'string' || typeof filters.folder !== 'string' ||
-        typeof filters.clientFilter !== 'string' || typeof filters.matterFilter !== 'string' ||
-        typeof filters.statusFilter !== 'string' || typeof filters.categoryFilter !== 'string' ||
-        typeof filters.sortBy !== 'string' || !quickViews.includes(filters.quickView as DocumentQuickView) ||
-        typeof filters.recentOnly !== 'boolean' || !dateRanges.includes(filters.dateRange as DocumentDateRange) ||
-        !filingScopes.includes(filters.filingScope as SavedDocumentViewFilters['filingScope'])) return [];
+      if (typeof filters['search'] !== 'string' || typeof filters['folder'] !== 'string' ||
+        typeof filters['clientFilter'] !== 'string' || typeof filters['matterFilter'] !== 'string' ||
+        typeof filters['statusFilter'] !== 'string' || typeof filters['categoryFilter'] !== 'string' ||
+        typeof filters['sortBy'] !== 'string' || !quickViews.includes(filters['quickView'] as DocumentQuickView) ||
+        typeof filters['recentOnly'] !== 'boolean' || !dateRanges.includes(filters['dateRange'] as DocumentDateRange) ||
+        !filingScopes.includes(filters['filingScope'] as SavedDocumentViewFilters['filingScope'])) return [];
       return [{
         name: view.name.trim().slice(0, 80),
         filters: {
-          search: filters.search, folder: filters.folder,
-          folderId: typeof filters.folderId === 'string' ? filters.folderId : '',
-          clientFilter: filters.clientFilter, matterFilter: filters.matterFilter,
-          statusFilter: filters.statusFilter, categoryFilter: filters.categoryFilter,
-          sortBy: filters.sortBy, quickView: filters.quickView as DocumentQuickView,
-          recentOnly: filters.recentOnly, dateRange: filters.dateRange as DocumentDateRange,
-          filingScope: filters.filingScope as SavedDocumentViewFilters['filingScope'],
+          search: filters['search'], folder: filters['folder'],
+          folderId: typeof filters['folder']Id === 'string' ? filters['folder']Id : '',
+          clientFilter: filters['clientFilter'], matterFilter: filters['matterFilter'],
+          statusFilter: filters['statusFilter'], categoryFilter: filters['categoryFilter'],
+          sortBy: filters['sortBy'], quickView: filters['quickView'] as DocumentQuickView,
+          recentOnly: filters['recentOnly'], dateRange: filters['dateRange'] as DocumentDateRange,
+          filingScope: filters['filingScope'] as SavedDocumentViewFilters['filingScope'],
         },
       }];
     });
@@ -814,12 +814,12 @@ export function DocumentsWorkspace() {
     const view = savedDocumentViews.find(item => item.id === viewId);
     setActiveSavedViewId(view?.id ?? '');
     if (!view) return;
-    setSearch(view.filters.search); setFolder(view.filters.folder); setSelectedFolderId(view.filters.folderId ?? '');
-    setClientFilter(view.filters.clientFilter); setMatterFilter(view.filters.matterFilter);
-    setStatusFilter(view.filters.statusFilter); setCategoryFilter(view.filters.categoryFilter);
-    setSortBy(view.filters.sortBy); setQuickView(view.filters.quickView);
-    setRecentOnly(view.filters.recentOnly); setDateRange(view.filters.dateRange);
-    setFilingScope(view.filters.filingScope); setSelectedDocumentIds([]);
+    setSearch(view.filters['search']); setFolder(view.filters['folder']); setSelectedFolderId(view.filters['folder']Id ?? '');
+    setClientFilter(view.filters['clientFilter']); setMatterFilter(view.filters['matterFilter']);
+    setStatusFilter(view.filters['statusFilter']); setCategoryFilter(view.filters['categoryFilter']);
+    setSortBy(view.filters['sortBy']); setQuickView(view.filters['quickView']);
+    setRecentOnly(view.filters['recentOnly']); setDateRange(view.filters['dateRange']);
+    setFilingScope(view.filters['filingScope']); setSelectedDocumentIds([]);
   };
   const saveCurrentDocumentView = () => {
     const name = newSavedDocumentViewName.trim();
