@@ -1,4 +1,67 @@
 export type DocumentQuickView = 'all' | 'review' | 'final' | 'archived' | 'uncategorised' | 'no-matter' | 'needs-filing' | 'unfiled' | 'missing-client' | 'orphaned-matter' | 'no-file';
+export type DocumentFolderDestination = {
+  id: string;
+  parent_id: string | null;
+  scope: string;
+  client_id: string | null;
+  matter_id: string | null;
+};
+
+export function canNestDocumentFolder(folder: DocumentFolderDestination, parent: DocumentFolderDestination | null): boolean {
+  return !parent || (
+    folder.id !== parent.id &&
+    folder.scope === parent.scope &&
+    folder.client_id === parent.client_id &&
+    folder.matter_id === parent.matter_id
+  );
+}
+
+export function getCompatibleDocumentFolderParents<T extends DocumentFolderDestination>(
+  folders: T[],
+  folderId: string,
+): T[] {
+  const folder = folders.find(item => item.id === folderId);
+  if (!folder) return [];
+  const byId = new Map(folders.map(item => [item.id, item]));
+  const descendants = new Set<string>();
+  const queue = folders.filter(item => item.parent_id === folderId).map(item => item.id);
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (descendants.has(id)) continue;
+    descendants.add(id);
+    for (const child of folders) if (child.parent_id === id) queue.push(child.id);
+  }
+  return folders.filter(candidate =>
+    candidate.id !== folderId &&
+    !descendants.has(candidate.id) &&
+    canNestDocumentFolder(folder, candidate),
+  );
+}
+
+export function getVisibleDocumentFolderIds<T extends DocumentFolderDestination>(
+  folders: T[],
+  expandedFolderIds: string[],
+): Set<string> {
+  const byId = new Map(folders.map(item => [item.id, item]));
+  const expanded = new Set(expandedFolderIds);
+  const visible = new Set<string>();
+  for (const folder of folders) {
+    let parentId = folder.parent_id;
+    let isVisible = true;
+    const visited = new Set<string>();
+    while (parentId) {
+      if (visited.has(parentId)) { isVisible = false; break; }
+      visited.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) break;
+      if (!expanded.has(parent.id)) { isVisible = false; break; }
+      parentId = parent.parent_id;
+    }
+    if (isVisible) visible.add(folder.id);
+  }
+  return visible;
+}
+
 
 type DocumentStatusRecord = { status: string; matter_id?: string | null; matter_client_id?: string | null; matter_exists?: boolean | undefined; folder_id?: string | null; current_version_id?: string | null };
 

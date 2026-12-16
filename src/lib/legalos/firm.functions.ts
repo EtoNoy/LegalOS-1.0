@@ -837,15 +837,19 @@ export const moveFirmDocumentFolder = createServerFn({ method: 'POST' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const folder = await context.supabase.from('document_folders')
-      .select('id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
+      .select('id,scope,client_id,matter_id').eq('id', data.folderId).eq('firm_id', data.firmId).maybeSingle();
     fail(folder.error);
     if (!folder.data) throw new Error('Folder not found in this firm.');
 
     if (data.parentId) {
+      if (data.parentId === data.folderId) throw new Error('A folder cannot be moved inside itself.');
       const parent = await context.supabase.from('document_folders')
-        .select('id').eq('id', data.parentId).eq('firm_id', data.firmId).maybeSingle();
+        .select('id,scope,client_id,matter_id').eq('id', data.parentId).eq('firm_id', data.firmId).maybeSingle();
       fail(parent.error);
       if (!parent.data) throw new Error('Choose a parent folder belonging to this firm.');
+      if (parent.data.scope !== folder.data.scope || parent.data.client_id !== folder.data.client_id || parent.data.matter_id !== folder.data.matter_id) {
+        throw new Error('A folder can only be moved under another folder in the same filing destination.');
+      }
     }
 
     const result = await context.supabase.from('document_folders')
