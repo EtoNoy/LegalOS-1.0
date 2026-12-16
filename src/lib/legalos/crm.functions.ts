@@ -501,7 +501,7 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
       fail(member.error);
       if (!member.data || !['owner', 'solicitor'].includes(member.data.role)) throw new Error('The responsible person must be an active firm owner or solicitor.');
     }
-    const updatePayload: Record<string, unknown> = {
+    const updatePayload: Database['public']['Tables']['matters']['Update'] = {
       title: data.title, reference: data.reference || null,
       practice_area: data.practiceArea || null, status: data.status,
       responsible_user_id: data.responsibleUserId || null,
