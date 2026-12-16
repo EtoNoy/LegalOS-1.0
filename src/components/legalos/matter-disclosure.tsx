@@ -5,14 +5,14 @@ import { FileText, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useFirm } from './firm-context';
-import { getDisclosureSummary, isDisclosureOverdue, localDateKey } from '@/lib/legalos/disclosure-utils';
+import { getDisclosureSummary, isDisclosureOverdue, localDateKey, type DisclosureStatus } from '@/lib/legalos/disclosure-utils';
 import { createMatterDisclosure, deleteMatterDisclosure, getMatterDisclosure, updateMatterDisclosure } from '@/lib/legalos/disclosure.functions';
 
 const SOURCES = ['prosecution', 'police', 'court', 'other'] as const;
 const STATUSES = ['requested', 'part_received', 'received', 'not_available', 'not_required'] as const;
 const sourceLabel = (value: string) => ({ prosecution: 'Prosecution', police: 'Police', court: 'Court', other: 'Other' }[value] ?? value);
 const statusLabel = (value: string) => ({ requested: 'Requested', part_received: 'Part received', received: 'Received', not_available: 'Not available', not_required: 'Not required' }[value] ?? value);
-type Disclosure = { id: string; title: string; description: string | null; source: string; status: string; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; notes: string | null };
+type Disclosure = { id: string; title: string; description: string | null; source: string; status: DisclosureStatus; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; notes: string | null };
 type DocumentOption = { id: string; name: string; category: string | null };
 
 export function MatterDisclosure({ matterId, documents }: { matterId: string; documents: DocumentOption[] }) {
@@ -52,8 +52,9 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
   });
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
   const today = localDateKey();
+  const disclosureItems = (query.data ?? []) as Disclosure[];
   const overdue = (item: Disclosure) => isDisclosureOverdue(item, today);
-  const summary = getDisclosureSummary((query.data ?? []) as Disclosure[], today);
+  const summary = getDisclosureSummary(disclosureItems, today);
 
   return <section className="profile-section matter-disclosure-section">
     <div className="section-heading"><div><h2>Disclosure register</h2><p>Track each request and production separately. Link a received item to its filed document.</p></div><Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> Add disclosure item</Button></div>
@@ -76,7 +77,7 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
         <label>Notes<textarea className="field" rows={2} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></label>
         <div className="heading-actions"><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save request'}</Button><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button></div>
       </form>}
-      {query.data.length ? <div className="task-list mt-4">{query.data.map(item => <article className="task-item" key={item.id}>
+      {disclosureItems.length ? <div className="task-list mt-4">{disclosureItems.map((item: Disclosure) => <article className="task-item" key={item.id}>
         <div className="min-w-0 flex-1">
           <h3>{item.title} <small className="muted-copy">· {sourceLabel(item.source)}</small></h3>
           {item.description && <p className="muted-copy">{item.description}</p>}

@@ -95,11 +95,11 @@ export const updateMatterDisclosure = createServerFn({ method: 'POST' })
     if (data.dueOn && data.dueOn < current.data.requested_on) throw new Error('The due date cannot be before the request date.');
     if (data.receivedOn && data.receivedOn < current.data.requested_on) throw new Error('The received date cannot be before the request date.');
     const patch: Record<string, unknown> = {};
-    if (data.status !== undefined) patch.status = data.status;
-    if (data.dueOn !== undefined) patch.due_on = data.dueOn;
-    if (data.receivedOn !== undefined) patch.received_on = data.receivedOn;
-    if (data.documentId !== undefined) patch.document_id = data.documentId;
-    if (data.notes !== undefined) patch.notes = data.notes;
+    if (data.status !== undefined) patch['status'] = data.status;
+    if (data.dueOn !== undefined) patch['due_on'] = data.dueOn;
+    if (data.receivedOn !== undefined) patch['received_on'] = data.receivedOn;
+    if (data.documentId !== undefined) patch['document_id'] = data.documentId;
+    if (data.notes !== undefined) patch['notes'] = data.notes;
     if (!Object.keys(patch).length) throw new Error('Nothing to update.');
     const result = await db.from('matter_disclosure_items').update(patch)
       .eq('id', data.id).eq('firm_id', data.firmId).eq('matter_id', data.matterId).select('id').single();
