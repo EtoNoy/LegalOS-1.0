@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
+const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261219120000_firm_settings_configuration.sql'), 'utf8');
 const route = readFileSync(resolve(process.cwd(), 'src/routes/_authenticated/settings.tsx'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/workspace.tsx'), 'utf8');
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
@@ -102,12 +104,32 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('not a configurable permissions matrix');
   });
 
-  it('does not present planned settings as functioning controls', () => {
-    expect(source).toContain('Planned capability');
-    expect(source).toContain('LegalOS already supports firm-specific enquiry pipelines');
-    expect(source).toContain('Open Clients & CRM');
-    expect(source).toContain('not a trust accounting system');
-    expect(source).toContain('not yet a firm-wide security policy editor');
+  it('routes every previously placeholder administration category to a persisted configuration editor or audit history', () => {
+    for (const section of ['branding', 'practice', 'workflows', 'billing', 'client_experience', 'security', 'documents']) {
+      expect(source + configuration).toContain(`FirmConfigurationSettings section="${section}"`);
+      expect(configuration).toContain(`${section}:`);
+    }
+    expect(source).toContain('<FirmSettingsHistory/>');
+    expect(configuration).toContain('Configuration change history');
+  });
+
+  it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
+    expect(configuration).toContain('They do not automatically create tasks');
+    expect(configuration).toContain('not yet applied automatically by invoice generation');
+    expect(configuration).toContain('does not change MFA, sessions, database permissions');
+    expect(configuration).toContain('Automatic folder creation, upload defaults, retention execution and legal-hold enforcement still require integration');
+    expect(configuration).toContain('must not be selectively sent only to clients expected to provide positive feedback');
+  });
+
+  it('uses firm-scoped server functions and owner-checked database RPCs for configuration reads and writes', () => {
+    expect(firmFunctions).toContain('export const getFirmSettings');
+    expect(firmFunctions).toContain('export const saveFirmSettings');
+    expect(firmFunctions).toContain('export const getFirmSettingsHistory');
+    expect(firmFunctions).toContain("rpc('save_firm_settings'");
+    expect(migration).toContain('public.has_firm_role(_firm, array[\'owner\']::text[])');
+    expect(migration).toContain('enable row level security');
+    expect(migration).toContain('firm_settings_history');
+    expect(migration).toContain('pg_column_size(_value) > 65536');
   });
 
   it('renders each settings category once and keeps personal preferences separate from firm administration', () => {
