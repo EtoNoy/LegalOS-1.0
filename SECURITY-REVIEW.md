@@ -1,7 +1,7 @@
 # LegalOS Priority 1 — Security Review
 
 Review branch: `main`
-Latest reviewed change: atomic invoice payment recording (`de0b4b9`)
+Latest reviewed change: atomic, append-only invoice payment recording (`8a3f9c2`)
 
 ## Change made in this review
 
