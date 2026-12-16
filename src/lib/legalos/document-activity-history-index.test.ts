@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217170000_document_activity_history_index.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261216063726_document_activity_history_index.sql'),
   'utf8',
 );
 const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
