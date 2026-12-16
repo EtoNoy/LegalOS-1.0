@@ -28,5 +28,7 @@ describe('matter court preparation snapshot', () => {
     expect(profile).toContain("from('matter_parties')");
     expect(component).toContain('People involved');
     expect(workspace).toContain('<MatterPreparation');
+    expect(workspace).toContain('Disclosure register unavailable');
+    expect(workspace).toContain('Evidence register unavailable');
   });
 });
