@@ -5,6 +5,7 @@ const source = readFileSync('src/lib/legalos/crm.functions.ts', 'utf8');
 const component = readFileSync('src/components/legalos/client-matter-workspace.tsx', 'utf8');
 const directory = readFileSync('src/components/legalos/matter-directory-workspace.tsx', 'utf8');
 const parties = readFileSync('src/components/legalos/matter-parties.tsx', 'utf8');
+const partiesServer = readFileSync('src/lib/legalos/parties.functions.ts', 'utf8');
 const roles = readFileSync('src/lib/legalos/party-utils.ts', 'utf8');
 const migration = readFileSync('supabase/migrations/20261219100000_matter_related_people_roles.sql', 'utf8');
 
@@ -50,7 +51,7 @@ describe('criminal matter profile fields', () => {
     expect(source).toContain(".select('id,matter_id,name,role,notes,email,phone')");
     expect(parties).toContain('email, phone');
     expect(parties).toContain('updateMatterParty');
-    expect(server).toContain("Only firm owners and solicitors can edit related people.");
+    expect(partiesServer).toContain("Only firm owners and solicitors can edit related people.");
     expect(component).toContain('mailto:${person.email}');
   });
 
