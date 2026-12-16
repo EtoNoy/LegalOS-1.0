@@ -55,6 +55,8 @@ Apply these migrations in timestamp order after the foundational schema migratio
 24. `20261217170000_document_activity_history_index.sql`
 25. `20261217180000_audit_document_description_and_tag_changes.sql`
 26. `20261217190000_atomic_enquiry_conversion.sql`
+28. `20261217210000_matter_time_entry_corrections.sql`
+29. `20261217220000_document_search_keyset_pagination.sql`
 27. `20261217200000_matter_time_entries.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.

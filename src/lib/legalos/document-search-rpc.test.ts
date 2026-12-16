@@ -7,7 +7,7 @@ const source = readFileSync(
   'utf8',
 );
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217140000_server_side_document_search.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217220000_document_search_keyset_pagination.sql'),
   'utf8',
 );
 
