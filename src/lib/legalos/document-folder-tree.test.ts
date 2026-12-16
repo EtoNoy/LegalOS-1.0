@@ -165,6 +165,14 @@ describe('document folder move safeguards', () => {
     expect(migration).toContain('A folder cannot be nested inside itself or one of its descendants.');
   });
 
+  it('reveals ancestor folders when opening a filing location and keeps moved folders selected', () => {
+    const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+    expect(workspace).toContain("getDocumentFolderBreadcrumbs(documentFolders, folderId).slice(0, -1)");
+    expect(workspace).toContain('setExpandedPersistentFolderIds(current => [...new Set([...current, ...ancestorIds])])');
+    expect(workspace).toContain('selectPersistentFolder(updated.id)');
+    expect(workspace).toContain('setExpandedPersistentFolderIds(current => current.includes(selectedFolderId)');
+  });
+
   it('preselects the current filing context when preparing a document upload', () => {
     const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
     expect(workspace).toContain("const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter'");

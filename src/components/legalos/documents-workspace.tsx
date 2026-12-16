@@ -579,7 +579,8 @@ export function DocumentsWorkspace() {
       if (!updated) return;
       setRenamingFolderId('');
       setMoveFolderParentId('');
-      if (selectedFolderId === updated.id) setSelectedFolderId('');
+      if (updated.parent_id) setExpandedPersistentFolderIds(current => current.includes(updated.parent_id!) ? current : [...current, updated.parent_id!]);
+      selectPersistentFolder(updated.id);
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
       toast.success('Folder moved.');
     },
@@ -593,7 +594,7 @@ export function DocumentsWorkspace() {
       const matterId = parent?.matter_id ?? (scope === 'matter' ? matterFilter : '');
       return createDocumentFolder({ data: { firmId, name: newFolderName, scope, clientId, matterId, parentId: selectedFolderId || '' } });
     },
-    onSuccess: async created => { setNewFolderName(''); setShowCreateFolder(false); if (created?.id) setSelectedFolderId(created.id); await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder created.'); },
+    onSuccess: async created => { setNewFolderName(''); setShowCreateFolder(false); if (created?.id) { if (selectedFolderId) setExpandedPersistentFolderIds(current => current.includes(selectedFolderId) ? current : [...current, selectedFolderId]); setSelectedFolderId(created.id); } await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] }); toast.success('Folder created.'); },
     onError: error => toast.error(error.message),
   });
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
@@ -768,6 +769,8 @@ export function DocumentsWorkspace() {
     if (target?.scope === 'firm') { setClientFilter('all'); setMatterFilter('all'); }
     else if (target?.scope === 'client') { setClientFilter(target.client_id ?? 'all'); setMatterFilter('all'); }
     else if (target?.scope === 'matter') { setClientFilter(target.client_id ?? 'all'); setMatterFilter(target.matter_id ?? 'all'); }
+    const ancestorIds = getDocumentFolderBreadcrumbs(documentFolders, folderId).slice(0, -1).map(item => item.id);
+    if (ancestorIds.length) setExpandedPersistentFolderIds(current => [...new Set([...current, ...ancestorIds])]);
     setSearch(''); setFolder('All documents'); setSelectedFolderId(folderId); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all');
   };
   const loadAllRelationshipRecords = async (includeMatters: boolean) => {
