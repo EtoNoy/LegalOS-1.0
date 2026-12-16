@@ -36,6 +36,7 @@ Required migrations for the current document workflow:
 10. `20261216170000_atomic_document_upload_creation.sql`
 11. `20261216180000_harden_atomic_document_upload_metadata.sql`
 12. `20261216200000_align_storage_policies_with_document_versions.sql`
+13. `20261216210000_remove_legacy_document_storage_policies.sql`
 
 Remaining work:
 - Malware scanning and file-content validation before a file becomes available.

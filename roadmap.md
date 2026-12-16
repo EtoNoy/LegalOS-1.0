@@ -47,6 +47,7 @@
 - [x] Add direct email and click-to-call links to client and enquiry contact details.
 - [x] Create initial document filing records and first immutable versions atomically; failed version creation no longer leaves orphaned metadata-only document rows.
 - [x] Align private storage policies with immutable version paths so initial uploads, resumable revisions, historical downloads and failed-upload cleanup use the version record as the authority, while preserving uploader ownership and matter ethical walls.
+- [x] Remove legacy permissive Storage policy names left by the immutable-version migration; PostgreSQL combines permissive policies with OR, so replacement policies alone were insufficient to tighten the effective policy set.
 - [x] Extend Document Centre server-side search to find records through their filing-folder names.
 
 

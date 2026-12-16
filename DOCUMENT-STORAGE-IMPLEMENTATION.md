@@ -41,6 +41,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 10. `20261216170000_atomic_document_upload_creation.sql`
 11. `20261216180000_harden_atomic_document_upload_metadata.sql`
 12. `20261216200000_align_storage_policies_with_document_versions.sql`
+13. `20261216210000_remove_legacy_document_storage_policies.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
