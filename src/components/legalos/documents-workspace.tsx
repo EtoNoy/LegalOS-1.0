@@ -12,7 +12,7 @@ import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocu
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
-import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
+import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, countDocumentsInFolderTrees, getDocumentFolderDescendantIds, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
 type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
@@ -490,9 +490,10 @@ export function DocumentsWorkspace() {
   const mattersQuery = useInfiniteQuery({ queryKey: ['firm', firmId, 'documents-matters'], initialPageParam: 0, queryFn: ({ pageParam }) => get({ data: { firmId, kind: 'matters', offset: pageParam, limit: 100 } }), getNextPageParam: (lastPage, pages) => lastPage.length === 100 ? pages.length * 100 : undefined, enabled: !!firmId });
   const documentVersions = documentVersionsQuery.data?.pages.flatMap(page => page.records) ?? [];
   const documentActivity = documentActivityQuery.data?.pages.flatMap(page => page.records) ?? [];
-  const docs = (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[];
-  const documentFolders = (foldersQuery.data ?? []) as DocumentFolder[];
+  const docs = useMemo(() => (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[], [docsQuery.data]);
+  const documentFolders = useMemo(() => (foldersQuery.data ?? []) as DocumentFolder[], [foldersQuery.data]);
   const folderPathById = useMemo(() => buildDocumentFolderPathMap(documentFolders), [documentFolders]);
+  const folderDocumentCounts = useMemo(() => countDocumentsInFolderTrees(documentFolders, docs), [documentFolders, docs]);
   const selectedDocumentsForBulk = docs.filter(document => selectedDocumentIds.includes(document.id));
   const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document => {
     const nextMatterId = bulkMatter !== '__unchanged__'
@@ -609,13 +610,11 @@ export function DocumentsWorkspace() {
   const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Uncategorised';
   const activeFolder = documentFolders.find(item => item.id === selectedFolderId);
   const getFolderPath = (folderId: string) => folderPathById.get(folderId) ?? '';
-  const folderContains = (documentFolderId: string | null, rootFolderId: string) => { let current = documentFolders.find(item => item.id === documentFolderId); while (current) { if (current.id === rootFolderId) return true; current = documentFolders.find(item => item.id === current?.parent_id); } return false; };
+  const selectedFolderDescendantIds = useMemo(() => selectedFolderId ? getDocumentFolderDescendantIds(documentFolders, selectedFolderId) : new Set<string>(), [documentFolders, selectedFolderId]);
   // Counts derived from the infinite-query pages are only authoritative once the
   // full, unfiltered library has loaded. Never display a partial count as a total.
   const documentCountsComplete = !documentSearchQuery && !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
-  const folderDocumentCount = (folderId: string) => documentCountsComplete
-    ? docs.filter(document => folderContains(document.folder_id, folderId)).length
-    : null;
+  const folderDocumentCount = (folderId: string) => documentCountsComplete ? folderDocumentCounts.get(folderId) ?? 0 : null;
   const folderDeleteTitle = (folderId: string) => {
     const count = folderDocumentCount(folderId);
     if (count === null) return 'Document count is still loading; the server will verify before deletion';
@@ -651,7 +650,7 @@ export function DocumentsWorkspace() {
       const client = getClient(doc);
       const matter = getMatter(doc.matter_id);
       const matchesSearch = [doc.name, doc.description ?? '', (doc.tags ?? []).join(' '), doc.category ?? '', doc.folder_id ? getFolderPath(doc.folder_id) : '', doc.status, client?.name ?? '', matter?.title ?? '', matter?.reference ?? '', doc.id].join(' ').toLowerCase().includes(search.trim().toLowerCase());
-      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || folderContains(doc.folder_id, selectedFolderId));
+      const matchesFolder = (folder === 'All documents' || getFolder(doc).toLowerCase() === folder.toLowerCase()) && (!selectedFolderId || selectedFolderDescendantIds.has(doc.folder_id ?? ''));
       const matchesClient = clientFilter === 'all' || (clientFilter === 'unassigned' ? !doc.client_id : client?.id === clientFilter);
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;

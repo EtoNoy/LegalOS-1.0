@@ -70,6 +70,45 @@ export function buildDocumentFolderPathMap<T extends DocumentFolderDestination &
   return paths;
 }
 
+export function getDocumentFolderDescendantIds<T extends DocumentFolderDestination>(folders: T[], rootFolderId: string): Set<string> {
+  const childrenByParent = new Map<string, string[]>();
+  for (const folder of folders) {
+    if (!folder.parent_id) continue;
+    const children = childrenByParent.get(folder.parent_id) ?? [];
+    children.push(folder.id);
+    childrenByParent.set(folder.parent_id, children);
+  }
+  const descendants = new Set<string>();
+  const queue = [rootFolderId];
+  for (let index = 0; index < queue.length; index += 1) {
+    const id = queue[index]!;
+    if (descendants.has(id)) continue;
+    descendants.add(id);
+    queue.push(...(childrenByParent.get(id) ?? []));
+  }
+  descendants.delete(rootFolderId);
+  return descendants;
+}
+
+export function countDocumentsInFolderTrees<T extends DocumentFolderDestination>(
+  folders: T[],
+  documents: Array<{ folder_id: string | null }>,
+): Map<string, number> {
+  const byId = new Map(folders.map(folder => [folder.id, folder]));
+  const counts = new Map(folders.map(folder => [folder.id, 0]));
+  for (const document of documents) {
+    if (!document.folder_id) continue;
+    const visited = new Set<string>();
+    let current = byId.get(document.folder_id);
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      counts.set(current.id, (counts.get(current.id) ?? 0) + 1);
+      current = current.parent_id ? byId.get(current.parent_id) : undefined;
+    }
+  }
+  return counts;
+}
+
 export function getVisibleDocumentFolderIds<T extends DocumentFolderDestination>(
   folders: T[],
   expandedFolderIds: string[],

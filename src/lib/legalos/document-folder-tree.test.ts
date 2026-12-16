@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   buildDocumentFolderPathMap,
+  countDocumentsInFolderTrees,
+  getDocumentFolderDescendantIds,
   canNestDocumentFolder,
   getCompatibleDocumentFolderParents,
   getVisibleDocumentFolderIds,
@@ -43,6 +45,28 @@ describe('document folder hierarchy', () => {
     expect([...getVisibleDocumentFolderIds(folders, [])]).toEqual(['client-root', 'other-client', 'matter-root', 'firm-root']);
     expect([...getVisibleDocumentFolderIds(folders, ['client-root'])]).toEqual(['client-root', 'client-child', 'other-client', 'matter-root', 'firm-root']);
     expect([...getVisibleDocumentFolderIds(folders, ['client-root', 'client-child'])]).toContain('client-grandchild');
+  });
+
+  it('indexes descendant folders once for selected-folder filtering', () => {
+    const descendants = getDocumentFolderDescendantIds(folders, 'client-root');
+    expect([...descendants].sort()).toEqual(['client-child', 'client-grandchild']);
+    expect(getDocumentFolderDescendantIds(folders, 'matter-root').has('matter-child')).toBe(true);
+  });
+
+  it('counts documents in each folder and all of its descendant folders', () => {
+    const counts = countDocumentsInFolderTrees(folders, [
+      { folder_id: 'client-root' },
+      { folder_id: 'client-child' },
+      { folder_id: 'client-grandchild' },
+      { folder_id: 'matter-child' },
+      { folder_id: null },
+      { folder_id: 'missing-folder' },
+    ]);
+    expect(counts.get('client-root')).toBe(3);
+    expect(counts.get('client-child')).toBe(2);
+    expect(counts.get('client-grandchild')).toBe(1);
+    expect(counts.get('matter-root')).toBe(1);
+    expect(counts.get('other-client')).toBe(0);
   });
 
   it('builds cached, cycle-safe folder paths for nested filing navigation', () => {
