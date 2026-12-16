@@ -161,8 +161,21 @@ function PersonalSettings() {
         const storedTheme = localStorage.getItem('legalos-theme');
         setPreferences({
           ...defaultPersonalPreferences, ...parsed,
-          theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme ?? 'system',
-          notifications: { ...defaultPersonalPreferences.notifications, ...parsed.notifications },
+          theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
+          accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
+          density: parsed.density === 'compact' ? 'compact' : 'comfortable',
+          weekStart: parsed.weekStart === 'sunday' ? 'sunday' : 'monday',
+          calendarView: parsed.calendarView === 'day' || parsed.calendarView === 'month' || parsed.calendarView === 'agenda' ? parsed.calendarView : 'week',
+          dateFormat: parsed.dateFormat === 'yyyy-mm-dd' || parsed.dateFormat === 'mm/dd/yyyy' ? parsed.dateFormat : 'dd/mm/yyyy',
+          reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : false,
+          highContrast: typeof parsed.highContrast === 'boolean' ? parsed.highContrast : false,
+          notifications: {
+            tasks: typeof parsed.notifications?.tasks === 'boolean' ? parsed.notifications.tasks : true,
+            court: typeof parsed.notifications?.court === 'boolean' ? parsed.notifications.court : true,
+            enquiries: typeof parsed.notifications?.enquiries === 'boolean' ? parsed.notifications.enquiries : true,
+            billing: typeof parsed.notifications?.billing === 'boolean' ? parsed.notifications.billing : true,
+            documents: typeof parsed.notifications?.documents === 'boolean' ? parsed.notifications.documents : true,
+          },
         });
       } else {
         const storedTheme = localStorage.getItem('legalos-theme');
