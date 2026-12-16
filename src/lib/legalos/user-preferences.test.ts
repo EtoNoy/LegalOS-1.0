@@ -35,6 +35,7 @@ describe('account-level personal preferences', () => {
     expect(settings).toContain("['user-preferences', userId]");
     expect(settings).toContain('preferencesMutation.mutate(preferences)');
     expect(settings).toContain('Preferences saved to your account.');
+    expect(settings).toContain("client.setQueryData(['user-preferences', userId], value)");
     expect(settings).toContain('These preferences follow your account across browsers and devices.');
     expect(workspace).toContain("queryKey: ['user-preferences', userId]");
     expect(workspace).toContain("document.documentElement.dataset['accent'] = preferences.accent");
