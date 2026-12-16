@@ -258,20 +258,21 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(taskResult.error);
       tasks = (taskResult.data ?? []) as unknown as typeof tasks;
     }
-    let disclosureItems: Array<{id:string;matter_id:string;title:string;source:string;status:string;requested_on:string;due_on:string|null;received_on:string|null;created_at:string}> = [];
-    let evidenceItems: Array<{id:string;matter_id:string;title:string;exhibit_reference:string|null;evidence_type:string;obtained_on:string|null;created_at:string}> = [];
+    let disclosureItems: Array<{id:string;matter_id:string;title:string;source:string;status:string;requested_on:string;due_on:string|null;received_on:string|null;document_id:string|null;created_at:string}> = [];
+    let evidenceItems: Array<{id:string;matter_id:string;title:string;exhibit_reference:string|null;evidence_type:string;obtained_on:string|null;document_id:string|null;created_at:string}> = [];
     let evidenceCustodyEvents: Array<{id:string;matter_id:string;evidence_id:string;event_type:string;occurred_at:string;to_person:string|null;location:string|null;notes:string|null}> = [];
     if (matterIds.length) {
+      const recordsDb = context.supabase as any;
       const [disclosureResult, evidenceResult, custodyResult] = await Promise.all([
-        context.supabase.from('matter_disclosure_items')
+        recordsDb.from('matter_disclosure_items')
           .select('id,matter_id,title,source,status,requested_on,due_on,received_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
-        context.supabase.from('matter_evidence_items')
+        recordsDb.from('matter_evidence_items')
           .select('id,matter_id,title,exhibit_reference,evidence_type,obtained_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('created_at', { ascending: false }).limit(300),
-        context.supabase.from('matter_evidence_custody_events')
+        recordsDb.from('matter_evidence_custody_events')
           .select('id,matter_id,evidence_id,event_type,occurred_at,to_person,location,notes')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
           .order('occurred_at', { ascending: false }).limit(500),
