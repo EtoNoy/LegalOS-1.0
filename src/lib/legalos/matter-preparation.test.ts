@@ -17,6 +17,8 @@ describe('matter court preparation snapshot', () => {
     expect(component).toContain("['Responsible solicitor assigned', !!matter.responsible_user_id]");
     expect(component).toContain('Disclosure requiring attention');
     expect(component).toContain('Evidence register');
+    expect(component).toContain('database migrations have not been applied');
+    expect(component).toContain('availability.evidence');
     expect(component).toContain("event.status === 'scheduled'");
     expect(component).toContain('new Date(value).getTime() < Date.now()');
   });

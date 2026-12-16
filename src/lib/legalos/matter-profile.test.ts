@@ -27,6 +27,13 @@ describe('criminal matter profile fields', () => {
     expect(component).toContain('Evidence handling:');
   });
 
+  it('keeps the core workspace usable when optional register migrations are not installed', () => {
+    expect(source).toContain('function isMissingRelation');
+    expect(source).toContain("error.code === 'PGRST205'");
+    expect(source).toContain('preparationAvailability');
+    expect(source).toContain('if (evidenceResult.error && preparationAvailability.evidence) fail(evidenceResult.error)');
+  });
+
   it('preserves defence metadata when older quick-edit callers omit those fields', () => {
     expect(source).toContain("if (data.court !== undefined) updatePayload['court']");
     expect(source).toContain("if (data.charges !== undefined) updatePayload['charges']");
