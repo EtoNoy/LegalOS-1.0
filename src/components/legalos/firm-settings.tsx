@@ -131,6 +131,17 @@ const defaultPersonalPreferences: PersonalPreferenceState = {
 };
 function PersonalSettings() {
   const { profile, userId } = useFirm();
+  const client = useQueryClient();
+  const saveProfile = useServerFn(updateProfile);
+  const [fullName, setFullName] = useState(profile?.full_name ?? '');
+  const [profileSaved, setProfileSaved] = useState(false);
+  const profileMutation = useMutation({
+    mutationFn: () => saveProfile({ data: { fullName: fullName.trim() } }),
+    onSuccess: async () => {
+      setProfileSaved(true);
+      await client.invalidateQueries({ queryKey: ['workspace'] });
+    },
+  });
   const [preferences, setPreferences] = useState<PersonalPreferenceState>(defaultPersonalPreferences);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -184,8 +195,8 @@ function PersonalSettings() {
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    document.documentElement.dataset.accent = preferences.accent;
-    document.documentElement.dataset.density = preferences.density;
+    document.documentElement.dataset['accent'] = preferences.accent;
+    document.documentElement.dataset['density'] = preferences.density;
   }, [loaded, preferences.accent, preferences.density]);
   const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
     setPreferences(current => ({ ...current, [key]: value }));
@@ -203,7 +214,13 @@ function PersonalSettings() {
         <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary">{initials || 'U'}</span>
         <div className="min-w-0"><p className="font-medium">{profile?.full_name || 'Name not set'}</p><p className="text-sm text-muted-foreground">{profile?.email || 'Email unavailable'}</p></div>
       </div>
-      <p className="mt-4 text-xs leading-5 text-muted-foreground">Account name and email are supplied by your LegalOS profile. Editing identity details and professional signatures will be added with the account-profile service.</p>
+      <form className="mt-5 max-w-xl space-y-3" onSubmit={event => { event.preventDefault(); setProfileSaved(false); profileMutation.mutate(); }}>
+        <label className="block text-sm font-medium">Display name<input className="field mt-1" required maxLength={120} value={fullName} onChange={event => { setFullName(event.target.value); setProfileSaved(false); }} /></label>
+        <label className="block text-sm font-medium">Account email<input className="field mt-1" value={profile?.email ?? ''} readOnly aria-readonly="true" /></label>
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm" disabled={profileMutation.isPending || !fullName.trim() || fullName.trim() === (profile?.full_name ?? '')}>{profileMutation.isPending ? 'Saving…' : 'Save profile'}</Button>{profileSaved && <span role="status" className="text-xs text-muted-foreground">Profile updated.</span>}</div>
+        {profileMutation.error && <p role="alert" className="text-sm text-destructive">{profileMutation.error.message}</p>}
+      </form>
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">Your display name is saved to your authenticated LegalOS profile and follows you between firms. Email changes must be completed through the account authentication provider; professional signatures and qualifications will be added separately.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Appearance & personalisation" subtitle="These preferences apply to this browser and this signed-in user, not to the entire firm."/>
