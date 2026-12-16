@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const pipelines = readFileSync('supabase/migrations/20261215100000_crm_pipeline_configuration.sql', 'utf8');
-const notes = readFileSync('supabase/migrations/20261215120000_crm_enquiry_notes.sql', 'utf8');
-const pipelineGrants = readFileSync('supabase/migrations/20261218120000_restore_crm_pipeline_api_grants.sql', 'utf8');
-const stageGrants = readFileSync('supabase/migrations/20261218130000_restore_crm_pipeline_stage_api_grants.sql', 'utf8');
+const pipelines = readFileSync('supabase/migrations/20261216063153_crm_pipeline_configuration.sql', 'utf8');
+const notes = readFileSync('supabase/migrations/20261216063200_crm_enquiry_notes.sql', 'utf8');
+const pipelineGrants = readFileSync('supabase/migrations/20261216072208_restore_crm_pipeline_api_grants.sql', 'utf8');
+const stageGrants = readFileSync('supabase/migrations/20261216072400_restore_crm_pipeline_stage_api_grants.sql', 'utf8');
 
 describe('CRM tenant and role security', () => {
   it('keeps pipeline configuration behind RLS with member reads and owner-only management', () => {
