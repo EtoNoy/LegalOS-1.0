@@ -831,8 +831,8 @@ export function DocumentsWorkspace() {
     </PageHeading>
     <div className="document-storage-readiness" role="status">
       <span className="document-storage-readiness-icon"><ShieldCheck size={16}/></span>
-      <span><strong>Private document storage</strong><small>Apply the storage migration in Supabase before uploading real client files.</small></span>
-      <span className="document-storage-readiness-status">Migration required</span>
+      <span><strong>Private document storage</strong><small>Verify that all document-storage migrations, the private bucket and access policies are configured in Supabase before uploading real client files.</small></span>
+      <span className="document-storage-readiness-status">Setup verification required</span>
     </div>
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
       <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
