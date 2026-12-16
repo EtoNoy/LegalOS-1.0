@@ -2185,3 +2185,29 @@
   body { background: #fff !important; color: #000 !important; }
   .court-list-table th, .court-list-table td { border-color: #bbb; color: #000; }
 }
+
+
+/* Integrity fingerprint presentation */
+.document-version-checksum {
+  display:grid;
+  min-width:0;
+  gap:.2rem;
+  margin-top:.15rem;
+  padding:.45rem .55rem;
+  border:1px solid hsl(var(--border));
+  border-radius:6px;
+  background:hsl(var(--muted) / .35);
+}
+.document-version-checksum > span {
+  color:hsl(var(--muted-foreground));
+  font-size:.6rem;
+  line-height:1.4;
+}
+.document-version-checksum code {
+  display:block;
+  overflow-wrap:anywhere;
+  color:hsl(var(--foreground));
+  font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size:.62rem;
+  line-height:1.45;
+}

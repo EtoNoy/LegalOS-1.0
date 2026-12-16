@@ -19,9 +19,9 @@ Reputation, Client Portal and Analytics are sample-data previews. They are hidde
 
 See `SECURITY-REVIEW.md`. The migrations and row-level security policies still need to be run and tested against a test Supabase project, and the project region must be confirmed as Australian before any real client information is entered.
 
-## Planned next
+## Current development priorities
 
-Court dates and key dates, defence matter fields, reminders, mobile quick-add and document scanning. See `roadmap.md` and `BACKEND-REQUESTS.md`.
+The core practice workflows are in place. Current development is focused on making the Document Centre dependable at scale: document integrity, retrieval, search, upload recovery, auditability and security verification. OCR and full-text document-content search are not yet implemented. See `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md` for scope and outstanding requirements.
 
 ## Development
 
@@ -32,4 +32,4 @@ bun run test     # vitest
 bun run build
 ```
 
-Database changes go through Lovable, not hand-edited migrations (see `AGENTS.md`). Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
+GitHub is the source of truth for application code and forward-only Supabase migrations. Review and apply migrations to a non-production Supabase project first; a committed migration is not evidence that it has been applied. Follow `AGENTS.md` for schema, generated types, security and testing rules. Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
