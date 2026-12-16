@@ -105,3 +105,10 @@ Migration: `20261217140000_server_side_document_search.sql`. This is a repositor
 The database-backed metadata search is supported by PostgreSQL trigram GIN indexes for document names, descriptions and categories, client names, matter titles and references, and folder names. These indexes are intended to support the substring `ILIKE '%term%'` matching used by the search RPC. They do not index file contents or tags, and actual query plans should be checked against representative firm data before production sizing decisions.
 
 Migration: `20261217150000_document_search_trigram_indexes.sql`. It enables the `pg_trgm` extension in the Supabase `extensions` schema when not already enabled and creates the indexes. The migration is committed but not verified as applied to the connected project.
+
+
+## Library pagination indexes — 16 December 2026
+
+The document register's stable newest-first page order is supported by a composite index on `(firm_id, created_at DESC, id DESC)`. Folder-tree retrieval's deterministic name/ID order is supported by `(firm_id, name, id)`. These complement the trigram indexes for substring matching. Actual query plans and index size should still be monitored with representative firm data.
+
+Migration: `20261217160000_document_library_pagination_indexes.sql`. It is committed but has not been verified as applied to the connected Supabase project.
