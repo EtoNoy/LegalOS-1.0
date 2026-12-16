@@ -10,7 +10,7 @@ import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { useGlobalSearchRequest } from './global-search-context';
-import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
+import { getTaskCountWindow, getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
 
@@ -62,19 +62,7 @@ export function TaskWorkspace() {
   const createTasksBatch = useServerFn(createFirmTasksBatch);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
-  const taskCountWindow = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-    const tomorrowStart = new Date(todayStart);
-    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
-    return {
-      now: now.toISOString(),
-      todayStart: todayStart.toISOString(),
-      tomorrowStart: tomorrowStart.toISOString(),
-      next7End: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    };
-  }, [firmId]);
+  const taskCountWindow = useMemo(() => getTaskCountWindow(), [firmId]);
   const query = useInfiniteQuery({
     queryKey: ['firm', firmId, 'task-workspace', taskCountWindow.todayStart],
     initialPageParam: 0,

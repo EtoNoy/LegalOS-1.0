@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { createFirmTask, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalendarWeekDates, shiftCalendarDate, type CalendarView } from '@/lib/legalos/calendar-utils';
-import { isTaskOverdue } from '@/lib/legalos/task-utils';
+import { getTaskCountWindow, isTaskOverdue } from '@/lib/legalos/task-utils';
 import { getFirmEvents } from '@/lib/legalos/events.functions';
 import { EVENT_KIND_LABELS, eventUrgency, findCourtDateConflicts, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
 import { toast } from 'sonner';
@@ -75,10 +75,11 @@ export function FirmCalendar() {
   const [newAssigneeId, setNewAssigneeId] = useState('');
   const [newDueAt, setNewDueAt] = useState('');
 
+  const taskCountWindow = useMemo(() => getTaskCountWindow(), [firmId]);
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'calendar-task-deadlines'],
+    queryKey: ['firm', firmId, 'calendar-task-deadlines', taskCountWindow.todayStart],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => loadTasks({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
+    queryFn: ({ pageParam }) => loadTasks({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, ...taskCountWindow } }),
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!firmId,
   });

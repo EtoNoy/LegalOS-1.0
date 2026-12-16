@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
+import { getTaskCountWindow, getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
 
 const now = new Date(2026, 11, 13, 12, 0, 0).getTime();
 const base = {
@@ -68,5 +68,17 @@ describe('task editor date formatting', () => {
   it('returns an empty value for missing or invalid dates', () => {
     expect(toLocalDateTimeInput(null)).toBe('');
     expect(toLocalDateTimeInput('not-a-date')).toBe('');
+  });
+});
+
+
+describe('task workspace date boundaries', () => {
+  it('provides every required server input and preserves local calendar-day boundaries', () => {
+    const date = new Date(2026, 11, 16, 14, 30, 0);
+    const window = getTaskCountWindow(date);
+    expect(window.now).toBe(date.toISOString());
+    expect(window.todayStart).toBe(new Date(2026, 11, 16, 0, 0, 0).toISOString());
+    expect(window.tomorrowStart).toBe(new Date(2026, 11, 17, 0, 0, 0).toISOString());
+    expect(window.next7End).toBe(new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString());
   });
 });

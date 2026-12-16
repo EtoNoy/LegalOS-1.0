@@ -1,3 +1,19 @@
+export type TaskCountWindow = { now: string; todayStart: string; tomorrowStart: string; next7End: string };
+
+/** Build the date boundaries required by the firm task summary, using the user's local day. */
+export function getTaskCountWindow(date = new Date()): TaskCountWindow {
+  const todayStart = new Date(date);
+  todayStart.setHours(0, 0, 0, 0);
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  return {
+    now: date.toISOString(),
+    todayStart: todayStart.toISOString(),
+    tomorrowStart: tomorrowStart.toISOString(),
+    next7End: new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
 export type TaskStatusFilter = 'open' | 'all' | 'completed';
 export type TaskAssignmentFilter = 'everyone' | 'mine' | 'unassigned';
 export type TaskDueFilter = 'all' | 'overdue' | 'today' | 'next7' | 'no_date';
