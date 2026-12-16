@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -45,6 +45,23 @@ export function DocumentsWorkspace() {
   const { firm } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
+  const checkForContentDuplicates = async (contentSha256: string, excludeDocumentId?: string) => {
+    try {
+      const duplicates = await findFirmDocumentDuplicates({ data: {
+        firmId, contentSha256, excludeDocumentId,
+      } });
+      if (duplicates.length) {
+        const names = duplicates.slice(0, 3).map(item => item.document_name);
+        const remaining = duplicates.length - names.length;
+        toast.warning('Possible duplicate document content', {
+          description: names.join(', ') + (remaining > 0 ? ` and ${remaining} more` : '') + '. Compare the existing records before relying on this upload.',
+          duration: 9000,
+        });
+      }
+    } catch {
+      // Duplicate lookup is advisory; it must never prevent a valid document upload.
+    }
+  };
   const get = useServerFn(getFirmRecords);
   const [search, setSearch] = useState('');
   const [documentSearchQuery, setDocumentSearchQuery] = useState('');
@@ -201,7 +218,9 @@ export function DocumentsWorkspace() {
         }));
       }
       await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
-      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256: await calculateDocumentSha256(file) } });
+      const contentSha256 = await calculateDocumentSha256(file);
+      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256 } });
+      await checkForContentDuplicates(contentSha256, selectedDoc.id);
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       setPendingVersionUploads(current => { const next = { ...current }; delete next[pendingKey]; return next; });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
@@ -244,7 +263,9 @@ export function DocumentsWorkspace() {
         const percent = total > 0 ? Math.floor((uploaded / total) * 100) : 0;
         setVersionUploadProgress('Resuming ' + file.name + ': ' + percent + '%');
       });
-      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256: await calculateDocumentSha256(file) } });
+      const contentSha256 = await calculateDocumentSha256(file);
+      await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256 } });
+      await checkForContentDuplicates(contentSha256, selectedDoc.id);
       await finalizeDocumentVersion({ data: { firmId, versionId } });
       setVersionUploadProgress('');
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-versions', selectedDoc.id] });
@@ -336,7 +357,9 @@ export function DocumentsWorkspace() {
             throw uploadError;
           }
           try {
-            await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: validatedRecord.version_id, contentSha256: await calculateDocumentSha256(file) } });
+            const contentSha256 = await calculateDocumentSha256(file);
+            await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: validatedRecord.version_id, contentSha256 } });
+            await checkForContentDuplicates(contentSha256, validatedRecord.id);
           await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
           } catch (finalizeError) {
             try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
