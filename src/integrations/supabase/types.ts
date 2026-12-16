@@ -1151,6 +1151,30 @@ export type Database = {
         Args: { _file_size: number; _filename: string; _firm_id: string; _document_id: string; _mime_type: string; _version_note?: string | null }
         Returns: Database["public"]["Tables"]["document_versions"]["Row"]
       }
+      create_document_upload: {
+        Args: {
+          _category: string | null
+          _client_id: string | null
+          _description: string | null
+          _file_size: number
+          _filename: string
+          _firm_id: string
+          _folder_id: string | null
+          _mime_type: string
+          _matter_id: string | null
+          _name: string
+          _status: string
+          _tags: string[]
+        }
+        Returns: {
+          document_id: string
+          document_name: string
+          storage_path: string
+          file_size: number
+          mime_type: string
+          version_id: string
+        }[]
+      }
       finalize_document_version: {
         Args: { _firm_id: string; _version_id: string }
         Returns: Database["public"]["Tables"]["document_versions"]["Row"]

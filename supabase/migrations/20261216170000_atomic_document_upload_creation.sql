@@ -42,6 +42,9 @@ begin
   if _status not in ('draft', 'received', 'reviewed', 'final', 'archived') then
     raise exception 'Choose a valid document status.';
   end if;
+  if length(coalesce(_category, '')) > 100 or length(coalesce(_description, '')) > 2000 then
+    raise exception 'Document filing details exceed the allowed length.';
+  end if;
   if _file_size is null or _file_size <= 0 or _file_size > 52428800 then
     raise exception 'File size must be between 1 byte and 50 MiB.';
   end if;
