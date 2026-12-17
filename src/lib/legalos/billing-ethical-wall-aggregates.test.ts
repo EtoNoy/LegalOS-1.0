@@ -57,6 +57,6 @@ describe('billing payment write ethical wall', () => {
   it('retains the firm-scoped idempotency lock and does not widen RPC grants', () => {
     expect(paymentWrite).toContain('pg_catalog.pg_advisory_xact_lock');
     expect(paymentWrite).toContain('idempotency_key = _idempotency_key');
-    expect(paymentWrite).not.toMatch(/\\b(grant|revoke)\\b/i);
+    expect(paymentWrite).not.toMatch(/\b(grant|revoke)\b/i);
   });
 });
