@@ -308,9 +308,29 @@ export function BillingWorkspace() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
       ]);
       toast.success('Invoice marked as issued. It has not been emailed to the client.');
     },
+  });
+
+  const voidInvoiceMutation = useMutation({
+    mutationFn: () => {
+      if (!selected) throw new Error('Choose an invoice to void.');
+      return voidInvoice({ data: { firmId, invoiceId: selected.id, reason: voidReason.trim() } });
+    },
+    onSuccess: async () => {
+      setSelected(current => current ? { ...current, status: 'void', voided_at: new Date().toISOString(), void_reason: voidReason.trim() } : current);
+      setVoidConfirmOpen(false);
+      setVoidReason('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
+      ]);
+      toast.success('Invoice voided. Any linked billable time is available to invoice again.');
+    },
+    onError: error => toast.error(error.message),
   });
 
   const downloadInvoicePdf = async () => {
@@ -370,6 +390,7 @@ export function BillingWorkspace() {
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-totals'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-history'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
       ]);
     },
   });
