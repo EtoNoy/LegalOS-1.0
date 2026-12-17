@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Camera, CalendarPlus, ListPlus, Plus, Trash2 } from 'lucide-react';
+import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,29 +9,69 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
+import { addMatterTimeEntry, createCrmClient } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
 
-type Mode = 'date' | 'task' | 'scan';
+type Mode = 'date' | 'task' | 'scan' | 'time' | 'client';
+type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
+
+const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
+const localDate = () => {
+  const date = new Date();
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const emptyTimer: TimerState = { matterId: '', description: '', accumulatedSeconds: 0, startedAt: null };
 
 export function QuickAdd() {
   const { firm } = useFirm();
   const firmId = firm?.id ?? '';
   const [open, setOpen] = useState(false);
+  const [timer, setTimer] = useState<TimerState>(emptyTimer);
+  const [timerReady, setTimerReady] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+
+  useEffect(() => {
+    if (!firmId) return;
+    try {
+      const stored = localStorage.getItem(timerStorageKey(firmId));
+      if (stored) {
+        const parsed = JSON.parse(stored) as Partial<TimerState>;
+        if (typeof parsed.accumulatedSeconds === 'number' && (parsed.startedAt === null || typeof parsed.startedAt === 'number')) {
+          setTimer({ matterId: typeof parsed.matterId === 'string' ? parsed.matterId : '', description: typeof parsed.description === 'string' ? parsed.description : '', accumulatedSeconds: Math.max(0, parsed.accumulatedSeconds), startedAt: parsed.startedAt ?? null });
+        }
+      }
+    } catch { /* A damaged local timer must never block the workspace. */ }
+    setTimerReady(true);
+  }, [firmId]);
+
+  useEffect(() => {
+    if (!firmId || !timerReady) return;
+    try { localStorage.setItem(timerStorageKey(firmId), JSON.stringify(timer)); } catch { /* Timer remains usable for this session. */ }
+  }, [firmId, timer, timerReady]);
+
+  useEffect(() => {
+    if (!timer.startedAt) return;
+    const interval = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [timer.startedAt]);
+
   if (!firmId) return null;
   return <>
     <Button size="sm" className="quick-add-trigger" aria-label="Quick add" onClick={() => setOpen(true)}><Plus size={14}/> Quick add</Button>
-    {open && <QuickAddDialog firmId={firmId} onClose={() => setOpen(false)}/>}
+    {open && <QuickAddDialog firmId={firmId} timer={timer} setTimer={setTimer} clock={clock} onClose={() => setOpen(false)}/>}
   </>;
 }
 
-function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => void }) {
+function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: string; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
   const queryClient = useQueryClient();
   const invalidateDates = useInvalidateDates();
   const loadMatters = useServerFn(getFirmMatterDirectory);
   const addEvent = useServerFn(createMatterEvent);
   const addTask = useServerFn(createFirmTask);
+  const addTimeEntry = useServerFn(addMatterTimeEntry);
+  const addClient = useServerFn(createCrmClient);
   const startUpload = useServerFn(createFirmDocumentUpload);
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
@@ -46,6 +86,14 @@ function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => vo
   const [dueAt, setDueAt] = useState('');
   const [pages, setPages] = useState<File[]>([]);
   const [scanLabel, setScanLabel] = useState('');
+  const [timeDescription, setTimeDescription] = useState('');
+  const [timeMinutes, setTimeMinutes] = useState('15');
+  const [timeDate, setTimeDate] = useState(localDate());
+  const [billable, setBillable] = useState(true);
+  const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [clientType, setClientType] = useState<'individual' | 'business'>('individual');
 
   const matters = useQuery({
     queryKey: ['firm', firmId, 'quick-add-matters', search],
@@ -53,14 +101,20 @@ function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => vo
     enabled: !!firmId,
   });
   const matterRows = matters.data?.matters ?? [];
-  const clientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
-  const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[clientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
-  const needMatter = mode !== 'task';
+  const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
+  const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
+  const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
+  const elapsedLabel = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return [hours, minutes, secs].map(value => String(value).padStart(2, '0')).join(':');
+  };
 
   const save = useMutation({
     mutationFn: async () => {
-      if (needMatter && !matterId) throw new Error('Choose a matter first.');
       if (mode === 'date') {
+        if (!matterId) throw new Error('Choose a matter first.');
         const start = new Date(startsAt);
         if (Number.isNaN(start.getTime())) throw new Error('Enter the date and time.');
         await addEvent({ data: { firmId, matterId, kind, title: EVENT_KIND_LABELS[kind], startsAt: start.toISOString(), court } });
@@ -73,6 +127,25 @@ function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => vo
         await addTask({ data: { firmId, title: taskTitle.trim(), matterId, dueAt: due ? due.toISOString() : '' } });
         return 'Task added.';
       }
+      if (mode === 'time') {
+        const selectedMatter = timer.matterId || matterId;
+        const description = (timer.description || timeDescription).trim();
+        const seconds = timer.startedAt ? elapsedSeconds : Number(timeMinutes) * 60;
+        const durationMinutes = Math.ceil(seconds / 60);
+        if (!selectedMatter) throw new Error('Choose a matter for this time entry.');
+        if (!description) throw new Error('Describe the work performed.');
+        if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) throw new Error('Time must be between 1 minute and 24 hours.');
+        if (timer.startedAt) setTimer(current => ({ ...current, accumulatedSeconds: seconds, startedAt: null }));
+        await addTimeEntry({ data: { firmId, matterId: selectedMatter, description, durationMinutes, workDate: timeDate, billable } });
+        setTimer(emptyTimer);
+        return `Recorded ${durationMinutes} minute${durationMinutes === 1 ? '' : 's'}.`;
+      }
+      if (mode === 'client') {
+        if (!clientName.trim()) throw new Error('Enter the client name.');
+        await addClient({ data: { firmId, name: clientName.trim(), email: clientEmail.trim(), phone: clientPhone.trim(), client_type: clientType, status: 'active' } });
+        return 'Client created.';
+      }
+      if (!matterId) throw new Error('Choose a matter first.');
       const pdfBytes = await imagesToPdf(pages);
       const name = scanFileName(new Date(), scanLabel);
       const file = new File([pdfBytes as BlobPart], name, { type: 'application/pdf' });
@@ -98,18 +171,42 @@ function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => vo
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'crm-workspace'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'client-profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing'] }),
       ]);
       onClose();
     },
     onError: error => toast.error(error.message),
   });
   const submit = (event: FormEvent) => { event.preventDefault(); if (mode === 'scan' && !pages.length) { toast.error('Take at least one photo.'); return; } save.mutate(); };
-  const modes = [{ id: 'date' as const, label: 'Court date', icon: CalendarPlus }, { id: 'task' as const, label: 'Task', icon: ListPlus }, { id: 'scan' as const, label: 'Scan', icon: Camera }];
+  const modes = [
+    { id: 'date' as const, label: 'Court date', icon: CalendarPlus },
+    { id: 'task' as const, label: 'Task', icon: ListPlus },
+    { id: 'time' as const, label: 'Time', icon: Clock3 },
+    { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
+    { id: 'scan' as const, label: 'Scan', icon: Camera },
+  ];
+
+  const updateTimer = (patch: Partial<TimerState>) => setTimer(current => ({ ...current, ...patch }));
+  const startTimer = () => {
+    if (!(timer.matterId || matterId)) { toast.error('Choose a matter before starting the timer.'); return; }
+    if (!(timer.description || timeDescription).trim()) { toast.error('Add a short description before starting the timer.'); return; }
+    if (!timer.startedAt) updateTimer({ matterId: matterId || timer.matterId, description: timeDescription || timer.description, startedAt: Date.now() });
+  };
+  const pauseTimer = () => {
+    if (!timer.startedAt) return;
+    updateTimer({ accumulatedSeconds: elapsedSeconds, startedAt: null });
+  };
+  const resetTimer = () => {
+    if (timer.startedAt && !window.confirm('Discard the running timer?')) return;
+    setTimer(emptyTimer);
+  };
 
   return <Modal title="Quick add" onClose={() => { if (!save.isPending) onClose(); }}>
     <div className="section-tabs" role="tablist">{modes.map(({ id, label, icon: Icon }) => <Button key={id} type="button" variant="ghost" role="tab" aria-selected={mode === id} className={mode === id ? 'selected' : ''} onClick={() => setMode(id)}><Icon size={14}/> {label}</Button>)}</div>
     <form className="form-stack" onSubmit={submit}>
-      {needMatter && <>
+      {['date', 'scan'].includes(mode) && <>
         <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <label>Matter<select className="select-field" required value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
       </>}
@@ -123,13 +220,35 @@ function QuickAddDialog({ firmId, onClose }: { firmId: string; onClose: () => vo
         <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">General task</option>{matterOptions}</select></label>
         <label>Due (optional)<input className="field" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)}/></label>
       </>}
+      {mode === 'time' && <>
+        <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <label>Matter<select className="select-field" required value={timer.matterId || matterId} onChange={event => { setMatterId(event.target.value); updateTimer({ matterId: event.target.value }); }}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
+        <label>Work description<input className="field" required maxLength={1000} placeholder="e.g. Reviewed brief and prepared advice" value={timer.description || timeDescription} onChange={event => { setTimeDescription(event.target.value); updateTimer({ description: event.target.value }); }}/></label>
+        <div className="rounded-lg border p-3 space-y-3">
+          <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">Matter timer</span><strong className="font-mono text-xl tabular-nums" aria-live="off">{elapsedLabel(elapsedSeconds)}</strong></div>
+          <div className="flex flex-wrap gap-2">
+            {!timer.startedAt ? <Button type="button" size="sm" onClick={startTimer}><Play size={14}/> {elapsedSeconds ? 'Resume' : 'Start timer'}</Button> : <Button type="button" size="sm" variant="outline" onClick={pauseTimer}><Pause size={14}/> Pause</Button>}
+            <Button type="button" size="sm" variant="ghost" onClick={resetTimer}><RotateCcw size={14}/> Reset</Button>
+          </div>
+          <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS and is saved on this device. Pausing or closing this window does not discard it.</p>
+        </div>
+        {!timer.startedAt && <label>Manual duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" value={timeMinutes} onChange={event => setTimeMinutes(event.target.value)}/></label>}
+        <label>Work date<input className="field" type="date" max={localDate()} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
+      </>}
+      {mode === 'client' && <>
+        <label>Client name<input className="field" required maxLength={200} autoFocus value={clientName} onChange={event => setClientName(event.target.value)}/></label>
+        <label>Client type<select className="select-field" value={clientType} onChange={event => setClientType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business / organisation</option></select></label>
+        <label>Email (optional)<input className="field" type="email" maxLength={254} value={clientEmail} onChange={event => setClientEmail(event.target.value)}/></label>
+        <label>Phone (optional)<input className="field" maxLength={50} value={clientPhone} onChange={event => setClientPhone(event.target.value)}/></label>
+      </>}
       {mode === 'scan' && <>
         <label>Name (optional)<input className="field" maxLength={80} placeholder="e.g. Police facts" value={scanLabel} onChange={event => setScanLabel(event.target.value)}/></label>
         <label className="btn-like">Take a photo or choose images<input type="file" accept="image/*" capture="environment" multiple hidden onChange={event => { const picked = Array.from(event.target.files ?? []).filter(file => file.type.startsWith('image/')); setPages(current => [...current, ...picked]); event.target.value = ''; }}/></label>
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : 'Save'}</Button>
     </form>
   </Modal>;
 }
