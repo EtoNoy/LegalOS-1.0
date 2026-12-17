@@ -718,7 +718,7 @@ export function DocumentsWorkspace() {
       let created = 0;
       for (const name of templateNames) {
         if (existingNames.has(name.toLocaleLowerCase())) continue;
-        await createDocumentFolder({ data: { firmId, name, scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: '' } });
+        await createDocumentFolder({ data: { firmId, name, scope: 'matter', clientId: matter.client_id ?? null, matterId: matter.id, parentId: null } });
         created += 1;
       }
       return { created, total: templateNames.length };
