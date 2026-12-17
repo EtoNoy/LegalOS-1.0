@@ -16,9 +16,9 @@ describe('Document Centre library load recovery', () => {
 
   it('offers a targeted retry for every failed library query', () => {
     expect(source).toContain('const retryLibraryLoads = () =>');
-    expect(source).toContain('docsQuery.fetchNextPage() : docsQuery.refetch()');
-    expect(source).toContain('clientsQuery.fetchNextPage() : clientsQuery.refetch()');
-    expect(source).toContain('mattersQuery.fetchNextPage() : mattersQuery.refetch()');
+    expect(source).toContain('docsQuery.isFetchNextPageError');
+    expect(source).toContain('clientsQuery.isFetchNextPageError');
+    expect(source).toContain('mattersQuery.isFetchNextPageError');
     expect(source).toContain('void foldersQuery.refetch()');
     expect(source).toContain('Retry failed requests');
   });
