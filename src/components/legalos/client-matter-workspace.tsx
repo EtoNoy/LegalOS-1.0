@@ -139,8 +139,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   useEffect(() => {
     if (activeMatterTimer === undefined || !firmId || !userId) return;
     const key = `legalos:matter-timer:${firmId}:${userId}`;
-    if (activeMatterTimer) window.localStorage.setItem(key, JSON.stringify(activeMatterTimer));
-    else window.localStorage.removeItem(key);
+    try {
+      if (activeMatterTimer) window.localStorage.setItem(key, JSON.stringify(activeMatterTimer));
+      else window.localStorage.removeItem(key);
+    } catch { /* Keep the workspace usable if browser storage is unavailable. */ }
   }, [activeMatterTimer, firmId, userId]);
   useEffect(() => {
     if (!activeMatterTimer || activeMatterTimer.stoppedAt) return;
@@ -420,16 +422,17 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
           <div className="matter-invoice-card mb-4 space-y-3">
             <div className="matter-invoice-heading"><div><strong>Live time recorder</strong><span>Track work as it happens, then review it before saving to this matter.</span></div><span className={'invoice-status ' + (activeMatterTimer?.stoppedAt ? 'draft' : activeMatterTimer ? 'partially_paid' : 'draft')}>{activeMatterTimer ? (activeMatterTimer.stoppedAt ? 'Paused' : 'Recording') : 'Ready'}</span></div>
             {activeMatterTimer ? <>
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-2xl font-semibold tabular-nums">{timerElapsedLabel}</div><p className="muted-copy">{activeMatterTimer.description || 'No description entered'} · {activeMatterTimer.billable ? 'Billable' : 'Non-billable'}</p></div><div className="heading-actions">
-                {!activeMatterTimer.stoppedAt ? <Button size="sm" onClick={() => { const stoppedAt = new Date().toISOString(); setActiveMatterTimer(current => current ? { ...current, stoppedAt } : current); setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Stop & review</Button> : <><Button size="sm" onClick={() => { setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Review & save</Button><Button size="sm" variant="outline" onClick={() => setActiveMatterTimer(current => current ? { ...current, startedAt: new Date(Date.now() - timerElapsedMs).toISOString(), stoppedAt: null } : current)}>Resume</Button></>}
-                <Button size="sm" variant="ghost" onClick={() => { if (window.confirm('Discard this unsaved timer? No time entry will be created.')) setActiveMatterTimer(null); }}>Discard</Button>
-              </div></div>
-              <p className="sample-note">The timer is saved locally in this browser for this firm and user. Review and save creates the audited matter time entry; elapsed time is rounded up to the next minute.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-2xl font-semibold tabular-nums">{timerElapsedLabel}</div><p className="muted-copy">{activeMatterTimer.description || 'No description entered'} · {activeMatterTimer.billable ? 'Billable' : 'Non-billable'}</p></div>
+                {activeMatterTimer.matterId === activeMatterId ? <div className="heading-actions">
+                  {!activeMatterTimer.stoppedAt ? <Button size="sm" onClick={() => { const stoppedAt = new Date().toISOString(); setActiveMatterTimer(current => current ? { ...current, stoppedAt } : current); setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Stop & review</Button> : <><Button size="sm" onClick={() => { setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Review & save</Button><Button size="sm" variant="outline" onClick={() => setActiveMatterTimer(current => current ? { ...current, startedAt: new Date(Date.now() - timerElapsedMs).toISOString(), stoppedAt: null } : current)}>Resume</Button></>}
+                  <Button size="sm" variant="ghost" onClick={() => { if (window.confirm('Discard this unsaved timer? No time entry will be created.')) setActiveMatterTimer(null); }}>Discard</Button>
+                </div> : <p className="text-sm text-destructive" role="alert">This timer belongs to another matter. Open that matter to stop, review or discard it.</p>}
+              </div>
+              {activeMatterTimer.matterId === activeMatterId && <p className="sample-note">The timer is saved locally in this browser for this firm and user. Review and save creates the audited matter time entry; elapsed time is rounded up to the next minute.</p>}
             </> : <>
               <label className="block text-sm">What are you working on?<input className="field mt-1" maxLength={1000} value={timerDescription} onChange={event => setTimerDescription(event.target.value)} placeholder="e.g. Review brief and prepare advice"/></label>
               <div className="flex flex-wrap items-center justify-between gap-3"><label className="inline-check"><input type="checkbox" checked={timerBillable} onChange={event => setTimerBillable(event.target.checked)}/> Billable work</label><Button size="sm" disabled={!timerDescription.trim() || activeMatterTimer === undefined} onClick={() => { const startedAt = new Date().toISOString(); setActiveMatterTimer({ matterId: activeMatterId, description: timerDescription.trim(), startedAt, stoppedAt: null, billable: timerBillable }); setTimerNow(Date.now()); }}>Start timer</Button></div>
             </>}
-            {activeMatterTimer && activeMatterTimer.matterId !== activeMatterId && <p className="text-sm text-destructive" role="alert">A timer is already associated with another matter. Stop or discard that timer before starting a new one.</p>}
           </div>
           <div className="filter-bar">
             <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search time entries" placeholder="Search work descriptions…" value={timeSearch} onChange={event => setTimeSearch(event.target.value)}/></div>
