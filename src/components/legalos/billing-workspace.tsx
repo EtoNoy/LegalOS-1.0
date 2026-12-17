@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet, Plus } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -199,7 +199,7 @@ export function BillingWorkspace() {
     }));
     const invalid = parsedItems.some((item, index) => !item.description || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
       Math.round(item.quantity * 1000) !== item.quantity * 1000 || !Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 0 ||
-      Math.abs(Number(invoiceItems[index].unitPrice) * 100 - item.unitPriceCents) > 0.000001);
+      Math.abs(Number(invoiceItems[index]?.unitPrice ?? '') * 100 - item.unitPriceCents) > 0.000001);
     if (invalid) return;
     createInvoiceMutation.mutate({
       matterId: invoiceMatterId || null, clientId: invoiceClientId || null,
