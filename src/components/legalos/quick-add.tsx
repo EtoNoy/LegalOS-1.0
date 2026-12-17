@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness } from 'lucide-react';
+import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,10 +14,14 @@ import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/ev
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
 
-type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter';
+type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication';
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
+const localDateTime = () => {
+  const date = new Date();
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 const localDate = () => {
   const date = new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -112,6 +116,13 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [noteClientId, setNoteClientId] = useState('');
   const [noteMatterId, setNoteMatterId] = useState('');
   const [noteBody, setNoteBody] = useState('');
+  const [communicationClientId, setCommunicationClientId] = useState('');
+  const [communicationMatterId, setCommunicationMatterId] = useState('');
+  const [communicationChannel, setCommunicationChannel] = useState<'email' | 'phone' | 'meeting' | 'other'>('email');
+  const [communicationDirection, setCommunicationDirection] = useState<'inbound' | 'outbound'>('outbound');
+  const [communicationSubject, setCommunicationSubject] = useState('');
+  const [communicationBody, setCommunicationBody] = useState('');
+  const [communicationOccurredAt, setCommunicationOccurredAt] = useState(localDateTime());
   const [matterClientId, setMatterClientId] = useState('');
   const [newMatterTitle, setNewMatterTitle] = useState('');
   const [newMatterReference, setNewMatterReference] = useState('');
@@ -127,7 +138,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const clientsQuery = useQuery({
     queryKey: ['firm', firmId, 'quick-add-clients', search],
     queryFn: () => loadClients({ data: { firmId, limit: 30, search: search.trim() || undefined } }),
-    enabled: mode === 'note' || mode === 'matter',
+    enabled: mode === 'note' || mode === 'matter' || mode === 'communication',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
@@ -172,6 +183,19 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         await createMatter({ data: { firmId, clientId: matterClientId, title: newMatterTitle.trim(), reference: newMatterReference.trim(), practiceArea: newMatterPracticeArea.trim(), status: 'new', confirmExistingMatter: confirmSeparateMatter } });
         return 'Matter opened.';
       }
+      if (mode === 'communication') {
+        if (!communicationClientId) throw new Error('Choose the client this communication relates to.');
+        if (!communicationBody.trim()) throw new Error('Enter the communication details.');
+        const occurred = new Date(communicationOccurredAt);
+        if (!Number.isFinite(occurred.getTime())) throw new Error('Enter a valid date and time.');
+        await addNote({ data: {
+          firmId, clientId: communicationClientId, matterId: communicationMatterId,
+          channel: communicationChannel, direction: communicationDirection,
+          subject: communicationSubject.trim(), body: communicationBody.trim(),
+          occurredAt: occurred.toISOString(),
+        } });
+        return 'Communication added to the client history.';
+      }
       if (mode === 'note') {
         if (!noteClientId) throw new Error('Choose a client for this note.');
         if (!noteBody.trim()) throw new Error('Enter the note before saving.');
@@ -211,6 +235,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'crm-workspace'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'client-profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'communications'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] }),
         queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
@@ -227,6 +252,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     { id: 'time' as const, label: 'Time', icon: Clock3 },
     { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
     { id: 'note' as const, label: 'Note', icon: ListPlus },
+    { id: 'communication' as const, label: 'Communication', icon: MessageSquare },
     ...(canOpenMatters ? [{ id: 'matter' as const, label: 'Matter', icon: BriefcaseBusiness }] : []),
     { id: 'scan' as const, label: 'Scan', icon: Camera },
   ];
@@ -288,6 +314,19 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label className="flex items-start gap-2"><input type="checkbox" checked={confirmSeparateMatter} onChange={event => setConfirmSeparateMatter(event.target.checked)}/> I have checked this client’s existing matters and confirm this is a separate matter.</label>
         <p className="muted-copy">Opening matters is restricted to firm owners and solicitors. LegalOS will also check for existing matters before creating this one.</p>
       </>}
+      {mode === 'communication' && <>
+        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <label>Client<select className="select-field" required value={communicationClientId} onChange={event => { setCommunicationClientId(event.target.value); setCommunicationMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Matter (optional)<select className="select-field" value={communicationMatterId} onChange={event => setCommunicationMatterId(event.target.value)}><option value="">Client-level communication</option>{matterRows.filter(matter => matter.client_id === communicationClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Channel<select className="select-field" value={communicationChannel} onChange={event => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
+          <label>Direction<select className="select-field" value={communicationDirection} onChange={event => setCommunicationDirection(event.target.value as typeof communicationDirection)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>
+        </div>
+        <label>Date and time<input className="field" type="datetime-local" required value={communicationOccurredAt} onChange={event => setCommunicationOccurredAt(event.target.value)}/></label>
+        <label>Subject (optional)<input className="field" maxLength={200} value={communicationSubject} onChange={event => setCommunicationSubject(event.target.value)} placeholder="e.g. Follow-up on settlement documents"/></label>
+        <label>Communication details<textarea className="field" required rows={4} maxLength={10000} value={communicationBody} onChange={event => setCommunicationBody(event.target.value)} placeholder="Summarise the discussion, advice or correspondence…"/></label>
+        <p className="muted-copy">Saved to the client communication history. LegalOS does not send an email or place a call from this form.</p>
+      </>}
       {mode === 'note' && <>
         <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
@@ -307,7 +346,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : mode === 'matter' ? 'Open matter' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : 'Save'}</Button>
     </form>
   </Modal>;
 }

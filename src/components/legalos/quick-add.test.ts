@@ -6,7 +6,7 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/quick
 
 describe('Quick Add workflows', () => {
   it('offers fast entry points for dates, tasks, matter time, clients and document scans', () => {
-    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'note'", "'matter'", "'scan'"]) {
+    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'note'", "'matter'", "'scan'", "'communication'"]) {
       expect(source).toContain(`id: ${mode}`);
     }
     expect(source).toContain('createMatterEvent');
@@ -19,6 +19,18 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("channel: 'internal_note'");
     expect(source).toContain('Save note');
     expect(source).toContain('createFirmDocumentUpload');
+  });
+
+  it('logs incoming and outgoing client communications with optional matter links and historical timestamps', () => {
+    expect(source).toContain("id: 'communication' as const, label: 'Communication'");
+    expect(source).toContain('communicationClientId');
+    expect(source).toContain('communicationMatterId');
+    expect(source).toContain('channel: communicationChannel');
+    expect(source).toContain('direction: communicationDirection');
+    expect(source).toContain('occurredAt: occurred.toISOString()');
+    expect(source).toContain('type="datetime-local" required value={communicationOccurredAt}');
+    expect(source).toContain("['firm', firmId, 'communications']");
+    expect(source).toContain('LegalOS does not send an email or place a call from this form.');
   });
 
   it('records time through the existing matter-scoped, validated server function', () => {
