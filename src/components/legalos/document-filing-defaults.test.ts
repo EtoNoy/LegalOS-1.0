@@ -60,7 +60,7 @@ describe('Firm document filing defaults', () => {
     expect(matterFolderMigration).toContain('revoke all on function public.seed_matter_document_folders()');
     expect(workspace).toContain('createMatterFolderStructureMutation');
     expect(workspace).toContain('Apply matter template');
-    expect(workspace).toContain('existing folders are preserved');
+    expect(workspace).toContain('existing folders will be preserved');
   });
 
 });
