@@ -586,7 +586,7 @@ export function BillingWorkspace() {
         <div className="billing-payment-history">
           <div className="section-heading"><div><h2>Invoice breakdown</h2><p className="muted-copy">Stored line items and server-calculated totals.</p></div></div>
           {selectedInvoiceItemsQuery.isPending ? <p className="sample-note">Loading invoice breakdown…</p> : selectedInvoiceItemsQuery.error ? <p role="alert" className="notice-band">{selectedInvoiceItemsQuery.error.message}</p> : selectedInvoiceItemsQuery.data?.length ? <>
-            {selectedInvoiceItemsQuery.data.map(item => <div className="billing-payment-row" key={item.id}><div className="min-w-0 flex-1"><strong>{item.description}</strong><small>{Number(item.quantity)} × {money(Number(item.unit_price_cents), selected.currency)}</small></div><strong>{money(Number(item.line_total_cents), selected.currency)}</strong></div>)}
+            {selectedInvoiceItemsQuery.data.map(item => <div className="billing-payment-row" key={item.id}><div className="min-w-0 flex-1"><strong>{item.description}</strong><small>{Number(item.quantity)} × {money(Number(item.unit_price_cents), selected.currency)}</small>{item.source_time_entry_id && <small>Linked to matter time entry</small>}</div><strong>{money(Number(item.line_total_cents), selected.currency)}</strong></div>)}
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between"><span>Subtotal</span><strong>{money(selected.subtotal_cents ?? selected.amount_cents, selected.currency)}</strong></div>
               <div className="flex justify-between"><span>{selected.tax_label ?? 'Tax'} ({Number(selected.tax_rate ?? 0)}%)</span><strong>{money(selected.tax_cents ?? 0, selected.currency)}</strong></div>
