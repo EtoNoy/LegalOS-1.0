@@ -56,7 +56,7 @@ export const createMatterEvidence = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
     await assertEvidenceDocument(context.supabase, data.firmId, data.matterId, data.documentId);
-    const rpc = context.supabase.rpc as unknown as (
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       name: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: string | null; error: { message: string } | null }>;
