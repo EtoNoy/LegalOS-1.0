@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, isWithinLocalDateRange, filterClientActivities, filterClientMatters, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, isWithinLocalDateRange, getLocalDateKey, parseLocalDateValue, filterClientActivities, filterClientMatters, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -202,6 +202,26 @@ describe('nextMatterReference', () => {
   });
 });
 
+
+describe('local calendar date handling', () => {
+  it('formats the local calendar day without converting through UTC', () => {
+    expect(getLocalDateKey(new Date(2026, 11, 17, 23, 30))).toBe('2026-12-17');
+  });
+
+  it('parses date-only values as local dates and validates impossible dates', () => {
+    const date = parseLocalDateValue('2026-12-17');
+    expect(date?.getFullYear()).toBe(2026);
+    expect(date?.getMonth()).toBe(11);
+    expect(date?.getDate()).toBe(17);
+    expect(parseLocalDateValue('2026-02-30')).toBeNull();
+    expect(parseLocalDateValue('not-a-date')).toBeNull();
+  });
+
+  it('preserves timestamp instants while parsing them for local display', () => {
+    const value = '2026-12-17T13:00:00.000Z';
+    expect(parseLocalDateValue(value)?.getTime()).toBe(Date.parse(value));
+  });
+});
 
 describe('local date range filtering', () => {
   it('includes both selected local calendar dates and their full-day boundaries', () => {
