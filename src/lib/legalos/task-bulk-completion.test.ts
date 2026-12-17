@@ -7,6 +7,9 @@ const completion = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.func
 const bulkStart = workspace.indexOf('const bulkCompleteMutation');
 const bulkEnd = workspace.indexOf('const totalTasks', bulkStart);
 const bulkMutation = workspace.slice(bulkStart, bulkEnd);
+const assignmentStart = workspace.indexOf('const bulkAssignMutation');
+const assignmentEnd = workspace.indexOf('const totalTasks', assignmentStart);
+const assignmentMutation = workspace.slice(assignmentStart, assignmentEnd);
 
 describe('Task bulk completion', () => {
   it('only submits selected open tasks through the existing firm-scoped completion endpoint', () => {
@@ -23,7 +26,8 @@ describe('Task bulk completion', () => {
   });
 
   it('clears selection after completion and refreshes task, dashboard and CRM data', () => {
-    expect(bulkMutation).toContain('setSelectedTaskIds([])');
+    expect(bulkMutation).toContain('failedTaskIds: selected.filter');
+    expect(bulkMutation).toContain('setSelectedTaskIds(result.failedTaskIds)');
     expect(bulkMutation).toContain("['firm', firmId, 'task-workspace']");
     expect(bulkMutation).toContain("['firm', firmId, 'dashboard']");
     expect(bulkMutation).toContain("['crm', firmId]");
@@ -33,5 +37,32 @@ describe('Task bulk completion', () => {
     expect(workspace).toContain('Select open tasks shown');
     expect(workspace).toContain('Complete selected');
     expect(workspace).toContain('Search and filters apply to loaded tasks; summary cards show firm-wide totals.');
+  });
+
+  it('reassigns only selected open tasks while preserving their matter, due date and title', () => {
+    expect(assignmentMutation).toContain('tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
+    expect(assignmentMutation).toContain('title: task.title');
+    expect(assignmentMutation).toContain("matterId: task.matter_id ?? ''");
+    expect(assignmentMutation).toContain("dueAt: task.due_at ?? ''");
+    expect(assignmentMutation).toContain('assigneeId: bulkAssigneeId');
+  });
+
+  it('limits concurrent updates and reports partial assignment failures accurately', () => {
+    expect(assignmentMutation).toContain('index += 10');
+    expect(assignmentMutation).toContain('Promise.allSettled');
+    expect(assignmentMutation).toContain('could not be reassigned');
+  });
+
+  it('requires an explicit assignee choice and exposes a bulk assignment control', () => {
+    expect(assignmentMutation).toContain("bulkAssigneeId === '__unset__'");
+    expect(workspace).toContain('Assign selected');
+    expect(workspace).toContain('Choose assignee…');
+    expect(workspace).toContain('Unassigned');
+  });
+
+  it('retains only failed assignment selections so users can retry safely', () => {
+    expect(assignmentMutation).toContain('failedTaskIds: selected.filter');
+    expect(assignmentMutation).toContain('setSelectedTaskIds(result.failedTaskIds)');
+    expect(assignmentMutation).toContain("if (!result.failed) setBulkAssigneeId('__unset__')");
   });
 });
