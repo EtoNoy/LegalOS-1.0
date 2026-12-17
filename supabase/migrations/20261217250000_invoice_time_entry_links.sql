@@ -74,6 +74,7 @@ declare
   item_total_numeric numeric;
   item_position integer := 0;
   resolved_client uuid;
+  existing_matter uuid;
   item_time_entry_id uuid;
   used_time_entry_ids uuid[] := '{}'::uuid[];
 begin
@@ -86,9 +87,14 @@ begin
 
   -- Acquire the firm invoice lock before checking time-entry links so retries return the original invoice.
   perform pg_advisory_xact_lock(hashtextextended(_firm::text, 0));
-  select i.id into invoice_id from public.invoices i
+  select i.id, i.matter_id into invoice_id, existing_matter from public.invoices i
     where i.firm_id = _firm and i.creation_key = _idempotency_key;
-  if found then return invoice_id; end if;
+  if found then
+    if existing_matter is not null and not public.can_access_matter(existing_matter) then
+      raise exception 'This invoice is restricted by matter access controls.' using errcode = '42501';
+    end if;
+    return invoice_id;
+  end if;
   if _items is null or jsonb_typeof(_items) <> 'array' then
     raise exception 'Add at least one invoice line item.' using errcode = '22023';
   end if;
