@@ -10,13 +10,15 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { addMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { groupPaymentsByInvoiceCurrency } from '@/lib/legalos/billing-utils';
-import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, getFirmTimeEntries, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string; email?: string | null; phone?: string | null };
+type FirmTimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; matter_title: string; matter_reference: string | null; client_name: string | null; user_name: string };
 const PAGE_SIZE = 100;
 
 function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
@@ -60,6 +62,8 @@ export function BillingWorkspace() {
   const get = useServerFn(getFirmRecords);
   const recordPayment = useServerFn(recordInvoicePayment);
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
+  const getTimeEntries = useServerFn(getFirmTimeEntries);
+  const recordTimeEntry = useServerFn(addMatterTimeEntry);
   const getPaymentHistory = useServerFn(getInvoicePaymentHistory);
   const getInvoiceItems = useServerFn(getFirmInvoiceItems);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
@@ -71,7 +75,15 @@ export function BillingWorkspace() {
   const permitted = role !== 'staff';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [view, setView] = useState<'invoices' | 'payments'>('invoices');
+  const [view, setView] = useState<'invoices' | 'payments' | 'time'>('invoices');
+  const [timeSearch, setTimeSearch] = useState('');
+  const [timeBillableFilter, setTimeBillableFilter] = useState<'all' | 'billable' | 'non_billable'>('all');
+  const [timeEntryCreateOpen, setTimeEntryCreateOpen] = useState(false);
+  const [timeMatterId, setTimeMatterId] = useState('');
+  const [timeDescription, setTimeDescription] = useState('');
+  const [timeDuration, setTimeDuration] = useState('30');
+  const [timeWorkDate, setTimeWorkDate] = useState(localDateValue());
+  const [timeBillable, setTimeBillable] = useState(true);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
@@ -128,6 +140,14 @@ export function BillingWorkspace() {
     enabled: !!firmId && permitted,
   });
 
+  const timeEntriesQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'time-register'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getTimeEntries({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
+    getNextPageParam: lastPage => lastPage.records.length === PAGE_SIZE ? lastPage.offset + lastPage.records.length : undefined,
+    enabled: !!firmId && permitted && view === 'time',
+  });
+
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
   const invoiceById = useMemo(() => new Map(invoices.map(invoice => [invoice.id, invoice])), [invoices]);
   const payments = (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[];
@@ -139,6 +159,7 @@ export function BillingWorkspace() {
   });
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
+  const timeEntries = (timeEntriesQuery.data?.pages.flatMap(page => page.records) ?? []) as FirmTimeEntry[];
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
   const paidByInvoice = useMemo(() => {
@@ -146,6 +167,15 @@ export function BillingWorkspace() {
   }, [paymentTotalsQuery.data]);
   const getPaid = (invoice: Invoice) => invoice.status === 'paid' ? invoice.amount_cents : Math.min(invoice.amount_cents, paidByInvoice.get(invoice.id) ?? 0);
   const getBalance = (invoice: Invoice) => invoice.status === 'paid' ? 0 : Math.max(0, invoice.amount_cents - getPaid(invoice));
+  const visibleTimeEntries = timeEntries.filter(entry => {
+    const text = [entry.description, entry.matter_title, entry.matter_reference ?? '', entry.client_name ?? '', entry.user_name, entry.work_date].join(' ').toLowerCase();
+    return text.includes(timeSearch.trim().toLowerCase())
+      && (timeBillableFilter === 'all' || (timeBillableFilter === 'billable' ? entry.billable : !entry.billable));
+  });
+  const totalRecordedMinutes = timeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0);
+  const totalBillableMinutes = timeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0);
+  const totalNonBillableMinutes = totalRecordedMinutes - totalBillableMinutes;
+  const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   const getClientName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
     const clientId = invoice.client_id ?? matter?.client_id;
