@@ -118,5 +118,5 @@ $$;
 
 -- Preserve the intended public website-form access while keeping the RPC
 -- callable only through the explicitly granted API roles.
-revoke all on function public.submit_public_enquiry(uuid, text, text, text, text, boolean, text) from public;
-grant execute on function public.submit_public_enquiry(uuid, text, text, text, text, boolean, text) to anon, authenticated;
+revoke all on function public.submit_public_enquiry(uuid, text, text, text, text, boolean, text) from public, authenticated;
+grant execute on function public.submit_public_enquiry(uuid, text, text, text, text, boolean, text) to anon;
