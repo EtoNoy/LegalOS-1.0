@@ -249,7 +249,9 @@ export function BillingWorkspace() {
           lineTotalCents: Number(item.line_total_cents),
         })),
       });
-      const pdfBuffer = new ArrayBuffer(pdf.byteLength);\n      new Uint8Array(pdfBuffer).set(pdf);\n      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }));
+      const pdfBuffer = new ArrayBuffer(pdf.byteLength);
+      new Uint8Array(pdfBuffer).set(pdf);
+      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = 'invoice-' + selected.number.replace(/[^A-Za-z0-9_-]/g, '-') + '.pdf';
