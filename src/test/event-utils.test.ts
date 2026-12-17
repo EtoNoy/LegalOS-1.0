@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { eventUrgency, findCourtDateConflicts, formatEventWhen, isActiveEvent, isValidEventInterval, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
+import { eventUrgency, filterEventsByKind, findCourtDateConflicts, formatEventWhen, isActiveEvent, isValidEventInterval, nextEventForMatter, overdueEvents, upcomingEvents } from '@/lib/legalos/event-utils';
 
 const now = new Date('2026-12-15T10:00:00');
 const at = (offsetHours: number) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
 
 describe('event utils', () => {
+  it('filters court events by type without mutating the source collection', () => {
+    const events = [
+      { id: 'a', kind: 'hearing' },
+      { id: 'b', kind: 'mention' },
+      { id: 'c', kind: 'filing_deadline' },
+    ];
+    expect(filterEventsByKind(events, 'all')).toEqual(events);
+    expect(filterEventsByKind(events, 'hearing').map(event => event.id)).toEqual(['a']);
+    expect(filterEventsByKind(events, 'filing_deadline').map(event => event.id)).toEqual(['c']);
+    expect(events).toHaveLength(3);
+  });
+
   it('requires an optional end time to be strictly later than the start', () => {
     expect(isValidEventInterval(at(1))).toBe(true);
     expect(isValidEventInterval(at(1), at(2))).toBe(true);
