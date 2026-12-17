@@ -94,30 +94,6 @@ export function TaskWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
-  const bulkCompleteMutation = useMutation({
-    mutationFn: async () => {
-      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
-      if (!selected.length) throw new Error('Select at least one open task.');
-      const results = await Promise.allSettled(selected.map(task =>
-        setCompleted({ data: { firmId, taskId: task.id, completed: true } }),
-      ));
-      return {
-        completed: results.filter(result => result.status === 'fulfilled').length,
-        failed: results.filter(result => result.status === 'rejected').length,
-      };
-    },
-    onSuccess: async result => {
-      setSelectedTaskIds([]);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
-        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
-        client.invalidateQueries({ queryKey: ['crm', firmId] }),
-      ]);
-      if (result.failed) toast.error(`Completed ${result.completed} tasks; ${result.failed} could not be completed. Review the queue and retry.`);
-      else toast.success(`Completed ${result.completed} selected tasks.`);
-    },
-    onError: error => toast.error(error.message),
-  });
   const editMutation = useMutation({
     mutationFn: () => {
       if (!editingTask) throw new Error('Choose a task to edit.');
@@ -176,6 +152,30 @@ export function TaskWorkspace() {
     setAdding(false);
   };
   const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const bulkCompleteMutation = useMutation({
+    mutationFn: async () => {
+      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
+      if (!selected.length) throw new Error('Select at least one open task.');
+      const results = await Promise.allSettled(selected.map(task =>
+        setCompleted({ data: { firmId, taskId: task.id, completed: true } }),
+      ));
+      return {
+        completed: results.filter(result => result.status === 'fulfilled').length,
+        failed: results.filter(result => result.status === 'rejected').length,
+      };
+    },
+    onSuccess: async result => {
+      setSelectedTaskIds([]);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      if (result.failed) toast.error(`Completed ${result.completed} tasks; ${result.failed} could not be completed. Review the queue and retry.`);
+      else toast.success(`Completed ${result.completed} selected tasks.`);
+    },
+    onError: error => toast.error(error.message),
+  });
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
