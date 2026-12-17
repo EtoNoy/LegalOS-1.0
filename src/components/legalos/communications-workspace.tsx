@@ -10,7 +10,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
 import { addClientActivity } from '@/lib/legalos/crm.functions';
 import { getFirmCommunicationPage, getFirmRecords } from '@/lib/legalos/firm.functions';
-import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, isWithinLocalDateRange } from '@/lib/legalos/crm-utils';
 
 type Channel = 'internal_note' | 'email' | 'phone' | 'meeting' | 'other';
 type CommunicationRecord = {
@@ -69,6 +69,8 @@ export function CommunicationsWorkspace() {
   const [search, setSearch] = useState('');
   const [channelFilter, setChannelFilter] = useState('all');
   const [directionFilter, setDirectionFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [showEditor, setShowEditor] = useState(false);
   const [selectedCommunication, setSelectedCommunication] = useState<CommunicationRecord | null>(null);
   const [clientSearch, setClientSearch] = useState('');
@@ -126,7 +128,8 @@ export function CommunicationsWorkspace() {
     const matchesSearch = [row.subject ?? '', row.body ?? '', row.channel, row.direction, row.client_name ?? '', row.matter_title ?? '', row.matter_reference ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
     const matchesChannel = channelFilter === 'all' || row.channel === channelFilter;
     const matchesDirection = directionFilter === 'all' || (directionFilter === 'internal' ? row.channel === 'internal_note' : row.direction === directionFilter && row.channel !== 'internal_note');
-    return matchesSearch && matchesChannel && matchesDirection;
+    const matchesDate = isWithinLocalDateRange(row.occurred_at, fromDate || undefined, toDate || undefined);
+    return matchesSearch && matchesChannel && matchesDirection && matchesDate;
   }).sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime());
   const clientMatters = matters.filter(matter => matter.client_id === clientId);
   const filteredClients = clients.filter(client => client.name.toLowerCase().includes(clientSearch.trim().toLowerCase()));
@@ -188,9 +191,9 @@ export function CommunicationsWorkspace() {
     <div className="notice-band">Activity register only · LegalOS does not yet send or receive email, make calls or synchronise calendars.</div>
     <div className="stats-row communication-stats">
       <div className="stat"><div className="stat-label">Records loaded</div><div className="stat-number">{communications.length}</div><div className="stat-comparison"><span>{communicationsQuery.hasNextPage ? 'More records available' : 'Loaded firm records'}</span></div></div>
-      <div className="stat"><div className="stat-label">Internal notes</div><div className="stat-number">{internalCount}</div></div>
-      <div className="stat"><div className="stat-label">Email records</div><div className="stat-number">{emailCount}</div></div>
-      <div className="stat"><div className="stat-label">Call records</div><div className="stat-number">{callCount}</div></div>
+      <div className="stat"><div className="stat-label">Internal notes loaded</div><div className="stat-number">{internalCount}</div></div>
+      <div className="stat"><div className="stat-label">Email records loaded</div><div className="stat-number">{emailCount}</div></div>
+      <div className="stat"><div className="stat-label">Call records loaded</div><div className="stat-number">{callCount}</div></div>
     </div>
     <div className="filter-bar communication-filters">
       <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search communications" placeholder="Search subject, details, client or matter…" value={search} onChange={event => setSearch(event.target.value)}/></div>
@@ -200,6 +203,9 @@ export function CommunicationsWorkspace() {
       <select className="select-field" aria-label="Filter communication direction" value={directionFilter} onChange={event => setDirectionFilter(event.target.value)}>
         <option value="all">All directions</option><option value="inbound">Incoming</option><option value="outbound">Outgoing</option><option value="internal">Internal</option>
       </select>
+      <label className="text-sm">From <input className="field" aria-label="Communications from date" type="date" value={fromDate} max={toDate || undefined} onChange={event => setFromDate(event.target.value)}/></label>
+      <label className="text-sm">To <input className="field" aria-label="Communications to date" type="date" value={toDate} min={fromDate || undefined} onChange={event => setToDate(event.target.value)}/></label>
+      {(fromDate || toDate) && <Button size="sm" variant="ghost" onClick={() => { setFromDate(''); setToDate(''); }}>Clear dates</Button>}
     </div>
     {communicationsQuery.isPending ? <p role="status">Loading communications…</p> : communicationsQuery.error ? <div className="notice-band" role="alert">{communicationsQuery.error.message}</div> : visible.length ? <>
       <div className="communication-record-list">
@@ -214,7 +220,7 @@ export function CommunicationsWorkspace() {
         })}
       </div>
       <div className="live-records-pagination" aria-live="polite"><span>Showing {visible.length} of {communications.length} loaded records · {totalCommunicationRecords} total{communicationsQuery.hasNextPage ? ' · more available' : ''}</span>{communicationsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={communicationsQuery.isFetchingNextPage} onClick={() => communicationsQuery.fetchNextPage()}>{communicationsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 records'}</Button>}</div>
-    </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
+    </> : <div className="empty-state"><MessageSquare size={26}/><h2>{communications.length ? 'No matching activity' : 'No communications recorded yet'}</h2>{communications.length ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannelFilter('all'); setDirectionFilter('all'); setFromDate(''); setToDate(''); }}>Clear filters</Button> : <Button size="sm" onClick={openEditor}><Plus size={14}/> Log first activity</Button>}</div>}
     {selectedCommunication && <Modal title={selectedCommunication.subject || channelLabel(selectedCommunication.channel)} onClose={() => setSelectedCommunication(null)}>
       <dl className="detail-list">
         <div><dt>Type</dt><dd>{channelLabel(selectedCommunication.channel)}</dd></div>
