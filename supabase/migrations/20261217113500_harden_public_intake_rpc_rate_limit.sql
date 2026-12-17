@@ -1,6 +1,6 @@
 -- Harden the public intake RPCs and make the per-firm abuse limit concurrency-safe.
--- This migration is intentionally committed only; it must be reviewed and applied
--- to a non-production database before any production rollout.
+-- Deployed to the connected LegalOS Supabase project on 17 December 2026.
+-- Review and validate against a staging database before future production changes.
 
 alter function public.public_intake_firm(uuid)
   set search_path = '';
