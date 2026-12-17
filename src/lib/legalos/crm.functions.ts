@@ -242,6 +242,31 @@ export const getMatterCreationClients = createServerFn({ method: 'GET' })
 
 const clientProfileInput = firmIdSchema.extend({ clientId: z.uuid() });
 
+const clientActivityPageInput = firmIdSchema.extend({
+  clientId: z.uuid(),
+  offset: z.number().int().min(0).max(10000000).default(0),
+  limit: z.number().int().min(1).max(100).default(100),
+});
+
+export const getClientActivityPage = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => clientActivityPageInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const client = await context.supabase.from('clients').select('id')
+      .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+    fail(client.error);
+    if (!client.data) throw new Error('Client not found or you do not have permission to view it.');
+    const result = await context.supabase.from('communications')
+      .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId).eq('client_id', data.clientId)
+      .order('occurred_at', { ascending: false }).order('id', { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
+    fail(result.error);
+    return { records: result.data ?? [], total: result.count ?? 0, offset: data.offset, limit: data.limit };
+  });
+
 export const getClientProfile = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => clientProfileInput.parse(input))
@@ -259,7 +284,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('created_at', { ascending: false }).limit(100),
       context.supabase.from('communications')
-        .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at')
+        .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('occurred_at', { ascending: false }).limit(200),
       loadFirmMemberDirectory(context.supabase, data.firmId),
@@ -373,7 +398,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
