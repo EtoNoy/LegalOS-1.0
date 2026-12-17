@@ -42,6 +42,7 @@ export function TaskWorkspace() {
   const [assignmentFilter, setAssignmentFilter] = useState<'everyone' | 'mine' | 'unassigned'>('everyone');
   const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'today' | 'next7' | 'no_date'>('all');
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [bulkAssigneeId, setBulkAssigneeId] = useState('__unset__');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
@@ -173,6 +174,37 @@ export function TaskWorkspace() {
       ]);
       if (result.failed) toast.error(`Completed ${result.completed} tasks; ${result.failed} could not be completed. Review the queue and retry.`);
       else toast.success(`Completed ${result.completed} selected tasks.`);
+    },
+    onError: error => toast.error(error.message),
+  });
+  const bulkAssignMutation = useMutation({
+    mutationFn: async () => {
+      if (bulkAssigneeId === '__unset__') throw new Error('Choose an assignee or select Unassigned.');
+      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
+      if (!selected.length) throw new Error('Select at least one open task.');
+      const results: PromiseSettledResult<unknown>[] = [];
+      for (let index = 0; index < selected.length; index += 10) {
+        const batch = selected.slice(index, index + 10);
+        results.push(...await Promise.allSettled(batch.map(task => saveTask({ data: {
+          firmId, taskId: task.id, title: task.title, matterId: task.matter_id ?? '',
+          dueAt: task.due_at ?? '', assigneeId: bulkAssigneeId,
+        } }))));
+      }
+      return {
+        assigned: results.filter(result => result.status === 'fulfilled').length,
+        failed: results.filter(result => result.status === 'rejected').length,
+      };
+    },
+    onSuccess: async result => {
+      setSelectedTaskIds([]);
+      setBulkAssigneeId('__unset__');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      if (result.failed) toast.error(`Reassigned ${result.assigned} tasks; ${result.failed} could not be reassigned. Review the queue and retry.`);
+      else toast.success(`Reassigned ${result.assigned} selected tasks.`);
     },
     onError: error => toast.error(error.message),
   });
@@ -309,7 +341,15 @@ export function TaskWorkspace() {
       </div>
       {visibleOpenTaskIds.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-3 py-2 mb-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allVisibleOpenTasksSelected} onChange={toggleVisibleTaskSelection} aria-label="Select all visible open tasks"/> Select open tasks shown ({selectedOpenTaskCount}/{visibleOpenTaskIds.length})</label>
-        {selectedOpenTaskCount > 0 && <div className="heading-actions"><Button size="sm" variant="ghost" onClick={() => setSelectedTaskIds([])} disabled={bulkCompleteMutation.isPending}>Clear selection</Button><Button size="sm" onClick={() => bulkCompleteMutation.mutate()} disabled={bulkCompleteMutation.isPending}>{bulkCompleteMutation.isPending ? 'Completing…' : `Complete selected (${selectedOpenTaskCount})`}</Button></div>}
+        {selectedOpenTaskCount > 0 && <div className="heading-actions">
+          <select className="select-field" aria-label="Assign selected tasks to" value={bulkAssigneeId} onChange={event => setBulkAssigneeId(event.target.value)} disabled={bulkAssignMutation.isPending || bulkCompleteMutation.isPending}>
+            <option value="__unset__">Choose assignee…</option><option value="">Unassigned</option>
+            {members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
+          </select>
+          <Button size="sm" variant="outline" onClick={() => bulkAssignMutation.mutate()} disabled={bulkAssignMutation.isPending || bulkCompleteMutation.isPending || bulkAssigneeId === '__unset__'}>{bulkAssignMutation.isPending ? 'Assigning…' : `Assign selected (${selectedOpenTaskCount})`}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedTaskIds([])} disabled={bulkCompleteMutation.isPending || bulkAssignMutation.isPending}>Clear selection</Button>
+          <Button size="sm" onClick={() => bulkCompleteMutation.mutate()} disabled={bulkCompleteMutation.isPending || bulkAssignMutation.isPending}>{bulkCompleteMutation.isPending ? 'Completing…' : `Complete selected (${selectedOpenTaskCount})`}</Button>
+        </div>}
       </div>}
       {query.isPending ? <p role="status">Loading tasks…</p> : query.error ? <p role="alert">{query.error.message}</p> : visible.length ? <div className="task-list">
         {visible.map(task => {
