@@ -130,7 +130,9 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
       if (mode === 'time') {
         const selectedMatter = timer.matterId || matterId;
         const description = (timer.description || timeDescription).trim();
-        const seconds = elapsedSeconds > 0 ? elapsedSeconds : Number(timeMinutes) * 60;
+        const manualMinutes = Number(timeMinutes);
+        if (elapsedSeconds === 0 && (!Number.isInteger(manualMinutes) || manualMinutes < 1 || manualMinutes > 1440)) throw new Error('Enter a whole number of minutes between 1 and 1440.');
+        const seconds = elapsedSeconds > 0 ? elapsedSeconds : manualMinutes * 60;
         const durationMinutes = Math.ceil(seconds / 60);
         if (!selectedMatter) throw new Error('Choose a matter for this time entry.');
         if (!description) throw new Error('Describe the work performed.');
