@@ -29,5 +29,13 @@ describe('document version metadata database validation', () => {
     }
     expect(migration).not.toMatch(/security invoker/i);
     expect(migration).toContain('set search_path = pg_catalog, public, pg_temp');
+    expect(migration).toContain(String.raw`extension := lower(substring(clean_name from '\\.([^.]+)
+  });
+});
+))`);
+    expect(migration).not.toContain(String.raw`extension := lower(substring(clean_name from '\\\\.([^.]+)
+  });
+});
+))`);
   });
 });
