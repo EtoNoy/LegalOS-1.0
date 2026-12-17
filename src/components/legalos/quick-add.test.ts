@@ -72,6 +72,8 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("if (mode === 'invoice')");
     expect(source).toContain("enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice'");
     expect(source).toContain('invoiceClientId');
+    expect(source).toContain('const invoiceClientRows = [...(clientsQuery.data?.clients ?? [])]');
+    expect(source).toContain('if (linkedClient) invoiceClientRows.push(linkedClient)');
     expect(source).toContain('matterId: matterId || null, clientId: invoiceClientId');
     expect(source).toContain('Client-level invoice (no matter)');
     expect(source).toContain("items: [{ description, quantity, unitPriceCents }]");
