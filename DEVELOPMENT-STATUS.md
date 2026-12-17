@@ -86,3 +86,8 @@ Updated: 17 December 2026
 7. Continue moving Document Centre filtering/counts from full client-side page accumulation to bounded server-side queries without losing saved-view behaviour, integrity review accuracy or selection safety.
 
 **Production caution:** no migration from the 17 December repository set has been applied to the connected Supabase project during this continuation. No production schema, Storage policy or Auth setting has been changed.
+
+### Additional live Storage finding
+
+- The connected `legal-documents` bucket is private and has a 50 MiB limit. Inspected object policies require matching document-version state, uploader ownership for pending/failed object operations, and matter-access checks.
+- The live `complete_failed_document_version_cleanup(uuid, uuid)` RPC is executable by `authenticated`, but its deployed body does not check `storage.objects` before marking cleanup complete. The pending `20261217241000_verify_storage_removal_before_cleanup.sql` adds that database-side verification. This is a confirmed production deployment gap; the repository migration must be tested on non-production and then explicitly approved before application.
