@@ -708,6 +708,30 @@ export function DocumentsWorkspace() {
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
   const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+  const createMatterFolderStructureMutation = useMutation({
+    mutationFn: async () => {
+      const matter = matters.find(item => item.id === matterFilter);
+      if (!matter) throw new Error('Select a matter before applying its folder template.');
+      const templateNames = [...new Set((documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(name => name.trim()).filter(Boolean))];
+      if (!templateNames.length) throw new Error('Add one or more folders to the Default matter folder structure in Settings first.');
+      const existingNames = new Set(documentFolders.filter(folder => folder.scope === 'matter' && folder.matter_id === matter.id && !folder.parent_id).map(folder => folder.name.trim().toLocaleLowerCase()));
+      let created = 0;
+      for (const name of templateNames) {
+        if (existingNames.has(name.toLocaleLowerCase())) continue;
+        await createDocumentFolder({ data: { firmId, name, scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: '' } });
+        created += 1;
+      }
+      return { created, total: templateNames.length };
+    },
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
+      toast.success(result.created ? 'Created ' + result.created + ' missing matter folder' + (result.created === 1 ? '' : 's') + '.' : 'All folders in this matter template already exist.');
+    },
+    onError: async error => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
+      toast.error((error instanceof Error ? error.message : 'The matter folder structure could not be completed.') + ' Retry to create any remaining folders; existing folders will be preserved.');
+    },
+  });
   const allFolders = [...new Set([...folders, ...categoryFolders, ...(configuredDefaultCategory ? [configuredDefaultCategory] : [])])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
