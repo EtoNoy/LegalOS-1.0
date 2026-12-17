@@ -26,7 +26,8 @@ describe('public enquiry rate-limit hardening', () => {
       "e.created_at > now() - interval '10 minutes'",
       "e.created_at > now() - interval '1 hour'",
       "char_length(coalesce(_clean_message, '')) > 4000",
-      'to anon, authenticated',
+      'to anon;',
+      'from public, authenticated;',
     ]) expect(migration).toContain(text);
     expect(migration).toContain(String.fromCharCode(92) + 's');
     expect(migration).not.toContain(String.fromCharCode(92).repeat(2) + 's');
