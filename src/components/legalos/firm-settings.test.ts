@@ -167,6 +167,8 @@ describe('Firm settings workspace', () => {
     expect(configuration).toContain("type: 'number', min: 0, max: 100, step: 0.01");
     expect(configuration).toContain("type: 'date'");
     expect(configuration).toContain('min={field.min} max={field.max} step={field.step}');
+    expect(configuration).toContain('Restore defaults');
+    expect(configuration).toContain('onClick={() => setValues(definition.defaults)}');
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
