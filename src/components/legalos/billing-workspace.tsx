@@ -12,9 +12,9 @@ import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { addMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { groupPaymentsByInvoiceCurrency } from '@/lib/legalos/billing-utils';
-import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, getFirmTimeEntries, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, getFirmTimeEntries, recordInvoicePayment, voidFirmInvoice } from '@/lib/legalos/billing.functions';
 
-type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
+type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; voided_at?: string | null; void_reason?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string; email?: string | null; phone?: string | null };
@@ -71,6 +71,7 @@ export function BillingWorkspace() {
   const createInvoice = useServerFn(createFirmInvoice);
   const getBillingDefaults = useServerFn(getFirmBillingDefaults);
   const issueInvoice = useServerFn(issueFirmInvoice);
+  const voidInvoice = useServerFn(voidFirmInvoice);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -92,6 +93,8 @@ export function BillingWorkspace() {
   const [paymentNotice, setPaymentNotice] = useState('');
   const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
+  const [voidConfirmOpen, setVoidConfirmOpen] = useState(false);
+  const [voidReason, setVoidReason] = useState('');
   const [invoiceMatterId, setInvoiceMatterId] = useState('');
   const [invoiceClientId, setInvoiceClientId] = useState('');
   const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDateValue());
@@ -148,7 +151,7 @@ export function BillingWorkspace() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getTimeEntries({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
     getNextPageParam: lastPage => lastPage.records.length === PAGE_SIZE ? lastPage.offset + lastPage.records.length : undefined,
-    enabled: !!firmId && permitted && (view === 'time' || invoiceCreateOpen),
+    enabled: !!firmId && permitted && (view === 'time' || (invoiceCreateOpen && !!invoiceMatterId)),
   });
 
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
