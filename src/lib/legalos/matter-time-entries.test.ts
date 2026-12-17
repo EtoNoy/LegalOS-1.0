@@ -47,9 +47,9 @@ describe('Matter time recording', () => {
   });
 
   it('binds every dynamically typed Supabase RPC call to its client', () => {
-    const unboundRpcAssignments = [source, evidenceSource].flatMap(file => file.match(/const\\s+\\w+\\s*=\\s*context\\.supabase\\.rpc\\s+as\\s+unknown/g) ?? []);
-    expect(unboundRpcAssignments).toHaveLength(0);
-    expect(source.match(/context\\.supabase\\.rpc\\.bind\\(context\\.supabase\\)/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(source).not.toMatch(/context\.supabase\.rpc as unknown as/);
+    expect(evidenceSource).not.toMatch(/context\.supabase\.rpc as unknown as/);
+    expect(source.split('context.supabase.rpc.bind(context.supabase)').length - 1).toBeGreaterThanOrEqual(5);
     expect(evidenceSource).toContain('context.supabase.rpc.bind(context.supabase)');
   });
 
