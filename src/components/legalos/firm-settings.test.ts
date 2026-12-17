@@ -29,10 +29,9 @@ describe('Firm settings workspace', () => {
   });
 
   it('enforces last-active-owner protection in the database and server action', () => {
-    const ownerGuard = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217120000_prevent_last_active_firm_owner_removal.sql'), 'utf8');
+    const ownerGuard = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063912_prevent_last_active_owner_removal.sql'), 'utf8');
     expect(ownerGuard).toContain('before update of role, status or delete');
-    expect(ownerGuard).toContain('from public.firms');
-    expect(ownerGuard).toContain('for update');
+    expect(ownerGuard).toContain('pg_advisory_xact_lock');
     expect(ownerGuard).toContain("role::text = 'owner'");
     expect(ownerGuard).toContain("status::text = 'active'");
     expect(ownerGuard).toContain('A firm must retain at least one active owner.');
