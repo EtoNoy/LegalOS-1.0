@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217180000_harden_public_intake_rpc_rate_limit.sql'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217113500_harden_public_intake_rpc_rate_limit.sql'), 'utf8');
 
 describe('public enquiry rate-limit hardening', () => {
   it('pins public SECURITY DEFINER intake functions to a safe search path', () => {
