@@ -167,16 +167,21 @@ export function BillingWorkspace() {
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
   const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
   const currencySummaries = billingSummaryQuery.data?.currencies ?? [];
+  const currencyAware = billingSummaryQuery.data?.currencyAware ?? true;
   const formatCurrencyTotals = (field: 'outstandingCents' | 'overdueCents') => {
     const amounts = currencySummaries
       .filter(row => row[field] > 0)
       .map(row => money(row[field], row.currency));
     return amounts.length ? amounts.join(' · ') : money(0, billingDefaultsQuery.data?.currency ?? 'AUD');
   };
-  const outstandingValue = formatCurrencyTotals('outstandingCents');
-  const overdueValue = formatCurrencyTotals('overdueCents');
-  const outstandingCount = currencySummaries.reduce((sum, row) => sum + row.outstandingInvoices, 0);
-  const overdueCount = currencySummaries.reduce((sum, row) => sum + row.overdueInvoices, 0);
+  const outstandingValue = currencyAware ? formatCurrencyTotals('outstandingCents') : 'Update database';
+  const overdueValue = currencyAware ? formatCurrencyTotals('overdueCents') : 'Update database';
+  const outstandingCount = currencyAware
+    ? currencySummaries.reduce((sum, row) => sum + row.outstandingInvoices, 0)
+    : billingSummaryQuery.data?.legacyCounts?.outstandingInvoices ?? outstanding.length;
+  const overdueCount = currencyAware
+    ? currencySummaries.reduce((sum, row) => sum + row.overdueInvoices, 0)
+    : billingSummaryQuery.data?.legacyCounts?.overdueInvoices ?? overdue.length;
   const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
   const visiblePayments = recentPayments.filter(payment => {
     const invoice = invoices.find(item => item.id === payment.invoice_id);
@@ -341,7 +346,7 @@ export function BillingWorkspace() {
         <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments loaded</span><strong>{money(collected)}</strong><small>{paymentsQuery.hasNextPage ? `${payments.length} loaded · more available` : `${payments.length} payment record${payments.length === 1 ? '' : 's'} loaded`}</small></article>
         <article className="billing-metric"><span><FileText size={15}/> Invoices</span><strong>{invoices.length}</strong><small>{invoicesQuery.hasNextPage ? 'More invoices available' : 'Loaded firm invoices'}</small></article>
       </div>
-      <p className="sample-note">Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.</p>
+      <p className="sample-note">{currencyAware ? 'Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.' : 'Currency-separated balances require the latest database migration. The legacy combined amount is hidden to avoid mixing currencies.'}</p>
       <div className="billing-workspace">
         <div className="billing-toolbar">
           <div className="billing-tabs" role="tablist" aria-label="Billing records">
