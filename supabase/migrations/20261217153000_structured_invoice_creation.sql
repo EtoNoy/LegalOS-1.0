@@ -75,6 +75,39 @@ $$;
 revoke all on function public.get_firm_billing_defaults(uuid) from public, anon;
 grant execute on function public.get_firm_billing_defaults(uuid) to authenticated;
 
+
+create or replace function public.get_firm_invoice_items(_firm uuid, _invoice uuid)
+returns table (
+  id uuid, description text, quantity numeric, unit_price_cents bigint,
+  line_total_cents bigint, position integer
+)
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare invoice_matter uuid;
+begin
+  if auth.uid() is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
+    raise exception 'Billing access is restricted to firm owners and solicitors.' using errcode = '42501';
+  end if;
+  select i.matter_id into invoice_matter from public.invoices i
+  where i.id = _invoice and i.firm_id = _firm;
+  if not found then
+    raise exception 'Invoice not found.' using errcode = 'P0002';
+  end if;
+  if invoice_matter is not null and not public.can_access_matter(invoice_matter) then
+    raise exception 'This invoice is restricted by matter access controls.' using errcode = '42501';
+  end if;
+  return query
+    select li.id, li.description, li.quantity, li.unit_price_cents, li.line_total_cents, li.position
+    from public.invoice_items li
+    where li.firm_id = _firm and li.invoice_id = _invoice
+    order by li.position;
+end;
+$;
+revoke all on function public.get_firm_invoice_items(uuid, uuid) from public, anon;
+grant execute on function public.get_firm_invoice_items(uuid, uuid) to authenticated;
+
 create or replace function public.create_firm_invoice(
   _firm uuid, _matter uuid, _client uuid, _issued_on date, _due_on date, _notes text, _items jsonb
 )
