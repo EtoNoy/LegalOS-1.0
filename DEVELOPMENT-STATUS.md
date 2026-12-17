@@ -54,3 +54,13 @@ Updated: 17 December 2026
 5. Design malware scanning, OCR/content indexing, legal holds and retention as separate, auditable workflows; do not represent metadata allowlists or client hashes as malware protection or server-verified integrity.
 6. Verify all pending migrations on a non-production Supabase branch before requesting permission for any live application.
 8. Enable and verify Supabase Auth leaked-password protection in project settings; confirm plan availability and test signup/password changes before treating the warning as resolved.
+
+## Current continuation update — 17 December 2026
+
+- Active working branch: `work/legalos-next-platform-dec17`, created from the latest `main` commit `e4e44773685984d7456fbae7781ef8651b019f6a`. The previous `work/legalos-continuation-dec17` history is already contained in `main` (merge commit `579fcd6910`); this continuation has not merged, deployed, or changed the live Supabase project.
+- Expanded the global Quick Add with a role-gated draft-invoice workflow for owners and solicitors. Users can create a draft for a client alone or link it to one of that client's matters, enter a line item, quantity, unit price, invoice date, optional due date and notes, and see the firm's saved currency/tax defaults.
+- Invoice numbering, currency, tax calculation, payment terms and final totals remain controlled by the existing transactional `create_firm_invoice` database function. Quick Add creates a draft only; it does not issue or send invoices.
+- Preserved idempotent retries: the same creation key is reused after an ambiguous failure, and is cleared when any invoice detail changes so a modified request cannot accidentally replay an earlier draft.
+- Added focused Quick Add regression coverage for role-gated invoice creation, client-only and matter-linked invoices, firm defaults, cache invalidation and idempotency-key reset.
+- CI for the initial invoice workflow commit passed automated tests, production build and TypeScript. The final branch-head CI run is pending; do not treat it as verified until the run for the latest commit completes successfully.
+- All existing migration caveats remain. In particular, the connected Supabase project's latest verified applied migration remains `20261216125548`; later migrations are pending until independently verified on a non-production project and then applied with explicit approval.

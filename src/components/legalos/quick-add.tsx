@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare } from 'lucide-react';
+import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,12 +9,13 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
+import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions';
 import { addClientActivity, addMatterTimeEntry, createClientMatter, createCrmClient, getCrmWorkspace } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
 
-type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication';
+type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication' | 'invoice';
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
@@ -91,6 +92,9 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const createMatter = useServerFn(createClientMatter);
   const addNote = useServerFn(addClientActivity);
   const loadClients = useServerFn(getCrmWorkspace);
+  const createInvoice = useServerFn(createFirmInvoice);
+  const loadBillingDefaults = useServerFn(getFirmBillingDefaults);
+  const invoiceCreationKey = useRef('');
   const startUpload = useServerFn(createFirmDocumentUpload);
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
@@ -128,19 +132,37 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [newMatterReference, setNewMatterReference] = useState('');
   const [newMatterPracticeArea, setNewMatterPracticeArea] = useState('');
   const [confirmSeparateMatter, setConfirmSeparateMatter] = useState(false);
+  const [invoiceClientId, setInvoiceClientId] = useState('');
+  const [invoiceDescription, setInvoiceDescription] = useState('Professional services');
+  const [invoiceQuantity, setInvoiceQuantity] = useState('1');
+  const [invoiceUnitPrice, setInvoiceUnitPrice] = useState('');
+  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDate());
+  const [invoiceDueOn, setInvoiceDueOn] = useState('');
+  const [invoiceNotes, setInvoiceNotes] = useState('');
 
   const matters = useQuery({
-    queryKey: ['firm', firmId, 'quick-add-matters', search],
-    queryFn: () => loadMatters({ data: { firmId, limit: 30, search: search.trim() || undefined, openOnly: true } }),
+    queryKey: ['firm', firmId, 'quick-add-matters', search, mode === 'invoice' ? 'all' : 'open'],
+    queryFn: () => loadMatters({ data: { firmId, limit: 30, search: search.trim() || undefined, openOnly: mode !== 'invoice' } }),
     enabled: !!firmId,
   });
   const matterRows = matters.data?.matters ?? [];
+  const billingDefaultsQuery = useQuery({
+    queryKey: ['firm', firmId, 'billing-defaults'],
+    queryFn: () => loadBillingDefaults({ data: { firmId } }),
+    enabled: mode === 'invoice',
+    staleTime: 60_000,
+  });
   const clientsQuery = useQuery({
     queryKey: ['firm', firmId, 'quick-add-clients', search],
     queryFn: () => loadClients({ data: { firmId, limit: 30, search: search.trim() || undefined } }),
-    enabled: mode === 'note' || mode === 'matter' || mode === 'communication',
+    enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
+  const invoiceClientRows: Array<{ id: string; name: string }> = (clientsQuery.data?.clients ?? []).map(client => ({ id: client.id, name: client.name }));
+  if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
+    const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
+    if (linkedClient) invoiceClientRows.push({ id: linkedClient.id, name: linkedClient.name });
+  }
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
   const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
 
@@ -175,6 +197,29 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         await addTimeEntry({ data: { firmId, matterId: selectedMatter, description, durationMinutes, workDate: timeDate, billable } });
         setTimer(emptyTimer);
         return `Recorded ${durationMinutes} minute${durationMinutes === 1 ? '' : 's'}.`;
+      }
+      if (mode === 'invoice') {
+        if (!canOpenMatters) throw new Error('Billing access is restricted to firm owners and solicitors.');
+        if (!invoiceClientId) throw new Error('Choose a client for this invoice.');
+        const description = invoiceDescription.trim();
+        const quantity = Number(invoiceQuantity);
+        const unitPrice = Number(invoiceUnitPrice);
+        const unitPriceCents = Math.round(unitPrice * 100);
+        if (!description || description.length > 500) throw new Error('Enter a line-item description of up to 500 characters.');
+        if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000 || Math.round(quantity * 1000) !== quantity * 1000) throw new Error('Enter a quantity greater than zero with up to three decimal places.');
+        if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isSafeInteger(unitPriceCents) || Math.abs(unitPrice * 100 - unitPriceCents) > 0.000001) throw new Error('Enter a valid unit price with up to two decimal places.');
+        if (!invoiceIssuedOn) throw new Error('Choose an invoice date.');
+        if (invoiceDueOn && invoiceDueOn < invoiceIssuedOn) throw new Error('The due date cannot be earlier than the invoice date.');
+        if (!invoiceCreationKey.current) invoiceCreationKey.current = crypto.randomUUID();
+        const selectedMatter = matterId ? matterRows.find(item => item.id === matterId) : null;
+        if (matterId && (!selectedMatter || selectedMatter.client_id !== invoiceClientId)) throw new Error('Choose a matter belonging to the selected client.');
+        await createInvoice({ data: {
+          firmId, matterId: matterId || null, clientId: invoiceClientId,
+          issuedOn: invoiceIssuedOn, dueOn: invoiceDueOn || null,
+          notes: invoiceNotes.trim(), idempotencyKey: invoiceCreationKey.current,
+          items: [{ description, quantity, unitPriceCents }],
+        } });
+        return 'Draft invoice created. Review it in Billing before issuing it to the client.';
       }
       if (mode === 'matter') {
         if (!canOpenMatters) throw new Error('Only firm owners and solicitors can open matters.');
@@ -227,6 +272,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     },
     onSuccess: async message => {
       toast.success(message);
+      if (message.startsWith('Draft invoice created')) invoiceCreationKey.current = '';
       await Promise.all([
         invalidateDates(),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
@@ -240,6 +286,8 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] }),
         queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
       ]);
       onClose();
     },
@@ -253,7 +301,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
     { id: 'note' as const, label: 'Note', icon: ListPlus },
     { id: 'communication' as const, label: 'Communication', icon: MessageSquare },
-    ...(canOpenMatters ? [{ id: 'matter' as const, label: 'Matter', icon: BriefcaseBusiness }] : []),
+    ...(canOpenMatters ? [{ id: 'matter' as const, label: 'Matter', icon: BriefcaseBusiness }, { id: 'invoice' as const, label: 'Invoice', icon: Receipt }] : []),
     { id: 'scan' as const, label: 'Scan', icon: Camera },
   ];
 
@@ -305,6 +353,26 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label>Work date<input className="field" type="date" max={localDate()} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
       </>}
+      {mode === 'invoice' && <>
+        <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{invoiceClientRows.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
+        <div className="rounded-lg border p-3 space-y-1">
+          <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
+          <p className="muted-copy">The draft uses the firm’s saved billing settings. The database calculates tax, invoice numbering and totals.</p>
+        </div>
+        <label>Line item description<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value); }}/></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Quantity<input className="field" type="number" min="0.001" max="1000000" step="0.001" required value={invoiceQuantity} onChange={event => { invoiceCreationKey.current = ''; setInvoiceQuantity(event.target.value); }}/></label>
+          <label>Unit price ({billingDefaultsQuery.data?.currency ?? 'currency'})<input className="field" type="number" min="0" step="0.01" required value={invoiceUnitPrice} onChange={event => { invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value); }}/></label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Invoice date<input className="field" type="date" required value={invoiceIssuedOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceIssuedOn(event.target.value); }}/></label>
+          <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDueOn(event.target.value); }}/></label>
+        </div>
+        <label>Internal invoice notes (optional)<textarea className="field" rows={3} maxLength={5000} value={invoiceNotes} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }}/></label>
+        <p className="muted-copy">Quick Add creates a draft only. It does not issue, email or send the invoice. Review the draft in Billing before issuing it.</p>
+      </>}
       {mode === 'matter' && <>
         <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <label>Client<select className="select-field" required value={matterClientId} onChange={event => setMatterClientId(event.target.value)}><option value="">Choose a client</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
@@ -346,7 +414,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
     </form>
   </Modal>;
 }

@@ -64,6 +64,28 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('if (timer.startedAt) setTimer');
   });
 
+  it('creates draft invoices directly from Quick Add for authorised billing users', () => {
+    expect(source).toContain("type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication' | 'invoice'");
+    expect(source).toContain("id: 'invoice' as const, label: 'Invoice'");
+    expect(source).toContain("import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions'");
+    expect(source).toContain("openOnly: mode !== 'invoice'");
+    expect(source).toContain("if (mode === 'invoice')");
+    expect(source).toContain("enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice'");
+    expect(source).toContain('invoiceClientId');
+    expect(source).toContain('const invoiceClientRows: Array<{ id: string; name: string }>');
+    expect(source).toContain('if (linkedClient) invoiceClientRows.push({ id: linkedClient.id, name: linkedClient.name })');
+    expect(source).toContain('matterId: matterId || null, clientId: invoiceClientId');
+    expect(source).toContain('Client-level invoice (no matter)');
+    expect(source).toContain("items: [{ description, quantity, unitPriceCents }]");
+    expect(source).toContain('idempotencyKey: invoiceCreationKey.current');
+    expect(source).toContain("invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value)");
+    expect(source).toContain("invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value)");
+    expect(source).toContain("Review it in Billing before issuing it to the client.");
+    expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] })");
+    expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] })");
+    expect(source).toContain('Quick Add creates a draft only.');
+  });
+
   it('refreshes affected workspace data after successful creation', () => {
     expect(source).toContain("['firm', firmId, 'dashboard']");
     expect(source).toContain("['firm', firmId, 'crm-workspace']");
