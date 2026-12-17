@@ -228,7 +228,7 @@ export function BillingWorkspace() {
       const client = clientId ? clientById.get(clientId) : null;
       const pdf = await buildInvoicePdf({
         firm: { name: firm.name, email: firm.contact_email, phone: firm.phone, address: firm.address },
-        client: client ? { name: client.name, email: client.email, phone: client.phone } : null,
+        client: client ? { name: client.name, email: client.email ?? null, phone: client.phone ?? null } : null,
         matterLabel: matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : undefined,
         invoice: {
           number: selected.number,
@@ -240,7 +240,7 @@ export function BillingWorkspace() {
           taxCents: selected.tax_cents ?? 0,
           taxRate: Number(selected.tax_rate ?? 0),
           totalCents: selected.amount_cents,
-          notes: selected.notes,
+          notes: selected.notes ?? null,
         },
         items: (selectedInvoiceItemsQuery.data ?? []).map(item => ({
           description: item.description,
@@ -249,7 +249,7 @@ export function BillingWorkspace() {
           lineTotalCents: Number(item.line_total_cents),
         })),
       });
-      const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      const pdfBuffer = new ArrayBuffer(pdf.byteLength);\n      new Uint8Array(pdfBuffer).set(pdf);\n      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = 'invoice-' + selected.number.replace(/[^A-Za-z0-9_-]/g, '-') + '.pdf';
