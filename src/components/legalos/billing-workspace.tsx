@@ -256,7 +256,7 @@ export function BillingWorkspace() {
 
   return <>
     <PageHeading title="Billing">
-      {permitted && <Button size="sm" onClick={() => setInvoiceCreateOpen(true)}><Plus size={14}/>Create invoice</Button>}
+      {permitted && <Button size="sm" onClick={() => { setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
       <Button size="sm" variant="outline" disabled={view === 'invoices' ? !visibleInvoices.length : !visiblePayments.length} onClick={() => view === 'invoices'
         ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
         : exportCsv('legalos-payments.csv', ['Invoice', 'Client', 'Paid on', 'Method', 'Amount'], visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', money(payment.amount_cents, invoice?.currency ?? 'AUD')]; }))}>
