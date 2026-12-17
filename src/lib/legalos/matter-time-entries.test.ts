@@ -6,6 +6,7 @@ const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261
 const correctionMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063900_matter_time_entry_corrections.sql'), 'utf8');
 const source = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
 const ui = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
+const evidenceSource = readFileSync(resolve(process.cwd(), 'src/lib/legalos/evidence.functions.ts'), 'utf8');
 
 describe('Matter time recording', () => {
   it('stores bounded, matter-scoped work logs with an efficient history index', () => {
@@ -46,9 +47,10 @@ describe('Matter time recording', () => {
   });
 
   it('binds every dynamically typed Supabase RPC call to its client', () => {
-    const unboundRpcAssignments = source.match(/const\\s+\\w+\\s*=\\s*context\\.supabase\\.rpc\\s+as\\s+unknown/g) ?? [];
+    const unboundRpcAssignments = [source, evidenceSource].flatMap(file => file.match(/const\\s+\\w+\\s*=\\s*context\\.supabase\\.rpc\\s+as\\s+unknown/g) ?? []);
     expect(unboundRpcAssignments).toHaveLength(0);
     expect(source.match(/context\\.supabase\\.rpc\\.bind\\(context\\.supabase\\)/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(evidenceSource).toContain('context.supabase.rpc.bind(context.supabase)');
   });
 
   it('shows a dedicated time tab and keeps time separate from invoice totals', () => {
