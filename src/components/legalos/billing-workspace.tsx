@@ -151,7 +151,7 @@ export function BillingWorkspace() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getTimeEntries({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
     getNextPageParam: lastPage => lastPage.records.length === PAGE_SIZE ? lastPage.offset + lastPage.records.length : undefined,
-    enabled: !!firmId && permitted && (view === 'time' || (invoiceCreateOpen && !!invoiceMatterId)),
+    enabled: !!firmId && permitted && (view === 'time' || !!selected || (invoiceCreateOpen && !!invoiceMatterId)),
   });
 
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
@@ -166,8 +166,9 @@ export function BillingWorkspace() {
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const timeEntries = (timeEntriesQuery.data?.pages.flatMap(page => page.records) ?? []) as FirmTimeEntry[];
+  const timeBillingReady = timeEntriesQuery.data?.pages[0]?.timeBillingReady ?? false;
   const invoiceDraftTimeEntryIds = new Set(invoiceItems.flatMap(item => item.timeEntryId ? [item.timeEntryId] : []));
-  const availableUnbilledTimeEntries = timeEntries.filter(entry => entry.matter_id === invoiceMatterId && entry.billable && !entry.invoiced && !invoiceDraftTimeEntryIds.has(entry.id));
+  const availableUnbilledTimeEntries = timeBillingReady ? timeEntries.filter(entry => entry.matter_id === invoiceMatterId && entry.billable && !entry.invoiced && !invoiceDraftTimeEntryIds.has(entry.id)) : [];
   const selectedUnbilledTimeEntries = availableUnbilledTimeEntries.filter(entry => selectedTimeEntryIds.includes(entry.id));
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
@@ -184,7 +185,7 @@ export function BillingWorkspace() {
   const totalRecordedMinutes = timeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0);
   const totalBillableMinutes = timeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0);
   const totalNonBillableMinutes = totalRecordedMinutes - totalBillableMinutes;
-  const totalUnbilledMinutes = timeEntries.filter(entry => entry.billable && !entry.invoiced).reduce((sum, entry) => sum + entry.duration_minutes, 0);
+  const totalUnbilledMinutes = timeBillingReady ? timeEntries.filter(entry => entry.billable && !entry.invoiced).reduce((sum, entry) => sum + entry.duration_minutes, 0) : 0;
   const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   const getClientName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
