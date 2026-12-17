@@ -349,8 +349,9 @@ export function DocumentsWorkspace() {
           if (!pendingDocumentUploads[queueKey]) {
             setPendingDocumentUploads(current => ({ ...current, [queueKey]: validatedRecord }));
           }
+          let contentSha256 = '';
           try {
-            const contentSha256 = await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
+            contentSha256 = await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
               const percent = totalBytes > 0 ? Math.floor((uploadedBytes / totalBytes) * 100) : 0;
               setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
             });
