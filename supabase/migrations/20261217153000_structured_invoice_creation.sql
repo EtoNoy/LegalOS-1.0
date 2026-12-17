@@ -284,7 +284,7 @@ begin
   end if;
   select i.matter_id, i.client_id, i.status, i.amount_cents
     into invoice_matter, invoice_client, invoice_status, invoice_total
-  from public.invoices i where i.id = _invoice and i.firm_id = _firm;
+  from public.invoices i where i.id = _invoice and i.firm_id = _firm
   for update;
   if not found then raise exception 'Invoice not found.' using errcode = 'P0002'; end if;
   if invoice_status = 'sent' then return _invoice; end if;
