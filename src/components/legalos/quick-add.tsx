@@ -24,6 +24,13 @@ const localDate = () => {
 };
 const emptyTimer: TimerState = { matterId: '', description: '', accumulatedSeconds: 0, startedAt: null };
 
+const formatTimerElapsed = (seconds: number) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  return [hours, minutes, secs].map(value => String(value).padStart(2, '0')).join(':');
+};
+
 export function QuickAdd() {
   const { firm, role } = useFirm();
   const canOpenMatters = role === 'owner' || role === 'solicitor';
@@ -58,9 +65,13 @@ export function QuickAdd() {
     return () => window.clearInterval(interval);
   }, [timer.startedAt]);
 
+  const timerElapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
   if (!firmId) return null;
   return <>
-    <Button size="sm" className="quick-add-trigger" aria-label="Quick add" onClick={() => setOpen(true)}><Plus size={14}/> Quick add</Button>
+    <Button size="sm" className="quick-add-trigger" aria-label={timer.startedAt ? `Quick add, timer running ${formatTimerElapsed(timerElapsedSeconds)}` : timer.accumulatedSeconds ? `Quick add, timer paused ${formatTimerElapsed(timerElapsedSeconds)}` : 'Quick add'} onClick={() => setOpen(true)}>
+      <Plus size={14}/> Quick add
+      {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/>{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span>}
+    </Button>
     {open && <QuickAddDialog firmId={firmId} canOpenMatters={canOpenMatters} timer={timer} setTimer={setTimer} clock={clock} onClose={() => setOpen(false)}/>}
   </>;
 }
@@ -80,7 +91,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
   const markFailed = useServerFn(markFirmDocumentUploadFailed);
-  const [mode, setMode] = useState<Mode>('date');
+  const [mode, setMode] = useState<Mode>(() => timer.startedAt || timer.accumulatedSeconds > 0 ? 'time' : 'date');
   const [search, setSearch] = useState('');
   const [matterId, setMatterId] = useState('');
   const [kind, setKind] = useState<EventKind>('mention');
@@ -121,12 +132,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
   const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
-  const elapsedLabel = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return [hours, minutes, secs].map(value => String(value).padStart(2, '0')).join(':');
-  };
+
 
   const save = useMutation({
     mutationFn: async () => {
@@ -262,7 +268,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label>Matter<select className="select-field" required value={timer.matterId || matterId} onChange={event => { setMatterId(event.target.value); updateTimer({ matterId: event.target.value }); }}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
         <label>Work description<input className="field" required maxLength={1000} placeholder="e.g. Reviewed brief and prepared advice" value={timer.description || timeDescription} onChange={event => { setTimeDescription(event.target.value); updateTimer({ description: event.target.value }); }}/></label>
         <div className="rounded-lg border p-3 space-y-3">
-          <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">Matter timer</span><strong className="font-mono text-xl tabular-nums" aria-live="off">{elapsedLabel(elapsedSeconds)}</strong></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">Matter timer</span><strong className="font-mono text-xl tabular-nums" aria-live="off">{formatTimerElapsed(elapsedSeconds)}</strong></div>
           <div className="flex flex-wrap gap-2">
             {!timer.startedAt ? <Button type="button" size="sm" onClick={startTimer}><Play size={14}/> {elapsedSeconds ? 'Resume' : 'Start timer'}</Button> : <Button type="button" size="sm" variant="outline" onClick={pauseTimer}><Pause size={14}/> Pause</Button>}
             <Button type="button" size="sm" variant="ghost" onClick={resetTimer}><RotateCcw size={14}/> Reset</Button>

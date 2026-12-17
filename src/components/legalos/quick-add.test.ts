@@ -40,6 +40,13 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('Pause');
   });
 
+  it('keeps timer status visible on the global Quick Add trigger and opens the Time workflow when active', () => {
+    expect(source).toContain('timer running');
+    expect(source).toContain('timer paused');
+    expect(source).toContain('formatTimerElapsed(timerElapsedSeconds)');
+    expect(source).toContain("timer.startedAt || timer.accumulatedSeconds > 0 ? 'time' : 'date'");
+  });
+
   it('does not permit recording an active timer before it is paused', () => {
     expect(source).toContain("mode === 'time' && !!timer.startedAt");
     expect(source).toContain('if (timer.startedAt) setTimer');
