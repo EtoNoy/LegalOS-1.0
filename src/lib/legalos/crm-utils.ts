@@ -1,5 +1,16 @@
 export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
 
+/** Inclusive date-only filters interpreted in the user's local time zone. */
+export function isWithinLocalDateRange(value: string, from?: string, to?: string): boolean {
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return false;
+  const start = from ? new Date(`${from}T00:00:00`).getTime() : null;
+  const end = to ? new Date(`${to}T23:59:59.999`).getTime() : null;
+  if ((from && !Number.isFinite(start)) || (to && !Number.isFinite(end))) return false;
+  if (start !== null && end !== null && start > end) return false;
+  return (start === null || timestamp >= start) && (end === null || timestamp <= end);
+}
+
 export function findPossibleDuplicateContacts<T extends DuplicateContactRecord>(records: T[], email: string | null | undefined, phone: string | null | undefined, excludeId?: string): T[] {
   const normalizedEmail = (email ?? '').trim().toLowerCase();
   const normalizedPhone = normalizePhoneForDuplicateCheck(phone);
