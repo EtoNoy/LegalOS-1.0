@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Download, FilePlus, FileText, Pencil, Plus, Receipt, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react';
@@ -13,10 +13,9 @@ import { MatterPreparation } from '@/components/legalos/matter-preparation';
 import { useFirm } from '@/components/legalos/firm-context';
 import { getClientProfile, createClientMatter, updateClientMatter, addMatterTask, addMatterDocumentRecord, setClientFollowUpCompleted, createMatterInvoice, recordInvoicePayment, suggestMatterReference, addMatterTimeEntry, updateMatterTimeEntry, deleteMatterTimeEntry } from '@/lib/legalos/crm.functions';
 import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
-import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
 import { partyRoleLabel } from '@/lib/legalos/party-utils';
-import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { filterMatterTimeEntries, summarizeMatterTimeEntries, type MatterTimeBillingFilter } from '@/lib/legalos/matter-time-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null; opened_on: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null };
