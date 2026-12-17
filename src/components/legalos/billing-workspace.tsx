@@ -10,6 +10,7 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { groupPaymentsByInvoiceCurrency } from '@/lib/legalos/billing-utils';
 import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
@@ -128,6 +129,7 @@ export function BillingWorkspace() {
   });
 
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
+  const invoiceById = useMemo(() => new Map(invoices.map(invoice => [invoice.id, invoice])), [invoices]);
   const payments = (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[];
   const invoiceIds = invoices.map(invoice => invoice.id);
   const paymentTotalsQuery = useQuery({
@@ -165,7 +167,10 @@ export function BillingWorkspace() {
   });
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
-  const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
+  const collectedByCurrency = useMemo(() => groupPaymentsByInvoiceCurrency(payments, invoices), [payments, invoices]);
+  const collectedValue = collectedByCurrency.totals.length
+    ? collectedByCurrency.totals.map(row => money(row.amountCents, row.currency)).join(' · ')
+    : payments.length ? 'Currency unavailable' : money(0, billingDefaultsQuery.data?.currency ?? 'AUD');
   const currencySummaries = billingSummaryQuery.data?.currencies ?? [];
   const currencyAware = billingSummaryQuery.data?.currencyAware ?? true;
   const formatCurrencyTotals = (field: 'outstandingCents' | 'overdueCents') => {
@@ -184,7 +189,7 @@ export function BillingWorkspace() {
     : billingSummaryQuery.data?.legacyCounts?.overdueInvoices ?? overdue.length;
   const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
   const visiblePayments = recentPayments.filter(payment => {
-    const invoice = invoices.find(item => item.id === payment.invoice_id);
+    const invoice = invoiceById.get(payment.invoice_id);
     return [invoice?.number ?? '', invoice ? getClientName(invoice) : '', paymentMethodLabel(payment.method)].join(' ').toLowerCase().includes(search.trim().toLowerCase());
   });
   const selectedPaymentsQuery = useQuery({
@@ -335,7 +340,7 @@ export function BillingWorkspace() {
       {permitted && <Button size="sm" onClick={() => { setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
       <Button size="sm" variant="outline" disabled={view === 'invoices' ? !visibleInvoices.length : !visiblePayments.length} onClick={() => view === 'invoices'
         ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
-        : exportCsv('legalos-payments.csv', ['Invoice', 'Client', 'Paid on', 'Method', 'Amount'], visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', money(payment.amount_cents, invoice?.currency ?? 'AUD')]; }))}>
+        : exportCsv('legalos-payments.csv', ['Invoice', 'Client', 'Paid on', 'Method', 'Amount', 'Currency'], visiblePayments.map(payment => { const invoice = invoiceById.get(payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', Number(payment.amount_cents) / 100, invoice?.currency ?? 'Unknown']; }))}>
         <Download size={14}/>Export CSV
       </Button>
     </PageHeading>
@@ -343,7 +348,7 @@ export function BillingWorkspace() {
       <div className="billing-metrics">
         <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : outstandingValue}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`}</small></article>
         <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : overdueValue}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${overdueCount} overdue invoice${overdueCount === 1 ? '' : 's'}`}</small></article>
-        <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments loaded</span><strong>{money(collected)}</strong><small>{paymentsQuery.hasNextPage ? `${payments.length} loaded · more available` : `${payments.length} payment record${payments.length === 1 ? '' : 's'} loaded`}</small></article>
+        <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments loaded</span><strong>{collectedValue}</strong><small>{payments.length} payment record{payments.length === 1 ? '' : 's'} loaded{paymentsQuery.hasNextPage ? ' · more available' : ''}{collectedByCurrency.unknownCurrencyPayments ? ` · ${collectedByCurrency.unknownCurrencyPayments} excluded: invoice currency not loaded` : ''}</small></article>
         <article className="billing-metric"><span><FileText size={15}/> Invoices</span><strong>{invoices.length}</strong><small>{invoicesQuery.hasNextPage ? 'More invoices available' : 'Loaded firm invoices'}</small></article>
       </div>
       <p className="sample-note">{currencyAware ? 'Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.' : 'Currency-separated balances require the latest database migration. The legacy combined amount is hidden to avoid mixing currencies.'}</p>
@@ -359,7 +364,7 @@ export function BillingWorkspace() {
           <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => setSelected(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(invoice); } }}><td><strong>{invoice.number}</strong><small>Issued {dateLabel(invoice.issued_on ?? invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
           <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
         </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}</div> : paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : recentPayments.length ? <>
-          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th></tr></thead><tbody>{visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{paymentMethodLabel(payment.method)}</td><td className="numeric mono">{money(payment.amount_cents, invoice?.currency ?? 'AUD')}</td></tr>; })}</tbody></table></div>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th></tr></thead><tbody>{visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{paymentMethodLabel(payment.method)}</td><td className="numeric mono">{invoice ? money(payment.amount_cents, invoice.currency) : `${(Number(payment.amount_cents) / 100).toFixed(2)} · currency unknown`}</td></tr>; })}</tbody></table></div>
           <div className="live-records-pagination"><span>{payments.length} payment records loaded{paymentsQuery.hasNextPage ? ' · more available' : ''}</span>{paymentsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={paymentsQuery.isFetchingNextPage} onClick={() => paymentsQuery.fetchNextPage()}>{paymentsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 payments'}</Button>}</div>
         </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2></div>}
       </div>
