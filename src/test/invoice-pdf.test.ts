@@ -11,7 +11,7 @@ describe('Invoice PDF generation', () => {
       invoice: {
         number: 'INV-00001', currency: 'AUD', status: 'draft', issuedOn: '2026-12-17',
         dueOn: '2026-12-31', subtotalCents: 10000, taxCents: 1000, taxRate: 10,
-        totalCents: 11000, notes: 'Payment instructions: bank transfer.',
+        totalCents: 11000, taxLabel: 'GST', notes: 'Payment instructions: bank transfer.',
       },
       items: [{ description: 'Professional services', quantity: 2, unitPriceCents: 5000, lineTotalCents: 10000 }],
     });
