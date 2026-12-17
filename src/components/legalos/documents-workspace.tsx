@@ -226,8 +226,7 @@ export function DocumentsWorkspace() {
           },
         }));
       }
-      await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
-      const contentSha256 = await calculateDocumentSha256(file);
+      const contentSha256 = await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream');
       await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256 } });
       await checkForContentDuplicates(contentSha256, selectedDoc.id);
       await finalizeDocumentVersion({ data: { firmId, versionId } });
@@ -268,11 +267,10 @@ export function DocumentsWorkspace() {
     }
     setVersionUploadPending(true);
     try {
-      await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream', (uploaded, total) => {
+      const contentSha256 = await uploadLegalDocument(file, version.storage_path, version.mime_type ?? 'application/octet-stream', (uploaded, total) => {
         const percent = total > 0 ? Math.floor((uploaded / total) * 100) : 0;
         setVersionUploadProgress('Resuming ' + file.name + ': ' + percent + '%');
       });
-      const contentSha256 = await calculateDocumentSha256(file);
       await recordFirmDocumentVersionChecksum({ data: { firmId, versionId, contentSha256 } });
       await checkForContentDuplicates(contentSha256, selectedDoc.id);
       await finalizeDocumentVersion({ data: { firmId, versionId } });
@@ -353,7 +351,7 @@ export function DocumentsWorkspace() {
             setPendingDocumentUploads(current => ({ ...current, [queueKey]: validatedRecord }));
           }
           try {
-            await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
+            const contentSha256 = await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
               const percent = totalBytes > 0 ? Math.floor((uploadedBytes / totalBytes) * 100) : 0;
               setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
             });
@@ -366,7 +364,6 @@ export function DocumentsWorkspace() {
             throw uploadError;
           }
           try {
-            const contentSha256 = await calculateDocumentSha256(file);
             await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: validatedRecord.version_id, contentSha256 } });
             await checkForContentDuplicates(contentSha256, validatedRecord.id);
           await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
