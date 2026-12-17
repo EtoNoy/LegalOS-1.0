@@ -18,7 +18,8 @@ type Invoice = { id: string; number: string; matter_id: string | null; client_id
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string; email?: string | null; phone?: string | null };
-type FirmTimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; matter_title: string; matter_reference: string | null; client_name: string | null; user_name: string };
+type FirmTimeEntry = { id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; matter_title: string; matter_reference: string | null; client_name: string | null; user_name: string; invoiced: boolean; invoice_id: string | null; invoice_number: string | null; invoice_status: string | null };
+type InvoiceLineDraft = { description: string; quantity: string; unitPrice: string; timeEntryId?: string };
 const PAGE_SIZE = 100;
 
 function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
@@ -96,7 +97,9 @@ export function BillingWorkspace() {
   const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDateValue());
   const [invoiceDueOn, setInvoiceDueOn] = useState('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
-  const [invoiceItems, setInvoiceItems] = useState([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
+  const [invoiceItems, setInvoiceItems] = useState<InvoiceLineDraft[]>([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
+  const [selectedTimeEntryIds, setSelectedTimeEntryIds] = useState<string[]>([]);
+  const [timeEntryHourlyRate, setTimeEntryHourlyRate] = useState('');
   const paymentRequestKeys = useRef(new Map<string, string>());
   const invoiceCreationKey = useRef('');
 
@@ -145,7 +148,7 @@ export function BillingWorkspace() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getTimeEntries({ data: { firmId, offset: pageParam, limit: PAGE_SIZE } }),
     getNextPageParam: lastPage => lastPage.records.length === PAGE_SIZE ? lastPage.offset + lastPage.records.length : undefined,
-    enabled: !!firmId && permitted && view === 'time',
+    enabled: !!firmId && permitted && (view === 'time' || invoiceCreateOpen),
   });
 
   const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
@@ -160,6 +163,8 @@ export function BillingWorkspace() {
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const timeEntries = (timeEntriesQuery.data?.pages.flatMap(page => page.records) ?? []) as FirmTimeEntry[];
+  const availableUnbilledTimeEntries = timeEntries.filter(entry => entry.matter_id === invoiceMatterId && entry.billable && !entry.invoiced);
+  const selectedUnbilledTimeEntries = availableUnbilledTimeEntries.filter(entry => selectedTimeEntryIds.includes(entry.id));
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
   const paidByInvoice = useMemo(() => {
