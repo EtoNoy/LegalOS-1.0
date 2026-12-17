@@ -61,6 +61,9 @@ describe('Matter time recording', () => {
 
   it('provides a persistent, matter-bound timer that must be reviewed before creating a time entry', () => {
     expect(ui).toContain('legalos:matter-timer:');
+    expect(ui).toContain('window.sessionStorage.setItem');
+    expect(ui).not.toContain('window.localStorage.setItem');
+    expect(ui).toContain('work description is not persisted until you save the entry');
     expect(ui).toContain('Stop & review');
     expect(ui).toContain('Review & save');
     expect(ui).toContain('rounded up to the next minute');
