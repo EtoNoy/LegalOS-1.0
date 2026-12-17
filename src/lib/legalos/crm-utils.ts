@@ -1,5 +1,26 @@
 export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
 
+/** Format a local calendar date without converting it through UTC. */
+export function getLocalDateKey(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+/** Parse date-only values as local calendar dates; timestamps retain their actual instant. */
+export function parseLocalDateValue(value: string): Date | null {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+
 /** Inclusive date-only filters interpreted in the user's local time zone. */
 export function isWithinLocalDateRange(value: string, from?: string, to?: string): boolean {
   const timestamp = new Date(value).getTime();

@@ -9,7 +9,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
-import { buildCrmCsv, filterClientActivities, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, filterClientActivities, getLocalDateKey, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -17,7 +17,7 @@ type Activity = { id: string; channel: string; direction: string; subject: strin
 type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type FollowUp = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
 const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
-const dateOnly = (value: string | null) => value ? new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
+const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
 export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const { firm } = useFirm();
@@ -103,7 +103,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const unpaidInvoices = (billing.invoices ?? []).filter(invoice => !['draft', 'paid', 'void'].includes(invoice.status)).map(invoice => ({
     ...invoice, balance: Number(invoice.amount_cents) - (billing.payments ?? []).filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0),
   })).filter(invoice => invoice.balance > 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
   const outstandingCents = unpaidInvoices.reduce((sum, invoice) => sum + invoice.balance, 0);
   const overdueCents = unpaidInvoices.filter(invoice => invoice.due_on && invoice.due_on < today).reduce((sum, invoice) => sum + invoice.balance, 0);
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
