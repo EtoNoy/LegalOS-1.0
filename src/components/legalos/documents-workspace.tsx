@@ -707,6 +707,7 @@ export function DocumentsWorkspace() {
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
+  const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\\r?\\n/).map(item => item.trim()).filter(Boolean);
   const allFolders = [...new Set([...folders, ...categoryFolders, ...(configuredDefaultCategory ? [configuredDefaultCategory] : [])])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
@@ -1281,6 +1282,7 @@ export function DocumentsWorkspace() {
         <div className="form-grid">
           <label className="field-label">Filing folder
             <select className="select-field" value={uploadFolderId} onChange={event => setUploadFolderId(event.target.value)}><option value="">No folder selected</option>{uploadDestinationFolders.map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select>
+            {configuredFolderTemplate.length > 0 && <small className="text-muted-foreground">Firm’s preferred matter structure: {configuredFolderTemplate.join(' · ')}. Create or select the appropriate folders before filing.</small>}
           </label>
           <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
