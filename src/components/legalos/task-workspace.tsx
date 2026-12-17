@@ -41,6 +41,7 @@ export function TaskWorkspace() {
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
   const [assignmentFilter, setAssignmentFilter] = useState<'everyone' | 'mine' | 'unassigned'>('everyone');
   const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'today' | 'next7' | 'no_date'>('all');
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
@@ -151,6 +152,30 @@ export function TaskWorkspace() {
     setAdding(false);
   };
   const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const bulkCompleteMutation = useMutation({
+    mutationFn: async () => {
+      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
+      if (!selected.length) throw new Error('Select at least one open task.');
+      const results = await Promise.allSettled(selected.map(task =>
+        setCompleted({ data: { firmId, taskId: task.id, completed: true } }),
+      ));
+      return {
+        completed: results.filter(result => result.status === 'fulfilled').length,
+        failed: results.filter(result => result.status === 'rejected').length,
+      };
+    },
+    onSuccess: async result => {
+      setSelectedTaskIds([]);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        client.invalidateQueries({ queryKey: ['crm', firmId] }),
+      ]);
+      if (result.failed) toast.error(`Completed ${result.completed} tasks; ${result.failed} could not be completed. Review the queue and retry.`);
+      else toast.success(`Completed ${result.completed} selected tasks.`);
+    },
+    onError: error => toast.error(error.message),
+  });
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
@@ -186,6 +211,13 @@ export function TaskWorkspace() {
       searchContext: [matter?.title ?? '', matter?.reference ?? '', task.enquiry_name ?? '', task.id].join(' '),
     }, userId, now);
   }), now);
+  const visibleOpenTaskIds = visible.filter(task => !task.completed).map(task => task.id);
+  const selectedOpenTaskCount = visibleOpenTaskIds.filter(id => selectedTaskIds.includes(id)).length;
+  const allVisibleOpenTasksSelected = visibleOpenTaskIds.length > 0 && selectedOpenTaskCount === visibleOpenTaskIds.length;
+  const toggleVisibleTaskSelection = () => setSelectedTaskIds(current => allVisibleOpenTasksSelected
+    ? current.filter(id => !visibleOpenTaskIds.includes(id))
+    : [...new Set([...current, ...visibleOpenTaskIds])]);
+  useEffect(() => { setSelectedTaskIds([]); }, [filter, assignmentFilter, dueFilter, search]);
   const loadedTaskCounts = getTaskCounts(tasks, now);
   const firmTaskCounts = query.data?.pages[0]?.counts;
   const openCount = firmTaskCounts?.open ?? loadedTaskCounts.open;
@@ -275,12 +307,17 @@ export function TaskWorkspace() {
           <option value="all">Any due date</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="next7">Due in 7 days</option><option value="no_date">No due date</option>
         </select>
       </div>
+      {visibleOpenTaskIds.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-3 py-2 mb-3">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allVisibleOpenTasksSelected} onChange={toggleVisibleTaskSelection} aria-label="Select all visible open tasks"/> Select open tasks shown ({selectedOpenTaskCount}/{visibleOpenTaskIds.length})</label>
+        {selectedOpenTaskCount > 0 && <div className="heading-actions"><Button size="sm" variant="ghost" onClick={() => setSelectedTaskIds([])} disabled={bulkCompleteMutation.isPending}>Clear selection</Button><Button size="sm" onClick={() => bulkCompleteMutation.mutate()} disabled={bulkCompleteMutation.isPending}>{bulkCompleteMutation.isPending ? 'Completing…' : `Complete selected (${selectedOpenTaskCount})`}</Button></div>}
+      </div>}
       {query.isPending ? <p role="status">Loading tasks…</p> : query.error ? <p role="alert">{query.error.message}</p> : visible.length ? <div className="task-list">
         {visible.map(task => {
           const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
           const overdue = isTaskOverdue(task, now);
           return <article className={`task-item ${task.completed ? 'completed' : ''}`} key={task.id}>
-            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending} onClick={() => mutation.mutate(task)}>
+            <input type="checkbox" aria-label={`Select task: ${task.title}`} checked={selectedTaskIds.includes(task.id)} disabled={task.completed || bulkCompleteMutation.isPending} onChange={event => setSelectedTaskIds(current => event.target.checked ? [...new Set([...current, task.id])] : current.filter(id => id !== task.id))}/>
+            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending || bulkCompleteMutation.isPending} onClick={() => { setSelectedTaskIds(current => current.filter(id => id !== task.id)); mutation.mutate(task); }}>
               {task.completed ? <CheckCircle2 size={18}/> : <Circle size={18}/>}
             </Button>
             <div className="min-w-0 flex-1">
@@ -293,7 +330,7 @@ export function TaskWorkspace() {
           </article>;
         })}
       </div> : <div className="empty-state"><ListTodo className="mx-auto"/><h2>{search ? 'No matching tasks' : filter === 'completed' ? 'No completed tasks' : 'No tasks here yet'}</h2></div>}
-      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} tasks. Filters and metrics include loaded records.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button></div>}
+      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {tasks.length} of {totalTasks} tasks. Search and filters apply to loaded tasks; summary cards show firm-wide totals.</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 tasks'}</Button></div>}
     </section>
     
   </>;
