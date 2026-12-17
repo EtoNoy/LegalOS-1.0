@@ -107,7 +107,7 @@ export function AnalyticsPage() {
           <AnalyticsMetric label="Enquiries" value={String(overview.enquiries)} note="Created in selected period"/>
           <AnalyticsMetric label="New clients" value={String(overview.newClients)} note="Created in selected period"/>
           <AnalyticsMetric label="New matters" value={String(overview.newMatters)} note="Created in selected period"/>
-          <AnalyticsMetric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} converted enquiries`}/>
+          <AnalyticsMetric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} of ${overview.enquiries} enquiries now in won stages`}/>
         </div>
         <div className="stats-row mt-4">
           <AnalyticsMetric label="Collected" value={formatAnalyticsCurrencyTotals(overview.collectedByCurrency)} note="Payments received in selected period"/>
