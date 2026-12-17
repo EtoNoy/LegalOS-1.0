@@ -28,6 +28,18 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('Owner access required');
   });
 
+  it('enforces last-active-owner protection in the database and server action', () => {
+    const ownerGuard = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217120000_prevent_last_active_firm_owner_removal.sql'), 'utf8');
+    expect(ownerGuard).toContain('before update of role, status or delete');
+    expect(ownerGuard).toContain('from public.firms');
+    expect(ownerGuard).toContain('for update');
+    expect(ownerGuard).toContain("role::text = 'owner'");
+    expect(ownerGuard).toContain("status::text = 'active'");
+    expect(ownerGuard).toContain('A firm must retain at least one active owner.');
+    expect(firmFunctions).toContain("if (!permission.data) throw new Error('Only active firm owners can manage members.')");
+    expect(firmFunctions).toContain('You cannot change your own firm membership.');
+  });
+
   it('retains the existing server-backed firm profile and membership operations', () => {
     expect(source).toContain('useServerFn(saveFirm)');
     expect(source).toContain('useServerFn(updateProfile)');
