@@ -64,6 +64,10 @@ export function MatterDirectoryWorkspace() {
     configuredMatterStatus === 'in_progress' || configuredMatterStatus === 'awaiting_client'
       ? configuredMatterStatus
       : 'new';
+  const configuredPracticeAreas = settingsQuery.data?.practice?.['practiceAreas'];
+  const practiceAreaOptions = typeof configuredPracticeAreas === 'string'
+    ? configuredPracticeAreas.split(/\r?\n/).map(area => area.trim()).filter(Boolean)
+    : [];
   const clientChoicesQuery = useQuery({
     queryKey: ['firm', firmId, 'matter-creation-clients'],
     queryFn: () => getClients({ data: { firmId } }),
