@@ -132,6 +132,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [newMatterReference, setNewMatterReference] = useState('');
   const [newMatterPracticeArea, setNewMatterPracticeArea] = useState('');
   const [confirmSeparateMatter, setConfirmSeparateMatter] = useState(false);
+  const [invoiceClientId, setInvoiceClientId] = useState('');
   const [invoiceDescription, setInvoiceDescription] = useState('Professional services');
   const [invoiceQuantity, setInvoiceQuantity] = useState('1');
   const [invoiceUnitPrice, setInvoiceUnitPrice] = useState('');
@@ -154,7 +155,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const clientsQuery = useQuery({
     queryKey: ['firm', firmId, 'quick-add-clients', search],
     queryFn: () => loadClients({ data: { firmId, limit: 30, search: search.trim() || undefined } }),
-    enabled: mode === 'note' || mode === 'matter' || mode === 'communication',
+    enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
@@ -194,7 +195,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       }
       if (mode === 'invoice') {
         if (!canOpenMatters) throw new Error('Billing access is restricted to firm owners and solicitors.');
-        if (!matterId) throw new Error('Choose a matter for this invoice.');
+        if (!invoiceClientId) throw new Error('Choose a client for this invoice.');
         const description = invoiceDescription.trim();
         const quantity = Number(invoiceQuantity);
         const unitPrice = Number(invoiceUnitPrice);
@@ -205,10 +206,10 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         if (!invoiceIssuedOn) throw new Error('Choose an invoice date.');
         if (invoiceDueOn && invoiceDueOn < invoiceIssuedOn) throw new Error('The due date cannot be earlier than the invoice date.');
         if (!invoiceCreationKey.current) invoiceCreationKey.current = crypto.randomUUID();
-        const selectedMatter = matterRows.find(item => item.id === matterId);
-        if (!selectedMatter?.client_id) throw new Error('This matter needs a linked client before an invoice can be created.');
+        const selectedMatter = matterId ? matterRows.find(item => item.id === matterId) : null;
+        if (matterId && (!selectedMatter || selectedMatter.client_id !== invoiceClientId)) throw new Error('Choose a matter belonging to the selected client.');
         await createInvoice({ data: {
-          firmId, matterId, clientId: selectedMatter.client_id,
+          firmId, matterId: matterId || null, clientId: invoiceClientId,
           issuedOn: invoiceIssuedOn, dueOn: invoiceDueOn || null,
           notes: invoiceNotes.trim(), idempotencyKey: invoiceCreationKey.current,
           items: [{ description, quantity, unitPriceCents }],
@@ -348,8 +349,9 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
       </>}
       {mode === 'invoice' && <>
-        <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Matter<select className="select-field" required value={matterId} onChange={event => { invoiceCreationKey.current = ''; setMatterId(event.target.value); }}><option value="">{matters.isPending ? 'Loading matters…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
+        <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
         <div className="rounded-lg border p-3 space-y-1">
           <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
           <p className="muted-copy">The draft uses the firm’s saved billing settings. The database calculates tax, invoice numbering and totals.</p>
