@@ -35,6 +35,16 @@ describe('Invoice payment idempotency', () => {
     expect(matterWorkspace).toContain('idempotencyKey }');
   });
 
+  it('revokes API access to the legacy non-idempotent payment overload', () => {
+    const hardening = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261217133000_revoke_legacy_non_idempotent_payment_rpc.sql'),
+      'utf8',
+    );
+    expect(hardening).toContain('record_invoice_payment(uuid, uuid, bigint, text, date)');
+    expect(hardening).toContain('from public, anon, authenticated');
+    expect(hardening).toContain('Legacy non-idempotent overload');
+  });
+
   it('returns the original payment for a repeated identical request', () => {
     expect(migration).toContain('return existing_payment.id');
     expect(migration).toContain('already used for different payment details');

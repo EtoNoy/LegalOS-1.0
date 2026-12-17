@@ -1,4 +1,5 @@
 import { findMattersWithoutNextAction } from './dashboard-utils';
+import { firmSettingsValueSchema } from './firm-settings-validation';
 import { loadFirmMemberDirectory } from './member-directory';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -76,6 +77,20 @@ export const updateProfile = createServerFn({ method: 'POST' })
     fail(result.error);
     return result.data;
   });
+export const getFirmDocumentDefaults = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: { folderTemplate?: string; fileNamingConvention?: string; defaultDocumentCategory?: string } | null; error: { message: string } | null }>;
+    const result = await rpc('get_firm_document_defaults', { _firm: data.firmId });
+    fail(result.error);
+    return result.data ?? { folderTemplate: '', fileNamingConvention: '', defaultDocumentCategory: '' };
+  });
+
 export const getFirmSettings = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.parse(input))
@@ -94,7 +109,7 @@ export const saveFirmSettings = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     section: z.enum(['branding','practice','workflows','billing','client_experience','security','documents']),
-    value: z.record(z.string(), z.union([z.string(), z.boolean()])),
+    value: firmSettingsValueSchema,
   }).parse(input))
   .handler(async ({ data, context }) => {
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -178,12 +193,70 @@ export const getMembershipHistory = createServerFn({ method: 'GET' })
       };
     });
   });
+export const getFirmAuditHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ limit: z.number().int().min(1).max(100).default(50) }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can view firm audit history.');
+
+    const [events, directory] = await Promise.all([
+      context.supabase.from('audit_events')
+        .select('id,actor_id,action,table_name,record_id,old_data,new_data,created_at')
+        .eq('firm_id', data.firmId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(data.limit),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
+    ]);
+    fail(events.error);
+
+    const profileById = new Map(directory.map(member => [member.user_id, member]));
+    const asRecord = (value: unknown): Record<string, unknown> =>
+      value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    return (events.data ?? []).map(event => {
+      const oldData = asRecord(event.old_data);
+      const newData = asRecord(event.new_data);
+      const changedFields = [...new Set([...Object.keys(oldData), ...Object.keys(newData)])]
+        .filter(key => JSON.stringify(oldData[key]) !== JSON.stringify(newData[key]));
+      return {
+        id: event.id,
+        created_at: event.created_at,
+        actor_name: event.actor_id ? profileById.get(event.actor_id)?.full_name || 'Former or unavailable member' : 'System',
+        action: event.action,
+        table_name: event.table_name || 'Firm activity',
+        record_id: event.record_id,
+        changed_fields: changedFields.slice(0, 8),
+        additional_field_count: Math.max(0, changedFields.length - 8),
+      };
+    });
+  });
+
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
 });
-export const changeMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input)).handler(async ({ data, context }) => {
-  const result = await context.supabase.from('firm_memberships').update({ role: data.role, status: data.status }).eq('id',data.id).eq('firm_id',data.firmId).select('id').single(); fail(result.error); return result.data;
-});
+export const changeMember = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can manage members.');
+
+    const target = await context.supabase.from('firm_memberships')
+      .select('user_id').eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
+    fail(target.error);
+    if (!target.data) throw new Error('This firm membership could not be found.');
+    if (target.data.user_id === context.userId) throw new Error('You cannot change your own firm membership. Ask another firm owner to make this change.');
+
+    const result = await context.supabase.from('firm_memberships')
+      .update({ role: data.role, status: data.status })
+      .eq('id', data.id).eq('firm_id', data.firmId).select('id').single();
+    fail(result.error);
+    return result.data;
+  });
 export const getFirmCommunicationPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
@@ -1099,7 +1172,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     const searchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number; nextCursor: { createdAt: string; id: string } | null } | null; error: { message: string } | null }>;
+    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number; nextCursor: { createdAt: string; id: string } | null; matterIntegrityMetadataAvailable?: boolean } | null; error: { message: string } | null }>;
     const result = await searchRpc('search_firm_documents', {
       _firm_id: data.firmId,
       _search: data.search?.trim() ?? '',
@@ -1113,6 +1186,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       records: (payload.records ?? []) as unknown as Tables<'documents'>[],
       total: Number(payload.total ?? 0),
       nextCursor: payload.nextCursor ?? null,
+      matterIntegrityMetadataAvailable: payload.matterIntegrityMetadataAvailable === true,
     };
   });
 

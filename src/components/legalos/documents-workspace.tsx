@@ -8,13 +8,13 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { getFirmDocumentDefaults, createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, countDocumentsInFolderTrees, getDocumentFolderBreadcrumbs, getDocumentFolderDescendantIds, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
-type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
+type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; matter_client_id?: string | null; matter_exists?: boolean; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
 type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
@@ -64,6 +64,13 @@ export function DocumentsWorkspace() {
     }
   };
   const get = useServerFn(getFirmRecords);
+  const getDocumentDefaults = useServerFn(getFirmDocumentDefaults);
+  const documentDefaultsQuery = useQuery({
+    queryKey: ['firm', firmId, 'document-filing-defaults'],
+    queryFn: () => getDocumentDefaults({ data: { firmId } }),
+    enabled: !!firmId,
+    staleTime: 60_000,
+  });
   const [search, setSearch] = useState('');
   const [documentSearchQuery, setDocumentSearchQuery] = useState('');
   useEffect(() => {
@@ -504,22 +511,22 @@ export function DocumentsWorkspace() {
       const quickViews: DocumentQuickView[] = ['all','review','final','archived','uncategorised','no-matter','needs-filing','unfiled','missing-client','orphaned-matter','no-file'];
       const dateRanges: DocumentDateRange[] = ['all','7','30','90'];
       const filingScopes: SavedDocumentViewFilters['filingScope'][] = ['all','unlinked','client','matter'];
-      if (typeof filters.search !== 'string' || typeof filters.folder !== 'string' ||
-        typeof filters.clientFilter !== 'string' || typeof filters.matterFilter !== 'string' ||
-        typeof filters.statusFilter !== 'string' || typeof filters.categoryFilter !== 'string' ||
-        typeof filters.sortBy !== 'string' || !quickViews.includes(filters.quickView as DocumentQuickView) ||
-        typeof filters.recentOnly !== 'boolean' || !dateRanges.includes(filters.dateRange as DocumentDateRange) ||
-        !filingScopes.includes(filters.filingScope as SavedDocumentViewFilters['filingScope'])) return [];
+      if (typeof filters['search'] !== 'string' || typeof filters['folder'] !== 'string' ||
+        typeof filters['clientFilter'] !== 'string' || typeof filters['matterFilter'] !== 'string' ||
+        typeof filters['statusFilter'] !== 'string' || typeof filters['categoryFilter'] !== 'string' ||
+        typeof filters['sortBy'] !== 'string' || !quickViews.includes(filters['quickView'] as DocumentQuickView) ||
+        typeof filters['recentOnly'] !== 'boolean' || !dateRanges.includes(filters['dateRange'] as DocumentDateRange) ||
+        !filingScopes.includes(filters['filingScope'] as SavedDocumentViewFilters['filingScope'])) return [];
       return [{
         name: view.name.trim().slice(0, 80),
         filters: {
-          search: filters.search, folder: filters.folder,
-          folderId: typeof filters.folderId === 'string' ? filters.folderId : '',
-          clientFilter: filters.clientFilter, matterFilter: filters.matterFilter,
-          statusFilter: filters.statusFilter, categoryFilter: filters.categoryFilter,
-          sortBy: filters.sortBy, quickView: filters.quickView as DocumentQuickView,
-          recentOnly: filters.recentOnly, dateRange: filters.dateRange as DocumentDateRange,
-          filingScope: filters.filingScope as SavedDocumentViewFilters['filingScope'],
+          search: filters['search'], folder: filters['folder'],
+          folderId: typeof filters['folderId'] === 'string' ? filters['folderId'] : '',
+          clientFilter: filters['clientFilter'], matterFilter: filters['matterFilter'],
+          statusFilter: filters['statusFilter'], categoryFilter: filters['categoryFilter'],
+          sortBy: filters['sortBy'], quickView: filters['quickView'] as DocumentQuickView,
+          recentOnly: filters['recentOnly'], dateRange: filters['dateRange'] as DocumentDateRange,
+          filingScope: filters['filingScope'] as SavedDocumentViewFilters['filingScope'],
         },
       }];
     });
@@ -699,7 +706,33 @@ export function DocumentsWorkspace() {
   }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, search, documentSearchQuery, docsQuery.isPending, docsQuery.hasNextPage, docsQuery.isFetchingNextPage, docs, docsQuery.fetchNextPage, clearSearchRequest]);
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
-  const allFolders = [...new Set([...folders, ...categoryFolders])];
+  const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
+  const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+  const createMatterFolderStructureMutation = useMutation({
+    mutationFn: async () => {
+      const matter = matters.find(item => item.id === matterFilter);
+      if (!matter) throw new Error('Select a matter before applying its folder template.');
+      const templateNames = [...new Set((documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(name => name.trim()).filter(Boolean))];
+      if (!templateNames.length) throw new Error('Add one or more folders to the Default matter folder structure in Settings first.');
+      const existingNames = new Set(documentFolders.filter(folder => folder.scope === 'matter' && folder.matter_id === matter.id && !folder.parent_id).map(folder => folder.name.trim().toLocaleLowerCase()));
+      let created = 0;
+      for (const name of templateNames) {
+        if (existingNames.has(name.toLocaleLowerCase())) continue;
+        await createDocumentFolder({ data: { firmId, name, scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: '' } });
+        created += 1;
+      }
+      return { created, total: templateNames.length };
+    },
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
+      toast.success(result.created ? 'Created ' + result.created + ' missing matter folder' + (result.created === 1 ? '' : 's') + '.' : 'All folders in this matter template already exist.');
+    },
+    onError: async error => {
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'document-folders'] });
+      toast.error((error instanceof Error ? error.message : 'The matter folder structure could not be completed.') + ' Retry to create any remaining folders; existing folders will be preserved.');
+    },
+  });
+  const allFolders = [...new Set([...folders, ...categoryFolders, ...(configuredDefaultCategory ? [configuredDefaultCategory] : [])])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
@@ -740,7 +773,8 @@ export function DocumentsWorkspace() {
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
   const documentIntegrityReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
-  const matterRelationshipReviewComplete = documentIntegrityReviewComplete && !mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError;
+  const hasMatterIntegrityMetadata = docsQuery.data?.pages.every(page => page.matterIntegrityMetadataAvailable) ?? false;
+  const matterRelationshipReviewComplete = documentIntegrityReviewComplete && (hasMatterIntegrityMetadata || (!mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError));
   const relationshipReviewComplete = needsMatterRelationshipReview ? matterRelationshipReviewComplete : documentIntegrityReviewComplete;
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
@@ -752,8 +786,9 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
-      const matterExists = relationshipReviewComplete ? !!matter : undefined;
+      const hasServerMatterMetadata = typeof doc.matter_exists === 'boolean';
+      const matterClientId = hasServerMatterMetadata ? doc.matter_client_id ?? null : relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
+      const matterExists = hasServerMatterMetadata ? doc.matter_exists : relationshipReviewComplete ? !!matter : undefined;
       const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists, doc.folder_id, doc.current_version_id);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       const matchesRecent = !recentOnly || matchesDocumentDateRange(doc.created_at, '30');
@@ -797,7 +832,12 @@ export function DocumentsWorkspace() {
   });
   const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
-    return { ...doc, matter_client_id: matterRelationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: matterRelationshipReviewComplete ? !!matter : undefined };
+    const hasServerMatterMetadata = typeof doc.matter_exists === 'boolean';
+    return {
+      ...doc,
+      matter_client_id: hasServerMatterMetadata ? doc.matter_client_id ?? null : matterRelationshipReviewComplete ? matter?.client_id ?? null : '__pending__',
+      matter_exists: hasServerMatterMetadata ? doc.matter_exists : matterRelationshipReviewComplete ? !!matter : undefined,
+    };
   }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }, [search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
   useEffect(() => {
@@ -814,12 +854,12 @@ export function DocumentsWorkspace() {
     const view = savedDocumentViews.find(item => item.id === viewId);
     setActiveSavedViewId(view?.id ?? '');
     if (!view) return;
-    setSearch(view.filters.search); setFolder(view.filters.folder); setSelectedFolderId(view.filters.folderId ?? '');
-    setClientFilter(view.filters.clientFilter); setMatterFilter(view.filters.matterFilter);
-    setStatusFilter(view.filters.statusFilter); setCategoryFilter(view.filters.categoryFilter);
-    setSortBy(view.filters.sortBy); setQuickView(view.filters.quickView);
-    setRecentOnly(view.filters.recentOnly); setDateRange(view.filters.dateRange);
-    setFilingScope(view.filters.filingScope); setSelectedDocumentIds([]);
+    setSearch(view.filters['search']); setFolder(view.filters['folder']); setSelectedFolderId(view.filters['folderId'] ?? '');
+    setClientFilter(view.filters['clientFilter']); setMatterFilter(view.filters['matterFilter']);
+    setStatusFilter(view.filters['statusFilter']); setCategoryFilter(view.filters['categoryFilter']);
+    setSortBy(view.filters['sortBy']); setQuickView(view.filters['quickView']);
+    setRecentOnly(view.filters['recentOnly']); setDateRange(view.filters['dateRange']);
+    setFilingScope(view.filters['filingScope']); setSelectedDocumentIds([]);
   };
   const saveCurrentDocumentView = () => {
     const name = newSavedDocumentViewName.trim();
@@ -864,7 +904,7 @@ export function DocumentsWorkspace() {
     setRelationshipReviewLoading(true);
     setRelationshipReviewError('');
     try {
-      if (includeMatters) {
+      if (includeMatters && !hasMatterIntegrityMetadata) {
         let hasMoreMatters = mattersQuery.hasNextPage;
         if (mattersQuery.isError) {
           const refreshed = await mattersQuery.refetch();
@@ -919,7 +959,7 @@ export function DocumentsWorkspace() {
     setFileStatuses({});
     setIsDropActive(false);
     setUploadScope(destinationScope === 'firm' ? 'general' : destinationScope);
-    setUploadFolder('Other');
+    setUploadFolder(configuredDefaultCategory || 'Other');
     setUploadClient(destinationClientId);
     setUploadMatter(destinationMatterId);
     setUploadDescription('');
@@ -1098,14 +1138,14 @@ export function DocumentsWorkspace() {
         <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
          <div className="documents-side-title documents-side-subtitle">RECORD CHECKS</div>
          {(quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file') && !relationshipReviewComplete && <div className="documents-client-empty" role={relationshipReviewError ? 'alert' : 'status'}>
-           {relationshipReviewLoading ? <span>Checking all accessible {needsMatterRelationshipReview ? 'matters and documents' : 'documents'}… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor(needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'); void loadAllRelationshipRecords(needsMatterRelationshipReview); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
+           {relationshipReviewLoading ? <span>Checking all accessible {needsMatterRelationshipReview && !hasMatterIntegrityMetadata ? 'matters and documents' : 'documents and their matter links'}… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor(needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'); void loadAllRelationshipRecords(needsMatterRelationshipReview); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
          </div>}
          <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
          <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{documentIntegrityReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
          <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{matterRelationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
          <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{matterRelationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
         <div className="documents-side-title documents-side-subtitle">FOLDERS</div>
-        <div className="document-folder-create-row"><Button size="sm" variant="outline" onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button>{availableFolderParentIds.size > 0 && <><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([...availableFolderParentIds])}>Expand all</Button><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([])}>Collapse all</Button></>}</div>
+        <div className="document-folder-create-row"><Button size="sm" variant="outline" onClick={() => setShowCreateFolder(value => !value)}><FolderPlus size={13}/> New folder</Button>{matterFilter !== 'all' && configuredFolderTemplate.length > 0 && <Button size="sm" variant="outline" disabled={createMatterFolderStructureMutation.isPending || foldersQuery.isPending || foldersQuery.isError} onClick={() => createMatterFolderStructureMutation.mutate()}><FolderPlus size={13}/>{createMatterFolderStructureMutation.isPending ? 'Applying…' : 'Apply matter template'}</Button>}{availableFolderParentIds.size > 0 && <><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([...availableFolderParentIds])}>Expand all</Button><Button size="sm" variant="ghost" onClick={() => setExpandedPersistentFolderIds([])}>Collapse all</Button></>}</div>
         {showCreateFolder && <form className="documents-client-controls" onSubmit={event => { event.preventDefault(); createFolderMutation.mutate(); }}><input className="field" aria-label="New folder name" placeholder="Folder name" maxLength={120} value={newFolderName} onChange={event => setNewFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!newFolderName.trim() || createFolderMutation.isPending}>{createFolderMutation.isPending ? 'Creating…' : 'Create'}</Button></form>}
         <button className={!selectedFolderId && folder === 'All documents' ? 'document-folder active' : 'document-folder'} aria-pressed={!selectedFolderId} onClick={() => { setSelectedFolderId(''); setFolder('All documents'); }}>All folders <span>{availableFolders.length}</span></button>
         {visiblePersistentFolders.map(item => <div className="document-client-tree-row" key={item.id}>{renamingFolderId === item.id ? <div className="documents-client-controls document-folder-actions"><form onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Rename</Button></form><form onSubmit={event => { event.preventDefault(); moveFolderMutation.mutate(); }}><select className="select-field" aria-label="Move folder under" value={moveFolderParentId} onChange={event => setMoveFolderParentId(event.target.value)}><option value="">Root level</option>{compatibleFolderParents(item.id).map(candidate => <option key={candidate.id} value={candidate.id}>{getFolderPath(candidate.id)}</option>)}</select><Button size="sm" type="submit" disabled={moveFolderMutation.isPending}>Move</Button></form><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></div> : <><>{documentFolders.some(candidate => candidate.parent_id === item.id && availableFolders.some(available => available.id === candidate.id)) ? <button type="button" className="document-client-expand" aria-label={(expandedPersistentFolderIds.includes(item.id) ? 'Collapse ' : 'Expand ') + item.name} aria-expanded={expandedPersistentFolderIds.includes(item.id)} title={expandedPersistentFolderIds.includes(item.id) ? 'Collapse subfolders' : 'Expand subfolders'} onClick={() => setExpandedPersistentFolderIds(current => current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])}>{expandedPersistentFolderIds.includes(item.id) ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}</button> : <span className="document-client-expand-spacer"/>}<button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: 10 + getFolderPath(item.id).split(' / ').length * 12 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{folderDocumentCount(item.id) ?? '…'}</span></button></><button type="button" className="document-client-expand" aria-label={'Manage ' + item.name} title="Rename or move folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); setMoveFolderParentId(item.parent_id ?? ''); }}><Pencil size={12}/></button><button type="button" className="document-client-expand" aria-label={'Delete empty folder ' + item.name} title={folderDeleteTitle(item.id)} disabled={folderHasDocuments(item.id) || documentFolders.some(candidate => candidate.parent_id === item.id) || deleteFolderMutation.isPending} onClick={() => { if (window.confirm('Delete the empty folder "' + item.name + '"?')) deleteFolderMutation.mutate(item.id); }}><Trash2 size={12}/></button></>}</div>)}
@@ -1273,10 +1313,13 @@ export function DocumentsWorkspace() {
         <div className="form-grid">
           <label className="field-label">Filing folder
             <select className="select-field" value={uploadFolderId} onChange={event => setUploadFolderId(event.target.value)}><option value="">No folder selected</option>{uploadDestinationFolders.map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select>
+            {configuredFolderTemplate.length > 0 && <small className="text-muted-foreground">Firm’s preferred matter structure: {configuredFolderTemplate.join(' · ')}. Select a matter and use Apply matter template to create any missing root folders; existing folders are preserved.</small>}
           </label>
           <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
+            {configuredDefaultCategory && <small className="text-muted-foreground">Preselected from your firm’s Documents & data settings. You can change it for this upload.</small>}
           </label>
+          {documentDefaultsQuery.data?.fileNamingConvention?.trim() && <p className="col-span-full rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">Firm file-naming standard: <strong className="text-foreground">{documentDefaultsQuery.data.fileNamingConvention}</strong>. Apply this convention when naming files before upload; LegalOS preserves the original file name.</p>}
           {uploadScope !== 'general' && <>
             <label className="field-label">Find client
               <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>

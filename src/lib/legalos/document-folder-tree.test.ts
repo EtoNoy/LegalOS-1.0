@@ -130,7 +130,7 @@ describe('document integrity review feedback', () => {
     expect(workspace).toContain('Retry review');
     expect(workspace).toContain('The complete document register could not be loaded.');
     expect(workspace).toContain("const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter'");
-    expect(workspace).toContain('if (includeMatters)');
+    expect(workspace).toContain('if (includeMatters && !hasMatterIntegrityMetadata)');
     expect(workspace).toContain('loadAllRelationshipRecords(needsMatterRelationshipReview)');
     expect(workspace).toContain("const reviewKey = needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'");
     expect(workspace).toContain('const documentIntegrityReviewComplete =');

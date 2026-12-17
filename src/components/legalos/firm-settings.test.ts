@@ -14,6 +14,7 @@ const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/wo
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 const calendar = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-calendar.tsx'), 'utf8');
+const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/matter-directory-workspace.tsx'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -26,6 +27,17 @@ describe('Firm settings workspace', () => {
     expect(source).toContain("const owner = role === 'owner'");
     expect(source).toContain("const locked=!owner&&item.key!=='personal'");
     expect(source).toContain('Owner access required');
+  });
+
+  it('enforces last-active-owner protection in the database and server action', () => {
+    const ownerGuard = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063912_prevent_last_active_owner_removal.sql'), 'utf8');
+    expect(ownerGuard).toContain('before update of role, status or delete');
+    expect(ownerGuard).toContain('pg_advisory_xact_lock');
+    expect(ownerGuard).toContain("m.role = 'owner'");
+    expect(ownerGuard).toContain("m.status = 'active'");
+    expect(ownerGuard).toContain('A firm must retain at least one active owner.');
+    expect(firmFunctions).toContain("if (!permission.data) throw new Error('Only active firm owners can manage members.')");
+    expect(firmFunctions).toContain('You cannot change your own firm membership.');
   });
 
   it('retains the existing server-backed firm profile and membership operations', () => {
@@ -46,6 +58,28 @@ describe('Firm settings workspace', () => {
     expect(firmFunctions).toContain('export const updateProfile');
     expect(firmFunctions).toContain(".eq('id', context.userId)");
     expect(source).toContain("queryKey:['firm',id,'members']");
+  });
+
+  it('applies saved practice defaults to new matter creation', () => {
+    expect(matterWorkspace).toContain('useServerFn(getFirmSettings)');
+    expect(matterWorkspace).toContain("queryKey: ['firm', firmId, 'settings']");
+    expect(matterWorkspace).toContain("enabled: !!firmId && role === 'owner'");
+    expect(matterWorkspace).toContain('Firm practice defaults are managed by an owner.');
+    expect(matterWorkspace).toContain("configuredMatterStatus === 'in_progress' || configuredMatterStatus === 'awaiting_client'");
+    expect(matterWorkspace).toContain('status: createStatus');
+    expect(matterWorkspace).toContain('Preselected from your firm’s Practice configuration.');
+    expect(matterWorkspace).toContain('legalos-firm-practice-areas');
+  });
+
+  it('shows the owner-only firm activity audit log without exposing changed field values', () => {
+    expect(firmFunctions).toContain('export const getFirmAuditHistory');
+    expect(firmFunctions).toContain('Only active firm owners can view firm audit history.');
+    expect(firmFunctions).toContain("select('id,actor_id,action,table_name,record_id,old_data,new_data,created_at')");
+    expect(firmFunctions).toContain('changed_fields: changedFields.slice(0, 8)');
+    expect(configuration).toContain('getFirmAuditHistory');
+    expect(configuration).toContain('Firm activity audit log');
+    expect(configuration).toContain('Sensitive field values are not displayed here.');
+    expect(configuration).toContain('Showing up to 50 recent events.');
   });
 
   it('places website intake and a clearly non-live reputation configuration in client experience', () => {
@@ -160,11 +194,24 @@ describe('Firm settings workspace', () => {
     expect(postgrestMigration).toContain("notify pgrst, 'reload config'");
   });
 
+  it('uses native, bounded input controls for firm configuration values', () => {
+    expect(configuration).toContain("type?: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color'");
+    expect(configuration).toContain("type: 'url'");
+    expect(configuration).toContain("type: 'color'");
+    expect(configuration).toContain("type: 'number', min: 0, max: 100, step: 0.01");
+    expect(configuration).toContain("type: 'date'");
+    expect(configuration).toContain('min={field.min} max={field.max} step={field.step}');
+    expect(configuration).toContain('Restore defaults');
+    expect(configuration).toContain('onClick={() => setValues(definition.defaults)}');
+  });
+
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
     expect(configuration).toContain('They do not automatically create tasks');
-    expect(configuration).toContain('not yet applied automatically by invoice generation');
+    expect(configuration).toContain('applied when creating new draft invoices');
     expect(configuration).toContain('does not change MFA, sessions, database permissions');
-    expect(configuration).toContain('Automatic folder creation, upload defaults, retention execution and legal-hold enforcement still require integration');
+    expect(configuration).toContain('The default category is preselected in the upload form');
+    expect(configuration).toContain('New matters automatically receive this top-level folder structure');
+    expect(configuration).toContain('Retention execution and legal-hold enforcement still require integration');
     expect(configuration).toContain('must not be selectively sent only to clients expected to provide positive feedback');
   });
 

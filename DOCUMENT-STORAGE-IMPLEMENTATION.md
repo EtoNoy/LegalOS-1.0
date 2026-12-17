@@ -7,11 +7,11 @@ This document describes the implementation currently present in the repository. 
 - The private Supabase Storage bucket is named `legal-documents`.
 - `documents` stores the logical filing record: firm, client, matter, folder, category, description, tags and workflow status.
 - `document_versions` stores immutable file revisions. A successful upload becomes the current version; a new revision receives a new storage path rather than overwriting the previous file.
-- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
+- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope. The version-creation database RPC now independently enforces filename normalization, the same extension/MIME allowlist, non-null metadata, the size cap and a bounded version note; direct authenticated RPC calls cannot bypass those checks.
 - Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset. If a session expires between the resume check and a chunk request, the uploader creates one replacement session and restarts safely from byte zero; a second expiry is surfaced for manual recovery.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
 - Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
-- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
+- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action. The completion RPC now verifies that the exact private Storage object metadata row is gone before it marks the version cleaned, so a direct RPC call cannot falsely report successful cleanup while leaving an inaccessible orphaned object.
 - Version history and document activity are shown in the document detail view.
 - Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
 - Storage policies resolve every object through its immutable `document_versions` row rather than the mutable `documents.storage_path` pointer. Reads require an available version; creation and resumable updates require the initiating uploader's pending version; failed-file cleanup is restricted to that uploader. Every operation also checks active firm membership and matter-level access.
@@ -58,6 +58,9 @@ Apply these migrations in timestamp order after the foundational schema migratio
 27. `20261217200000_matter_time_entries.sql`
 28. `20261217210000_matter_time_entry_corrections.sql`
 29. `20261217220000_document_search_keyset_pagination.sql`
+30. `20261217220000_document_matter_integrity_metadata.sql`
+31. `20261217230000_validate_document_version_metadata.sql`
+32. `20261217240000_verify_storage_removal_before_cleanup.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
@@ -136,3 +139,30 @@ Migration: `20261217170000_document_activity_history_index.sql`. It replaces the
 The document metadata audit trigger now records changes to descriptions and tags as well as names, categories, status, client/matter associations and filing folders. The audit event records only the names of changed fields, not the description or tag values themselves, reducing the risk of duplicating potentially sensitive client information into the audit trail. The forward-only migration replaces the trigger definition and preserves the append-only activity model.
 
 Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
+
+
+## Initial document upload extension parsing — 17 December 2026
+
+The live `create_document_with_initial_version` definition was found to contain a doubled backslash in its standard-conforming SQL regular expression. PostgreSQL therefore treated the backslash as a literal character rather than matching the filename dot: a read-only query confirmed the bad pattern returns `matter.pdf`, whereas the intended single-backslash expression returns `pdf`. This prevented normal initial document uploads from passing the database extension/MIME allowlist even though the application-side validator accepted the file.
+
+Migration `20261217250000_fix_initial_document_upload_extension_parsing.sql` replaces the brittle expression with final-extension extraction using `substring` and a single escaped dot. It retains the existing membership, client, matter, folder, tag, file-size and MIME checks, and pins the function search path. The corrected expression and NFKC support were verified with read-only SQL against the connected PostgreSQL database. The migration is pending and has not been applied to the connected Supabase project.
+
+## Failed-upload cleanup verification — 17 December 2026
+
+Migration `20261217240000_verify_storage_removal_before_cleanup.sql` hardens the authenticated cleanup RPC. The uploader and matter-access checks remain in place, but the database now checks `storage.objects` for the exact `legal-documents` object path before setting `storage_cleaned_at` or recording the cleanup audit event. Calling the RPC directly without first removing the object now fails rather than silently leaving an inaccessible orphan in private storage. The function remains idempotent for retries after successful deletion. This migration is pending and has not been applied to the connected Supabase project.
+
+## Database-boundary validation for version metadata — 17 December 2026
+
+Migration `20261217230000_validate_document_version_metadata.sql` hardens `create_document_version` itself rather than relying only on the trusted server action. It normalises path-like filename characters, rejects blank or oversized filenames, requires a MIME type, checks extension/MIME pairs against the same allowlist used by the upload action, enforces the 50 MiB limit, and bounds version notes. The existing active-membership, document-scope and matter ethical-wall checks and document-row lock remain in place. This is metadata validation only: it is not file-content inspection or malware scanning. The migration is pending and has not been applied to the connected Supabase project.
+
+A read-only check of the connected project's Storage configuration confirmed that `legal-documents` is private, has a 50 MiB object limit, and has a MIME allowlist. Its current object policies require an exact `document_versions` row, uploader ownership for pending upload/update/delete, available status for reads, active firm membership and matter ethical-wall access. No Storage policy or bucket configuration was changed.
+
+## RLS-aware matter integrity metadata — 17 December 2026
+
+Migration `20261217220000_document_matter_integrity_metadata.sql` extends the keyset-paginated document search response with each accessible document's `matter_client_id` and `matter_exists` values. These are obtained through a same-firm `LEFT JOIN` to `matters` inside the existing `SECURITY INVOKER` RPC. The explicit `can_access_document` predicate and normal table RLS remain in force; a document behind an ethical wall is not returned, and its matter relationship is not exposed.
+
+The Document Centre uses this metadata to calculate its missing-client and orphaned-matter record checks without downloading the entire matter directory. A capability marker is included in the RPC response. If the database has not yet received this migration and does not return the marker, the UI retains the previous full matter-directory fallback rather than silently treating missing metadata as a clean result.
+
+This reduces redundant matter-directory retrieval, but it does not yet eliminate the Document Centre's full document-page loading for its existing client-side filtering and listing model. A later step should move integrity issue retrieval and the relevant filters to bounded server-side pages. The UI must continue to distinguish inaccessible records from genuinely broken relationships.
+
+This is a repository migration only; it has not been applied to the connected Supabase project. Until it is applied and verified in a non-production environment, the UI uses the explicit capability marker to retain its prior full matter-directory fallback.

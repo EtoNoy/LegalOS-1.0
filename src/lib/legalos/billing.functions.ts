@@ -98,3 +98,115 @@ export const getFirmBillingSummary = createServerFn({ method: 'GET' })
       overdueCents: Number(summary?.overdue_cents ?? 0),
     };
   });
+
+
+const invoiceDefaultsInput = z.object({ firmId: z.uuid() });
+
+export const getFirmBillingDefaults = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => invoiceDefaultsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const billingRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: {
+      currency?: string; taxLabel?: string; taxRate?: number | string;
+      paymentTermsDays?: number | string; invoicePrefix?: string; paymentInstructions?: string;
+    } | null; error: { message: string } | null }>;
+    const result = await billingRpc('get_firm_billing_defaults', { _firm: data.firmId });
+    if (result.error) throw new Error(result.error.message);
+    const defaults = result.data;
+    return {
+      currency: defaults?.currency ?? 'AUD',
+      taxLabel: defaults?.taxLabel ?? 'GST',
+      taxRate: Number(defaults?.taxRate ?? 0),
+      paymentTermsDays: Number(defaults?.paymentTermsDays ?? 14),
+      invoicePrefix: defaults?.invoicePrefix ?? 'INV',
+      paymentInstructions: defaults?.paymentInstructions ?? '',
+    };
+  });
+
+const createInvoiceInput = z.object({
+  firmId: z.uuid(),
+  matterId: z.uuid().nullable().optional(),
+  clientId: z.uuid().nullable().optional(),
+  issuedOn: z.iso.date(),
+  dueOn: z.iso.date().nullable().optional(),
+  notes: z.string().max(5000).optional(),
+  idempotencyKey: z.uuid(),
+  items: z.array(z.object({
+    description: z.string().trim().min(1).max(500),
+    quantity: z.number().positive().max(1_000_000).refine(value => Math.round(value * 1000) === value * 1000, 'Use up to three decimal places.'),
+    unitPriceCents: z.number().int().min(0).max(9_000_000_000_000_000),
+  })).min(1).max(100),
+});
+
+export const createFirmInvoice = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => createInvoiceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const invoiceRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await invoiceRpc('create_firm_invoice', {
+      _firm: data.firmId,
+      _matter: data.matterId ?? null,
+      _client: data.clientId ?? null,
+      _issued_on: data.issuedOn,
+      _due_on: data.dueOn ?? null,
+      _notes: data.notes ?? null,
+      _items: data.items.map(item => ({
+        description: item.description,
+        quantity: item.quantity,
+        unitPriceCents: item.unitPriceCents,
+      })),
+      _idempotency_key: data.idempotencyKey,
+    });
+    if (result.error) throw new Error(result.error.message);
+    if (!result.data) throw new Error('The invoice was not created.');
+    return { id: result.data };
+  });
+
+
+const invoiceItemsInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+
+export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => invoiceItemsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
+    if (access.error) throw new Error(access.error.message);
+    if (!access.data) throw new Error('Billing information is restricted to firm owners and solicitors.');
+    const itemsRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: Array<{
+      id: string; description: string; quantity: number | string;
+      unit_price_cents: number | string; line_total_cents: number | string; position: number;
+    }> | null; error: { message: string } | null }>;
+    const result = await itemsRpc('get_firm_invoice_items', { _firm: data.firmId, _invoice: data.invoiceId });
+    if (result.error) throw new Error(result.error.message);
+    return result.data ?? [];
+  });
+
+
+const issueInvoiceInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+
+export const issueFirmInvoice = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => issueInvoiceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const issueRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await issueRpc('issue_firm_invoice', { _firm: data.firmId, _invoice: data.invoiceId });
+    if (result.error) throw new Error(result.error.message);
+    if (!result.data) throw new Error('The invoice could not be issued.');
+    return { id: result.data };
+  });

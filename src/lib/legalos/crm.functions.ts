@@ -368,7 +368,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     }
     let timeEntries: Array<{ id: string; firm_id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; updated_at: string }> = [];
     if (matterIds.length) {
-      const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
       const timeResult = await rpc('get_matter_time_entries', { _firm_id: data.firmId, _matter_ids: matterIds });
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
@@ -387,7 +387,7 @@ export const addMatterTimeEntry = createServerFn({ method: 'POST' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
     const result = await rpc('record_matter_time_entry', {
       _firm_id: data.firmId, _matter_id: data.matterId, _description: data.description,
       _duration_minutes: data.durationMinutes, _work_date: data.workDate, _billable: data.billable,
@@ -408,7 +408,7 @@ export const updateMatterTimeEntry = createServerFn({ method: 'POST' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
     const result = await rpc('update_matter_time_entry', {
       _firm_id: data.firmId, _entry_id: data.entryId, _matter_id: data.matterId,
       _description: data.description, _duration_minutes: data.durationMinutes,
@@ -423,7 +423,7 @@ export const deleteMatterTimeEntry = createServerFn({ method: 'POST' })
   .inputValidator(input => firmIdSchema.extend({ entryId: z.uuid(), matterId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const rpc = context.supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
     const result = await rpc('delete_matter_time_entry', {
       _firm_id: data.firmId, _entry_id: data.entryId, _matter_id: data.matterId,
     });
@@ -949,7 +949,7 @@ export const convertEnquiryToClient = createServerFn({ method: 'POST' })
   .inputValidator((input) => conversionInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const rpc = context.supabase.rpc as unknown as (
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       name: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: unknown; error: { message: string } | null }>;
