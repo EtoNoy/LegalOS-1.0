@@ -349,21 +349,21 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       </>}
       {mode === 'invoice' && <>
         <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Matter<select className="select-field" required value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">{matters.isPending ? 'Loading matters…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
+        <label>Matter<select className="select-field" required value={matterId} onChange={event => { invoiceCreationKey.current = ''; setMatterId(event.target.value); }}><option value="">{matters.isPending ? 'Loading matters…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
         <div className="rounded-lg border p-3 space-y-1">
           <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
           <p className="muted-copy">The draft uses the firm’s saved billing settings. The database calculates tax, invoice numbering and totals.</p>
         </div>
-        <label>Line item description<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => setInvoiceDescription(event.target.value)}/></label>
+        <label>Line item description<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value); }}/></label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>Quantity<input className="field" type="number" min="0.001" max="1000000" step="0.001" required value={invoiceQuantity} onChange={event => setInvoiceQuantity(event.target.value)}/></label>
-          <label>Unit price ({billingDefaultsQuery.data?.currency ?? 'currency'})<input className="field" type="number" min="0" step="0.01" required value={invoiceUnitPrice} onChange={event => setInvoiceUnitPrice(event.target.value)}/></label>
+          <label>Quantity<input className="field" type="number" min="0.001" max="1000000" step="0.001" required value={invoiceQuantity} onChange={event => { invoiceCreationKey.current = ''; setInvoiceQuantity(event.target.value); }}/></label>
+          <label>Unit price ({billingDefaultsQuery.data?.currency ?? 'currency'})<input className="field" type="number" min="0" step="0.01" required value={invoiceUnitPrice} onChange={event => { invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value); }}/></label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>Invoice date<input className="field" type="date" required value={invoiceIssuedOn} onChange={event => setInvoiceIssuedOn(event.target.value)}/></label>
-          <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} onChange={event => setInvoiceDueOn(event.target.value)}/></label>
+          <label>Invoice date<input className="field" type="date" required value={invoiceIssuedOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceIssuedOn(event.target.value); }}/></label>
+          <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDueOn(event.target.value); }}/></label>
         </div>
-        <label>Internal invoice notes (optional)<textarea className="field" rows={3} maxLength={5000} value={invoiceNotes} onChange={event => setInvoiceNotes(event.target.value)}/></label>
+        <label>Internal invoice notes (optional)<textarea className="field" rows={3} maxLength={5000} value={invoiceNotes} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }}/></label>
         <p className="muted-copy">Quick Add creates a draft only. It does not issue, email or send the invoice. Review the draft in Billing before issuing it.</p>
       </>}
       {mode === 'matter' && <>
