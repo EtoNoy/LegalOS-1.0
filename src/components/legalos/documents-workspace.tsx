@@ -514,7 +514,7 @@ export function DocumentsWorkspace() {
         name: view.name.trim().slice(0, 80),
         filters: {
           search: filters['search'], folder: filters['folder'],
-          folderId: typeof filters['folder']Id === 'string' ? filters['folder']Id : '',
+          folderId: typeof filters['folderId'] === 'string' ? filters['folderId'] : '',
           clientFilter: filters['clientFilter'], matterFilter: filters['matterFilter'],
           statusFilter: filters['statusFilter'], categoryFilter: filters['categoryFilter'],
           sortBy: filters['sortBy'], quickView: filters['quickView'] as DocumentQuickView,
@@ -814,7 +814,7 @@ export function DocumentsWorkspace() {
     const view = savedDocumentViews.find(item => item.id === viewId);
     setActiveSavedViewId(view?.id ?? '');
     if (!view) return;
-    setSearch(view.filters['search']); setFolder(view.filters['folder']); setSelectedFolderId(view.filters['folder']Id ?? '');
+    setSearch(view.filters['search']); setFolder(view.filters['folder']); setSelectedFolderId(view.filters['folderId'] ?? '');
     setClientFilter(view.filters['clientFilter']); setMatterFilter(view.filters['matterFilter']);
     setStatusFilter(view.filters['statusFilter']); setCategoryFilter(view.filters['categoryFilter']);
     setSortBy(view.filters['sortBy']); setQuickView(view.filters['quickView']);
