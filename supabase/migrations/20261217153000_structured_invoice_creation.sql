@@ -5,7 +5,10 @@ alter table public.invoices
   add column if not exists subtotal_cents bigint not null default 0 check (subtotal_cents >= 0),
   add column if not exists tax_cents bigint not null default 0 check (tax_cents >= 0),
   add column if not exists tax_rate numeric(7,4) not null default 0 check (tax_rate between 0 and 100),
-  add column if not exists notes text;
+  add column if not exists notes text,
+  add column if not exists creation_key uuid;
+
+create unique index invoices_firm_creation_key_idx on public.invoices(firm_id, creation_key) where creation_key is not null;
 
 do $$
 begin
@@ -109,7 +112,7 @@ revoke all on function public.get_firm_invoice_items(uuid, uuid) from public, an
 grant execute on function public.get_firm_invoice_items(uuid, uuid) to authenticated;
 
 create or replace function public.create_firm_invoice(
-  _firm uuid, _matter uuid, _client uuid, _issued_on date, _due_on date, _notes text, _items jsonb
+  _firm uuid, _matter uuid, _client uuid, _issued_on date, _due_on date, _notes text, _items jsonb, _idempotency_key uuid
 )
 returns uuid language plpgsql security definer set search_path = ''
 as $$
@@ -137,6 +140,9 @@ declare
 begin
   if actor is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
     raise exception 'Billing access is restricted to firm owners and solicitors.' using errcode = '42501';
+  end if;
+  if _idempotency_key is null then
+    raise exception 'An invoice creation key is required.' using errcode = '22023';
   end if;
   if _items is null or jsonb_typeof(_items) <> 'array' then
     raise exception 'Add at least one invoice line item.' using errcode = '22023';
@@ -212,6 +218,9 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(_firm::text, 0));
+  select i.id into invoice_id from public.invoices i
+    where i.firm_id = _firm and i.creation_key = _idempotency_key;
+  if found then return invoice_id; end if;
   insert into public.firm_invoice_counters(firm_id, next_number)
   values (
     _firm,
@@ -224,11 +233,11 @@ begin
 
   insert into public.invoices(
     firm_id, matter_id, client_id, number, amount_cents, currency, status,
-    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, notes
+    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, notes, creation_key
   ) values (
     _firm, _matter, resolved_client, invoice_number, total, currency_code, 'draft',
     coalesce(_issued_on, current_date), coalesce(_due_on, coalesce(_issued_on, current_date) + payment_terms),
-    subtotal, tax_amount, tax_rate_value, nullif(trim(coalesce(_notes,'')), '')
+    subtotal, tax_amount, tax_rate_value, nullif(trim(coalesce(_notes,'')), ''), _idempotency_key
   ) returning id into invoice_id;
 
   for item in select value from jsonb_array_elements(_items) loop
@@ -243,7 +252,7 @@ begin
   return invoice_id;
 end;
 $$;
-revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb) from public, anon;
+revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) from public, anon;
 grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb) to authenticated;
 comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb) is
   'Creates a draft invoice atomically; validates firm/matter/client access, applies saved billing defaults, allocates a firm-unique invoice number and calculates all totals server-side.';
