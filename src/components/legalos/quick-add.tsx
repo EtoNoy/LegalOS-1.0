@@ -205,6 +205,9 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'crm-workspace'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'client-profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing'] }),
       ]);
       onClose();
