@@ -4,6 +4,7 @@ import { loadFirmMemberDirectory } from './member-directory';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
+import type { AnalyticsResult } from '@/lib/legalos/analytics-utils';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { buildSearchOrFilter } from '@/lib/legalos/crm-utils';
 import { wouldCreateDocumentFolderCycle } from './document-utils';
@@ -1711,4 +1712,28 @@ export const getMatterAccessActivity = createServerFn({ method: 'GET' })
           : 'Former member',
       };
     });
+  });
+
+
+export const getFirmAnalytics = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => z.object({
+    firmId: z.uuid(),
+    from: z.iso.date(),
+    to: z.iso.date(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const result = await rpc('get_firm_analytics', {
+      _firm_id: data.firmId,
+      _from: data.from,
+      _to: data.to,
+    });
+    fail(result.error);
+    return result.data as AnalyticsResult;
   });
