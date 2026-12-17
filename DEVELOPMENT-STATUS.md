@@ -20,10 +20,13 @@ Updated: 17 December 2026
 - Added focused migration regression tests, including a guard against incorrectly doubled SQL regex escapes and checks that the public RPC remains anonymous-only.
 - Added a second migration pinning the high-impact matter/document access helpers and public endpoints to an empty `search_path`. The function bodies were checked to use schema-qualified references. No function EXECUTE grants are changed by this migration.
 - A live, read-only catalogue check confirmed the three public endpoints are intentionally `anon`-only. It also exposed that the first draft of the rate-limit migration would have widened the enquiry RPC to `authenticated` and reset already-empty paths; both issues were corrected in the branch before any live application.
+- A further read-only review found that two billing aggregate `SECURITY DEFINER` RPCs bypassed invoice/payment RLS without applying matter ethical-wall checks. Added a forward migration to filter billing summaries and payment totals through `can_access_matter`, while retaining owner/solicitor role checks.
+- The same review found that the idempotent payment-write RPC bypassed payment RLS and did not independently check access to a restricted matter invoice. Added a forward migration to lock the invoice and verify matter access before both new payment writes and idempotent replay responses. Added regression tests for these boundaries.
 
 ## Verification
 
 - The CI run for the initial settings-validation and development-branch workflow changes passed: automated tests, production build and TypeScript checks.
+- The latest completed workflow attempt for commit `639ef5c` passed automated tests, production build and TypeScript checks; GitHub was still in post-job cleanup when last inspected. The new billing ethical-wall migrations/tests were added afterwards and still require a fresh CI result.
 - The first public-enquiry hardening CI run exposed one incorrect test expectation (the SQL checks `char_length(coalesce(...))`); the assertion was corrected and the rerun passed tests, production build and TypeScript checks.
 - The connected Supabase project's current public-schema inventory reports 32 tables, all with RLS enabled.
 - Supabase critical-severity checks currently report no findings. Warning-level findings include three intentionally public SECURITY DEFINER endpoints and 27 authenticated SECURITY DEFINER functions, plus disabled leaked-password protection. The public endpoints are not blanket grant-removal candidates: the website intake and token-based calendar feed are intended public APIs. Review every function's caller checks, tenant scoping, and exposure individually.
@@ -32,8 +35,8 @@ Updated: 17 December 2026
 
 ## Next priorities
 
-1. Inspect CI for the latest branch commit; resolve any test, type-check or build failures.
-2. Continue function-by-function review of the remaining authenticated SECURITY DEFINER routines. Prioritise firm membership changes, matter access, document lifecycle, billing and enquiry conversion; do not revoke intended RPC grants without verifying callers.
+1. Inspect CI for the latest branch commit, including the new billing ethical-wall tests; resolve any test, type-check or build failures.
+2. Continue function-by-function review of the remaining authenticated SECURITY DEFINER routines. Prioritise firm membership changes, matter access, document lifecycle and enquiry conversion; do not revoke intended RPC grants without verifying callers.
 3. Replace the Document Centre's full-browser relationship-integrity scan with RLS/ethical-wall-aware database summary and paginated issue queries. Preserve the current incomplete/error states and never report inaccessible matters as orphaned.
 4. Design malware scanning, OCR/content indexing, legal holds and retention as separate, auditable workflows; do not represent metadata allowlists or client hashes as malware protection or server-verified integrity.
 5. Verify all pending migrations on a non-production Supabase branch before requesting permission for any live application.
