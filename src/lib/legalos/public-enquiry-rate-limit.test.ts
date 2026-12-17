@@ -6,9 +6,9 @@ const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261
 
 describe('public enquiry rate-limit hardening', () => {
   it('pins public SECURITY DEFINER intake functions to a safe search path', () => {
-    expect(migration).toContain('alter function public.public_intake_firm(uuid)');
-    expect(migration).toContain('alter function public.calendar_feed_events(text)');
-    expect(migration.match(/set search_path = pg_catalog, public, pg_temp/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(migration).toContain("alter function public.public_intake_firm(uuid)\n  set search_path = '';");
+    expect(migration).toContain("alter function public.calendar_feed_events(text)\n  set search_path = '';");
+    expect(migration.match(/set search_path = ''/g)?.length).toBe(1);
   });
 
   it('serializes submissions per firm before checking the hourly limit', () => {
