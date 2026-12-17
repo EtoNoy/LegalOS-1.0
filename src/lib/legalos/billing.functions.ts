@@ -192,3 +192,21 @@ export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
     if (result.error) throw new Error(result.error.message);
     return result.data ?? [];
   });
+
+
+const issueInvoiceInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+
+export const issueFirmInvoice = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => issueInvoiceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const issueRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await issueRpc('issue_firm_invoice', { _firm: data.firmId, _invoice: data.invoiceId });
+    if (result.error) throw new Error(result.error.message);
+    if (!result.data) throw new Error('The invoice could not be issued.');
+    return { id: result.data };
+  });
