@@ -20,6 +20,7 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('create unique index invoices_firm_creation_key_idx');
     expect(migration).toContain('create table public.invoice_items');
     expect(migration).toContain('unique (invoice_id, position)');
+    expect(migration).toContain('line_total_cents bigint, "position" integer');
     expect(migration).toContain('foreign key (invoice_id, firm_id)');
   });
 
@@ -48,6 +49,7 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated');
     expect(migration).toContain('does not email the client or initiate payment processing');
     const issueStart = migration.indexOf('create or replace function public.issue_firm_invoice');
+    expect(migration.slice(issueStart)).toContain('from public.invoices i where i.id = _invoice and i.firm_id = _firm\n  for update;');
     expect(migration.slice(issueStart)).toContain('for update;');
     expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, tax_label, notes, creation_key");
   });
