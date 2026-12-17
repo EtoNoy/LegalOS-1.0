@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/integrations/supabase/client';
 import { validateDocumentFileSignature } from './document-file-signature';
+import { calculateDocumentSha256 } from './document-checksum';
 
 const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
 const CHUNK_SIZE = 6 * 1024 * 1024;
@@ -108,13 +109,20 @@ function wait(milliseconds: number): Promise<void> {
  * TUS stores its short-lived upload URL locally so a reselected file can
  * continue from the last confirmed chunk after a temporary connection loss.
  */
+export function buildResumableUploadFingerprint(storagePath: string, file: Pick<File, 'name' | 'size' | 'lastModified'>, contentSha256: string): string {
+  return 'legalos:tus:v2:' + storagePath + ':' + file.size + ':' + file.lastModified + ':' + file.name + ':' + contentSha256;
+}
+
 export async function uploadLegalDocument(
   file: File,
   storagePath: string,
   contentType: string,
   onProgress?: UploadProgress,
-): Promise<void> {
+): Promise<string> {
   await validateDocumentFileSignature(file, contentType);
+  // Bind resumable sessions to the actual file contents, not just its mutable
+  // name/size/mtime metadata. Return the same digest for immutable version audit.
+  const contentSha256 = await calculateDocumentSha256(file);
   if (file.size <= RESUMABLE_THRESHOLD) {
     const { error } = await supabase.storage.from('legal-documents').upload(
       storagePath,
@@ -123,7 +131,7 @@ export async function uploadLegalDocument(
     );
     if (error) throw new Error(error.message);
     onProgress?.(file.size, file.size);
-    return;
+    return contentSha256;
   }
 
   const sessionResult = await supabase.auth.getSession();
@@ -132,7 +140,7 @@ export async function uploadLegalDocument(
   if (!accessToken) throw new Error('Your secure session has expired. Sign in again before uploading.');
 
   const endpoint = storageResumableEndpoint();
-  const fingerprint = 'legalos:tus:v1:' + storagePath + ':' + file.size + ':' + file.lastModified + ':' + file.name;
+  const fingerprint = buildResumableUploadFingerprint(storagePath, file, contentSha256);
   let uploadUrl = readSavedUpload(fingerprint);
   let offset = 0;
   let expiredSessionRecreated = false;
@@ -241,4 +249,5 @@ export async function uploadLegalDocument(
   }
 
   clearSavedUpload(fingerprint);
+  return contentSha256;
 }
