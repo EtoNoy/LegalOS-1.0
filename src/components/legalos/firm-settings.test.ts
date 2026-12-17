@@ -210,7 +210,8 @@ describe('Firm settings workspace', () => {
     expect(configuration).toContain('applied when creating new draft invoices');
     expect(configuration).toContain('does not change MFA, sessions, database permissions');
     expect(configuration).toContain('The default category is preselected in the upload form');
-    expect(configuration).toContain('automatic folder creation, retention execution and legal-hold enforcement still require integration');
+    expect(configuration).toContain('New matters automatically receive this top-level folder structure');
+    expect(configuration).toContain('Retention execution and legal-hold enforcement still require integration');
     expect(configuration).toContain('must not be selectively sent only to clients expected to provide positive feedback');
   });
 
