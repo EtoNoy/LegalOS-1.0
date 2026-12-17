@@ -8,9 +8,9 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
-type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
+type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string };
@@ -57,7 +57,7 @@ export function BillingWorkspace() {
   const get = useServerFn(getFirmRecords);
   const recordPayment = useServerFn(recordInvoicePayment);
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
-  const getPaymentHistory = useServerFn(getInvoicePaymentHistory);
+  const getPaymentHistory = useServerFn(getInvoicePaymentHistory);\n  const getInvoiceItems = useServerFn(getFirmInvoiceItems);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
   const createInvoice = useServerFn(createFirmInvoice);
   const getBillingDefaults = useServerFn(getFirmBillingDefaults);
@@ -140,7 +140,7 @@ export function BillingWorkspace() {
   const getBalance = (invoice: Invoice) => invoice.status === 'paid' ? 0 : Math.max(0, invoice.amount_cents - getPaid(invoice));
   const getClientName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
-    return matter?.client_id ? clientById.get(matter.client_id)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No matter linked';
+    const clientId = invoice.client_id ?? matter?.client_id;\n    return clientId ? clientById.get(clientId)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No client linked';
   };
   const getMatterName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
@@ -207,7 +207,7 @@ export function BillingWorkspace() {
       ? Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)) : 0), 0);
   const invoiceTaxPreview = Math.round(invoiceSubtotalPreview * (billingDefaultsQuery.data?.taxRate ?? 0) / 100);
 
-  const paymentMutation = useMutation({
+  const selectedInvoiceItemsQuery = useQuery({\n    queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],\n    queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),\n    enabled: !!firmId && permitted && !!selected,\n  });\n  const paymentMutation = useMutation({
     mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string; idempotencyKey: string }) => recordPayment({ data: { firmId, ...input } }),
     onSuccess: async (_result, variables) => {
       setPaymentAmount('');
@@ -311,6 +311,17 @@ export function BillingWorkspace() {
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
         <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Created</dt><dd>{dateLabel(selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
+        <div className="billing-payment-history">
+          <div className="section-heading"><div><h2>Invoice breakdown</h2><p className="muted-copy">Stored line items and server-calculated totals.</p></div></div>
+          {selectedInvoiceItemsQuery.isPending ? <p className="sample-note">Loading invoice breakdown…</p> : selectedInvoiceItemsQuery.error ? <p role="alert" className="notice-band">{selectedInvoiceItemsQuery.error.message}</p> : selectedInvoiceItemsQuery.data?.length ? <>
+            {selectedInvoiceItemsQuery.data.map(item => <div className="billing-payment-row" key={item.id}><div className="min-w-0 flex-1"><strong>{item.description}</strong><small>{Number(item.quantity)} × {money(Number(item.unit_price_cents), selected.currency)}</small></div><strong>{money(Number(item.line_total_cents), selected.currency)}</strong></div>)}
+            <div className="mt-3 space-y-1 text-sm">
+              <div className="flex justify-between"><span>Subtotal</span><strong>{money(selected.subtotal_cents ?? selected.amount_cents, selected.currency)}</strong></div>
+              <div className="flex justify-between"><span>Tax ({Number(selected.tax_rate ?? 0)}%)</span><strong>{money(selected.tax_cents ?? 0, selected.currency)}</strong></div>
+              <div className="flex justify-between border-t border-border pt-2"><span>Total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div>
+            </div>
+          </> : <p className="sample-note">This invoice predates structured line items. Its stored total remains available above.</p>}
+        </div>
         {getBalance(selected) > 0 && !['draft', 'void'].includes(selected.status) && <section className="billing-payment-history"><div className="section-heading"><div><h2>Record a payment</h2><p className="muted-copy">Record money received against this invoice. This does not process a card payment.</p></div></div><form className="form-stack" onSubmit={submitPayment}><label>Amount received<input className="field" type="number" inputMode="decimal" min="0.01" max={(getBalance(selected) / 100).toFixed(2)} step="0.01" required value={paymentAmount} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentAmount(event.target.value); setPaymentNotice(''); }} placeholder={`Up to ${(getBalance(selected) / 100).toFixed(2)}`}/></label><label>Payment method<select className="select-field" value={paymentMethod} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentMethod(event.target.value); }}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card_external">Card (processed externally)</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Date received<input className="field" type="date" required value={paymentDate} max={localDateValue()} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentDate(event.target.value); }}/></label><div className="flex flex-wrap items-center gap-3"><Button disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Recording…' : 'Record payment'}</Button><span className="muted-copy">Remaining: {money(getBalance(selected), selected.currency)}</span></div>{paymentNotice && <p role="status" className="notice-band">{paymentNotice}</p>}{paymentMutation.error && <p role="alert" className="notice-band">{paymentMutation.error.message}</p>}</form></section>}
         <div className="billing-payment-history"><div className="section-heading"><div><h2>Payment history</h2></div></div>{selectedPaymentsQuery.isPending ? <p className="sample-note">Loading payment history…</p> : selectedPaymentsQuery.error ? <p className="notice-band" role="alert">{selectedPaymentsQuery.error.message}</p> : selectedPaymentsQuery.data?.records.length ? <>{selectedPaymentsQuery.data.records.map(payment => <div className="billing-payment-row" key={payment.id}><span className="billing-payment-icon"><CheckCircle2 size={15}/></span><div><strong>{money(payment.amount_cents, selected.currency)}</strong><small>{dateLabel(payment.paid_on)} · {paymentMethodLabel(payment.method)}</small></div><span className="billing-payment-reference">{payment.id.slice(0, 8)}</span></div>)}{selectedPaymentsQuery.data.total > selectedPaymentsQuery.data.records.length && <p className="sample-note">Showing the latest {selectedPaymentsQuery.data.records.length} of {selectedPaymentsQuery.data.total} payments.</p>}</> : <p className="sample-note">No payments recorded.</p>}</div>
       </Modal>}
