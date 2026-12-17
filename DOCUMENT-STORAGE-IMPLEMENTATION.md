@@ -141,6 +141,12 @@ The document metadata audit trigger now records changes to descriptions and tags
 Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
 
 
+## Initial document upload extension parsing — 17 December 2026
+
+The live `create_document_with_initial_version` definition was found to contain a doubled backslash in its standard-conforming SQL regular expression. PostgreSQL therefore treated the backslash as a literal character rather than matching the filename dot: a read-only query confirmed the bad pattern returns `matter.pdf`, whereas the intended single-backslash expression returns `pdf`. This prevented normal initial document uploads from passing the database extension/MIME allowlist even though the application-side validator accepted the file.
+
+Migration `20261217250000_fix_initial_document_upload_extension_parsing.sql` replaces the brittle expression with final-extension extraction using `substring` and a single escaped dot. It retains the existing membership, client, matter, folder, tag, file-size and MIME checks, and pins the function search path. The corrected expression and NFKC support were verified with read-only SQL against the connected PostgreSQL database. The migration is pending and has not been applied to the connected Supabase project.
+
 ## Failed-upload cleanup verification — 17 December 2026
 
 Migration `20261217240000_verify_storage_removal_before_cleanup.sql` hardens the authenticated cleanup RPC. The uploader and matter-access checks remain in place, but the database now checks `storage.objects` for the exact `legal-documents` object path before setting `storage_cleaned_at` or recording the cleanup audit event. Calling the RPC directly without first removing the object now fails rather than silently leaving an inaccessible orphan in private storage. The function remains idempotent for retries after successful deletion. This migration is pending and has not been applied to the connected Supabase project.
