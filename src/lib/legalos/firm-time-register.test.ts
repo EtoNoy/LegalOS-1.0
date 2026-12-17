@@ -16,7 +16,7 @@ describe('Firm time register access and workflow', () => {
   });
 
   it('relies on matter-level RLS so ethical walls remain effective', () => {
-    expect(timeRegisterFunction).toContain('The table\'s RLS keeps matter ethical walls in force.');
+    expect(timeRegisterFunction).not.toContain('service_role');
     expect(timeMigration).toContain('public.can_access_matter(matter_id)');
     expect(timeMigration).toContain('Members read accessible matter time');
   });
