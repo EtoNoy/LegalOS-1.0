@@ -30,6 +30,8 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('legalos:quick-add-timer:');
     expect(source).toContain('localStorage.getItem(timerStorageKey(firmId))');
     expect(source).toContain('localStorage.setItem(timerStorageKey(firmId)');
+    expect(source).toContain('JSON.stringify({ accumulatedSeconds: timer.accumulatedSeconds, startedAt: timer.startedAt })');
+    expect(source).toContain('matter details and work descriptions are not stored in browser storage');
     expect(source).toContain('startedAt: Date.now()');
     expect(source).toContain('Resume');
     expect(source).toContain('Pause');
