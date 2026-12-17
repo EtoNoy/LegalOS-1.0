@@ -137,6 +137,8 @@ describe('Firm settings workspace', () => {
     expect(source).toContain('JSON.stringify(preferences) === savedPreferencesSnapshot');
     expect(source).toContain('All preferences are saved.');
     expect(source).toContain("useEffect(() => { setFullName(profile?.full_name ?? ''); }, [profile?.full_name]);");
+    expect(source).toContain('Restore personal defaults');
+    expect(source).toContain('JSON.stringify(preferences) === JSON.stringify(defaultPersonalPreferences)');
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {
