@@ -10,9 +10,9 @@ import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
-type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
+type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string; email?: string | null; phone?: string | null };
@@ -63,7 +63,7 @@ export function BillingWorkspace() {
   const getInvoiceItems = useServerFn(getFirmInvoiceItems);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
   const createInvoice = useServerFn(createFirmInvoice);
-  const getBillingDefaults = useServerFn(getFirmBillingDefaults);
+  const getBillingDefaults = useServerFn(getFirmBillingDefaults);\n  const issueInvoice = useServerFn(issueFirmInvoice);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -75,7 +75,7 @@ export function BillingWorkspace() {
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateValue());
   const [paymentNotice, setPaymentNotice] = useState('');
-  const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);
+  const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);\n  const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [invoiceMatterId, setInvoiceMatterId] = useState('');
   const [invoiceClientId, setInvoiceClientId] = useState('');
   const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDateValue());
@@ -218,6 +218,20 @@ export function BillingWorkspace() {
     queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],
     queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),
     enabled: !!firmId && permitted && !!selected,
+  });
+
+
+  const issueInvoiceMutation = useMutation({
+    mutationFn: () => issueInvoice({ data: { firmId, invoiceId: selected!.id } }),
+    onSuccess: async () => {
+      setSelected(current => current ? { ...current, status: 'sent', issued_at: new Date().toISOString() } : current);
+      setIssueConfirmOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+      ]);
+      toast.success('Invoice marked as issued. It has not been emailed to the client.');
+    },
   });
 
   const downloadInvoicePdf = async () => {
@@ -364,7 +378,7 @@ export function BillingWorkspace() {
           <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={createInvoiceMutation.isPending} onClick={() => setInvoiceCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={createInvoiceMutation.isPending || billingDefaultsQuery.isPending || billingDefaultsQuery.isError || (!invoiceMatterId && !invoiceClientId) || invoiceItems.some(item => !item.description.trim() || !item.quantity || !item.unitPrice || !Number.isFinite(Number(item.quantity)) || !Number.isFinite(Number(item.unitPrice)) || Number(item.quantity) <= 0 || Number(item.unitPrice) < 0)}>{createInvoiceMutation.isPending ? 'Creating…' : 'Create draft invoice'}</Button></div>
         </form>
       </Modal>}
-      {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending) return; setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
+      {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending || issueInvoiceMutation.isPending) return; setSelected(null); setIssueConfirmOpen(false); setPaymentNotice(''); paymentMutation.reset(); issueInvoiceMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
         <div className="flex justify-end"><Button size="sm" variant="outline" onClick={downloadInvoicePdf} disabled={selectedInvoiceItemsQuery.isPending || selectedInvoiceItemsQuery.isError}><Download size={14}/>Download PDF</Button></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
@@ -380,6 +394,14 @@ export function BillingWorkspace() {
             </div>
           </> : <p className="sample-note">This invoice predates structured line items. Its stored total remains available above.</p>}
         </div>
+        {selected.status === 'draft' && <section className="billing-payment-history">
+          <div className="section-heading"><div><h2>Issue invoice</h2><p className="muted-copy">Issuing changes the invoice to awaiting payment. It does not email the client or process a payment.</p></div></div>
+          {!issueConfirmOpen ? <Button size="sm" onClick={() => { setIssueConfirmOpen(true); issueInvoiceMutation.reset(); }}>Mark as issued</Button> : <div className="space-y-3">
+            <p className="notice-band">Confirm that the invoice is final. Download the PDF and send it through your firm’s approved communication channel.</p>
+            {issueInvoiceMutation.error && <p role="alert" className="notice-band">{issueInvoiceMutation.error.message}</p>}
+            <div className="flex flex-wrap gap-2"><Button size="sm" disabled={issueInvoiceMutation.isPending || selectedInvoiceItemsQuery.isPending || !selectedInvoiceItemsQuery.data?.length || !(selected.client_id ?? (selected.matter_id ? matterById.get(selected.matter_id)?.client_id : null)) || selected.amount_cents <= 0} onClick={() => issueInvoiceMutation.mutate()}>{issueInvoiceMutation.isPending ? 'Issuing…' : 'Confirm and issue invoice'}</Button><Button size="sm" variant="outline" disabled={issueInvoiceMutation.isPending} onClick={() => setIssueConfirmOpen(false)}>Keep as draft</Button></div>
+          </div>}
+        </section>}
         {getBalance(selected) > 0 && !['draft', 'void'].includes(selected.status) && <section className="billing-payment-history"><div className="section-heading"><div><h2>Record a payment</h2><p className="muted-copy">Record money received against this invoice. This does not process a card payment.</p></div></div><form className="form-stack" onSubmit={submitPayment}><label>Amount received<input className="field" type="number" inputMode="decimal" min="0.01" max={(getBalance(selected) / 100).toFixed(2)} step="0.01" required value={paymentAmount} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentAmount(event.target.value); setPaymentNotice(''); }} placeholder={`Up to ${(getBalance(selected) / 100).toFixed(2)}`}/></label><label>Payment method<select className="select-field" value={paymentMethod} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentMethod(event.target.value); }}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card_external">Card (processed externally)</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Date received<input className="field" type="date" required value={paymentDate} max={localDateValue()} disabled={paymentMutation.isPending} onChange={event => { if (selected) paymentRequestKeys.current.delete(selected.id); setPaymentDate(event.target.value); }}/></label><div className="flex flex-wrap items-center gap-3"><Button disabled={paymentMutation.isPending}>{paymentMutation.isPending ? 'Recording…' : 'Record payment'}</Button><span className="muted-copy">Remaining: {money(getBalance(selected), selected.currency)}</span></div>{paymentNotice && <p role="status" className="notice-band">{paymentNotice}</p>}{paymentMutation.error && <p role="alert" className="notice-band">{paymentMutation.error.message}</p>}</form></section>}
         <div className="billing-payment-history"><div className="section-heading"><div><h2>Payment history</h2></div></div>{selectedPaymentsQuery.isPending ? <p className="sample-note">Loading payment history…</p> : selectedPaymentsQuery.error ? <p className="notice-band" role="alert">{selectedPaymentsQuery.error.message}</p> : selectedPaymentsQuery.data?.records.length ? <>{selectedPaymentsQuery.data.records.map(payment => <div className="billing-payment-row" key={payment.id}><span className="billing-payment-icon"><CheckCircle2 size={15}/></span><div><strong>{money(payment.amount_cents, selected.currency)}</strong><small>{dateLabel(payment.paid_on)} · {paymentMethodLabel(payment.method)}</small></div><span className="billing-payment-reference">{payment.id.slice(0, 8)}</span></div>)}{selectedPaymentsQuery.data.total > selectedPaymentsQuery.data.records.length && <p className="sample-note">Showing the latest {selectedPaymentsQuery.data.records.length} of {selectedPaymentsQuery.data.total} payments.</p>}</> : <p className="sample-note">No payments recorded.</p>}</div>
       </Modal>}
