@@ -72,6 +72,8 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("if (mode === 'invoice')");
     expect(source).toContain("items: [{ description, quantity, unitPriceCents }]");
     expect(source).toContain('idempotencyKey: invoiceCreationKey.current');
+    expect(source).toContain("invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value)");
+    expect(source).toContain("invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value)");
     expect(source).toContain("Review it in Billing before issuing it to the client.");
     expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] })");
     expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] })");
