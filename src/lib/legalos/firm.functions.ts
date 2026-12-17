@@ -76,6 +76,20 @@ export const updateProfile = createServerFn({ method: 'POST' })
     fail(result.error);
     return result.data;
   });
+export const getFirmDocumentDefaults = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: { folderTemplate?: string; fileNamingConvention?: string; defaultDocumentCategory?: string } | null; error: { message: string } | null }>;
+    const result = await rpc('get_firm_document_defaults', { _firm: data.firmId });
+    fail(result.error);
+    return result.data ?? { folderTemplate: '', fileNamingConvention: '', defaultDocumentCategory: '' };
+  });
+
 export const getFirmSettings = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.parse(input))
