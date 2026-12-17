@@ -91,3 +91,9 @@ Updated: 17 December 2026
 
 - The connected `legal-documents` bucket is private and has a 50 MiB limit. Inspected object policies require matching document-version state, uploader ownership for pending/failed object operations, and matter-access checks.
 - The live `complete_failed_document_version_cleanup(uuid, uuid)` RPC is executable by `authenticated`, but its deployed body does not check `storage.objects` before marking cleanup complete. The pending `20261217241000_verify_storage_removal_before_cleanup.sql` adds that database-side verification. This is a confirmed production deployment gap; the repository migration must be tested on non-production and then explicitly approved before application.
+
+### Additional confirmed live billing risk
+
+- Live definitions of `get_firm_billing_summary` and `get_invoice_payment_totals` aggregate firm-wide invoice/payment data without filtering restricted matters through `can_access_matter`.
+- The deployed six-argument `record_invoice_payment` also lacks a matter-access check before new writes and idempotent replay. The legacy five-argument overload remains executable by `authenticated` and lacks idempotency.
+- Repository migrations `20261217200000_respect_ethical_walls_in_billing_aggregates.sql`, `20261217210000_enforce_matter_access_for_payment_writes.sql`, `20261217223000_respect_ethical_walls_currency_billing.sql`, and `20261217133000_revoke_legacy_non_idempotent_payment_rpc.sql` address these issues, but all are pending in the connected project's live migration history. Treat this as a priority production blocker; do not use sensitive real-client billing data on the assumption these fixes are live.
