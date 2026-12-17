@@ -64,6 +64,20 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('if (timer.startedAt) setTimer');
   });
 
+  it('creates draft invoices directly from Quick Add for authorised billing users', () => {
+    expect(source).toContain("type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication' | 'invoice'");
+    expect(source).toContain("id: 'invoice' as const, label: 'Invoice'");
+    expect(source).toContain("import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions'");
+    expect(source).toContain("openOnly: mode !== 'invoice'");
+    expect(source).toContain("if (mode === 'invoice')");
+    expect(source).toContain("items: [{ description, quantity, unitPriceCents }]");
+    expect(source).toContain('idempotencyKey: invoiceCreationKey.current');
+    expect(source).toContain("Review it in Billing before issuing it to the client.");
+    expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] })");
+    expect(source).toContain("queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] })");
+    expect(source).toContain('Quick Add creates a draft only.');
+  });
+
   it('refreshes affected workspace data after successful creation', () => {
     expect(source).toContain("['firm', firmId, 'dashboard']");
     expect(source).toContain("['firm', firmId, 'crm-workspace']");
