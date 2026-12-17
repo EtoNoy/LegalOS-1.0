@@ -707,7 +707,7 @@ export function DocumentsWorkspace() {
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
-  const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\\r?\\n/).map(item => item.trim()).filter(Boolean);
+  const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(item => item.trim()).filter(Boolean);
   const allFolders = [...new Set([...folders, ...categoryFolders, ...(configuredDefaultCategory ? [configuredDefaultCategory] : [])])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
