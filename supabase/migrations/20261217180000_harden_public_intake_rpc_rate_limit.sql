@@ -16,7 +16,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 
 declare
   _clean_name text := btrim(coalesce(_name, ''));
