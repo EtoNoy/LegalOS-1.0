@@ -17,6 +17,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $
+
 declare
   _clean_name text := btrim(coalesce(_name, ''));
   _clean_email text := nullif(btrim(coalesce(_email, '')), '');
