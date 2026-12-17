@@ -7,6 +7,12 @@ export const DISCLOSURE_STATUSES = ['not_requested', 'requested', 'part_received
 export type EventKind = (typeof EVENT_KINDS)[number];
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
+export type EventKindFilter = 'all' | EventKind;
+
+export function filterEventsByKind<T extends { kind: string }>(events: T[], filter: EventKindFilter): T[] {
+  return filter === 'all' ? events : events.filter(event => event.kind === filter);
+}
+
 export const EVENT_KIND_LABELS: Record<EventKind, string> = {
   mention: 'Mention',
   hearing: 'Hearing',
