@@ -7,7 +7,7 @@ This document describes the implementation currently present in the repository. 
 - The private Supabase Storage bucket is named `legal-documents`.
 - `documents` stores the logical filing record: firm, client, matter, folder, category, description, tags and workflow status.
 - `document_versions` stores immutable file revisions. A successful upload becomes the current version; a new revision receives a new storage path rather than overwriting the previous file.
-- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope.
+- The upload server function validates active firm membership, the permitted file extension/MIME mapping, a 50 MiB maximum, client/matter relationships and folder scope. The version-creation database RPC now independently enforces filename normalization, the same extension/MIME allowlist, non-null metadata, the size cap and a bounded version note; direct authenticated RPC calls cannot bypass those checks.
 - Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset. If a session expires between the resume check and a chunk request, the uploader creates one replacement session and restarts safely from byte zero; a second expiry is surfaced for manual recovery.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
 - Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
@@ -58,6 +58,8 @@ Apply these migrations in timestamp order after the foundational schema migratio
 27. `20261217200000_matter_time_entries.sql`
 28. `20261217210000_matter_time_entry_corrections.sql`
 29. `20261217220000_document_search_keyset_pagination.sql`
+30. `20261217220000_document_matter_integrity_metadata.sql`
+31. `20261217230000_validate_document_version_metadata.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
@@ -137,6 +139,12 @@ The document metadata audit trigger now records changes to descriptions and tags
 
 Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
 
+
+## Database-boundary validation for version metadata — 17 December 2026
+
+Migration `20261217230000_validate_document_version_metadata.sql` hardens `create_document_version` itself rather than relying only on the trusted server action. It normalises path-like filename characters, rejects blank or oversized filenames, requires a MIME type, checks extension/MIME pairs against the same allowlist used by the upload action, enforces the 50 MiB limit, and bounds version notes. The existing active-membership, document-scope and matter ethical-wall checks and document-row lock remain in place. This is metadata validation only: it is not file-content inspection or malware scanning. The migration is pending and has not been applied to the connected Supabase project.
+
+A read-only check of the connected project's Storage configuration confirmed that `legal-documents` is private, has a 50 MiB object limit, and has a MIME allowlist. Its current object policies require an exact `document_versions` row, uploader ownership for pending upload/update/delete, available status for reads, active firm membership and matter ethical-wall access. No Storage policy or bucket configuration was changed.
 
 ## RLS-aware matter integrity metadata — 17 December 2026
 
