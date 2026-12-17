@@ -14,6 +14,8 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('add column if not exists client_id uuid');
     expect(migration).toContain('add column if not exists subtotal_cents bigint');
     expect(migration).toContain('add column if not exists tax_cents bigint');
+    expect(migration).toContain('add column if not exists creation_key uuid');
+    expect(migration).toContain('create unique index invoices_firm_creation_key_idx');
     expect(migration).toContain('create table public.invoice_items');
     expect(migration).toContain('unique (invoice_id, position)');
     expect(migration).toContain('foreign key (invoice_id, firm_id)');
@@ -34,6 +36,8 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('round(subtotal * tax_rate_value / 100)::bigint');
     expect(migration).toContain('pg_advisory_xact_lock(hashtextextended(_firm::text, 0))');
     expect(migration).toContain('firm_invoice_counters');
+    expect(migration).toContain('where i.firm_id = _firm and i.creation_key = _idempotency_key');
+    expect(migration).toContain('grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated');
     expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, notes");
   });
 
@@ -42,6 +46,8 @@ describe('Structured invoice creation', () => {
     expect(functions).toContain("invoiceRpc('create_firm_invoice'");
     expect(functions).toContain('z.array(z.object({');
     expect(functions).toContain('unitPriceCents: z.number().int()');
+    expect(functions).toContain('idempotencyKey: z.uuid()');
+    expect(functions).toContain('_idempotency_key: data.idempotencyKey');
     expect(functions).toContain("billingRpc('get_firm_billing_defaults'");
     expect(functions).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });
