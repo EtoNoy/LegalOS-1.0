@@ -32,8 +32,8 @@ function exportCsv(filename: string, headers: string[], rows: Array<Array<string
 }
 
 function money(cents: number, currency = 'AUD') {
-  try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100); }
-  catch { return `$${(cents / 100).toFixed(2)}`; }
+  try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase(), currencyDisplay: 'code' }).format(cents / 100); }
+  catch { return `${currency.toUpperCase()} ${(cents / 100).toFixed(2)}`; }
 }
 function localDateValue(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
