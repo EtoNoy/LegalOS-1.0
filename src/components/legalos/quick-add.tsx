@@ -9,12 +9,12 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
-import { addMatterTimeEntry, createCrmClient } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addMatterTimeEntry, createCrmClient } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
 
-type Mode = 'date' | 'task' | 'scan' | 'time' | 'client';
+type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note';
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
@@ -72,6 +72,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
   const addTask = useServerFn(createFirmTask);
   const addTimeEntry = useServerFn(addMatterTimeEntry);
   const addClient = useServerFn(createCrmClient);
+  const addNote = useServerFn(addClientActivity);
   const startUpload = useServerFn(createFirmDocumentUpload);
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
@@ -94,6 +95,9 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientType, setClientType] = useState<'individual' | 'business'>('individual');
+  const [noteClientId, setNoteClientId] = useState('');
+  const [noteMatterId, setNoteMatterId] = useState('');
+  const [noteBody, setNoteBody] = useState('');
 
   const matters = useQuery({
     queryKey: ['firm', firmId, 'quick-add-matters', search],
@@ -142,6 +146,12 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
         setTimer(emptyTimer);
         return `Recorded ${durationMinutes} minute${durationMinutes === 1 ? '' : 's'}.`;
       }
+      if (mode === 'note') {
+        if (!noteClientId) throw new Error('Choose a client for this note.');
+        if (!noteBody.trim()) throw new Error('Enter the note before saving.');
+        await addNote({ data: { firmId, clientId: noteClientId, matterId: noteMatterId, channel: 'internal_note', body: noteBody.trim(), occurredAt: new Date().toISOString() } });
+        return 'Note saved to the client activity history.';
+      }
       if (mode === 'client') {
         if (!clientName.trim()) throw new Error('Enter the client name.');
         await addClient({ data: { firmId, name: clientName.trim(), email: clientEmail.trim(), phone: clientPhone.trim(), client_type: clientType, status: 'active' } });
@@ -187,6 +197,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
     { id: 'task' as const, label: 'Task', icon: ListPlus },
     { id: 'time' as const, label: 'Time', icon: Clock3 },
     { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
+    { id: 'note' as const, label: 'Note', icon: ListPlus },
     { id: 'scan' as const, label: 'Scan', icon: Camera },
   ];
 
@@ -238,6 +249,13 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
         <label>Work date<input className="field" type="date" max={localDate()} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
       </>}
+      {mode === 'note' && <>
+        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{(matters.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Matter (optional)<select className="select-field" value={noteMatterId} onChange={event => setNoteMatterId(event.target.value)}><option value="">Client-level note</option>{matterRows.filter(matter => matter.client_id === noteClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+        <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
+        <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>
+      </>}
       {mode === 'client' && <>
         <label>Client name<input className="field" required maxLength={200} autoFocus value={clientName} onChange={event => setClientName(event.target.value)}/></label>
         <label>Client type<select className="select-field" value={clientType} onChange={event => setClientType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business / organisation</option></select></label>
@@ -250,7 +268,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : 'Save'}</Button>
     </form>
   </Modal>;
 }
