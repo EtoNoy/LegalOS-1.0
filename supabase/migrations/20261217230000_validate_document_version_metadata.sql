@@ -63,7 +63,7 @@ begin
     raise exception 'A valid filename is required.';
   end if;
 
-  extension := lower(substring(clean_name from '\.([^.]+)));
+  extension := lower(substring(clean_name from '\.([^.]+)$'));
   if not (
     (extension = 'pdf' and _mime_type = 'application/pdf')
     or (extension = 'doc' and _mime_type = 'application/msword')
