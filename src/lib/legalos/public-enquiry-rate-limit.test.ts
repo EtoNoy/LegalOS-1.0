@@ -28,5 +28,7 @@ describe('public enquiry rate-limit hardening', () => {
       'char_length(_clean_message) > 4000',
       'to anon, authenticated',
     ]) expect(migration).toContain(text);
+    expect(migration).toContain(String.fromCharCode(92) + 's');
+    expect(migration).not.toContain(String.fromCharCode(92).repeat(2) + 's');
   });
 });
