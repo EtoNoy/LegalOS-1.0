@@ -75,27 +75,44 @@ export const getFirmBillingSummary = createServerFn({ method: 'GET' })
   .inputValidator((input) => z.object({ firmId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    // This RPC is introduced by a repository migration; keep the cast narrow
-    // until generated Supabase types are refreshed from the deployed schema.
     const summaryRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: Array<{
+      currency?: string;
       outstanding_invoices: number | string;
       overdue_invoices: number | string;
       outstanding_cents: number | string;
       overdue_cents: number | string;
-    }> | null; error: { message: string } | null }>;
-    const result = await summaryRpc('get_firm_billing_summary', {
+    }> | null; error: { message: string; code?: string } | null }>;
+    const result = await summaryRpc('get_firm_billing_summary_by_currency', {
       _firm_id: data.firmId,
     });
-    if (result.error) throw new Error(result.error.message);
-    const summary = result.data?.[0];
+    if (result.error) {
+      const missingCurrencySummary = result.error.code === 'PGRST202'
+        || /get_firm_billing_summary_by_currency.*(not found|schema cache)|could not find the function/i.test(result.error.message);
+      if (!missingCurrencySummary) throw new Error(result.error.message);
+      const legacy = await summaryRpc('get_firm_billing_summary', { _firm_id: data.firmId });
+      if (legacy.error) throw new Error(legacy.error.message);
+      const row = legacy.data?.[0];
+      return {
+        currencyAware: false,
+        currencies: [],
+        legacyCounts: {
+          outstandingInvoices: Number(row?.outstanding_invoices ?? 0),
+          overdueInvoices: Number(row?.overdue_invoices ?? 0),
+        },
+      };
+    }
     return {
-      outstandingInvoices: Number(summary?.outstanding_invoices ?? 0),
-      overdueInvoices: Number(summary?.overdue_invoices ?? 0),
-      outstandingCents: Number(summary?.outstanding_cents ?? 0),
-      overdueCents: Number(summary?.overdue_cents ?? 0),
+      currencyAware: true,
+      currencies: (result.data ?? []).map(row => ({
+        currency: row.currency ?? 'AUD',
+        outstandingInvoices: Number(row.outstanding_invoices),
+        overdueInvoices: Number(row.overdue_invoices),
+        outstandingCents: Number(row.outstanding_cents),
+        overdueCents: Number(row.overdue_cents),
+      })),
     };
   });
 

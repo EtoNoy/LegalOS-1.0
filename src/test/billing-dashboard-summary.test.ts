@@ -33,11 +33,13 @@ describe('Firm billing dashboard summary', () => {
   it('uses the database-wide summary RPC instead of paginated rows for headline balances', () => {
     const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/billing.functions.ts'), 'utf8');
     const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/billing-workspace.tsx'), 'utf8');
+    expect(functions).toContain("summaryRpc('get_firm_billing_summary_by_currency'");
     expect(functions).toContain("summaryRpc('get_firm_billing_summary'");
+    expect(functions).toContain('currencyAware: false');
     expect(functions).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
     expect(workspace).toContain("['firm', firmId, 'billing-summary']");
-    expect(workspace).toContain('billingSummaryQuery.data?.outstandingCents');
-    expect(workspace).toContain('billingSummaryQuery.data?.overdueCents');
+    expect(workspace).toContain('currencySummaries.reduce((sum, row) => sum + row.outstandingInvoices, 0)');
+    expect(workspace).toContain('currencySummaries.reduce((sum, row) => sum + row.overdueInvoices, 0)');
     expect(workspace).toContain("billingSummaryQuery.isError ? 'Unavailable'");
     expect(workspace).toContain('Payments loaded');
     expect(workspace).toContain("invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] })");

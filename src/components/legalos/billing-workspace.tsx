@@ -166,10 +166,22 @@ export function BillingWorkspace() {
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
   const collected = payments.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
-  const outstandingValue = billingSummaryQuery.data?.outstandingCents ?? outstanding.reduce((sum, invoice) => sum + getBalance(invoice), 0);
-  const overdueValue = billingSummaryQuery.data?.overdueCents ?? overdue.reduce((sum, invoice) => sum + getBalance(invoice), 0);
-  const outstandingCount = billingSummaryQuery.data?.outstandingInvoices ?? outstanding.length;
-  const overdueCount = billingSummaryQuery.data?.overdueInvoices ?? overdue.length;
+  const currencySummaries = billingSummaryQuery.data?.currencies ?? [];
+  const currencyAware = billingSummaryQuery.data?.currencyAware ?? true;
+  const formatCurrencyTotals = (field: 'outstandingCents' | 'overdueCents') => {
+    const amounts = currencySummaries
+      .filter(row => row[field] > 0)
+      .map(row => money(row[field], row.currency));
+    return amounts.length ? amounts.join(' · ') : money(0, billingDefaultsQuery.data?.currency ?? 'AUD');
+  };
+  const outstandingValue = currencyAware ? formatCurrencyTotals('outstandingCents') : 'Update database';
+  const overdueValue = currencyAware ? formatCurrencyTotals('overdueCents') : 'Update database';
+  const outstandingCount = currencyAware
+    ? currencySummaries.reduce((sum, row) => sum + row.outstandingInvoices, 0)
+    : billingSummaryQuery.data?.legacyCounts?.outstandingInvoices ?? outstanding.length;
+  const overdueCount = currencyAware
+    ? currencySummaries.reduce((sum, row) => sum + row.overdueInvoices, 0)
+    : billingSummaryQuery.data?.legacyCounts?.overdueInvoices ?? overdue.length;
   const recentPayments = [...payments].sort((a, b) => new Date(b.paid_on).getTime() - new Date(a.paid_on).getTime());
   const visiblePayments = recentPayments.filter(payment => {
     const invoice = invoices.find(item => item.id === payment.invoice_id);
@@ -329,11 +341,12 @@ export function BillingWorkspace() {
     </PageHeading>
     {!permitted ? <div className="notice-band">Billing information is restricted to firm owners and solicitors.</div> : <>
       <div className="billing-metrics">
-        <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : money(outstandingValue)}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`}</small></article>
-        <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : money(overdueValue)}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${overdueCount} overdue invoice${overdueCount === 1 ? '' : 's'}`}</small></article>
+        <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : outstandingValue}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`}</small></article>
+        <article className="billing-metric billing-metric-alert"><span><AlertCircle size={15}/> Overdue</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : overdueValue}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${overdueCount} overdue invoice${overdueCount === 1 ? '' : 's'}`}</small></article>
         <article className="billing-metric"><span><ArrowDownLeft size={15}/> Payments loaded</span><strong>{money(collected)}</strong><small>{paymentsQuery.hasNextPage ? `${payments.length} loaded · more available` : `${payments.length} payment record${payments.length === 1 ? '' : 's'} loaded`}</small></article>
         <article className="billing-metric"><span><FileText size={15}/> Invoices</span><strong>{invoices.length}</strong><small>{invoicesQuery.hasNextPage ? 'More invoices available' : 'Loaded firm invoices'}</small></article>
       </div>
+      <p className="sample-note">{currencyAware ? 'Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.' : 'Currency-separated balances require the latest database migration. The legacy combined amount is hidden to avoid mixing currencies.'}</p>
       <div className="billing-workspace">
         <div className="billing-toolbar">
           <div className="billing-tabs" role="tablist" aria-label="Billing records">
