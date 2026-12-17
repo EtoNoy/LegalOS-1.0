@@ -229,7 +229,7 @@ export function BillingWorkspace() {
       const pdf = await buildInvoicePdf({
         firm: { name: firm.name, email: firm.contact_email, phone: firm.phone, address: firm.address },
         client: client ? { name: client.name, email: client.email ?? null, phone: client.phone ?? null } : null,
-        matterLabel: matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : undefined,
+        ...(matter ? { matterLabel: (matter.reference ? matter.reference + ' · ' : '') + matter.title } : {}),
         invoice: {
           number: selected.number,
           currency: selected.currency,
