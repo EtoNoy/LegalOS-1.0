@@ -24,9 +24,11 @@ describe('document version metadata database validation', () => {
   });
 
   it('allows only the same document types as the trusted upload action', () => {
-    for (const extension of ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'rtf', 'txt', 'csv', 'eml', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp']) {
+    for (const extension of ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'rtf', 'txt', 'csv', 'eml', 'png', 'webp']) {
       expect(migration).toContain(`extension = '${extension}'`);
     }
+    expect(migration).toContain("extension in ('jpg','jpeg')");
+    expect(migration).toContain("extension in ('tif','tiff')");
     expect(migration).not.toMatch(/security invoker/i);
     expect(migration).toContain('set search_path = pg_catalog, public, pg_temp');
     expect(migration).toContain("extension := lower(substring(clean_name from '\\.([^.]+)$'));");
