@@ -364,7 +364,7 @@ export function BillingWorkspace() {
       </Modal>}
       {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending) return; setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
-        <div className="flex justify-end"><Button size="sm" variant="outline" onClick={downloadInvoicePdf} disabled={selectedInvoiceItemsQuery.isPending}><Download size={14}/>Download PDF</Button></div>
+        <div className="flex justify-end"><Button size="sm" variant="outline" onClick={downloadInvoicePdf} disabled={selectedInvoiceItemsQuery.isPending || selectedInvoiceItemsQuery.isError}><Download size={14}/>Download PDF</Button></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
         <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Issue date</dt><dd>{dateLabel(selected.issued_on ?? selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
         <div className="billing-payment-history">
