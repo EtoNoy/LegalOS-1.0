@@ -204,3 +204,19 @@ The repository already contains the targeted forward migrations:
 - `20261217113522_respect_ethical_walls_currency_billing.sql` applies the same visibility boundary to the currency-aware aggregate.
 
 All three are pending on the connected Supabase project. The legacy five-argument payment overload is also still executable and lacks both idempotency and the new matter-access check; `20261217113400_revoke_legacy_non_idempotent_payment_rpc.sql` is pending too. Treat these as priority deployment blockers. Do not process sensitive real-client billing data under the assumption that these repository-only fixes are already live.
+
+## Production deployment verification — 17 December 2026
+
+The 16 repository migrations created after the previously applied `20261216125548_user_preferences` migration have now been applied to the connected Supabase project. The migration ledger records all 16 as applied; repository migration filenames have been renamed to those exact ledger versions to preserve CLI alignment.
+
+Live verification confirms:
+- The legacy five-argument `record_invoice_payment` overload is no longer executable by `anon` or `authenticated`; the six-argument idempotent overload remains executable by authenticated users.
+- `get_firm_billing_summary`, `get_invoice_payment_totals`, and the idempotent `record_invoice_payment` now include `can_access_matter` checks.
+- `complete_failed_document_version_cleanup` checks for the absence of the private Storage object metadata row before recording cleanup.
+- Document-version metadata validation and the initial-upload extension parsing correction are present in the deployed function definitions.
+- Eight reviewed trigger/legacy cleanup functions have `search_path = ''`.
+- `invoice_items` and `firm_invoice_counters` both have RLS enabled; authenticated direct writes are denied.
+
+The post-deployment issue scan still reports three public SECURITY DEFINER endpoints used for intended public features, 33 authenticated-callable SECURITY DEFINER functions, and leaked-password protection disabled. Continue reviewing the authenticated functions individually; their execute grants alone do not establish a vulnerability, but their SECURITY DEFINER bodies must enforce `auth.uid()`, firm membership and matter ethical-wall checks where appropriate. Enable leaked-password protection in the Auth project settings and verify it separately.
+
+The migrations were deployed directly to the connected project under explicit user authorization. No staging branch was available. Future major production batches should be validated on a separate staging database first. The deployment does not substitute for adversarial two-firm RLS/ethical-wall tests, end-to-end upload and cleanup tests, or payment workflow testing with controlled test records.
