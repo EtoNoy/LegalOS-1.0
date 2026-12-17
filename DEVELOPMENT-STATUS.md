@@ -16,8 +16,10 @@ Updated: 17 December 2026
 - Added focused unit tests for accepted values, oversized individual values, aggregate payload size and normal in-budget payloads.
 - Enabled the existing tests, TypeScript check and production build workflow on `work/**` branches, so ongoing development receives CI feedback without needing a pull request to `main`.
 - Added a forward-only migration to harden the public intake and calendar-feed SECURITY DEFINER functions' search paths.
-- Made public enquiry hourly rate limiting concurrency-safe by serializing submissions per firm before the rate-limit and duplicate checks. Existing validation, honeypot behaviour, duplicate suppression and public API grants are preserved.
-- Added focused migration regression tests, including a guard against incorrectly doubled SQL regex escapes.
+- Made public enquiry hourly rate limiting concurrency-safe by serializing submissions per firm before the rate-limit and duplicate checks. Existing validation, honeypot behaviour and duplicate suppression are preserved; the endpoint remains callable by `anon` only, matching the earlier security migration rather than unnecessarily expanding access to `authenticated`.
+- Added focused migration regression tests, including a guard against incorrectly doubled SQL regex escapes and checks that the public RPC remains anonymous-only.
+- Added a second migration pinning the high-impact matter/document access helpers and public endpoints to an empty `search_path`. The function bodies were checked to use schema-qualified references. No function EXECUTE grants are changed by this migration.
+- A live, read-only catalogue check confirmed the three public endpoints are intentionally `anon`-only. It also exposed that the first draft of the rate-limit migration would have widened the enquiry RPC to `authenticated` and reset already-empty paths; both issues were corrected in the branch before any live application.
 
 ## Verification
 
@@ -26,11 +28,11 @@ Updated: 17 December 2026
 - The connected Supabase project's current public-schema inventory reports 32 tables, all with RLS enabled.
 - Supabase critical-severity checks currently report no findings. Warning-level findings include three intentionally public SECURITY DEFINER endpoints and 27 authenticated SECURITY DEFINER functions, plus disabled leaked-password protection. The public endpoints are not blanket grant-removal candidates: the website intake and token-based calendar feed are intended public APIs. Review every function's caller checks, tenant scoping, and exposure individually.
 - Added a follow-up migration pinning the search path to an empty path for the matter/document access helpers and three deliberately public endpoints. Their SQL bodies use schema-qualified relations/functions; existing EXECUTE grants are left unchanged. Added regression tests for the function list and grant preservation.
-- The connected project's latest reported applied migration is `20261216125548`. Later repository migrations, including the new public-intake hardening migration, are not to be assumed applied.
+- The connected project's latest reported applied migration is `20261216125548`. Later repository migrations, including both new hardening migrations, are not to be assumed applied.
 
 ## Next priorities
 
-1. Inspect CI for the latest search-path hardening commit; resolve any test, type-check or build failures.
+1. Inspect CI for the latest branch commit; resolve any test, type-check or build failures.
 2. Continue function-by-function review of the remaining authenticated SECURITY DEFINER routines. Prioritise firm membership changes, matter access, document lifecycle, billing and enquiry conversion; do not revoke intended RPC grants without verifying callers.
 3. Replace the Document Centre's full-browser relationship-integrity scan with RLS/ethical-wall-aware database summary and paginated issue queries. Preserve the current incomplete/error states and never report inaccessible matters as orphaned.
 4. Design malware scanning, OCR/content indexing, legal holds and retention as separate, auditable workflows; do not represent metadata allowlists or client hashes as malware protection or server-verified integrity.
