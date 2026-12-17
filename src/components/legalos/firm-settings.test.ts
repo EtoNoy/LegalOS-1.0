@@ -14,6 +14,7 @@ const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/wo
 const firmFunctions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 const calendar = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-calendar.tsx'), 'utf8');
+const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/matter-directory-workspace.tsx'), 'utf8');
 
 describe('Firm settings workspace', () => {
   it('organises firm administration and personal preferences into distinct categories', () => {
@@ -57,6 +58,15 @@ describe('Firm settings workspace', () => {
     expect(firmFunctions).toContain('export const updateProfile');
     expect(firmFunctions).toContain(".eq('id', context.userId)");
     expect(source).toContain("queryKey:['firm',id,'members']");
+  });
+
+  it('applies saved practice defaults to new matter creation', () => {
+    expect(matterWorkspace).toContain('useServerFn(getFirmSettings)');
+    expect(matterWorkspace).toContain("queryKey: ['firm', firmId, 'settings']");
+    expect(matterWorkspace).toContain("configuredMatterStatus === 'in_progress' || configuredMatterStatus === 'awaiting_client'");
+    expect(matterWorkspace).toContain('status: createStatus');
+    expect(matterWorkspace).toContain('Preselected from your firm’s Practice configuration.');
+    expect(matterWorkspace).toContain('legalos-firm-practice-areas');
   });
 
   it('shows the owner-only firm activity audit log without exposing changed field values', () => {
