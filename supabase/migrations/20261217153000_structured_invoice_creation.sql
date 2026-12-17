@@ -84,7 +84,7 @@ grant execute on function public.get_firm_billing_defaults(uuid) to authenticate
 create or replace function public.get_firm_invoice_items(_firm uuid, _invoice uuid)
 returns table (
   id uuid, description text, quantity numeric, unit_price_cents bigint,
-  line_total_cents bigint, position integer
+  line_total_cents bigint, "position" integer
 )
 language plpgsql
 security definer
