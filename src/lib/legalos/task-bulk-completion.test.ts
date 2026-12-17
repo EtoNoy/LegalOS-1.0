@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/task-workspace.tsx'), 'utf8');
+const completion = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
+const bulkStart = workspace.indexOf('const bulkCompleteMutation');
+const bulkEnd = workspace.indexOf('const editMutation', bulkStart);
+const bulkMutation = workspace.slice(bulkStart, bulkEnd);
+
+describe('Task bulk completion', () => {
+  it('only submits selected open tasks through the existing firm-scoped completion endpoint', () => {
+    expect(bulkMutation).toContain('tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
+    expect(bulkMutation).toContain('setCompleted({ data: { firmId, taskId: task.id, completed: true } })');
+    expect(completion).toContain(".eq('id', data.taskId).eq('firm_id', data.firmId)");
+  });
+
+  it('handles partial failures without falsely reporting every task as completed', () => {
+    expect(bulkMutation).toContain('Promise.allSettled');
+    expect(bulkMutation).toContain("result.status === 'fulfilled'");
+    expect(bulkMutation).toContain("result.status === 'rejected'");
+    expect(bulkMutation).toContain('could not be completed');
+  });
+
+  it('clears selection after completion and refreshes task, dashboard and CRM data', () => {
+    expect(bulkMutation).toContain('setSelectedTaskIds([])');
+    expect(bulkMutation).toContain("['firm', firmId, 'task-workspace']");
+    expect(bulkMutation).toContain("['firm', firmId, 'dashboard']");
+    expect(bulkMutation).toContain("['crm', firmId]");
+  });
+
+  it('provides select-visible and complete-selected controls and clarifies paginated search scope', () => {
+    expect(workspace).toContain('Select open tasks shown');
+    expect(workspace).toContain('Complete selected');
+    expect(workspace).toContain('Search and filters apply to loaded tasks; summary cards show firm-wide totals.');
+  });
+});
