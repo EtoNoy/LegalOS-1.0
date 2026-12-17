@@ -100,4 +100,3 @@ $function$;
 
 comment on function public.create_document_version(uuid, uuid, text, text, bigint, text) is
   'Creates a matter-access-checked document version and validates file metadata and extension/MIME pairing at the database boundary.';
-)
