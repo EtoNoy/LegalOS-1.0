@@ -42,6 +42,6 @@ describe('RLS-aware document matter integrity metadata', () => {
     expect(workspace).toContain('typeof doc.matter_exists === \'boolean\'');
     expect(workspace).toContain('doc.matter_client_id ?? null');
     expect(workspace).toContain('hasServerMatterMetadata ? doc.matter_exists');
-    expect(workspace).not.toContain('loadAllRelationshipRecords(needsMatterRelationshipReview)');
+    expect(workspace).toContain('if (includeMatters && !hasMatterIntegrityMetadata)');
   });
 });
