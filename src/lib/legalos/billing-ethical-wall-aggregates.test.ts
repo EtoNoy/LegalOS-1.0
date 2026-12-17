@@ -26,7 +26,7 @@ describe('billing aggregate matter ethical walls', () => {
   });
 
   it('retains authentication and billing-role checks in both SECURITY DEFINER RPCs', () => {
-    expect(migration.match(/security definer/gi)?.length).toBe(2);
+    expect(migration.match(/^\s*security definer\s*$/gim)?.length).toBe(2);
     expect(migration.match(/if auth\.uid\(\) is null then/gi)?.length).toBe(2);
     expect(migration.match(/public\.has_firm_role\(_firm_id, array\['owner','solicitor'\]::public\.firm_role\[\]\)/g)?.length).toBe(2);
     expect(migration).not.toMatch(/\b(grant|revoke)\b/i);
