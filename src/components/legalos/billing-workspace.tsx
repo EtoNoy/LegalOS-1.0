@@ -3,6 +3,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useServerFn } from '@tanstack/react-start';
 import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import { buildInvoicePdf } from '@/lib/legalos/invoice-pdf';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -13,7 +15,7 @@ import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFi
 type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
-type Client = { id: string; name: string };
+type Client = { id: string; name: string; email?: string | null; phone?: string | null };
 const PAGE_SIZE = 100;
 
 function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
@@ -217,6 +219,49 @@ export function BillingWorkspace() {
     queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),
     enabled: !!firmId && permitted && !!selected,
   });
+
+  const downloadInvoicePdf = async () => {
+    if (!selected || !firm) return;
+    try {
+      const matter = selected.matter_id ? matterById.get(selected.matter_id) : null;
+      const clientId = selected.client_id ?? matter?.client_id;
+      const client = clientId ? clientById.get(clientId) : null;
+      const pdf = await buildInvoicePdf({
+        firm: { name: firm.name, email: firm.contact_email, phone: firm.phone, address: firm.address },
+        client: client ? { name: client.name, email: client.email, phone: client.phone } : null,
+        matterLabel: matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : undefined,
+        invoice: {
+          number: selected.number,
+          currency: selected.currency,
+          status: selected.status,
+          issuedOn: selected.issued_on ?? selected.created_at,
+          dueOn: selected.due_on,
+          subtotalCents: selected.subtotal_cents ?? selected.amount_cents,
+          taxCents: selected.tax_cents ?? 0,
+          taxRate: Number(selected.tax_rate ?? 0),
+          totalCents: selected.amount_cents,
+          notes: selected.notes,
+        },
+        items: (selectedInvoiceItemsQuery.data ?? []).map(item => ({
+          description: item.description,
+          quantity: Number(item.quantity),
+          unitPriceCents: Number(item.unit_price_cents),
+          lineTotalCents: Number(item.line_total_cents),
+        })),
+      });
+      const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'invoice-' + selected.number.replace(/[^A-Za-z0-9_-]/g, '-') + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The invoice PDF could not be generated.');
+    }
+  };
+
   const paymentMutation = useMutation({
     mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string; idempotencyKey: string }) => recordPayment({ data: { firmId, ...input } }),
     onSuccess: async (_result, variables) => {
@@ -319,6 +364,7 @@ export function BillingWorkspace() {
       </Modal>}
       {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending) return; setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
+        <div className="flex justify-end"><Button size="sm" variant="outline" onClick={downloadInvoicePdf} disabled={selectedInvoiceItemsQuery.isPending}><Download size={14}/>Download PDF</Button></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
         <dl className="detail-list"><div><dt>Invoice number</dt><dd>{selected.number}</dd></div><div><dt>Issue date</dt><dd>{dateLabel(selected.issued_on ?? selected.created_at)}</dd></div><div><dt>Due date</dt><dd>{dateLabel(selected.due_on)}</dd></div><div><dt>Linked matter</dt><dd>{getMatterName(selected)}</dd></div></dl>
         <div className="billing-payment-history">
