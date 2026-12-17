@@ -1,7 +1,7 @@
 -- Pin remaining SECURITY DEFINER trigger and legacy cleanup routines to an empty search_path.
 -- These function bodies use schema-qualified application objects; pg_catalog built-ins
 -- remain available implicitly. This migration changes no function bodies or EXECUTE grants.
--- Repository-only until validated on a non-production Supabase database.
+-- Deployed to the connected LegalOS Supabase project on 17 December 2026.
 
 alter function public.capture_document_details_activity()
   set search_path = '';
