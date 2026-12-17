@@ -343,6 +343,50 @@ export function BillingWorkspace() {
       ]);
     },
   });
+
+  const recordTimeMutation = useMutation({
+    mutationFn: () => {
+      const minutes = Number(timeDuration);
+      if (!timeMatterId) throw new Error('Choose the matter for this time entry.');
+      if (!timeDescription.trim()) throw new Error('Enter a description of the work performed.');
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) throw new Error('Time must be between 1 minute and 24 hours.');
+      if (!timeWorkDate || timeWorkDate > localDateValue()) throw new Error('Choose a valid work date that is not in the future.');
+      return recordTimeEntry({ data: {
+        firmId, matterId: timeMatterId, description: timeDescription.trim(),
+        durationMinutes: minutes, workDate: timeWorkDate, billable: timeBillable,
+      } });
+    },
+    onSuccess: async () => {
+      setTimeEntryCreateOpen(false);
+      setTimeDescription('');
+      setTimeDuration('30');
+      setTimeWorkDate(localDateValue());
+      setTimeBillable(true);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+      ]);
+      toast.success('Matter time entry recorded.');
+    },
+    onError: error => toast.error(error.message),
+  });
+  const exportTimeEntries = () => {
+    exportCsv('legalos-time-entries.csv',
+      ['Work date', 'Client', 'Matter', 'Description', 'Recorded by', 'Duration minutes', 'Billable'],
+      visibleTimeEntries.map(entry => [entry.work_date, entry.client_name ?? '', entry.matter_title, entry.description, entry.user_name, entry.duration_minutes, entry.billable ? 'Yes' : 'No']),
+    );
+  };
+
+  const openTimeEntryCreate = () => {
+    setTimeMatterId(matters[0]?.id ?? '');
+    setTimeDescription('');
+    setTimeDuration('30');
+    setTimeWorkDate(localDateValue());
+    setTimeBillable(true);
+    setTimeEntryCreateOpen(true);
+  };
+
   const submitPayment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selected) return;
