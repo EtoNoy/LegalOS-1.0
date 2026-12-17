@@ -15,6 +15,8 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('add column if not exists subtotal_cents bigint');
     expect(migration).toContain('add column if not exists tax_cents bigint');
     expect(migration).toContain('add column if not exists creation_key uuid');
+    expect(migration).toContain('add column if not exists tax_label text');
+    expect(migration).toContain('add column if not exists issued_at timestamptz');
     expect(migration).toContain('create unique index invoices_firm_creation_key_idx');
     expect(migration).toContain('create table public.invoice_items');
     expect(migration).toContain('unique (invoice_id, position)');
@@ -42,11 +44,16 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('firm_invoice_counters');
     expect(migration).toContain('where i.firm_id = _firm and i.creation_key = _idempotency_key');
     expect(migration).toContain('grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated');
+    expect(migration).toContain('create or replace function public.issue_firm_invoice');
+    expect(migration).toContain('grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated');
+    expect(migration).toContain('does not email the client or initiate payment processing');
     expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, notes");
   });
 
   it('validates input at the server boundary and uses private no-store responses', () => {
     expect(functions).toContain('export const createFirmInvoice');
+    expect(functions).toContain('export const issueFirmInvoice');
+    expect(functions).toContain("issueRpc('issue_firm_invoice'");
     expect(functions).toContain("invoiceRpc('create_firm_invoice'");
     expect(functions).toContain('z.array(z.object({');
     expect(functions).toContain('unitPriceCents: z.number().int()');
@@ -62,6 +69,8 @@ describe('Structured invoice creation', () => {
     expect(workspace).toContain('getFirmInvoiceItems');
     expect(workspace).toContain('invoiceItems');
     expect(workspace).toContain('Create draft invoice');
+    expect(workspace).toContain('Confirm and issue invoice');
+    expect(workspace).toContain('It does not email the client or process a payment.');
     expect(workspace).toContain('selectedInvoiceItemsQuery.data.map');
     expect(workspace).toContain("invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] })");
   });
