@@ -285,11 +285,17 @@ export const getFirmTimeEntries = createServerFn({ method: 'GET' })
       functionName: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: Array<{ time_entry_id: string; invoice_id: string; invoice_number: string; invoice_status: string }> | null; error: { message: string } | null }>;
-    const billingStatusResult = timeEntryIds.length
-      ? await billingStatusRpc('get_firm_time_entry_billing_status', { _firm: data.firmId, _time_entry_ids: timeEntryIds })
-      : { data: [], error: null };
-    if (billingStatusResult.error) throw new Error(billingStatusResult.error.message);
-    const billingStatusByEntry = new Map((billingStatusResult.data ?? []).map(link => [link.time_entry_id, link]));
+    const billingStatusResult = await billingStatusRpc('get_firm_time_entry_billing_status', { _firm: data.firmId, _time_entry_ids: timeEntryIds });
+    let timeBillingReady = true;
+    if (billingStatusResult.error) {
+      const message = billingStatusResult.error.message.toLowerCase();
+      if (message.includes('get_firm_time_entry_billing_status') || message.includes('schema cache')) {
+        timeBillingReady = false;
+      } else {
+        throw new Error(billingStatusResult.error.message);
+      }
+    }
+    const billingStatusByEntry = new Map((timeBillingReady ? billingStatusResult.data ?? [] : []).map(link => [link.time_entry_id, link]));
     return {
       records: records.map(entry => {
         const matter = matterById.get(entry.matter_id);
@@ -306,6 +312,7 @@ export const getFirmTimeEntries = createServerFn({ method: 'GET' })
           invoice_status: billingLink?.invoice_status ?? null,
         };
       }),
+      timeBillingReady,
       total: result.count ?? 0,
       offset: data.offset,
       limit: data.limit,
