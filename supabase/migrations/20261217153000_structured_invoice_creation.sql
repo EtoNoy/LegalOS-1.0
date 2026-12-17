@@ -63,7 +63,7 @@ begin
   select coalesce(billing, '{}'::jsonb) into settings from public.firm_settings where firm_id = _firm;
   settings := coalesce(settings, '{}'::jsonb);
   return jsonb_build_object(
-    'currency', coalesce(nullif(settings ->> 'currency',''), 'AUD'),
+    'currency', case when upper(coalesce(settings ->> 'currency','AUD')) in ('AUD','NZD','USD','GBP') then upper(coalesce(settings ->> 'currency','AUD')) else 'AUD' end,
     'taxLabel', coalesce(nullif(settings ->> 'taxLabel',''), 'GST'),
     'taxRate', case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?$' then (settings ->> 'taxRate')::numeric else 0 end,
     'paymentTermsDays', greatest(0, least(365, case when coalesce(settings ->> 'paymentTermsDays','') ~ '^[0-9]{1,3}$' then (settings ->> 'paymentTermsDays')::integer else 14 end)),
@@ -152,6 +152,9 @@ begin
     raise exception 'Invoice notes cannot exceed 5,000 characters.' using errcode = '22023';
   end if;
 
+  if _matter is null and _client is null then
+    raise exception 'Select a client or a matter before creating an invoice.' using errcode = '22023';
+  end if;
   if _matter is not null then
     select m.client_id into resolved_client from public.matters m
     where m.id = _matter and m.firm_id = _firm;
