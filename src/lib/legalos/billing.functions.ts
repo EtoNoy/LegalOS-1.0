@@ -79,19 +79,35 @@ export const getFirmBillingSummary = createServerFn({ method: 'GET' })
       functionName: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: Array<{
-      currency: string;
+      currency?: string;
       outstanding_invoices: number | string;
       overdue_invoices: number | string;
       outstanding_cents: number | string;
       overdue_cents: number | string;
-    }> | null; error: { message: string } | null }>;
+    }> | null; error: { message: string; code?: string } | null }>;
     const result = await summaryRpc('get_firm_billing_summary_by_currency', {
       _firm_id: data.firmId,
     });
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) {
+      const missingCurrencySummary = result.error.code === 'PGRST202'
+        || /get_firm_billing_summary_by_currency.*(not found|schema cache)|could not find the function/i.test(result.error.message);
+      if (!missingCurrencySummary) throw new Error(result.error.message);
+      const legacy = await summaryRpc('get_firm_billing_summary', { _firm_id: data.firmId });
+      if (legacy.error) throw new Error(legacy.error.message);
+      const row = legacy.data?.[0];
+      return {
+        currencyAware: false,
+        currencies: [],
+        legacyCounts: {
+          outstandingInvoices: Number(row?.outstanding_invoices ?? 0),
+          overdueInvoices: Number(row?.overdue_invoices ?? 0),
+        },
+      };
+    }
     return {
+      currencyAware: true,
       currencies: (result.data ?? []).map(row => ({
-        currency: row.currency,
+        currency: row.currency ?? 'AUD',
         outstandingInvoices: Number(row.outstanding_invoices),
         overdueInvoices: Number(row.overdue_invoices),
         outstandingCents: Number(row.outstanding_cents),
