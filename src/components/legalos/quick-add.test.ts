@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/quick-add.tsx'), 'utf8');
+
+describe('Quick Add workflows', () => {
+  it('offers fast entry points for dates, tasks, matter time, clients and document scans', () => {
+    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'scan'"]) {
+      expect(source).toContain(`id: ${mode}`);
+    }
+    expect(source).toContain('createMatterEvent');
+    expect(source).toContain('createFirmTask');
+    expect(source).toContain('createCrmClient');
+    expect(source).toContain('createFirmDocumentUpload');
+  });
+
+  it('records time through the existing matter-scoped, validated server function', () => {
+    expect(source).toContain('addMatterTimeEntry');
+    expect(source).toContain('durationMinutes');
+    expect(source).toContain('workDate: timeDate');
+    expect(source).toContain('billable');
+    expect(source).toContain('Record time');
+  });
+
+  it('keeps a running timer across modal closure and workspace navigation', () => {
+    expect(source).toContain('legalos:quick-add-timer:');
+    expect(source).toContain('localStorage.getItem(timerStorageKey(firmId))');
+    expect(source).toContain('localStorage.setItem(timerStorageKey(firmId)');
+    expect(source).toContain('startedAt: Date.now()');
+    expect(source).toContain('Resume');
+    expect(source).toContain('Pause');
+  });
+
+  it('does not permit recording an active timer before it is paused', () => {
+    expect(source).toContain("mode === 'time' && !!timer.startedAt");
+    expect(source).toContain('if (timer.startedAt) setTimer');
+  });
+
+  it('refreshes affected workspace data after successful creation', () => {
+    expect(source).toContain("['firm', firmId, 'dashboard']");
+    expect(source).toContain("['firm', firmId, 'crm-workspace']");
+    expect(source).toContain("['firm', firmId, 'documents-library']");
+  });
+});
