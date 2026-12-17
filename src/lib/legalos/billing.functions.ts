@@ -134,6 +134,7 @@ const createInvoiceInput = z.object({
   issuedOn: z.iso.date(),
   dueOn: z.iso.date().nullable().optional(),
   notes: z.string().max(5000).optional(),
+  idempotencyKey: z.uuid(),
   items: z.array(z.object({
     description: z.string().trim().min(1).max(500),
     quantity: z.number().positive().max(1_000_000).refine(value => Math.round(value * 1000) === value * 1000, 'Use up to three decimal places.'),
@@ -162,6 +163,7 @@ export const createFirmInvoice = createServerFn({ method: 'POST' })
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,
       })),
+      _idempotency_key: data.idempotencyKey,
     });
     if (result.error) throw new Error(result.error.message);
     if (!result.data) throw new Error('The invoice was not created.');
