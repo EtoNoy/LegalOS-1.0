@@ -69,6 +69,6 @@ describe('Matter time recording', () => {
     expect(ui).toContain('rounded up to the next minute');
     expect(ui).toContain('activeMatterTimer.matterId === activeMatterId');
     expect(ui).toContain('Discard this unsaved timer?');
-    expect(ui).toContain('if (activeMatterTimer?.matterId === activeMatterId) setActiveMatterTimer(null)');
+    expect(ui).toContain("if (activeMatterTimer?.matterId === activeMatterId) { setActiveMatterTimer(null); setTimerDescription(''); }");
   });
 });
