@@ -11,7 +11,7 @@ describe('Document Centre library load recovery', () => {
   it('shows initial folder and record failures instead of an empty-looking library', () => {
     expect(source).toContain('const hasInitialLibraryError = Boolean(');
     expect(source).toContain('(!foldersQuery.data && foldersQuery.error)');
-    expect(source).toContain('initialLibraryErrorMessage?.message');
+    expect(source).toContain('initialLibraryErrorMessage ||');
     expect(source).toContain('role="alert"');
   });
 
