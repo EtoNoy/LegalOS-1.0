@@ -70,6 +70,10 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions'");
     expect(source).toContain("openOnly: mode !== 'invoice'");
     expect(source).toContain("if (mode === 'invoice')");
+    expect(source).toContain("enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice'");
+    expect(source).toContain('invoiceClientId');
+    expect(source).toContain('matterId: matterId || null, clientId: invoiceClientId');
+    expect(source).toContain('Client-level invoice (no matter)');
     expect(source).toContain("items: [{ description, quantity, unitPriceCents }]");
     expect(source).toContain('idempotencyKey: invoiceCreationKey.current');
     expect(source).toContain("invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value)");
