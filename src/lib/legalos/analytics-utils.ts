@@ -63,7 +63,7 @@ export function getAnalyticsDateRange(period: AnalyticsPeriod, now = new Date())
 
 export function formatAnalyticsCurrency(amountCents: number, currency: string): string {
   try {
-    return new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(amountCents / 100);
+    return new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(amountCents / 100);
   } catch {
     return `${currency} ${(amountCents / 100).toFixed(2)}`;
   }
