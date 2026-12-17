@@ -63,7 +63,8 @@ export function BillingWorkspace() {
   const getInvoiceItems = useServerFn(getFirmInvoiceItems);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
   const createInvoice = useServerFn(createFirmInvoice);
-  const getBillingDefaults = useServerFn(getFirmBillingDefaults);\n  const issueInvoice = useServerFn(issueFirmInvoice);
+  const getBillingDefaults = useServerFn(getFirmBillingDefaults);
+  const issueInvoice = useServerFn(issueFirmInvoice);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -75,7 +76,8 @@ export function BillingWorkspace() {
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateValue());
   const [paymentNotice, setPaymentNotice] = useState('');
-  const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);\n  const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
+  const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);
+  const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [invoiceMatterId, setInvoiceMatterId] = useState('');
   const [invoiceClientId, setInvoiceClientId] = useState('');
   const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDateValue());
