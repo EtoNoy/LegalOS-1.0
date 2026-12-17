@@ -6,6 +6,10 @@ const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261217140000_member_accessible_document_filing_defaults.sql'),
   'utf8',
 );
+const matterFolderMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261217170000_auto_seed_matter_document_folders.sql'),
+  'utf8',
+);
 const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
 
@@ -44,6 +48,19 @@ describe('Firm document filing defaults', () => {
     expect(workspace).toContain('Retry to create any remaining folders; existing folders will be preserved.');
     expect(workspace).toContain("queryKey: ['firm', firmId, 'document-folders']");
     expect(workspace).toContain('Select a matter and use Apply matter template to create any missing root folders');
+  });
+
+  it('automatically creates configured matter folders for new matters and supports safe backfill for existing matters', () => {
+    expect(matterFolderMigration).toContain('security definer');
+    expect(matterFolderMigration).toContain("set search_path = ''");
+    expect(matterFolderMigration).toContain("fs.documents ->> 'folderTemplate'");
+    expect(matterFolderMigration).toContain('after insert on public.matters');
+    expect(matterFolderMigration).toContain("values (new.firm_id, folder_name, 'matter', new.client_id, new.id)");
+    expect(matterFolderMigration).toContain('on conflict do nothing');
+    expect(matterFolderMigration).toContain('revoke all on function public.seed_matter_document_folders()');
+    expect(workspace).toContain('createMatterFolderStructureMutation');
+    expect(workspace).toContain('Apply matter template');
+    expect(workspace).toContain('existing folders are preserved');
   });
 
 });
