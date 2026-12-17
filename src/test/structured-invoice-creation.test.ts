@@ -47,7 +47,7 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('create or replace function public.issue_firm_invoice');
     expect(migration).toContain('grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated');
     expect(migration).toContain('does not email the client or initiate payment processing');
-    expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, notes");
+    expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, tax_label, notes, creation_key");
   });
 
   it('validates input at the server boundary and uses private no-store responses', () => {
