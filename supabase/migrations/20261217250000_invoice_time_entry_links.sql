@@ -249,7 +249,7 @@ end;
 $$;
 
 revoke all on function public.release_invoice_time_entry_links_on_void() from public, anon;
-grant execute on function public.release_invoice_time_entry_links_on_void() to authenticated;
+revoke all on function public.release_invoice_time_entry_links_on_void() from authenticated;
 
 drop trigger if exists invoices_release_time_entry_links_on_void on public.invoices;
 create trigger invoices_release_time_entry_links_on_void
@@ -258,3 +258,40 @@ for each row execute function public.release_invoice_time_entry_links_on_void();
 
 comment on column public.invoice_items.source_time_entry_id is
   'Optional source matter time entry. A partial unique index prevents the same time entry from being billed twice; links are released when an invoice is voided.';
+
+
+create or replace function public.get_firm_time_entry_billing_status(
+  _firm uuid,
+  _time_entry_ids uuid[]
+)
+returns table (
+  time_entry_id uuid,
+  invoice_id uuid,
+  invoice_number text,
+  invoice_status text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
+    raise exception 'Time and billing records are restricted to firm owners and solicitors.' using errcode = '42501';
+  end if;
+  if coalesce(cardinality(_time_entry_ids), 0) > 1000 then
+    raise exception 'Request no more than 1,000 time-entry billing statuses at once.' using errcode = '22023';
+  end if;
+  return query
+    select li.source_time_entry_id, i.id, i.number, i.status
+    from public.invoice_items li
+    join public.invoices i on i.id = li.invoice_id and i.firm_id = li.firm_id
+    where li.firm_id = _firm
+      and li.source_time_entry_id = any(coalesce(_time_entry_ids, '{}'::uuid[]))
+      and (i.matter_id is null or public.can_access_matter(i.matter_id));
+end;
+$$;
+
+revoke all on function public.get_firm_time_entry_billing_status(uuid, uuid[]) from public, anon;
+grant execute on function public.get_firm_time_entry_billing_status(uuid, uuid[]) to authenticated;
+comment on function public.get_firm_time_entry_billing_status(uuid, uuid[]) is
+  'Returns invoice links for requested firm time entries, enforcing owner/solicitor access and matter ethical walls.';
