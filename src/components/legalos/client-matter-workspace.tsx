@@ -382,7 +382,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
               entry.work_date, entry.description, entry.duration_minutes, `${Math.floor(entry.duration_minutes / 60)}h ${entry.duration_minutes % 60}m`,
               entry.billable ? 'Billable' : 'Non-billable', memberLabel(entry.user_id), entry.created_at,
             ]));
-            const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+            const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
             const link = document.createElement('a'); link.href = url; link.download = 'legalos-matter-time.csv'; link.click(); URL.revokeObjectURL(url);
           }} disabled={!visibleTimeEntries.length}><Download size={14}/> Export</Button><Button size="sm" onClick={() => setTimeEntryOpen(true)}><Plus size={14}/> Record time</Button></div></div>
           <div className="filter-bar">
