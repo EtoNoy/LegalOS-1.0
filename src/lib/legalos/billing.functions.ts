@@ -3,6 +3,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { z } from 'zod';
+import { loadFirmMemberDirectory } from '@/lib/legalos/member-directory';
 
 const paymentHistoryInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
 
@@ -226,4 +227,69 @@ export const issueFirmInvoice = createServerFn({ method: 'POST' })
     if (result.error) throw new Error(result.error.message);
     if (!result.data) throw new Error('The invoice could not be issued.');
     return { id: result.data };
+  });
+
+
+const firmTimeEntriesInput = z.object({
+  firmId: z.uuid(),
+  offset: z.number().int().min(0).max(10000000).default(0),
+  limit: z.number().int().min(1).max(100).default(100),
+});
+
+/** Firm-wide time register. The table's RLS keeps matter ethical walls in force. */
+export const getFirmTimeEntries = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => firmTimeEntriesInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', {
+      _firm: data.firmId,
+      _roles: ['owner', 'solicitor'],
+    });
+    if (permission.error) throw new Error(permission.error.message);
+    if (!permission.data) throw new Error('Time and billing records are restricted to firm owners and solicitors.');
+
+    const result = await context.supabase.from('matter_time_entries')
+      .select('id,firm_id,matter_id,user_id,description,duration_minutes,work_date,billable,created_at,updated_at', { count: 'exact' })
+      .eq('firm_id', data.firmId)
+      .order('work_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(data.offset, data.offset + data.limit - 1);
+    if (result.error) throw new Error(result.error.message);
+
+    const records = result.data ?? [];
+    const matterIds = [...new Set(records.map(entry => entry.matter_id))];
+    const [mattersResult, members] = await Promise.all([
+      matterIds.length
+        ? context.supabase.from('matters').select('id,title,reference,client_id').eq('firm_id', data.firmId).in('id', matterIds)
+        : Promise.resolve({ data: [], error: null }),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
+    ]);
+    if (mattersResult.error) throw new Error(mattersResult.error.message);
+    const matters = mattersResult.data ?? [];
+    const clientIds = [...new Set(matters.map(matter => matter.client_id).filter((id): id is string => !!id))];
+    const clientsResult = clientIds.length
+      ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', clientIds)
+      : { data: [], error: null };
+    if (clientsResult.error) throw new Error(clientsResult.error.message);
+
+    const matterById = new Map(matters.map(matter => [matter.id, matter]));
+    const clientById = new Map((clientsResult.data ?? []).map(client => [client.id, client.name]));
+    const memberById = new Map(members.map(member => [member.user_id, member.full_name || member.email || 'Firm member']));
+    return {
+      records: records.map(entry => {
+        const matter = matterById.get(entry.matter_id);
+        return {
+          ...entry,
+          matter_title: matter?.title ?? 'Matter not available',
+          matter_reference: matter?.reference ?? null,
+          client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null,
+          user_name: memberById.get(entry.user_id) ?? 'Firm member',
+        };
+      }),
+      total: result.count ?? 0,
+      offset: data.offset,
+      limit: data.limit,
+    };
   });
