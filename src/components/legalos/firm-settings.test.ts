@@ -132,7 +132,13 @@ describe('Firm settings workspace', () => {
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
-    expect(source).toContain('Preferences could not be saved to your account. Check your connection and try again.');
+    expect(source).toContain('Preferences could not be loaded or saved to your account. Change a preference to retry syncing.');
+    expect(source).toContain('setSavedPreferencesSnapshot(JSON.stringify(next))');
+    expect(source).toContain('JSON.stringify(preferences) === savedPreferencesSnapshot');
+    expect(source).toContain('All preferences are saved.');
+    expect(source).toContain("useEffect(() => { setFullName(profile?.full_name ?? ''); }, [profile?.full_name]);");
+    expect(source).toContain('Restore personal defaults');
+    expect(source).toContain('JSON.stringify(preferences) === JSON.stringify(defaultPersonalPreferences)');
   });
 
   it('keeps notification controls clearly labelled as preferences until delivery channels exist', () => {

@@ -148,6 +148,7 @@ function PersonalSettings() {
   const saveProfile = useServerFn(updateProfile);
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [profileSaved, setProfileSaved] = useState(false);
+  useEffect(() => { setFullName(profile?.full_name ?? ''); }, [profile?.full_name]);
   const profileMutation = useMutation({
     mutationFn: () => saveProfile({ data: { fullName: fullName.trim() } }),
     onSuccess: async () => {
@@ -159,6 +160,7 @@ function PersonalSettings() {
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [savedPreferencesSnapshot, setSavedPreferencesSnapshot] = useState('');
   const storageKey = `legalos-preferences:${userId ?? 'local'}`;
   const getPreferences = useServerFn(getUserPreferences);
   const savePreferences = useServerFn(saveUserPreferences);
@@ -169,20 +171,21 @@ function PersonalSettings() {
   });
   const preferencesMutation = useMutation({
     mutationFn: (value: PersonalPreferenceState) => savePreferences({ data: value }),
-    onSuccess: (_result, value) => { setSaved(true); setSaveError(false); client.setQueryData(['user-preferences', userId], value); },
+    onSuccess: (_result, value) => { setSaved(true); setSaveError(false); setSavedPreferencesSnapshot(JSON.stringify(value)); client.setQueryData(['user-preferences', userId], value); },
     onError: () => { setSaved(false); setSaveError(true); },
   });
   useEffect(() => {
     if (!userId || (!preferencesQuery.isSuccess && !preferencesQuery.isError)) return;
+    let next: PersonalPreferenceState = defaultPersonalPreferences;
     if (preferencesQuery.data) {
-      setPreferences(preferencesQuery.data);
+      next = preferencesQuery.data;
     } else {
       try {
         const raw = localStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersonalPreferenceState>;
           const storedTheme = localStorage.getItem('legalos-theme');
-          setPreferences({
+          next = {
             ...defaultPersonalPreferences, ...parsed,
             theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
             accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
@@ -199,15 +202,17 @@ function PersonalSettings() {
               billing: typeof parsed.notifications?.billing === 'boolean' ? parsed.notifications.billing : true,
               documents: typeof parsed.notifications?.documents === 'boolean' ? parsed.notifications.documents : true,
             },
-          });
+          };
         } else {
           const storedTheme = localStorage.getItem('legalos-theme');
-          setPreferences({ ...defaultPersonalPreferences, theme: storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system' });
+          next = { ...defaultPersonalPreferences, theme: storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system' };
         }
       } catch {
-        setPreferences(defaultPersonalPreferences);
+        next = defaultPersonalPreferences;
       }
     }
+    setPreferences(next);
+    setSavedPreferencesSnapshot(JSON.stringify(next));
     setLoaded(true);
     if (preferencesQuery.isError) setSaveError(true);
   }, [userId, preferencesQuery.isSuccess, preferencesQuery.isError, preferencesQuery.data, storageKey]);
@@ -219,10 +224,10 @@ function PersonalSettings() {
     } catch { /* The database remains the primary preference store. */ }
   }, [loaded, preferences, storageKey]);
   useEffect(() => {
-    if (!loaded || !userId) return;
+    if (!loaded || !userId || JSON.stringify(preferences) === savedPreferencesSnapshot) return;
     const timeout = window.setTimeout(() => preferencesMutation.mutate(preferences), 500);
     return () => window.clearTimeout(timeout);
-  }, [loaded, userId, preferences]);
+  }, [loaded, userId, preferences, savedPreferencesSnapshot]);
   useEffect(() => {
     if (!loaded) return;
     const apply = (dark: boolean) => {
@@ -285,7 +290,10 @@ function PersonalSettings() {
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
-      <p className="mt-4 text-xs text-muted-foreground">{saved?'Preferences saved to your account.':saveError?'Preferences could not be saved to your account. Check your connection and try again.':'Saving your preferences…'} Changes are personal and do not alter other members' workspaces.</p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{preferencesMutation.isPending?'Saving your preferences…':saveError?'Preferences could not be loaded or saved to your account. Change a preference to retry syncing.':saved?'Preferences saved to your account.':JSON.stringify(preferences)===savedPreferencesSnapshot?'All preferences are saved.':'Saving your preferences shortly…'} Changes are personal and do not alter other members' workspaces.</p>
+        <Button type="button" size="sm" variant="outline" disabled={preferencesMutation.isPending || JSON.stringify(preferences) === JSON.stringify(defaultPersonalPreferences)} onClick={() => { setPreferences(defaultPersonalPreferences); setSaved(false); setSaveError(false); }}>Restore personal defaults</Button>
+      </div>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Regional & calendar preferences" subtitle="Use consistent dates and working-week conventions throughout your own workspace."/>
