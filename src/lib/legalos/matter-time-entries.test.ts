@@ -45,6 +45,12 @@ describe('Matter time recording', () => {
     expect(ui).toContain('Correct matter time');
   });
 
+  it('binds every dynamically typed Supabase RPC call to its client', () => {
+    const unboundRpcAssignments = source.match(/const\\s+\\w+\\s*=\\s*context\\.supabase\\.rpc\\s+as\\s+unknown/g) ?? [];
+    expect(unboundRpcAssignments).toHaveLength(0);
+    expect(source.match(/context\\.supabase\\.rpc\\.bind\\(context\\.supabase\\)/g)?.length).toBeGreaterThanOrEqual(5);
+  });
+
   it('shows a dedicated time tab and keeps time separate from invoice totals', () => {
     expect(ui).toContain("id: 'time', label: 'Time'");
     expect(ui).toContain('duration_minutes');
