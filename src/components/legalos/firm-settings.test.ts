@@ -59,6 +59,17 @@ describe('Firm settings workspace', () => {
     expect(source).toContain("queryKey:['firm',id,'members']");
   });
 
+  it('shows the owner-only firm activity audit log without exposing changed field values', () => {
+    expect(firmFunctions).toContain('export const getFirmAuditHistory');
+    expect(firmFunctions).toContain('Only active firm owners can view firm audit history.');
+    expect(firmFunctions).toContain("select('id,actor_id,action,table_name,record_id,old_data,new_data,created_at')");
+    expect(firmFunctions).toContain('changed_fields: changedFields.slice(0, 8)');
+    expect(configuration).toContain('getFirmAuditHistory');
+    expect(configuration).toContain('Firm activity audit log');
+    expect(configuration).toContain('Sensitive field values are not displayed here.');
+    expect(configuration).toContain('Showing up to 50 recent events.');
+  });
+
   it('places website intake and a clearly non-live reputation configuration in client experience', () => {
     expect(source).toContain('<IntakeSettings/>');
     expect(source).toContain('Reputation & reviews');
