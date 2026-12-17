@@ -160,6 +160,15 @@ describe('Firm settings workspace', () => {
     expect(postgrestMigration).toContain("notify pgrst, 'reload config'");
   });
 
+  it('uses native, bounded input controls for firm configuration values', () => {
+    expect(configuration).toContain("type?: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color'");
+    expect(configuration).toContain("type: 'url'");
+    expect(configuration).toContain("type: 'color'");
+    expect(configuration).toContain("type: 'number', min: 0, max: 100, step: 0.01");
+    expect(configuration).toContain("type: 'date'");
+    expect(configuration).toContain('min={field.min} max={field.max} step={field.step}');
+  });
+
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
     expect(configuration).toContain('They do not automatically create tasks');
     expect(configuration).toContain('not yet applied automatically by invoice generation');
