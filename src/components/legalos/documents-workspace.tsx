@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { getFirmDocumentDefaults, createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -64,6 +64,13 @@ export function DocumentsWorkspace() {
     }
   };
   const get = useServerFn(getFirmRecords);
+  const getDocumentDefaults = useServerFn(getFirmDocumentDefaults);
+  const documentDefaultsQuery = useQuery({
+    queryKey: ['firm', firmId, 'document-filing-defaults'],
+    queryFn: () => getDocumentDefaults({ data: { firmId } }),
+    enabled: !!firmId,
+    staleTime: 60_000,
+  });
   const [search, setSearch] = useState('');
   const [documentSearchQuery, setDocumentSearchQuery] = useState('');
   useEffect(() => {
@@ -699,7 +706,8 @@ export function DocumentsWorkspace() {
   }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, search, documentSearchQuery, docsQuery.isPending, docsQuery.hasNextPage, docsQuery.isFetchingNextPage, docs, docsQuery.fetchNextPage, clearSearchRequest]);
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
-  const allFolders = [...new Set([...folders, ...categoryFolders])];
+  const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
+  const allFolders = [...new Set([...folders, ...categoryFolders, ...(configuredDefaultCategory ? [configuredDefaultCategory] : [])])];
   const folderGroups = [{ name: 'Client work', items: ['Client documents', 'Correspondence'] }, { name: 'Legal work', items: ['Court documents', 'Drafts', 'Evidence'] }, { name: 'Administration', items: ['Financial', 'Identification', 'Other'] }, ...(categoryFolders.length ? [{ name: 'Other categories', items: categoryFolders }] : [])];
   const getMatter = (id: string | null) => matters.find(item => item.id === id);
   const getClient = (doc: Doc) => { const matter = getMatter(doc.matter_id); return clients.find(item => item.id === (doc.client_id ?? matter?.client_id)); };
@@ -919,7 +927,7 @@ export function DocumentsWorkspace() {
     setFileStatuses({});
     setIsDropActive(false);
     setUploadScope(destinationScope === 'firm' ? 'general' : destinationScope);
-    setUploadFolder('Other');
+    setUploadFolder(configuredDefaultCategory || 'Other');
     setUploadClient(destinationClientId);
     setUploadMatter(destinationMatterId);
     setUploadDescription('');
@@ -1276,7 +1284,9 @@ export function DocumentsWorkspace() {
           </label>
           <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
+            {configuredDefaultCategory && <small className="text-muted-foreground">Preselected from your firm’s Documents & data settings. You can change it for this upload.</small>}
           </label>
+          {documentDefaultsQuery.data?.fileNamingConvention?.trim() && <p className="col-span-full rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">Firm file-naming standard: <strong className="text-foreground">{documentDefaultsQuery.data.fileNamingConvention}</strong>. Apply this convention when naming files before upload; LegalOS preserves the original file name.</p>}
           {uploadScope !== 'general' && <>
             <label className="field-label">Find client
               <input className="field" value={uploadClientSearch} onChange={event => setUploadClientSearch(event.target.value)} placeholder="Search active or inactive clients…"/>
