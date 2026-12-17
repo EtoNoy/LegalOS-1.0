@@ -68,7 +68,7 @@ begin
   return jsonb_build_object(
     'currency', case when upper(coalesce(settings ->> 'currency','AUD')) in ('AUD','NZD','USD','GBP') then upper(coalesce(settings ->> 'currency','AUD')) else 'AUD' end,
     'taxLabel', coalesce(nullif(settings ->> 'taxLabel',''), 'GST'),
-    'taxRate', case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?$' then (settings ->> 'taxRate')::numeric else 0 end,
+    'taxRate', least(100, case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?$' then (settings ->> 'taxRate')::numeric else 0 end),
     'paymentTermsDays', greatest(0, least(365, case when coalesce(settings ->> 'paymentTermsDays','') ~ '^[0-9]{1,3}$' then (settings ->> 'paymentTermsDays')::integer else 14 end)),
     'invoicePrefix', coalesce(nullif(settings ->> 'invoicePrefix',''), 'INV'),
     'paymentInstructions', coalesce(settings ->> 'paymentInstructions','')
