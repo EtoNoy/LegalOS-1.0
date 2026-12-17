@@ -21,6 +21,6 @@ describe('sensitive SECURITY DEFINER search paths', () => {
     ]) {
       expect(migration).toContain(`alter function ${signature}\n  set search_path = '';`);
     }
-    expect(migration).not.toMatch(/\\b(revoke|grant)\\b/i);
+    expect(migration).not.toMatch(/\b(revoke|grant)\b/i);
   });
 });
