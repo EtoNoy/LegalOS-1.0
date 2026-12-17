@@ -57,13 +57,50 @@ begin
 
   clean_name := regexp_replace(normalize(_filename, NFKC), '[[:cntrl:]]', '_', 'g');
   clean_name := replace(replace(clean_name, '/', '_'), chr(92), '_');
-  clean_name := regexp_replace(clean_name, '\\.{2,}', '.', 'g');
+  clean_name := regexp_replace(clean_name, '\.{2,}', '.', 'g');
   clean_name := btrim(clean_name);
   if clean_name = '' then
     raise exception 'A valid filename is required.';
   end if;
 
-  extension := lower(substring(clean_name from '\\.([^.]+)$'));
+  extension := lower(substring(clean_name from '\.([^.]+)));
+  if not (
+    (extension = 'pdf' and _mime_type = 'application/pdf')
+    or (extension = 'doc' and _mime_type = 'application/msword')
+    or (extension = 'docx' and _mime_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    or (extension = 'xls' and _mime_type = 'application/vnd.ms-excel')
+    or (extension = 'xlsx' and _mime_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    or (extension = 'ppt' and _mime_type = 'application/vnd.ms-powerpoint')
+    or (extension = 'pptx' and _mime_type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
+    or (extension = 'rtf' and _mime_type = 'application/rtf')
+    or (extension = 'txt' and _mime_type = 'text/plain')
+    or (extension = 'csv' and _mime_type = 'text/csv')
+    or (extension = 'eml' and _mime_type = 'message/rfc822')
+    or (extension in ('jpg','jpeg') and _mime_type = 'image/jpeg')
+    or (extension = 'png' and _mime_type = 'image/png')
+    or (extension in ('tif','tiff') and _mime_type = 'image/tiff')
+    or (extension = 'webp' and _mime_type = 'image/webp')
+  ) then
+    raise exception 'The file extension and permitted document type do not match.';
+  end if;
+
+  select coalesce(max(version_number), 0) + 1 into next_number
+    from public.document_versions where document_id = _document_id;
+  insert into public.document_versions (
+    firm_id, document_id, version_number, storage_path, original_filename,
+    mime_type, file_size, uploaded_by, version_note, status
+  ) values (
+    _firm_id, _document_id, next_number,
+    _firm_id::text || '/' || _document_id::text || '/' || gen_random_uuid()::text || '/' || clean_name,
+    clean_name, _mime_type, _file_size, auth.uid(), nullif(btrim(_version_note), ''), 'uploading'
+  ) returning * into new_version;
+  return new_version;
+end;
+$function$;
+
+comment on function public.create_document_version(uuid, uuid, text, text, bigint, text) is
+  'Creates a matter-access-checked document version and validates file metadata and extension/MIME pairing at the database boundary.';
+));
   if not (
     (extension = 'pdf' and _mime_type = 'application/pdf')
     or (extension = 'doc' and _mime_type = 'application/msword')
