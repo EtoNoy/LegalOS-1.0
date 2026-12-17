@@ -178,6 +178,47 @@ export const getMembershipHistory = createServerFn({ method: 'GET' })
       };
     });
   });
+export const getFirmAuditHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ limit: z.number().int().min(1).max(100).default(50) }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can view firm audit history.');
+
+    const [events, directory] = await Promise.all([
+      context.supabase.from('audit_events')
+        .select('id,actor_id,action,table_name,record_id,old_data,new_data,created_at')
+        .eq('firm_id', data.firmId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(data.limit),
+      loadFirmMemberDirectory(context.supabase, data.firmId),
+    ]);
+    fail(events.error);
+
+    const profileById = new Map(directory.map(member => [member.user_id, member]));
+    const asRecord = (value: unknown): Record<string, unknown> =>
+      value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    return (events.data ?? []).map(event => {
+      const oldData = asRecord(event.old_data);
+      const newData = asRecord(event.new_data);
+      const changedFields = [...new Set([...Object.keys(oldData), ...Object.keys(newData)])]
+        .filter(key => JSON.stringify(oldData[key]) !== JSON.stringify(newData[key]));
+      return {
+        id: event.id,
+        created_at: event.created_at,
+        actor_name: event.actor_id ? profileById.get(event.actor_id)?.full_name || 'Former or unavailable member' : 'System',
+        action: event.action,
+        table_name: event.table_name || 'Firm activity',
+        record_id: event.record_id,
+        changed_fields: changedFields.slice(0, 8),
+        additional_field_count: Math.max(0, changedFields.length - 8),
+      };
+    });
+  });
+
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
 });
