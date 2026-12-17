@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrmCsv, filterClientActivities, filterClientMatters, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, isWithinLocalDateRange, filterClientActivities, filterClientMatters, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, normalizePhoneForDuplicateCheck, sortEnquiriesByAttention } from '@/lib/legalos/crm-utils';
 
 describe('phone duplicate matching', () => {
   it('matches Australian national and international mobile formats', () => {
@@ -199,5 +199,26 @@ describe('nextMatterReference', () => {
   });
   it('increments the highest number for the year', () => {
     expect(nextMatterReference(['2026-001', '2026-012', '2026-003'], 2026)).toBe('2026-013');
+  });
+});
+
+
+describe('local date range filtering', () => {
+  it('includes both selected local calendar dates and their full-day boundaries', () => {
+    const firstMoment = new Date(2026, 11, 10, 0, 0, 0).toISOString();
+    const lastMoment = new Date(2026, 11, 12, 23, 59, 59, 999).toISOString();
+    expect(isWithinLocalDateRange(firstMoment, '2026-12-10', '2026-12-12')).toBe(true);
+    expect(isWithinLocalDateRange(lastMoment, '2026-12-10', '2026-12-12')).toBe(true);
+    expect(isWithinLocalDateRange(new Date(2026, 11, 9, 23, 59, 59, 999).toISOString(), '2026-12-10', '2026-12-12')).toBe(false);
+    expect(isWithinLocalDateRange(new Date(2026, 11, 13, 0, 0, 0).toISOString(), '2026-12-10', '2026-12-12')).toBe(false);
+  });
+
+  it('supports open-ended ranges and rejects invalid or reversed inputs', () => {
+    const timestamp = new Date(2026, 11, 11, 12).toISOString();
+    expect(isWithinLocalDateRange(timestamp, '2026-12-10')).toBe(true);
+    expect(isWithinLocalDateRange(timestamp, undefined, '2026-12-12')).toBe(true);
+    expect(isWithinLocalDateRange('not a date')).toBe(false);
+    expect(isWithinLocalDateRange(timestamp, '2026-12-12', '2026-12-10')).toBe(false);
+    expect(isWithinLocalDateRange(timestamp, 'invalid')).toBe(false);
   });
 });
