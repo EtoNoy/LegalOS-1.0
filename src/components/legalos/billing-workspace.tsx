@@ -463,6 +463,7 @@ export function BillingWorkspace() {
         <form className="form-stack" onSubmit={event => { event.preventDefault(); recordTimeMutation.mutate(); }}>
           <p className="muted-copy">Record work against a matter. The entry is saved to the matter's audited time history.</p>
           <label>Related matter<select className="select-field" required value={timeMatterId} disabled={recordTimeMutation.isPending} onChange={event => setTimeMatterId(event.target.value)}><option value="">Choose a matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+          {mattersQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage || recordTimeMutation.isPending} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading matters…' : 'Load more matters'}</Button>}
           <label>Work description<textarea className="field min-h-20" required maxLength={1000} rows={3} value={timeDescription} disabled={recordTimeMutation.isPending} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work performed"/></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} disabled={recordTimeMutation.isPending} onChange={event => setTimeDuration(event.target.value)}/></label>
