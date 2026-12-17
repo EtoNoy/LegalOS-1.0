@@ -107,6 +107,7 @@ begin
   end if;
 
   return jsonb_build_object(
+    'matterIntegrityMetadataAvailable', true,
     'records', page_records,
     'total', total_count,
     'nextCursor', next_cursor
