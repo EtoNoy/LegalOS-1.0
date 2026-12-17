@@ -253,6 +253,6 @@ begin
 end;
 $$;
 revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) from public, anon;
-grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb) to authenticated;
-comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb) is
+grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated;
+comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) is
   'Creates a draft invoice atomically; validates firm/matter/client access, applies saved billing defaults, allocates a firm-unique invoice number and calculates all totals server-side.';
