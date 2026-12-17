@@ -12,7 +12,7 @@ import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getFirmInvoiceItems, issueFirmInvoice, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
-type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; notes?: string | null; created_at: string };
+type Invoice = { id: string; number: string; matter_id: string | null; client_id?: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; issued_on?: string; issued_at?: string | null; tax_label?: string; subtotal_cents?: number; tax_cents?: number; tax_rate?: number; tax_label?: string; notes?: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
 type Client = { id: string; name: string; email?: string | null; phone?: string | null };
@@ -254,7 +254,7 @@ export function BillingWorkspace() {
           dueOn: selected.due_on,
           subtotalCents: selected.subtotal_cents ?? selected.amount_cents,
           taxCents: selected.tax_cents ?? 0,
-          taxRate: Number(selected.tax_rate ?? 0),
+          taxRate: Number(selected.tax_rate ?? 0),\n          taxLabel: selected.tax_label ?? 'Tax',
           totalCents: selected.amount_cents,
           notes: selected.notes ?? null,
         },
@@ -391,7 +391,7 @@ export function BillingWorkspace() {
             {selectedInvoiceItemsQuery.data.map(item => <div className="billing-payment-row" key={item.id}><div className="min-w-0 flex-1"><strong>{item.description}</strong><small>{Number(item.quantity)} × {money(Number(item.unit_price_cents), selected.currency)}</small></div><strong>{money(Number(item.line_total_cents), selected.currency)}</strong></div>)}
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between"><span>Subtotal</span><strong>{money(selected.subtotal_cents ?? selected.amount_cents, selected.currency)}</strong></div>
-              <div className="flex justify-between"><span>Tax ({Number(selected.tax_rate ?? 0)}%)</span><strong>{money(selected.tax_cents ?? 0, selected.currency)}</strong></div>
+              <div className="flex justify-between"><span>{selected.tax_label ?? 'Tax'} ({Number(selected.tax_rate ?? 0)}%)</span><strong>{money(selected.tax_cents ?? 0, selected.currency)}</strong></div>
               <div className="flex justify-between border-t border-border pt-2"><span>Total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div>
             </div>
           </> : <p className="sample-note">This invoice predates structured line items. Its stored total remains available above.</p>}
