@@ -179,10 +179,14 @@ export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
     const access = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     if (access.error) throw new Error(access.error.message);
     if (!access.data) throw new Error('Billing information is restricted to firm owners and solicitors.');
-    const result = await context.supabase.from('invoice_items')
-      .select('id,description,quantity,unit_price_cents,line_total_cents,position')
-      .eq('firm_id', data.firmId).eq('invoice_id', data.invoiceId)
-      .order('position', { ascending: true });
+    const itemsRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: Array<{
+      id: string; description: string; quantity: number | string;
+      unit_price_cents: number | string; line_total_cents: number | string; position: number;
+    }> | null; error: { message: string } | null }>;
+    const result = await itemsRpc('get_firm_invoice_items', { _firm: data.firmId, _invoice: data.invoiceId });
     if (result.error) throw new Error(result.error.message);
     return result.data ?? [];
   });
