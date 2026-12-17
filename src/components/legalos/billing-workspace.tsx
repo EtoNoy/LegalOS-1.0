@@ -332,6 +332,7 @@ export function BillingWorkspace() {
       setVoidReason('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
       ]);
