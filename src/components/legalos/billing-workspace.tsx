@@ -57,7 +57,8 @@ export function BillingWorkspace() {
   const get = useServerFn(getFirmRecords);
   const recordPayment = useServerFn(recordInvoicePayment);
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
-  const getPaymentHistory = useServerFn(getInvoicePaymentHistory);\n  const getInvoiceItems = useServerFn(getFirmInvoiceItems);
+  const getPaymentHistory = useServerFn(getInvoicePaymentHistory);
+  const getInvoiceItems = useServerFn(getFirmInvoiceItems);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
   const createInvoice = useServerFn(createFirmInvoice);
   const getBillingDefaults = useServerFn(getFirmBillingDefaults);
@@ -207,7 +208,11 @@ export function BillingWorkspace() {
       ? Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)) : 0), 0);
   const invoiceTaxPreview = Math.round(invoiceSubtotalPreview * (billingDefaultsQuery.data?.taxRate ?? 0) / 100);
 
-  const selectedInvoiceItemsQuery = useQuery({\n    queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],\n    queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),\n    enabled: !!firmId && permitted && !!selected,\n  });\n  const paymentMutation = useMutation({
+  const selectedInvoiceItemsQuery = useQuery({
+    queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],\n    queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),
+    enabled: !!firmId && permitted && !!selected,
+  });
+  const paymentMutation = useMutation({
     mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string; idempotencyKey: string }) => recordPayment({ data: { firmId, ...input } }),
     onSuccess: async (_result, variables) => {
       setPaymentAmount('');
