@@ -164,3 +164,24 @@ The correction and removal operations use SECURITY INVOKER database functions, n
 ## Matter-related contact details
 
 The matter people register now supports optional email and phone details in addition to a person's name, role and relationship/context notes. Those details are surfaced in the client profile's Related Information section and included in conflict searches. Matter people remain linked to a specific matter rather than becoming unscoped client-level records; this preserves the existing matter ethical-wall boundary. Owners and solicitors can edit or remove these records, while creation follows the existing matter-party member policy. The forward-only migration `20261219110000_matter_party_contact_details.sql` adds the contact columns and length constraints. This migration is committed but has not been verified as applied to the connected Supabase project.
+
+## Live Supabase review — 17 December 2026 (read-only)
+
+The connected project `lxrairlqtdyfdoasuytw` is `ACTIVE_HEALTHY`. Its applied migration history was read directly and currently ends at `20261216125548_user_preferences`. Repository migrations dated 17 December—including the payment-overload revocation, structured invoice creation, document metadata/cleanup hardening, billing ethical-wall protections, and analytics—are **not applied** to this project. Do not infer that their protections are active in production merely because they are present on GitHub.
+
+A live catalogue query confirmed that all inspected public-schema tables have RLS enabled. The security advisor currently reports three intentionally public SECURITY DEFINER endpoints (calendar feed, public intake firm lookup, and public enquiry submission), 27 authenticated-callable SECURITY DEFINER functions, and leaked-password protection disabled. The three anonymous endpoints are intentional product features; the 27 authenticated-callable functions are not automatically vulnerabilities because many are authorization-aware RPCs or RLS helpers. Their caller checks, firm scoping, matter ethical-wall checks, and grants must be assessed individually. Do not blanket-revoke their execution.
+
+The live catalogue also confirmed that both payment RPC overloads remain executable by `authenticated`: the six-argument idempotent overload and the legacy five-argument non-idempotent overload. The repository already contains `20261217133000_revoke_legacy_non_idempotent_payment_rpc.sql`, and its unit test verifies the intended revocation, but this migration is pending on the connected project. Until it is safely applied and verified, the legacy RPC remains callable at the database API boundary. This is a concrete deployment blocker for treating payment idempotency as fully enforced.
+
+The same catalogue review found remaining SECURITY DEFINER trigger/legacy cleanup routines with `search_path = public` or `public, pg_temp`. Their inspected bodies use schema-qualified application relations. Added the forward-only repository migration `20261217261000_pin_trigger_and_legacy_cleanup_search_paths.sql` to set an empty search path for those six trigger functions and two non-API legacy cleanup routines. This migration changes no function bodies or EXECUTE grants, has focused regression coverage, and is **not applied** to Supabase. It must be tested on a non-production database before any production rollout.
+
+The read-only function-definition review covered the live member-management, matter access, document lifecycle, payment, billing-summary, public-intake, calendar-feed, time-entry and audit routines returned by the SECURITY DEFINER inventory. This was a targeted source/catalogue review, not a full independent penetration test. Cross-tenant and adversarial RLS tests, authentication lifecycle checks, and live verification after migration remain outstanding.
+
+### Required deployment sequence
+
+1. Create or use a non-production Supabase branch/project and apply the pending repository migrations in order, resolving any migration-history or SQL errors there first.
+2. Exercise payment idempotency and verify the five-argument overload is no longer executable by `anon` or `authenticated`.
+3. Exercise document upload, version finalisation, failed-upload cleanup, matter ethical walls, billing aggregates and matter time entries under owner, solicitor and staff roles across two firms.
+4. Verify trigger audit records and empty search paths after the new hardening migration.
+5. Only then plan a production migration window with explicit approval. Do not enter real client or matter files until the deployed schema, private Storage policies and recovery behaviour have been verified.
+6. Enable leaked-password protection through Supabase Auth configuration and verify the setting; it is not addressed by a SQL migration.
