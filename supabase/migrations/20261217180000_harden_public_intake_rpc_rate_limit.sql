@@ -3,10 +3,10 @@
 -- to a non-production database before any production rollout.
 
 alter function public.public_intake_firm(uuid)
-  set search_path = pg_catalog, public, pg_temp;
+  set search_path = '';
 
 alter function public.calendar_feed_events(text)
-  set search_path = pg_catalog, public, pg_temp;
+  set search_path = '';
 
 create or replace function public.submit_public_enquiry(
   _firm uuid, _name text, _email text, _phone text, _message text,
@@ -15,8 +15,8 @@ create or replace function public.submit_public_enquiry(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
-as $$
+set search_path = ''
+as $
 declare
   _clean_name text := btrim(coalesce(_name, ''));
   _clean_email text := nullif(btrim(coalesce(_email, '')), '');
