@@ -166,7 +166,8 @@ export function BillingWorkspace() {
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
   const timeEntries = (timeEntriesQuery.data?.pages.flatMap(page => page.records) ?? []) as FirmTimeEntry[];
-  const availableUnbilledTimeEntries = timeEntries.filter(entry => entry.matter_id === invoiceMatterId && entry.billable && !entry.invoiced);
+  const invoiceDraftTimeEntryIds = new Set(invoiceItems.flatMap(item => item.timeEntryId ? [item.timeEntryId] : []));
+  const availableUnbilledTimeEntries = timeEntries.filter(entry => entry.matter_id === invoiceMatterId && entry.billable && !entry.invoiced && !invoiceDraftTimeEntryIds.has(entry.id));
   const selectedUnbilledTimeEntries = availableUnbilledTimeEntries.filter(entry => selectedTimeEntryIds.includes(entry.id));
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
