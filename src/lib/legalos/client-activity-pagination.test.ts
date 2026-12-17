@@ -23,6 +23,7 @@ describe('Client activity history pagination', () => {
     expect(handler).toContain(".order('occurred_at', { ascending: false }).order('id', { ascending: false })");
     expect(handler).toContain('.range(data.offset, data.offset + data.limit - 1)');
     expect(handler).toContain('total: result.count ?? 0');
+    expect(source).toContain('communicationCount: communicationsResult.count ?? 0');
   });
 
   it('loads older activity on demand instead of silently stopping at the profile preview limit', () => {
