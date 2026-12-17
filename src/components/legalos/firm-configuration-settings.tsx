@@ -47,7 +47,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
   practice: {
     title: 'Practice configuration',
     description: 'Define the legal work your firm accepts and the conventions used to organise it.',
-    notice: 'These are firm-owned reference settings. Existing matters and records are not rewritten when a setting changes. Matter creation, custom-field rendering and numbering must be connected to these values before they affect operational screens.',
+    notice: 'Saved defaults are used when creating new matters: the default status is preselected and configured practice areas are offered as suggestions. Existing matters are not rewritten. Custom-field rendering and automatic numbering still require integration.',
     fields: [
       { key: 'practiceAreas', label: 'Practice areas', description: 'One practice area per line. Keep names consistent with the areas used by intake and matter records.', type: 'textarea', placeholder: 'Commercial law\nProperty law\nWills & estates' },
       { key: 'matterTypes', label: 'Matter types', description: 'Reusable matter classifications, one per line.', type: 'textarea', placeholder: 'Advisory\nDispute\nTransaction' },
@@ -74,7 +74,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
   billing: {
     title: 'Billing & finance defaults',
     description: 'Set the firm’s standard invoice and payment conventions.',
-    notice: 'These defaults are saved centrally but are not yet applied automatically by invoice generation or payment reminders. Trust accounting is deliberately excluded: this configuration is not a trust ledger, reconciliation tool or compliance certification.',
+    notice: 'Saved defaults are applied when creating new draft invoices, including currency, tax, invoice prefix and payment terms. Changes do not rewrite existing invoices or send payment reminders. Trust accounting is deliberately excluded: this configuration is not a trust ledger, reconciliation tool or compliance certification.',
     fields: [
       { key: 'currency', label: 'Operating currency', description: 'Currency used for ordinary firm invoices.', type: 'select', options: [{ value: 'AUD', label: 'AUD — Australian dollar' }, { value: 'NZD', label: 'NZD — New Zealand dollar' }, { value: 'USD', label: 'USD — US dollar' }, { value: 'GBP', label: 'GBP — Pound sterling' }] },
       { key: 'taxLabel', label: 'Tax label', description: 'The tax name displayed in ordinary billing templates.', placeholder: 'GST' },
@@ -117,7 +117,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
   documents: {
     title: 'Documents & data defaults',
     description: 'Define the filing conventions and metadata standards used by the firm.',
-    notice: 'These settings create a central filing standard for the firm. Existing files are not renamed, moved or deleted. Automatic folder creation, upload defaults, retention execution and legal-hold enforcement still require integration with the Document Centre and storage lifecycle.',
+    notice: 'The default category is preselected in the upload form, while folder and naming conventions are shown as filing guidance. LegalOS does not silently rename or move uploaded files. Existing files are not rewritten; automatic folder creation, retention execution and legal-hold enforcement still require integration with the Document Centre and storage lifecycle.',
     fields: [
       { key: 'folderTemplate', label: 'Default matter folder structure', description: 'One folder per line, in the preferred order.', type: 'textarea', placeholder: '01 - Instructions\n02 - Correspondence\n03 - Pleadings\n04 - Evidence\n05 - Court documents\n06 - Costs and invoices' },
       { key: 'fileNamingConvention', label: 'File naming convention', description: 'Describe the standard order of date, document type, subject and version.', placeholder: 'YYYY-MM-DD - Document type - Description - v01' },
