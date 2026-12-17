@@ -103,7 +103,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const billing = data as unknown as { invoices?: Array<{ id: string; amount_cents: number; currency: string; status: string; due_on: string | null }>; payments?: Array<{ invoice_id: string; amount_cents: number }> };
   const today = getLocalDateKey();
   const clientBalances = calculateClientInvoiceBalances(billing.invoices ?? [], billing.payments ?? [], today);
-  const money = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+  const money = (cents: number, currency = 'AUD') => { try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100); } catch { return `${currency} ${(cents / 100).toFixed(2)}`; } };
   const formatClientBalances = (rows: Array<{ currency: string; amountCents: number }>) => rows.map(row => money(row.amountCents, row.currency)).join(' · ') || money(0);
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
   const sortedFollowUps = [...followUps].sort((a, b) => {
