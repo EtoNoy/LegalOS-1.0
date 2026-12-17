@@ -87,7 +87,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare invoice_matter uuid;
 begin
   if auth.uid() is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
@@ -107,7 +107,7 @@ begin
     where li.firm_id = _firm and li.invoice_id = _invoice
     order by li.position;
 end;
-$;
+$$;
 revoke all on function public.get_firm_invoice_items(uuid, uuid) from public, anon;
 grant execute on function public.get_firm_invoice_items(uuid, uuid) to authenticated;
 
