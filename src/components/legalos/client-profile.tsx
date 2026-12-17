@@ -10,6 +10,7 @@ import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientP
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, filterClientActivities, getLocalDateKey, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
+import { calculateClientInvoiceBalances } from '@/lib/legalos/billing-utils';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -99,14 +100,11 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
 
   const client = data.client;
-  const billing = data as unknown as { invoices?: Array<{ id: string; amount_cents: number; status: string; due_on: string | null }>; payments?: Array<{ invoice_id: string; amount_cents: number }> };
-  const unpaidInvoices = (billing.invoices ?? []).filter(invoice => !['draft', 'paid', 'void'].includes(invoice.status)).map(invoice => ({
-    ...invoice, balance: Number(invoice.amount_cents) - (billing.payments ?? []).filter(payment => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount_cents), 0),
-  })).filter(invoice => invoice.balance > 0);
+  const billing = data as unknown as { invoices?: Array<{ id: string; amount_cents: number; currency: string; status: string; due_on: string | null }>; payments?: Array<{ invoice_id: string; amount_cents: number }> };
   const today = getLocalDateKey();
-  const outstandingCents = unpaidInvoices.reduce((sum, invoice) => sum + invoice.balance, 0);
-  const overdueCents = unpaidInvoices.filter(invoice => invoice.due_on && invoice.due_on < today).reduce((sum, invoice) => sum + invoice.balance, 0);
-  const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
+  const clientBalances = calculateClientInvoiceBalances(billing.invoices ?? [], billing.payments ?? [], today);
+  const money = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+  const formatClientBalances = (rows: Array<{ currency: string; amountCents: number }>) => rows.map(row => money(row.amountCents, row.currency)).join(' · ') || money(0);
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
   const sortedFollowUps = [...followUps].sort((a, b) => {
     if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
@@ -137,7 +135,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{money(outstandingCents)}</strong></div><div><span>Fees overdue</span><strong>{money(overdueCents)}</strong></div></>}</section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
