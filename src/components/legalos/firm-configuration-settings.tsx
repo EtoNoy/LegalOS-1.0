@@ -179,7 +179,7 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-xs text-muted-foreground">{query.data?.updated_at ? `Last firm configuration update: ${new Date(String(query.data.updated_at)).toLocaleString('en-AU')}` : 'No saved configuration yet.'}</p>
-          <div className="flex items-center gap-3">{!dirty && savedSnapshot && <span role="status" className="flex items-center gap-1 text-xs text-emerald-700"><Check size={14}/>Saved</span>}<Button type="submit" disabled={!dirty || mutation.isPending || query.isPending}>{mutation.isPending ? 'Saving…' : 'Save firm settings'}</Button></div>
+          <div className="flex flex-wrap items-center gap-3">{!dirty && savedSnapshot && <span role="status" className="flex items-center gap-1 text-xs text-emerald-700"><Check size={14}/>Saved</span>}<Button type="button" variant="outline" disabled={mutation.isPending || JSON.stringify(values) === JSON.stringify(definition.defaults)} onClick={() => setValues(definition.defaults)}>Restore defaults</Button><Button type="submit" disabled={!dirty || mutation.isPending || query.isPending}>{mutation.isPending ? 'Saving…' : 'Save firm settings'}</Button></div>
         </div>
         {mutation.error && <p role="alert" className="text-sm text-destructive">{mutation.error.message}</p>}
       </form>}
