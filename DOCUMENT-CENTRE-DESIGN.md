@@ -356,12 +356,12 @@ The detail panel now labels its breadcrumb-like line as **Document relationships
 
 ### Filing integrity navigation
 
-The library now exposes dedicated record-check views for uncategorised documents, matters without a client relationship, and orphaned matter references. The latter two counts remain in a loading state until the frontend has loaded all document and matter relationship records; incomplete data is not presented as a zero count.
+The library now exposes dedicated record-check views for uncategorised documents, matters without a client relationship, and orphaned matter references. The latter two counts remain in a loading state until all accessible document pages and the corresponding matter relationship metadata are available; incomplete data is not presented as a zero count.
 
 
 ### Integrity review loading behaviour
 
-The missing-client and orphaned-matter views now automatically load the remaining matter and document pages before showing their counts. If the full review cannot be loaded, the interface shows an error and a retry action rather than presenting incomplete counts as final.
+The missing-client and orphaned-matter views use matter client/existence metadata returned with each authorised document page by the RLS-aware `search_firm_documents` RPC. Once migration `20261217220000_document_matter_integrity_metadata.sql` is applied, the UI no longer downloads the entire matter directory solely for these checks. Until then, the capability marker is absent and the UI safely falls back to loading the full matter directory. In either mode, errors and retry actions remain visible rather than presenting incomplete counts as final.
 
 
 ## Frontend refinement pass 3 — saved views and matter context
@@ -480,13 +480,13 @@ Supabase's current guidance recommends TUS for files above 6 MB and describes 6 
 
 The persistent folder navigator now behaves as a collapsible tree instead of rendering every nested level at once. Folder moves offer only parent folders in the same firm/client/matter filing destination and exclude the folder itself and all descendants. The server performs a second destination check before updating; the existing database trigger remains the final authority for scope consistency and cycle prevention. Creating a subfolder inherits the selected parent folder's exact destination, and the server validates that relationship before insertion.
 
-The full relationship-integrity review now reports loading progress and exposes a retry action if the complete matter or document register cannot be loaded. This improves recoverability but still loads all relevant records into the browser. A database-side integrity summary with exact counts and keyset-paginated issue rows remains the scalability follow-up; do not treat the current client-side scan as suitable for arbitrarily large libraries.
+The full relationship-integrity review reports loading progress and exposes a retry action if required data cannot be loaded. The new RLS-aware page metadata removes the redundant full matter-directory scan after its migration is applied, but the current client-side register still loads all document pages to calculate filtered issue rows. Bounded server-side issue pages and filter-aware document pagination remain the scalability follow-up; do not treat the current document scan as suitable for arbitrarily large libraries.
 
 
 Folder-tree performance and navigation follow-up: folder breadcrumb paths are now built once per folder-list update with ancestor memoisation, and move-target discovery indexes child relationships instead of rescanning the complete folder list for every descendant. Document details expose a direct folder-location link; opening it synchronises the client/matter filters to the folder's actual filing destination so the destination remains visible and the library cannot silently stay scoped to another client or matter.
 
 
-Integrity-review efficiency update: the "No stored file" review now loads the complete accessible document register without unnecessarily loading the complete matter directory. The "Matter missing client" and "Orphaned matter" reviews still load both datasets because they require matter relationship verification. Completion states and counts are tracked separately so the sidebar never presents partial matter counts as complete. Retry actions remain available when a complete review fails.
+Integrity-review efficiency update: the "No stored file" review loads the complete accessible document register. The "Matter missing client" and "Orphaned matter" reviews use the same document pages plus matter relationship metadata returned under RLS by the document search RPC. They load the complete matter directory only as a compatibility fallback when the metadata migration is not yet applied. Completion states and counts remain provisional until the required data is complete, and retry actions remain available when a review fails.
 
 
 Folder-tree counting and filtering are now indexed from the loaded document/folder snapshots. Descendant membership is computed once for the selected folder, and document counts are aggregated through each document's ancestor chain once per data update. This avoids filtering the full document list separately for every folder row and avoids repeated linear folder lookups when checking whether a document belongs to a selected folder. Counts remain marked as provisional until the complete unfiltered document library has loaded.
