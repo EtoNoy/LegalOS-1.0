@@ -317,7 +317,7 @@ export function TaskWorkspace() {
           const overdue = isTaskOverdue(task, now);
           return <article className={`task-item ${task.completed ? 'completed' : ''}`} key={task.id}>
             <input type="checkbox" aria-label={`Select task: ${task.title}`} checked={selectedTaskIds.includes(task.id)} disabled={task.completed || bulkCompleteMutation.isPending} onChange={event => setSelectedTaskIds(current => event.target.checked ? [...new Set([...current, task.id])] : current.filter(id => id !== task.id))}/>
-            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending || bulkCompleteMutation.isPending} onClick={() => mutation.mutate(task)}>
+            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending || bulkCompleteMutation.isPending} onClick={() => { setSelectedTaskIds(current => current.filter(id => id !== task.id)); mutation.mutate(task); }}>
               {task.completed ? <CheckCircle2 size={18}/> : <Circle size={18}/>}
             </Button>
             <div className="min-w-0 flex-1">
