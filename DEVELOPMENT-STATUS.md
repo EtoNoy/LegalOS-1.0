@@ -104,3 +104,27 @@ Updated: 17 December 2026
 - The error notice offers a retry action. Failed next-page requests retry the same page cursor; initial/refetch failures restart the affected query; healthy query data is not unnecessarily restarted.
 - Added `src/components/legalos/document-library-load-recovery.test.ts` to cover folder-error visibility and targeted retry behaviour.
 - The migration-version collision correction also includes `src/lib/legalos/migration-version-uniqueness.test.ts`; the document matter-integrity migration test now references version `20261217221000`.
+
+### Production Supabase deployment — 17 December 2026
+
+Following the user's explicit instruction to develop the live backend alongside the repository, the 16 pending migrations from the 17 December development set have now been applied successfully to the connected project `lxrairlqtdyfdoasuytw` (Postgres 17.12, `ACTIVE_HEALTHY`). The Supabase migration ledger records all 16. The corresponding repository migration files were renamed to the exact versions recorded by Supabase so that future CLI deployments do not attempt to reapply them. Migration version uniqueness remains covered by `src/lib/legalos/migration-version-uniqueness.test.ts`.
+
+The live deployment includes: legacy payment RPC revocation; member document-filing defaults; structured invoice creation and issue workflow; automatic matter-folder seeding; public enquiry rate limiting and deduplication; SECURITY DEFINER search-path hardening; matter ethical-wall filters for billing aggregates and payment writes; currency-aware billing summaries; document matter-integrity metadata; document-version metadata validation; firm analytics; independent Storage-removal verification for failed-upload cleanup; initial-upload extension parsing correction; and remaining trigger/cleanup search-path hardening.
+
+During deployment, four SQL defects were caught and fixed in the repository before successful application:
+- Structured invoice creation used an unquoted `position` output column and had a detached `FOR UPDATE` clause. The column is now quoted and the row lock is attached to its SELECT.
+- Public enquiry hardening had an incomplete dollar-quote delimiter.
+- Document-version metadata validation contained a duplicated malformed SQL tail.
+- The two migration-version collisions identified earlier were resolved, and then all migration files were aligned to the actual versions recorded in the live Supabase migration ledger.
+
+Post-deployment SQL verification returned:
+- Legacy five-argument payment RPC: not executable by `anon` or `authenticated`; six-argument idempotent RPC remains executable by authenticated callers.
+- Billing summary, payment totals and payment writes: all three live definitions now contain matter-access checks.
+- Failed-document cleanup: live definition independently checks `storage.objects`.
+- Document-version MIME/filename validation and initial-upload extension parsing fix: both present in live function definitions.
+- Eight reviewed trigger/legacy cleanup functions: all now have an empty `search_path`.
+- `invoice_items` and `firm_invoice_counters`: RLS enabled; authenticated direct writes to both tables are denied. Authenticated users can SELECT invoice items through the scoped policy/RPC workflow.
+
+The latest Supabase issue scan still reports three intentionally public SECURITY DEFINER endpoints (calendar feed, public intake firm lookup and public enquiry submission), 33 authenticated-callable SECURITY DEFINER functions requiring function-by-function authorization review, and leaked-password protection disabled. These are not blanket reasons to revoke RPC execution; continue validating each function's auth, firm membership and matter scope. Auth leaked-password protection remains a project Auth setting to enable and verify.
+
+The migrations were applied directly to the connected project under the user's explicit authorization. A separate staging project/branch was not available during this deployment; establish one before the next major production migration batch. The production deployment is now aligned with repository migration history, but end-to-end adversarial multi-firm tests and real document-upload/payment workflow tests are still required.
