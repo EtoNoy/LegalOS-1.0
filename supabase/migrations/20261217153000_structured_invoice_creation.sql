@@ -6,7 +6,9 @@ alter table public.invoices
   add column if not exists tax_cents bigint not null default 0 check (tax_cents >= 0),
   add column if not exists tax_rate numeric(7,4) not null default 0 check (tax_rate between 0 and 100),
   add column if not exists notes text,
-  add column if not exists creation_key uuid;
+  add column if not exists creation_key uuid,
+  add column if not exists tax_label text not null default 'GST' check (length(trim(tax_label)) between 1 and 40),
+  add column if not exists issued_at timestamptz;
 
 create unique index invoices_firm_creation_key_idx on public.invoices(firm_id, creation_key) where creation_key is not null;
 
@@ -67,7 +69,7 @@ begin
   settings := coalesce(settings, '{}'::jsonb);
   return jsonb_build_object(
     'currency', case when upper(coalesce(settings ->> 'currency','AUD')) in ('AUD','NZD','USD','GBP') then upper(coalesce(settings ->> 'currency','AUD')) else 'AUD' end,
-    'taxLabel', coalesce(nullif(settings ->> 'taxLabel',''), 'GST'),
+    'taxLabel', left(coalesce(nullif(trim(settings ->> 'taxLabel'),''), 'GST'), 40),
     'taxRate', least(100, case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?$' then (settings ->> 'taxRate')::numeric else 0 end),
     'paymentTermsDays', greatest(0, least(365, case when coalesce(settings ->> 'paymentTermsDays','') ~ '^[0-9]{1,3}$' then (settings ->> 'paymentTermsDays')::integer else 14 end)),
     'invoicePrefix', coalesce(nullif(settings ->> 'invoicePrefix',''), 'INV'),
@@ -122,6 +124,7 @@ declare
   currency_code text;
   invoice_prefix text;
   tax_rate_value numeric(7,4);
+  tax_label_value text;
   payment_terms integer;
   invoice_id uuid;
   invoice_number text;
@@ -186,7 +189,83 @@ begin
   if currency_code !~ '^[A-Z]{3}$' then currency_code := 'AUD'; end if;
   invoice_prefix := left(regexp_replace(coalesce(nullif(settings ->> 'invoicePrefix',''), 'INV'), '[^A-Za-z0-9-]', '', 'g'), 12);
   if invoice_prefix = '' then invoice_prefix := 'INV'; end if;
-  tax_rate_value := greatest(0, least(100, case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?$' then (settings ->> 'taxRate')::numeric else 0 end));
+  tax_rate_value := greatest(0, least(100, case when coalesce(settings ->> 'taxRate','') ~ '^[0-9]+([.][0-9]{1,4})?
+  payment_terms := greatest(0, least(365, case when coalesce(settings ->> 'paymentTermsDays','') ~ '^[0-9]{1,3}$' then (settings ->> 'paymentTermsDays')::integer else 14 end));
+
+  for item in select value from jsonb_array_elements(_items) loop
+    item_description := trim(coalesce(item ->> 'description',''));
+    if item_description = '' or length(item_description) > 500 then
+      raise exception 'Each line item needs a description of 1–500 characters.' using errcode = '22023';
+    end if;
+    begin
+      item_quantity := (item ->> 'quantity')::numeric;
+      if coalesce(item ->> 'unitPriceCents','') !~ '^[0-9]+$' then raise exception 'invalid unit price'; end if;
+      item_unit_price := (item ->> 'unitPriceCents')::bigint;
+    exception when others then
+      raise exception 'Each line item needs a valid quantity and unit price.' using errcode = '22023';
+    end;
+    if item_quantity is null or item_unit_price is null or item_quantity <= 0 or item_quantity > 1000000 or item_quantity <> round(item_quantity, 3)
+      or item_unit_price < 0 or item_unit_price > 9000000000000000 then
+      raise exception 'Line item quantity or unit price is outside the permitted range.' using errcode = '22023';
+    end if;
+    item_total_numeric := round(item_quantity * item_unit_price);
+    if item_total_numeric > 9000000000000000 then
+      raise exception 'Invoice line total exceeds the supported amount.' using errcode = '22003';
+    end if;
+    item_total := item_total_numeric::bigint;
+    if subtotal > 9000000000000000 - item_total then
+      raise exception 'Invoice subtotal exceeds the supported amount.' using errcode = '22003';
+    end if;
+    subtotal := subtotal + item_total;
+  end loop;
+
+  tax_amount := round(subtotal * tax_rate_value / 100)::bigint;
+  total := subtotal + tax_amount;
+  if total > 9000000000000000 then
+    raise exception 'Invoice total exceeds the supported amount.' using errcode = '22003';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(_firm::text, 0));
+  select i.id into invoice_id from public.invoices i
+    where i.firm_id = _firm and i.creation_key = _idempotency_key;
+  if found then return invoice_id; end if;
+  insert into public.firm_invoice_counters(firm_id, next_number)
+  values (
+    _firm,
+    coalesce((select max((substring(i.number from '([0-9]+)$'))::bigint) + 1
+      from public.invoices i where i.firm_id = _firm and i.number ~ '[0-9]+$'), 1)
+  ) on conflict (firm_id) do nothing;
+  select next_number into next_value from public.firm_invoice_counters where firm_id = _firm for update;
+  update public.firm_invoice_counters set next_number = next_value + 1 where firm_id = _firm;
+  invoice_number := invoice_prefix || '-' || lpad(next_value::text, greatest(5, length(next_value::text)), '0');
+
+  insert into public.invoices(
+    firm_id, matter_id, client_id, number, amount_cents, currency, status,
+    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, tax_label, notes, creation_key
+  ) values (
+    _firm, _matter, resolved_client, invoice_number, total, currency_code, 'draft',
+    coalesce(_issued_on, current_date), coalesce(_due_on, coalesce(_issued_on, current_date) + payment_terms),
+    subtotal, tax_amount, tax_rate_value, tax_label_value, nullif(trim(coalesce(_notes,'')), ''), _idempotency_key
+  ) returning id into invoice_id;
+
+  for item in select value from jsonb_array_elements(_items) loop
+    item_description := trim(item ->> 'description');
+    item_quantity := (item ->> 'quantity')::numeric;
+    item_unit_price := (item ->> 'unitPriceCents')::bigint;
+    item_total := round(item_quantity * item_unit_price)::bigint;
+    insert into public.invoice_items(firm_id, invoice_id, description, quantity, unit_price_cents, line_total_cents, position)
+    values (_firm, invoice_id, item_description, item_quantity, item_unit_price, item_total, item_position);
+    item_position := item_position + 1;
+  end loop;
+  return invoice_id;
+end;
+$$;
+revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) from public, anon;
+grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated;
+comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) is
+  'Creates a draft invoice atomically; validates firm/matter/client access, applies saved billing defaults, allocates a firm-unique invoice number and calculates all totals server-side.';
+ then (settings ->> 'taxRate')::numeric else 0 end));
+  tax_label_value := left(coalesce(nullif(trim(settings ->> 'taxLabel'), ''), 'GST'), 40);
   payment_terms := greatest(0, least(365, case when coalesce(settings ->> 'paymentTermsDays','') ~ '^[0-9]{1,3}$' then (settings ->> 'paymentTermsDays')::integer else 14 end));
 
   for item in select value from jsonb_array_elements(_items) loop
@@ -261,3 +340,54 @@ revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, 
 grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated;
 comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) is
   'Creates a draft invoice atomically; validates firm/matter/client access, applies saved billing defaults, allocates a firm-unique invoice number and calculates all totals server-side.';
+
+
+create or replace function public.issue_firm_invoice(_firm uuid, _invoice uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  invoice_matter uuid;
+  invoice_client uuid;
+  invoice_status text;
+  invoice_total bigint;
+  line_count integer;
+begin
+  if auth.uid() is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
+    raise exception 'Billing access is restricted to firm owners and solicitors.' using errcode = '42501';
+  end if;
+  select i.matter_id, i.client_id, i.status, i.amount_cents
+    into invoice_matter, invoice_client, invoice_status, invoice_total
+  from public.invoices i where i.id = _invoice and i.firm_id = _firm;
+  if not found then
+    raise exception 'Invoice not found.' using errcode = 'P0002';
+  end if;
+  if invoice_status = 'sent' then return _invoice; end if;
+  if invoice_status <> 'draft' then
+    raise exception 'Only draft invoices can be issued.' using errcode = '22023';
+  end if;
+  if invoice_client is null then
+    raise exception 'Link a client before issuing this invoice.' using errcode = '22023';
+  end if;
+  if invoice_matter is not null and not public.can_access_matter(invoice_matter) then
+    raise exception 'This invoice is restricted by matter access controls.' using errcode = '42501';
+  end if;
+  if invoice_total <= 0 then
+    raise exception 'An invoice must have a positive total before it can be issued.' using errcode = '22023';
+  end if;
+  select count(*) into line_count from public.invoice_items li
+    where li.firm_id = _firm and li.invoice_id = _invoice;
+  if line_count = 0 then
+    raise exception 'An invoice needs at least one line item before it can be issued.' using errcode = '22023';
+  end if;
+  update public.invoices set status = 'sent', issued_at = now()
+    where id = _invoice and firm_id = _firm and status = 'draft';
+  return _invoice;
+end;
+$$;
+revoke all on function public.issue_firm_invoice(uuid, uuid) from public, anon;
+grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated;
+comment on function public.issue_firm_invoice(uuid, uuid) is
+  'Transitions a valid draft invoice to issued status; does not email the client or initiate payment processing.';
