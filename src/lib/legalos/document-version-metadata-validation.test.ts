@@ -32,6 +32,5 @@ describe('document version metadata database validation', () => {
     expect(migration).not.toMatch(/substring\(clean_name from '\\\\\./);
     expect(migration).toContain('set search_path = pg_catalog, public, pg_temp');
     expect(migration).toContain("extension := lower(substring(clean_name from '\\.([^.]+)$'));");
-    expect(migration).not.toMatch(/substring\\(clean_name from '\\\\\\./);
   });
 });
