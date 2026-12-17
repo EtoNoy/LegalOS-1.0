@@ -45,6 +45,7 @@ describe('Firm document filing defaults', () => {
     expect(workspace).toContain('existingNames.has(name.toLocaleLowerCase())');
     expect(workspace).toContain("scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: ''");
     expect(workspace).toContain('Apply matter template');
+    expect(workspace).toContain('documentFoldersQuery.isPending || documentFoldersQuery.isError');
     expect(workspace).toContain('Retry to create any remaining folders; existing folders will be preserved.');
     expect(workspace).toContain("queryKey: ['firm', firmId, 'document-folders']");
     expect(workspace).toContain('Select a matter and use Apply matter template to create any missing root folders');
