@@ -234,15 +234,17 @@ export function BillingWorkspace() {
   });
 
   const createInvoiceMutation = useMutation({
-    mutationFn: (input: { matterId: string | null; clientId: string | null; issuedOn: string; dueOn: string | null; notes: string; items: Array<{ description: string; quantity: number; unitPriceCents: number }>; idempotencyKey: string }) => createInvoice({ data: { firmId, ...input } }),
+    mutationFn: (input: { matterId: string | null; clientId: string | null; issuedOn: string; dueOn: string | null; notes: string; items: Array<{ description: string; quantity: number; unitPriceCents: number; timeEntryId?: string }>; idempotencyKey: string }) => createInvoice({ data: { firmId, ...input } }),
     onSuccess: async () => {
       setInvoiceCreateOpen(false);
       invoiceCreationKey.current = '';
       setInvoiceMatterId(''); setInvoiceClientId(''); setInvoiceDueOn(''); setInvoiceNotes('');
       setInvoiceItems([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
+      setSelectedTimeEntryIds([]); setTimeEntryHourlyRate('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'time-register'] }),
       ]);
     },
   });
@@ -252,6 +254,7 @@ export function BillingWorkspace() {
       description: item.description.trim(),
       quantity: Number(item.quantity),
       unitPriceCents: Math.round(Number(item.unitPrice) * 100),
+      ...(item.timeEntryId ? { timeEntryId: item.timeEntryId } : {}),
     }));
     const invalid = parsedItems.some((item, index) => !item.description || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
       Math.round(item.quantity * 1000) !== item.quantity * 1000 || !Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 0 ||
@@ -263,6 +266,25 @@ export function BillingWorkspace() {
       idempotencyKey: invoiceCreationKey.current || (invoiceCreationKey.current = crypto.randomUUID()),
     });
   };
+  const addSelectedTimeEntriesToInvoice = () => {
+    const hourlyRateCents = Math.round(Number(timeEntryHourlyRate) * 100);
+    if (!selectedUnbilledTimeEntries.length || !Number.isSafeInteger(hourlyRateCents) || hourlyRateCents <= 0) return;
+    if (invoiceItems.length + selectedUnbilledTimeEntries.length > 100) {
+      toast.error('An invoice can contain no more than 100 line items.');
+      return;
+    }
+    const additions: InvoiceLineDraft[] = selectedUnbilledTimeEntries.map(entry => ({
+      description: `${entry.description} (${entry.duration_minutes} min)`,
+      quantity: (entry.duration_minutes / 60).toFixed(3),
+      unitPrice: (hourlyRateCents / 100).toFixed(2),
+      timeEntryId: entry.id,
+    }));
+    invoiceCreationKey.current = '';
+    setInvoiceItems(current => [...current, ...additions]);
+    setSelectedTimeEntryIds([]);
+    toast.success(`Added ${additions.length} billable time entr${additions.length === 1 ? 'y' : 'ies'} to the invoice.`);
+  };
+
   const invoiceSubtotalPreview = invoiceItems.reduce((sum, item) =>
     sum + (Number(item.quantity) > 0 && Number(item.unitPrice) >= 0
       ? Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)) : 0), 0);
