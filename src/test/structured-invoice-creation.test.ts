@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217153000_structured_invoice_creation.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113428_structured_invoice_creation.sql'),
   'utf8',
 );
 const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/billing.functions.ts'), 'utf8');

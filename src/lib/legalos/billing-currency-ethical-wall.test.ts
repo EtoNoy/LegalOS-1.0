@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217223000_respect_ethical_walls_currency_billing.sql'), 'utf8');
+const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261217113522_respect_ethical_walls_currency_billing.sql'), 'utf8');
 
 describe('Currency-aware billing ethical-wall isolation', () => {
   it('filters invoices by matter access before calculating payment totals or balances', () => {

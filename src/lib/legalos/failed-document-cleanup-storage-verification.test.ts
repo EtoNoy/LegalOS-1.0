@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217241000_verify_storage_removal_before_cleanup.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113551_verify_storage_removal_before_cleanup.sql'),
   'utf8',
 );
 

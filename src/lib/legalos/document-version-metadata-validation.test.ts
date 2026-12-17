@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217230000_validate_document_version_metadata.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113543_validate_document_version_metadata.sql'),
   'utf8',
 );
 

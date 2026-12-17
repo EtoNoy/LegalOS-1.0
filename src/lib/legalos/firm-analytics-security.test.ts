@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const migration = readFileSync('supabase/migrations/20261217240000_live_firm_analytics.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261217113548_live_firm_analytics.sql', 'utf8');
 const functions = readFileSync('src/lib/legalos/firm.functions.ts', 'utf8');
 const functionStart = functions.indexOf('export const getFirmAnalytics');
 const serverFunction = functions.slice(functionStart);

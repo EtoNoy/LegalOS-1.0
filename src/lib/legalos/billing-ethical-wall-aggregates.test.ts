@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217200000_respect_ethical_walls_in_billing_aggregates.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113508_respect_ethical_walls_in_billing_aggregates.sql'),
   'utf8',
 );
 
@@ -35,7 +35,7 @@ describe('billing aggregate matter ethical walls', () => {
 
 describe('billing payment write ethical wall', () => {
   const paymentWrite = readFileSync(
-    resolve(process.cwd(), 'supabase/migrations/20261217210000_enforce_matter_access_for_payment_writes.sql'),
+    resolve(process.cwd(), 'supabase/migrations/20261217113511_enforce_matter_access_for_payment_writes.sql'),
     'utf8',
   );
 

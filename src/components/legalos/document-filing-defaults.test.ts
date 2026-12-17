@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217140000_member_accessible_document_filing_defaults.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113404_member_accessible_document_filing_defaults.sql'),
   'utf8',
 );
 const matterFolderMigration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261217170000_auto_seed_matter_document_folders.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261217113434_auto_seed_matter_document_folders.sql'),
   'utf8',
 );
 const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');

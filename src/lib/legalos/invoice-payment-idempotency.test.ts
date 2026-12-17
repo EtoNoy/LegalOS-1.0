@@ -37,7 +37,7 @@ describe('Invoice payment idempotency', () => {
 
   it('revokes API access to the legacy non-idempotent payment overload', () => {
     const hardening = readFileSync(
-      resolve(process.cwd(), 'supabase/migrations/20261217133000_revoke_legacy_non_idempotent_payment_rpc.sql'),
+      resolve(process.cwd(), 'supabase/migrations/20261217113400_revoke_legacy_non_idempotent_payment_rpc.sql'),
       'utf8',
     );
     expect(hardening).toContain('record_invoice_payment(uuid, uuid, bigint, text, date)');
