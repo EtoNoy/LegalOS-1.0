@@ -163,10 +163,11 @@ export function TaskWorkspace() {
       return {
         completed: results.filter(result => result.status === 'fulfilled').length,
         failed: results.filter(result => result.status === 'rejected').length,
+        failedTaskIds: selected.filter((_task, index) => results[index]?.status === 'rejected').map(task => task.id),
       };
     },
     onSuccess: async result => {
-      setSelectedTaskIds([]);
+      setSelectedTaskIds(result.failedTaskIds);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
@@ -193,11 +194,12 @@ export function TaskWorkspace() {
       return {
         assigned: results.filter(result => result.status === 'fulfilled').length,
         failed: results.filter(result => result.status === 'rejected').length,
+        failedTaskIds: selected.filter((_task, index) => results[index]?.status === 'rejected').map(task => task.id),
       };
     },
     onSuccess: async result => {
-      setSelectedTaskIds([]);
-      setBulkAssigneeId('__unset__');
+      setSelectedTaskIds(result.failedTaskIds);
+      if (!result.failed) setBulkAssigneeId('__unset__');
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
@@ -356,8 +358,8 @@ export function TaskWorkspace() {
           const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
           const overdue = isTaskOverdue(task, now);
           return <article className={`task-item ${task.completed ? 'completed' : ''}`} key={task.id}>
-            <input type="checkbox" aria-label={`Select task: ${task.title}`} checked={selectedTaskIds.includes(task.id)} disabled={task.completed || bulkCompleteMutation.isPending} onChange={event => setSelectedTaskIds(current => event.target.checked ? [...new Set([...current, task.id])] : current.filter(id => id !== task.id))}/>
-            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending || bulkCompleteMutation.isPending} onClick={() => { setSelectedTaskIds(current => current.filter(id => id !== task.id)); mutation.mutate(task); }}>
+            <input type="checkbox" aria-label={`Select task: ${task.title}`} checked={selectedTaskIds.includes(task.id)} disabled={task.completed || bulkCompleteMutation.isPending || bulkAssignMutation.isPending} onChange={event => setSelectedTaskIds(current => event.target.checked ? [...new Set([...current, task.id])] : current.filter(id => id !== task.id))}/>
+            <Button variant="ghost" size="icon" aria-label={task.completed ? 'Reopen task' : 'Complete task'} disabled={mutation.isPending || bulkCompleteMutation.isPending || bulkAssignMutation.isPending} onClick={() => { setSelectedTaskIds(current => current.filter(id => id !== task.id)); mutation.mutate(task); }}>
               {task.completed ? <CheckCircle2 size={18}/> : <Circle size={18}/>}
             </Button>
             <div className="min-w-0 flex-1">
