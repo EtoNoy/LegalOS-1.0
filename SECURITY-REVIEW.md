@@ -185,3 +185,5 @@ The read-only function-definition review covered the live member-management, mat
 4. Verify trigger audit records and empty search paths after the new hardening migration.
 5. Only then plan a production migration window with explicit approval. Do not enter real client or matter files until the deployed schema, private Storage policies and recovery behaviour have been verified.
 6. Enable leaked-password protection through Supabase Auth configuration and verify the setting; it is not addressed by a SQL migration.
+
+A repository migration-ordering check found two duplicate 14-digit migration version prefixes, which would prevent a clean ordered Supabase migration run. After verifying that the connected project's history contains none of the 17 December migrations and that it has no development branches, the pending document matter-integrity migration was assigned version `20261217221000` and the pending Storage cleanup verification migration `20261217241000`. The affected test path was updated and a repository test now rejects duplicate migration versions. This correction is repository-only; no database migration was applied.
