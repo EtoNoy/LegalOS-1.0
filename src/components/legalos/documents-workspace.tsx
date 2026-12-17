@@ -14,7 +14,7 @@ import { calculateDocumentSha256 } from '@/lib/legalos/document-checksum';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, countDocumentsInFolderTrees, getDocumentFolderBreadcrumbs, getDocumentFolderDescendantIds, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
 
-type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
+type Doc = { id: string; name: string; category: string | null; description?: string | null; tags?: string[]; status: string; client_id: string | null; matter_id: string | null; matter_client_id?: string | null; matter_exists?: boolean; folder_id: string | null; storage_path?: string | null; file_size?: number | null; mime_type?: string | null; current_version_id?: string | null; created_at: string };
 type DocumentFolder = { id: string; firm_id: string; parent_id: string | null; name: string; scope: 'firm' | 'client' | 'matter'; client_id: string | null; matter_id: string | null; created_at: string; updated_at: string };
 type Client = { id: string; name: string; status: string };
 type Matter = { id: string; client_id: string | null; title: string; reference: string | null };
@@ -773,7 +773,8 @@ export function DocumentsWorkspace() {
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
   const documentIntegrityReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
-  const matterRelationshipReviewComplete = documentIntegrityReviewComplete && !mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError;
+  const hasMatterIntegrityMetadata = docsQuery.data?.pages.every(page => page.matterIntegrityMetadataAvailable) ?? false;
+  const matterRelationshipReviewComplete = documentIntegrityReviewComplete && (hasMatterIntegrityMetadata || (!mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError));
   const relationshipReviewComplete = needsMatterRelationshipReview ? matterRelationshipReviewComplete : documentIntegrityReviewComplete;
   const visible = useMemo(() => {
     const filtered = docs.filter(doc => {
@@ -785,8 +786,9 @@ export function DocumentsWorkspace() {
       const matchesMatter = matterFilter === 'all' || doc.matter_id === matterFilter;
       const matchesStatus = statusFilter === 'all' || doc.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
-      const matterClientId = relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
-      const matterExists = relationshipReviewComplete ? !!matter : undefined;
+      const hasServerMatterMetadata = typeof doc.matter_exists === 'boolean';
+      const matterClientId = hasServerMatterMetadata ? doc.matter_client_id ?? null : relationshipReviewComplete ? matter?.client_id ?? null : '__pending__';
+      const matterExists = hasServerMatterMetadata ? doc.matter_exists : relationshipReviewComplete ? !!matter : undefined;
       const matchesQuickView = matchesDocumentQuickView(doc.status, quickView, doc.category, doc.matter_id, matterClientId, matterExists, doc.folder_id, doc.current_version_id);
       const matchesDate = matchesDocumentDateRange(doc.created_at, dateRange);
       const matchesRecent = !recentOnly || matchesDocumentDateRange(doc.created_at, '30');
@@ -830,7 +832,12 @@ export function DocumentsWorkspace() {
   });
   const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
-    return { ...doc, matter_client_id: matterRelationshipReviewComplete ? matter?.client_id ?? null : '__pending__', matter_exists: matterRelationshipReviewComplete ? !!matter : undefined };
+    const hasServerMatterMetadata = typeof doc.matter_exists === 'boolean';
+    return {
+      ...doc,
+      matter_client_id: hasServerMatterMetadata ? doc.matter_client_id ?? null : matterRelationshipReviewComplete ? matter?.client_id ?? null : '__pending__',
+      matter_exists: hasServerMatterMetadata ? doc.matter_exists : matterRelationshipReviewComplete ? !!matter : undefined,
+    };
   }));
   useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }, [search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
   useEffect(() => {
@@ -897,7 +904,7 @@ export function DocumentsWorkspace() {
     setRelationshipReviewLoading(true);
     setRelationshipReviewError('');
     try {
-      if (includeMatters) {
+      if (includeMatters && !hasMatterIntegrityMetadata) {
         let hasMoreMatters = mattersQuery.hasNextPage;
         if (mattersQuery.isError) {
           const refreshed = await mattersQuery.refetch();
