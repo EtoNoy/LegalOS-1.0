@@ -8,7 +8,7 @@ export function getLocalDateKey(date = new Date()): string {
 
 /** Parse date-only values as local calendar dates; timestamps retain their actual instant. */
 export function parseLocalDateValue(value: string): Date | null {
-  const dateOnly = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (dateOnly) {
     const year = Number(dateOnly[1]);
     const month = Number(dateOnly[2]);
@@ -192,7 +192,7 @@ export function buildSearchOrFilter(columns: string[], term: string): string | n
 
 /** Next sequential matter reference for a year, e.g. 2026-007, from existing references. */
 export function nextMatterReference(existing: Array<string | null>, year = new Date().getFullYear()): string {
-  const pattern = new RegExp(`^${year}-(\\d{1,6})$`);
+  const pattern = new RegExp(`^${year}-(\d{1,6})$`);
   const highest = existing.reduce((max, reference) => {
     const match = reference ? pattern.exec(reference.trim()) : null;
     return match ? Math.max(max, Number(match[1])) : max;
