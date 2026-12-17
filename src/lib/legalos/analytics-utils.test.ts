@@ -16,7 +16,7 @@ describe('live analytics helpers', () => {
     expect(formatAnalyticsCurrencyTotals([
       { currency: 'AUD', amountCents: 125000 },
       { currency: 'USD', amountCents: 50000 },
-    ])).toContain('AUD');
+    ])).toContain('$1,250.00');
     expect(formatAnalyticsCurrencyTotals([
       { currency: 'AUD', amountCents: 125000 },
       { currency: 'USD', amountCents: 50000 },
