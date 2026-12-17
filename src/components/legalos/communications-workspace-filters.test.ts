@@ -24,4 +24,11 @@ describe('Communications register filters', () => {
     expect(workspace).toContain('Email records loaded');
     expect(workspace).toContain('Call records loaded');
   });
+
+  it('allows historical communication entries to be logged at their actual local date and time', () => {
+    expect(workspace).toContain('type="datetime-local" required value={occurredAt}');
+    expect(workspace).toContain('const occurred = new Date(occurredAt)');
+    expect(workspace).toContain('occurredAt: occurred.toISOString()');
+    expect(workspace).toContain('localDateTimeInput()');
+  });
 });
