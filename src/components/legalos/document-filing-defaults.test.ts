@@ -43,7 +43,7 @@ describe('Firm document filing defaults', () => {
     expect(workspace).toContain('createMatterFolderStructureMutation');
     expect(workspace).toContain("folder.scope === 'matter' && folder.matter_id === matter.id && !folder.parent_id");
     expect(workspace).toContain('existingNames.has(name.toLocaleLowerCase())');
-    expect(workspace).toContain("scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: ''");
+    expect(workspace).toContain("scope: 'matter', clientId: matter.client_id ?? null, matterId: matter.id, parentId: null");
     expect(workspace).toContain('Apply matter template');
     expect(workspace).toContain('Retry to create any remaining folders; existing folders will be preserved.');
     expect(workspace).toContain("queryKey: ['firm', firmId, 'document-folders']");
