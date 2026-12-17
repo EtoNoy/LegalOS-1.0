@@ -11,7 +11,7 @@ This document describes the implementation currently present in the repository. 
 - Initial uploads use ordinary Supabase Storage uploads up to 6 MiB and TUS resumable uploads above 6 MiB. TUS progress is confirmed by the storage server; retry and resume use the last confirmed byte offset. If a session expires between the resume check and a chunk request, the uploader creates one replacement session and restarts safely from byte zero; a second expiry is surfaced for manual recovery.
 - A paused large upload can be resumed by reselecting the original file from the document version panel. The short-lived TUS URL is stored locally in the browser. It is not a permanent document link.
 - Finalisation verifies that the object exists, marks the version available and updates the logical document's current-version pointer. It serializes on the logical document and prevents a slower, older upload from replacing a newer version that has already been finalised.
-- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action.
+- Failed uploads remain distinguishable from available files. The original uploader can remove their own eligible failed uploads through the cleanup action. The completion RPC now verifies that the exact private Storage object metadata row is gone before it marks the version cleaned, so a direct RPC call cannot falsely report successful cleanup while leaving an inaccessible orphaned object.
 - Version history and document activity are shown in the document detail view.
 - Secure previews use short-lived signed URLs (60 seconds) for PDF and supported image types. Downloads use an authorised server-side version lookup and a short-lived signed URL.
 - Storage policies resolve every object through its immutable `document_versions` row rather than the mutable `documents.storage_path` pointer. Reads require an available version; creation and resumable updates require the initiating uploader's pending version; failed-file cleanup is restricted to that uploader. Every operation also checks active firm membership and matter-level access.
@@ -60,6 +60,7 @@ Apply these migrations in timestamp order after the foundational schema migratio
 29. `20261217220000_document_search_keyset_pagination.sql`
 30. `20261217220000_document_matter_integrity_metadata.sql`
 31. `20261217230000_validate_document_version_metadata.sql`
+32. `20261217240000_verify_storage_removal_before_cleanup.sql`
 
 This list identifies repository files only. It does not confirm that any migration has been applied to the production Supabase project.
 
@@ -139,6 +140,10 @@ The document metadata audit trigger now records changes to descriptions and tags
 
 Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
 
+
+## Failed-upload cleanup verification — 17 December 2026
+
+Migration `20261217240000_verify_storage_removal_before_cleanup.sql` hardens the authenticated cleanup RPC. The uploader and matter-access checks remain in place, but the database now checks `storage.objects` for the exact `legal-documents` object path before setting `storage_cleaned_at` or recording the cleanup audit event. Calling the RPC directly without first removing the object now fails rather than silently leaving an inaccessible orphan in private storage. The function remains idempotent for retries after successful deletion. This migration is pending and has not been applied to the connected Supabase project.
 
 ## Database-boundary validation for version metadata — 17 December 2026
 
