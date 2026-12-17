@@ -135,6 +135,7 @@ declare
   item_quantity numeric(12,3);
   item_unit_price bigint;
   item_total bigint;
+  item_total_numeric numeric;
   item_position integer := 0;
   resolved_client uuid;
 begin
@@ -200,12 +201,16 @@ begin
     exception when others then
       raise exception 'Each line item needs a valid quantity and unit price.' using errcode = '22023';
     end;
-    if item_quantity <= 0 or item_quantity > 1000000 or item_quantity <> round(item_quantity, 3)
+    if item_quantity is null or item_unit_price is null or item_quantity <= 0 or item_quantity > 1000000 or item_quantity <> round(item_quantity, 3)
       or item_unit_price < 0 or item_unit_price > 9000000000000000 then
       raise exception 'Line item quantity or unit price is outside the permitted range.' using errcode = '22023';
     end if;
-    item_total := round(item_quantity * item_unit_price)::bigint;
-    if item_total > 9000000000000000 or subtotal > 9000000000000000 - item_total then
+    item_total_numeric := round(item_quantity * item_unit_price);
+    if item_total_numeric > 9000000000000000 then
+      raise exception 'Invoice line total exceeds the supported amount.' using errcode = '22003';
+    end if;
+    item_total := item_total_numeric::bigint;
+    if subtotal > 9000000000000000 - item_total then
       raise exception 'Invoice subtotal exceeds the supported amount.' using errcode = '22003';
     end if;
     subtotal := subtotal + item_total;
@@ -229,7 +234,7 @@ begin
   ) on conflict (firm_id) do nothing;
   select next_number into next_value from public.firm_invoice_counters where firm_id = _firm for update;
   update public.firm_invoice_counters set next_number = next_value + 1 where firm_id = _firm;
-  invoice_number := invoice_prefix || '-' || lpad(next_value::text, 5, '0');
+  invoice_number := invoice_prefix || '-' || lpad(next_value::text, greatest(5, length(next_value::text)), '0');
 
   insert into public.invoices(
     firm_id, matter_id, client_id, number, amount_cents, currency, status,
