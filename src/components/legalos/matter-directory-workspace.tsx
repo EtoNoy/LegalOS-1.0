@@ -56,7 +56,7 @@ export function MatterDirectoryWorkspace() {
   const settingsQuery = useQuery({
     queryKey: ['firm', firmId, 'settings'],
     queryFn: () => getSettings({ data: { firmId } }),
-    enabled: !!firmId,
+    enabled: !!firmId && role === 'owner',
     staleTime: 15_000,
   });
   const configuredMatterStatus = settingsQuery.data?.practice?.['defaultMatterStatus'];
@@ -172,7 +172,7 @@ export function MatterDirectoryWorkspace() {
         </div> : null}
         <label>Matter name<input className="field" required maxLength={200} value={createTitle} onChange={event => setCreateTitle(event.target.value)} placeholder="e.g. Police interview and charge matter"/></label>
         <label>Matter reference<input className="field" maxLength={80} value={createReference} onChange={event => setCreateReference(event.target.value)} placeholder="Optional matter number"/></label>
-        <label>Matter status<select className="select-field" value={createStatus} onChange={event => setCreateStatus(event.target.value as typeof createStatus)}><option value="new">New</option><option value="in_progress">In progress</option><option value="awaiting_client">Awaiting client</option></select><small className="text-muted-foreground">Preselected from your firm’s Practice configuration. You can change it for this matter.</small></label>
+        <label>Matter status<select className="select-field" value={createStatus} onChange={event => setCreateStatus(event.target.value as typeof createStatus)}><option value="new">New</option><option value="in_progress">In progress</option><option value="awaiting_client">Awaiting client</option></select><small className="text-muted-foreground">{role === 'owner' ? 'Preselected from your firm’s Practice configuration. You can change it for this matter.' : 'Firm practice defaults are managed by an owner. Choose the appropriate status for this matter.'}</small></label>
         <label>Practice area<input className="field" list="legalos-firm-practice-areas" maxLength={120} value={createPracticeArea} onChange={event => setCreatePracticeArea(event.target.value)} placeholder="e.g. Criminal defence"/><datalist id="legalos-firm-practice-areas">{(settingsQuery.data?.practice?.['practiceAreas'] ?? '').split(/\r?\n/).map(area => area.trim()).filter(Boolean).map(area => <option key={area} value={area}/>)}</datalist></label>
         {createMatterMutation.error && <div role="alert" className="notice-band">{createMatterMutation.error.message}</div>}
         {createMatterMutation.isSuccess && <p role="status" className="success-text">Matter created.</p>}
