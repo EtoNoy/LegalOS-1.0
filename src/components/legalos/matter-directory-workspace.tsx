@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { useFirm } from '@/components/legalos/firm-context';
-import { getFirmMatterDirectory, getMembers, getMatterAccess, getMatterAccessActivity, setMatterAccess } from '@/lib/legalos/firm.functions';
+import { getFirmMatterDirectory, getFirmSettings, getMembers, getMatterAccess, getMatterAccessActivity, setMatterAccess } from '@/lib/legalos/firm.functions';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
@@ -35,6 +35,7 @@ export function MatterDirectoryWorkspace() {
   const canCreateMatter = role === 'owner' || role === 'solicitor';
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
+  const getSettings = useServerFn(getFirmSettings);
   const getClients = useServerFn(getMatterCreationClients);
   const createMatter = useServerFn(createClientMatter);
   const [search, setSearch] = useState('');
@@ -48,9 +49,21 @@ export function MatterDirectoryWorkspace() {
   const [createTitle, setCreateTitle] = useState('');
   const [createReference, setCreateReference] = useState('');
   const [createPracticeArea, setCreatePracticeArea] = useState('');
+  const [createStatus, setCreateStatus] = useState<'new' | 'in_progress' | 'awaiting_client'>('new');
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const firmId = firm?.id ?? '';
   const [serverSearch, setServerSearch] = useState('');
+  const settingsQuery = useQuery({
+    queryKey: ['firm', firmId, 'settings'],
+    queryFn: () => getSettings({ data: { firmId } }),
+    enabled: !!firmId,
+    staleTime: 15_000,
+  });
+  const configuredMatterStatus = settingsQuery.data?.practice?.['defaultMatterStatus'];
+  const defaultMatterStatus: 'new' | 'in_progress' | 'awaiting_client' =
+    configuredMatterStatus === 'in_progress' || configuredMatterStatus === 'awaiting_client'
+      ? configuredMatterStatus
+      : 'new';
   const clientChoicesQuery = useQuery({
     queryKey: ['firm', firmId, 'matter-creation-clients'],
     queryFn: () => getClients({ data: { firmId } }),
@@ -73,18 +86,18 @@ export function MatterDirectoryWorkspace() {
     mutationFn: () => {
       if (!createClientId) throw new Error('Select a client before creating a matter.');
       if (selectedClient?.existingMatters.length && !duplicateConfirmed) throw new Error('Review the existing matters and confirm that this is a separate matter.');
-      return createMatter({ data: { firmId, clientId: createClientId, title: createTitle, reference: createReference, practiceArea: createPracticeArea, status: 'new', responsibleUserId: userId ?? '', confirmExistingMatter: duplicateConfirmed } });
+      return createMatter({ data: { firmId, clientId: createClientId, title: createTitle, reference: createReference, practiceArea: createPracticeArea, status: createStatus, responsibleUserId: userId ?? '', confirmExistingMatter: duplicateConfirmed } });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-directory'] });
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-creation-clients'] });
-      setCreateOpen(false); setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
+      setCreateOpen(false); setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setCreateStatus(defaultMatterStatus); setDuplicateConfirmed(false);
       toast.success('Matter created and linked to the selected client.');
     },
   });
   const openCreateModal = () => {
     createMatterMutation.reset();
-    setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setDuplicateConfirmed(false);
+    setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setCreateStatus(defaultMatterStatus); setDuplicateConfirmed(false);
     setCreateOpen(true);
   };
   const pages = query.data?.pages ?? [];
@@ -159,7 +172,8 @@ export function MatterDirectoryWorkspace() {
         </div> : null}
         <label>Matter name<input className="field" required maxLength={200} value={createTitle} onChange={event => setCreateTitle(event.target.value)} placeholder="e.g. Police interview and charge matter"/></label>
         <label>Matter reference<input className="field" maxLength={80} value={createReference} onChange={event => setCreateReference(event.target.value)} placeholder="Optional matter number"/></label>
-        <label>Practice area<input className="field" maxLength={120} value={createPracticeArea} onChange={event => setCreatePracticeArea(event.target.value)} placeholder="e.g. Criminal defence"/></label>
+        <label>Matter status<select className="select-field" value={createStatus} onChange={event => setCreateStatus(event.target.value as typeof createStatus)}><option value="new">New</option><option value="in_progress">In progress</option><option value="awaiting_client">Awaiting client</option></select><small className="text-muted-foreground">Preselected from your firm’s Practice configuration. You can change it for this matter.</small></label>
+        <label>Practice area<input className="field" list="legalos-firm-practice-areas" maxLength={120} value={createPracticeArea} onChange={event => setCreatePracticeArea(event.target.value)} placeholder="e.g. Criminal defence"/><datalist id="legalos-firm-practice-areas">{(settingsQuery.data?.practice?.['practiceAreas'] ?? '').split(/\r?\n/).map(area => area.trim()).filter(Boolean).map(area => <option key={area} value={area}/>)}</datalist></label>
         {createMatterMutation.error && <div role="alert" className="notice-band">{createMatterMutation.error.message}</div>}
         {createMatterMutation.isSuccess && <p role="status" className="success-text">Matter created.</p>}
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={!createClientId || !createTitle.trim() || createMatterMutation.isPending || (!!selectedClient?.existingMatters.length && !duplicateConfirmed)}>{createMatterMutation.isPending ? 'Creating…' : selectedClient?.existingMatters.length ? 'Create additional matter' : 'Create matter'}</Button></div>
