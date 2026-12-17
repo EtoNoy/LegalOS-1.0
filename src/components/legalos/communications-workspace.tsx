@@ -36,6 +36,7 @@ const dateLabel = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 };
+const localDateTimeInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function downloadCsv(rows: CommunicationRecord[]) {
   const csv = buildCrmCsv(
@@ -80,6 +81,7 @@ export function CommunicationsWorkspace() {
   const [direction, setDirection] = useState<'inbound' | 'outbound'>('outbound');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [occurredAt, setOccurredAt] = useState(() => localDateTimeInput());
 
   const communicationsQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'communications'],
@@ -137,6 +139,9 @@ export function CommunicationsWorkspace() {
   const mutation = useMutation({
     mutationFn: () => {
       if (!clientId) throw new Error('Choose the client this activity relates to.');
+      if (!body.trim()) throw new Error('Enter the communication details.');
+      const occurred = new Date(occurredAt);
+      if (!Number.isFinite(occurred.getTime())) throw new Error('Enter a valid date and time for this activity.');
       return addActivity({ data: {
         firmId,
         clientId,
@@ -145,6 +150,7 @@ export function CommunicationsWorkspace() {
         direction,
         subject,
         body,
+        occurredAt: occurred.toISOString(),
       } });
     },
     onSuccess: async () => {
@@ -161,6 +167,7 @@ export function CommunicationsWorkspace() {
       setDirection('outbound');
       setSubject('');
       setBody('');
+      setOccurredAt(localDateTimeInput());
       toast.success('Communication activity recorded.');
     },
     onError: error => toast.error(error.message),
@@ -176,6 +183,7 @@ export function CommunicationsWorkspace() {
     setDirection('outbound');
     setSubject('');
     setBody('');
+    setOccurredAt(localDateTimeInput());
     setShowEditor(true);
   };
 
@@ -245,6 +253,7 @@ export function CommunicationsWorkspace() {
           {mattersQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
           <label>Activity type<select className="select-field" value={channel} onChange={event => setChannel(event.target.value as Channel)}><option value="internal_note">Internal note</option><option value="email">Email record</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
           {channel !== 'internal_note' && <label>Direction<select className="select-field" value={direction} onChange={event => setDirection(event.target.value as 'inbound' | 'outbound')}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}
+          <label>Date and time<input className="field" type="datetime-local" required value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/></label>
           <label>Subject (optional)<input className="field" maxLength={200} value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Initial instructions call"/></label>
           <label>Details<textarea className="field" rows={5} required maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Record the discussion, correspondence summary or agreed next steps…"/></label>
           <div className="heading-actions"><Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setShowEditor(false)}>Cancel</Button><Button type="submit" disabled={mutation.isPending || !clientId || !body.trim()}>{mutation.isPending ? 'Saving…' : 'Save activity'}</Button></div>
