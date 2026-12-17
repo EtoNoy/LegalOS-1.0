@@ -26,7 +26,8 @@ describe('Task bulk completion', () => {
   });
 
   it('clears selection after completion and refreshes task, dashboard and CRM data', () => {
-    expect(bulkMutation).toContain('setSelectedTaskIds([])');
+    expect(bulkMutation).toContain('failedTaskIds: selected.filter');
+    expect(bulkMutation).toContain('setSelectedTaskIds(result.failedTaskIds)');
     expect(bulkMutation).toContain("['firm', firmId, 'task-workspace']");
     expect(bulkMutation).toContain("['firm', firmId, 'dashboard']");
     expect(bulkMutation).toContain("['crm', firmId]");
@@ -57,5 +58,11 @@ describe('Task bulk completion', () => {
     expect(workspace).toContain('Assign selected');
     expect(workspace).toContain('Choose assignee…');
     expect(workspace).toContain('Unassigned');
+  });
+
+  it('retains only failed assignment selections so users can retry safely', () => {
+    expect(assignmentMutation).toContain('failedTaskIds: selected.filter');
+    expect(assignmentMutation).toContain('setSelectedTaskIds(result.failedTaskIds)');
+    expect(assignmentMutation).toContain("if (!result.failed) setBulkAssigneeId('__unset__')");
   });
 });
