@@ -304,7 +304,7 @@ begin
   end if;
   if exists (
     select 1 from public.payments p
-    where p.firm_id = _firm and p.invoice_id = _invoice and p.amount_cents > 0
+    where p.firm_id = _firm and p.invoice_id = _invoice
   ) then
     raise exception 'An invoice with recorded payments cannot be voided. Use a credit or refund workflow.' using errcode = '22023';
   end if;
