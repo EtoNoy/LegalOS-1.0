@@ -8,18 +8,27 @@ const source = readFileSync(
 );
 
 describe('Document Centre library load recovery', () => {
-  it('does not hide folder-loading failures behind an apparently empty library', () => {
-    expect(source).toContain('docsQuery.error || clientsQuery.error || mattersQuery.error || foldersQuery.error');
-    expect(source).toContain('foldersQuery.error)?.message');
+  it('shows initial folder and record failures instead of an empty-looking library', () => {
+    expect(source).toContain('const hasInitialLibraryError = Boolean(');
+    expect(source).toContain('(!foldersQuery.data && foldersQuery.error)');
+    expect(source).toContain('initialLibraryErrorMessage?.message');
     expect(source).toContain('role="alert"');
   });
 
-  it('offers a targeted retry for every failed library query', () => {
-    expect(source).toContain('const retryLibraryLoads = () =>');
+  it('preserves already-loaded records when a later page or refresh fails', () => {
+    expect(source).toContain('const hasLibraryPageError = Boolean(');
     expect(source).toContain('docsQuery.isFetchNextPageError');
-    expect(source).toContain('clientsQuery.isFetchNextPageError');
-    expect(source).toContain('mattersQuery.isFetchNextPageError');
-    expect(source).toContain('void foldersQuery.refetch()');
+    expect(source).toContain('(docsQuery.isError && docsQuery.data)');
+    expect(source).toContain('The records already on screen remain available.');
     expect(source).toContain('Retry failed requests');
+  });
+
+  it('offers targeted retries without restarting healthy infinite-query pages', () => {
+    expect(source).toContain('const retryLibraryLoads = () =>');
+    expect(source).toContain('if (docsQuery.isFetchNextPageError) void docsQuery.fetchNextPage()');
+    expect(source).toContain('else if (docsQuery.isError) void docsQuery.refetch()');
+    expect(source).toContain('if (clientsQuery.isFetchNextPageError) void clientsQuery.fetchNextPage()');
+    expect(source).toContain('if (mattersQuery.isFetchNextPageError) void mattersQuery.fetchNextPage()');
+    expect(source).toContain('void foldersQuery.refetch()');
   });
 });
