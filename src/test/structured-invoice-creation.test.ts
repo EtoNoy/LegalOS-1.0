@@ -29,6 +29,10 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('revoke insert, update, delete on public.invoice_items from anon, authenticated');
     expect(migration).toContain('public.can_access_matter(_matter)');
     expect(migration).toContain('public.can_access_matter(i.matter_id)');
+    const itemRpcStart = migration.indexOf('create or replace function public.get_firm_invoice_items');
+    const createRpcStart = migration.indexOf('create or replace function public.create_firm_invoice');
+    expect(migration.slice(itemRpcStart, createRpcStart)).toContain('as $');
+    expect(migration.slice(itemRpcStart, createRpcStart)).toContain('$;');
   });
 
   it('calculates totals on the server and allocates invoice numbers under a transaction lock', () => {
