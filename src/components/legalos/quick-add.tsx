@@ -158,6 +158,11 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
+  const invoiceClientRows = [...(clientsQuery.data?.clients ?? [])];
+  if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
+    const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
+    if (linkedClient) invoiceClientRows.push(linkedClient);
+  }
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
   const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
 
@@ -350,7 +355,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       </>}
       {mode === 'invoice' && <>
         <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{invoiceClientRows.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
         <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
         <div className="rounded-lg border p-3 space-y-1">
           <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
