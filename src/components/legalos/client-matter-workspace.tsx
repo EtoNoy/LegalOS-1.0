@@ -127,7 +127,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   useEffect(() => {
     if (!firmId || !userId) return;
     try {
-      const raw = window.localStorage.getItem(`legalos:matter-timer:${firmId}:${userId}`);
+      const raw = window.sessionStorage.getItem(`legalos:matter-timer:${firmId}:${userId}`);
       if (!raw) { setActiveMatterTimer(null); return; }
       const parsed = JSON.parse(raw) as ActiveMatterTimer;
       if (typeof parsed.matterId !== 'string' || typeof parsed.startedAt !== 'string' || !Number.isFinite(new Date(parsed.startedAt).getTime())) {
@@ -140,8 +140,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     if (activeMatterTimer === undefined || !firmId || !userId) return;
     const key = `legalos:matter-timer:${firmId}:${userId}`;
     try {
-      if (activeMatterTimer) window.localStorage.setItem(key, JSON.stringify(activeMatterTimer));
-      else window.localStorage.removeItem(key);
+      if (activeMatterTimer) window.sessionStorage.setItem(key, JSON.stringify({ matterId: activeMatterTimer.matterId, startedAt: activeMatterTimer.startedAt, stoppedAt: activeMatterTimer.stoppedAt, billable: activeMatterTimer.billable }));
+      else window.sessionStorage.removeItem(key);
     } catch { /* Keep the workspace usable if browser storage is unavailable. */ }
   }, [activeMatterTimer, firmId, userId]);
   useEffect(() => {
@@ -282,7 +282,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onSuccess: async () => {
       await refresh();
       setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(localDateInput()); setTimeBillable(true);
-      if (activeMatterTimer?.matterId === activeMatterId) setActiveMatterTimer(null);
+      if (activeMatterTimer?.matterId === activeMatterId) { setActiveMatterTimer(null); setTimerDescription(''); }
       toast.success(editingTimeEntryId ? 'Time entry corrected.' : 'Time entry recorded.');
     },
     onError: error => toast.error(error.message),
@@ -425,10 +425,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
               <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-2xl font-semibold tabular-nums">{timerElapsedLabel}</div><p className="muted-copy">{activeMatterTimer.description || 'No description entered'} · {activeMatterTimer.billable ? 'Billable' : 'Non-billable'}</p></div>
                 {activeMatterTimer.matterId === activeMatterId ? <div className="heading-actions">
                   {!activeMatterTimer.stoppedAt ? <Button size="sm" onClick={() => { const stoppedAt = new Date().toISOString(); setActiveMatterTimer(current => current ? { ...current, stoppedAt } : current); setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Stop & review</Button> : <><Button size="sm" onClick={() => { setTimeDescription(activeMatterTimer.description); setTimeDuration(String(timerElapsedMinutes)); setTimeDate(localDateInput(new Date(activeMatterTimer.startedAt))); setTimeBillable(activeMatterTimer.billable); setEditingTimeEntryId(''); setTimeEntryOpen(true); }}>Review & save</Button><Button size="sm" variant="outline" onClick={() => setActiveMatterTimer(current => current ? { ...current, startedAt: new Date(Date.now() - timerElapsedMs).toISOString(), stoppedAt: null } : current)}>Resume</Button></>}
-                  <Button size="sm" variant="ghost" onClick={() => { if (window.confirm('Discard this unsaved timer? No time entry will be created.')) setActiveMatterTimer(null); }}>Discard</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { if (window.confirm('Discard this unsaved timer? No time entry will be created.')) { setActiveMatterTimer(null); setTimerDescription(''); } }}>Discard</Button>
                 </div> : <p className="text-sm text-destructive" role="alert">This timer belongs to another matter. Open that matter to stop, review or discard it.</p>}
               </div>
-              {activeMatterTimer.matterId === activeMatterId && <p className="sample-note">The timer is saved locally in this browser for this firm and user. Review and save creates the audited matter time entry; elapsed time is rounded up to the next minute.</p>}
+              {activeMatterTimer.matterId === activeMatterId && <p className="sample-note">Timer timing is kept in this browser tab only; the work description is not persisted until you save the entry. Review and save creates the audited matter time entry; elapsed time is rounded up to the next minute.</p>}
             </> : <>
               <label className="block text-sm">What are you working on?<input className="field mt-1" maxLength={1000} value={timerDescription} onChange={event => setTimerDescription(event.target.value)} placeholder="e.g. Review brief and prepare advice"/></label>
               <div className="flex flex-wrap items-center justify-between gap-3"><label className="inline-check"><input type="checkbox" checked={timerBillable} onChange={event => setTimerBillable(event.target.checked)}/> Billable work</label><Button size="sm" disabled={!timerDescription.trim() || activeMatterTimer === undefined} onClick={() => { const startedAt = new Date().toISOString(); setActiveMatterTimer({ matterId: activeMatterId, description: timerDescription.trim(), startedAt, stoppedAt: null, billable: timerBillable }); setTimerNow(Date.now()); }}>Start timer</Button></div>
