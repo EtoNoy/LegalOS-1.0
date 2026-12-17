@@ -6,7 +6,7 @@ export type InvoicePdfInput = {
   matterLabel?: string;
   invoice: {
     number: string; currency: string; status: string; issuedOn: string; dueOn?: string | null;
-    subtotalCents: number; taxCents: number; taxRate: number; totalCents: number; notes?: string | null;
+    subtotalCents: number; taxCents: number; taxRate: number; taxLabel?: string | null; totalCents: number; notes?: string | null;
   };
   items: Array<{ description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
 };
@@ -147,7 +147,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arra
     }
     if (y < 185) newPage();
     drawTotal('Subtotal', money(input.invoice.subtotalCents, input.invoice.currency));
-    drawTotal('Tax (' + input.invoice.taxRate + '%)', money(input.invoice.taxCents, input.invoice.currency));
+    drawTotal((input.invoice.taxLabel || 'Tax') + ' (' + input.invoice.taxRate + '%)', money(input.invoice.taxCents, input.invoice.currency));
     rule(y + 2);
     y -= 8;
     drawTotal('TOTAL', money(input.invoice.totalCents, input.invoice.currency), 14, true);
