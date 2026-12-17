@@ -13,7 +13,10 @@ type FieldDefinition = {
   key: string;
   label: string;
   description: string;
-  type?: 'text' | 'textarea' | 'select' | 'checkbox';
+  type?: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color';
+  min?: number;
+  max?: number;
+  step?: number;
   options?: FieldOption[];
   placeholder?: string;
 };
@@ -32,10 +35,10 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
     description: 'Keep the firm identity and correspondence conventions together.',
     notice: 'These details are stored centrally for the firm. Logo uploads, generated letterheads and automatic insertion into documents still require their respective media and document-template integrations.',
     fields: [
-      { key: 'website', label: 'Firm website', description: 'Public website address used in firm correspondence.', placeholder: 'https://www.example.com' },
+      { key: 'website', label: 'Firm website', description: 'Public website address used in firm correspondence.', type: 'url', placeholder: 'https://www.example.com' },
       { key: 'legalName', label: 'Registered legal name', description: 'The legal entity name where it differs from the trading name.', placeholder: 'Registered entity name' },
       { key: 'professionalBody', label: 'Professional body / jurisdiction', description: 'The regulator or professional body relevant to this practice.', placeholder: 'e.g. State or territory law society' },
-      { key: 'brandColour', label: 'Primary brand colour', description: 'Hex colour reference for future branded templates.', placeholder: '#334155' },
+      { key: 'brandColour', label: 'Primary brand colour', description: 'Hex colour reference for future branded templates.', type: 'color' },
       { key: 'letterheadFooter', label: 'Letterhead footer', description: 'Standard footer wording for future correspondence templates.', type: 'textarea' },
       { key: 'emailSignature', label: 'Firm-wide email signature', description: 'Shared signature wording for future communication templates.', type: 'textarea' },
     ],
@@ -75,8 +78,8 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
     fields: [
       { key: 'currency', label: 'Operating currency', description: 'Currency used for ordinary firm invoices.', type: 'select', options: [{ value: 'AUD', label: 'AUD — Australian dollar' }, { value: 'NZD', label: 'NZD — New Zealand dollar' }, { value: 'USD', label: 'USD — US dollar' }, { value: 'GBP', label: 'GBP — Pound sterling' }] },
       { key: 'taxLabel', label: 'Tax label', description: 'The tax name displayed in ordinary billing templates.', placeholder: 'GST' },
-      { key: 'taxRate', label: 'Standard tax rate (%)', description: 'Reference rate only. Confirm the correct treatment for each supply.', placeholder: '10' },
-      { key: 'paymentTermsDays', label: 'Standard payment terms (days)', description: 'Default number of days between invoice issue and due date.', placeholder: '14' },
+      { key: 'taxRate', label: 'Standard tax rate (%)', description: 'Reference rate only. Confirm the correct treatment for each supply.', type: 'number', min: 0, max: 100, step: 0.01, placeholder: '10' },
+      { key: 'paymentTermsDays', label: 'Standard payment terms (days)', description: 'Default number of days between invoice issue and due date.', type: 'number', min: 0, max: 365, step: 1, placeholder: '14' },
       { key: 'invoicePrefix', label: 'Invoice reference prefix', description: 'Proposed prefix for future invoices; does not alter existing invoice numbers.', placeholder: 'INV' },
       { key: 'paymentInstructions', label: 'Payment instructions', description: 'Standard payment wording for future invoice templates.', type: 'textarea' },
       { key: 'reminderSchedule', label: 'Preferred reminder schedule (days after due date)', description: 'One number per line. This is a proposed schedule, not an active sending rule.', type: 'textarea', placeholder: '3\n7\n14' },
@@ -88,7 +91,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
     description: 'Document the standards that shape client intake, communication and service.',
     notice: 'These standards are saved for the firm and can guide future client-facing workflows. They do not send automatic replies, issue review requests or grant portal access. Review requests must be voluntary and must not be selectively sent only to clients expected to provide positive feedback.',
     fields: [
-      { key: 'responseTargetHours', label: 'Target first response (business hours)', description: 'The service target for acknowledging a new enquiry.', placeholder: '1' },
+      { key: 'responseTargetHours', label: 'Target first response (business hours)', description: 'The service target for acknowledging a new enquiry.', type: 'number', min: 1, max: 168, step: 1, placeholder: '4' },
       { key: 'businessHours', label: 'Client contact hours', description: 'The hours clients should expect routine contact.', placeholder: 'Monday–Friday, 9:00 am–5:00 pm' },
       { key: 'preferredChannels', label: 'Preferred client communication channels', description: 'One channel per line.', type: 'textarea', placeholder: 'Email\nTelephone\nClient portal (when available)' },
       { key: 'enquiryAcknowledgement', label: 'Enquiry acknowledgement template', description: 'Draft wording for a future connected acknowledgement workflow.', type: 'textarea' },
@@ -103,11 +106,11 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
     notice: 'This is a policy register, not an authentication or authorisation control panel. It does not change MFA, sessions, database permissions, ethical walls or data retention enforcement. Those safeguards must remain enforced by the identity provider and server/database layers.',
     fields: [
       { key: 'securityContact', label: 'Security and privacy contact', description: 'Role or position responsible for security and privacy escalation.', placeholder: 'Firm owner / Privacy Officer' },
-      { key: 'accessReviewDays', label: 'Membership access review interval (days)', description: 'How often the firm intends to review active member access.', placeholder: '90' },
+      { key: 'accessReviewDays', label: 'Membership access review interval (days)', description: 'How often the firm intends to review active member access.', type: 'number', min: 1, max: 365, step: 1, placeholder: '90' },
       { key: 'incidentResponse', label: 'Incident response procedure', description: 'Record the internal escalation and containment steps.', type: 'textarea' },
       { key: 'dataHandling', label: 'Client information handling standard', description: 'Document classification, sharing and secure communication expectations.', type: 'textarea' },
       { key: 'exportApproval', label: 'Require owner approval before staff data exports', description: 'Policy declaration only; export enforcement must be implemented separately.', type: 'checkbox' },
-      { key: 'retentionReview', label: 'Retention policy review date', description: 'Date for the next review of the firm’s retention schedule.', type: 'text', placeholder: 'YYYY-MM-DD' },
+      { key: 'retentionReview', label: 'Retention policy review date', description: 'Date for the next review of the firm’s retention schedule.', type: 'date' },
     ],
     defaults: { securityContact: '', accessReviewDays: '90', incidentResponse: '', dataHandling: '', exportApproval: true, retentionReview: '' },
   },
@@ -120,7 +123,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
       { key: 'fileNamingConvention', label: 'File naming convention', description: 'Describe the standard order of date, document type, subject and version.', placeholder: 'YYYY-MM-DD - Document type - Description - v01' },
       { key: 'defaultDocumentCategory', label: 'Default document category', description: 'Category used when a document is not yet classified.', placeholder: 'General correspondence' },
       { key: 'requiredMetadata', label: 'Recommended document metadata', description: 'One field per line.', type: 'textarea', placeholder: 'Document date\nDocument type\nAuthor\nConfidentiality\nRelated matter' },
-      { key: 'retentionYears', label: 'Default retention review period (years)', description: 'Reference period only; not an automated deletion instruction.', placeholder: '7' },
+      { key: 'retentionYears', label: 'Default retention review period (years)', description: 'Reference period only; not an automated deletion instruction.', type: 'number', min: 1, max: 100, step: 1, placeholder: '7' },
       { key: 'legalHoldPolicy', label: 'Legal hold procedure', description: 'Describe who can apply, review and release a legal hold.', type: 'textarea' },
     ],
     defaults: { folderTemplate: '01 - Instructions\n02 - Correspondence\n03 - Pleadings\n04 - Evidence\n05 - Court documents\n06 - Costs and invoices', fileNamingConvention: 'YYYY-MM-DD - Document type - Description - v01', defaultDocumentCategory: 'General correspondence', requiredMetadata: 'Document date\nDocument type\nAuthor\nConfidentiality\nRelated matter', retentionYears: '7', legalHoldPolicy: '' },
@@ -171,7 +174,7 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
             {field.type === 'textarea' ? <textarea className="field min-h-24 w-full" rows={4} maxLength={12000} disabled={mutation.isPending} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/> :
               field.type === 'select' ? <select className="select-field w-full" disabled={mutation.isPending} value={String(values[field.key] ?? '')} onChange={event => update(field.key, event.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> :
               field.type === 'checkbox' ? <span className="flex items-center gap-2 pt-2"><input type="checkbox" disabled={mutation.isPending} checked={Boolean(values[field.key])} onChange={event => update(field.key, event.target.checked)}/><span className="text-xs text-muted-foreground">Enabled in the recorded firm policy</span></span> :
-              <input className="field w-full" disabled={mutation.isPending} maxLength={2000} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/>}
+              <input type={field.type ?? 'text'} className={`field w-full ${field.type === 'color' ? 'h-11 cursor-pointer p-1' : ''}`} disabled={mutation.isPending} maxLength={field.type === 'color' ? undefined : 2000} min={field.min} max={field.max} step={field.step} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/>}
           </label>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
