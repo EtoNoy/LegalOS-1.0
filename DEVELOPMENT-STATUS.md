@@ -5,10 +5,11 @@ Updated: 17 December 2026
 ## Working state
 
 - Repository: `EtoNoy/LegalOS-1.0`
-- Working branch: `work/legalos-continuation-dec17`
-- Starting point: `work/settings-hardening-dec17` at `725737b0765c5cb5c2780bb48ba035be56728350`
-- `main` has not been merged or deployed as part of this continuation.
-- Supabase project changes have not been applied. Treat every new migration as pending until separately verified.
+- Active development branch: `main` (the user explicitly requires direct commits to main).
+- Latest verified main commit at the time of this update: `e341f3e9ca8858d0f6e5e0ae7191a5d066c4ca94`.
+- The Quick Add draft-invoice workflow was merged to main in PR #90; its merge-commit CI passed.
+- Supabase project changes are not assumed applied. The connected project's live migration history currently ends at `20261216125548`; later repository migrations remain pending until verified separately.
+- Do not apply migrations or change production Auth/Storage settings without explicit approval.
 
 ## Completed in this continuation
 
@@ -57,10 +58,30 @@ Updated: 17 December 2026
 
 ## Current continuation update — 17 December 2026
 
-- Active working branch: `work/legalos-next-platform-dec17`, created from the latest `main` commit `e4e44773685984d7456fbae7781ef8651b019f6a`. The previous `work/legalos-continuation-dec17` history is already contained in `main` (merge commit `579fcd6910`); this continuation has not merged, deployed, or changed the live Supabase project.
-- Expanded the global Quick Add with a role-gated draft-invoice workflow for owners and solicitors. Users can create a draft for a client alone or link it to one of that client's matters, enter a line item, quantity, unit price, invoice date, optional due date and notes, and see the firm's saved currency/tax defaults.
-- Invoice numbering, currency, tax calculation, payment terms and final totals remain controlled by the existing transactional `create_firm_invoice` database function. Quick Add creates a draft only; it does not issue or send invoices.
-- Preserved idempotent retries: the same creation key is reused after an ambiguous failure, and is cleared when any invoice detail changes so a modified request cannot accidentally replay an earlier draft.
-- Added focused Quick Add regression coverage for role-gated invoice creation, client-only and matter-linked invoices, firm defaults, cache invalidation and idempotency-key reset.
-- CI for the initial invoice workflow commit passed automated tests, production build and TypeScript. The final branch-head CI run is pending; do not treat it as verified until the run for the latest commit completes successfully.
-- All existing migration caveats remain. In particular, the connected Supabase project's latest verified applied migration remains `20261216125548`; later migrations are pending until independently verified on a non-production project and then applied with explicit approval.
+### Main branch work
+
+- The Quick Add draft-invoice workflow was merged to `main` in PR #90. It supports client-level and matter-linked draft invoices, firm billing defaults, role checks, idempotent retries and cache invalidation. It creates drafts only; issuing/sending remains a separate action.
+- Confirmed merge commit `6c5690b1ac16135449a469f4d62fe314e469229e` passed GitHub Actions run 50041116118 (automated tests, TypeScript and production build).
+- Added `supabase/migrations/20261217261000_pin_trigger_and_legacy_cleanup_search_paths.sql` to pin six remaining SECURITY DEFINER trigger functions and two legacy cleanup routines to an empty search path. No function bodies or EXECUTE grants are changed.
+- Added `src/lib/legalos/remaining-definer-search-paths.test.ts` to guard the exact function inventory and ensure this migration does not alter grants.
+- Updated `SECURITY-REVIEW.md` with the live Supabase catalogue review and concrete deployment blockers.
+
+### Live Supabase verification (read-only)
+
+- Connected project `lxrairlqtdyfdoasuytw` reports `ACTIVE_HEALTHY`.
+- The applied migration history ends at `20261216125548_user_preferences`. Repository migrations dated 17 December are not yet applied.
+- The live security advisor reports three intentionally public SECURITY DEFINER endpoints, 27 authenticated-callable SECURITY DEFINER functions, and leaked-password protection disabled. Do not blanket-revoke RPC execution; each function needs caller/tenant/ethical-wall review.
+- Both the six-argument idempotent payment RPC and the legacy five-argument non-idempotent overload are currently executable by `authenticated`. The repository already contains a migration and regression test to revoke the legacy overload, but that migration remains pending on the connected project.
+- Live RLS inventory confirms all inspected public-schema tables have RLS enabled. This does not replace adversarial cross-firm tests.
+
+### Outstanding deployment and verification
+
+1. Apply pending migrations to a non-production database/branch and test them in order. Several repository migration files share a version prefix; resolve duplicate migration versions safely before attempting a full ordered deployment. Do not rename any migration that may have been applied to another shared database without first checking that database's history.
+2. Verify the legacy five-argument payment RPC is no longer executable after the revocation migration.
+3. Test tenant isolation and ethical walls with two firms and owner/solicitor/staff roles.
+4. Test document initial upload, version finalisation, cleanup, signed links and Storage policies against the deployed schema.
+5. Verify billing aggregates, payment writes and time-entry RPCs after applying their migrations.
+6. Enable and verify Supabase Auth leaked-password protection in project settings.
+7. Continue moving Document Centre filtering/counts from full client-side page accumulation to bounded server-side queries without losing saved-view behaviour, integrity review accuracy or selection safety.
+
+**Production caution:** no migration from the 17 December repository set has been applied to the connected Supabase project during this continuation. No production schema, Storage policy or Auth setting has been changed.
