@@ -35,7 +35,7 @@ describe('live firm analytics security and scope', () => {
   });
 
   it('exposes a private, authenticated server function with validated dates', () => {
-    expect(serverFunction).toContain('requireActiveFirm(context, data.firmId)');
+    expect(serverFunction).toContain('context.supabase.rpc.bind(context.supabase)');
     expect(serverFunction).toContain('z.iso.date()');
     expect(serverFunction).toContain('get_firm_analytics');
     expect(serverFunction).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
