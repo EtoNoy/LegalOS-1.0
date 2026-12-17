@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getFirmRecords } from '@/lib/legalos/firm.functions';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useFirm } from '@/components/legalos/firm-context';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
-import { getFirmBillingSummary, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
+import { createFirmInvoice, getFirmBillingDefaults, getFirmBillingSummary, getInvoicePaymentHistory, getInvoicePaymentTotals, recordInvoicePayment } from '@/lib/legalos/billing.functions';
 
 type Invoice = { id: string; number: string; matter_id: string | null; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
 type Payment = { id: string; invoice_id: string; amount_cents: number; method: string | null; paid_on: string; created_at: string };
@@ -59,6 +59,8 @@ export function BillingWorkspace() {
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
   const getPaymentHistory = useServerFn(getInvoicePaymentHistory);
   const getBillingSummary = useServerFn(getFirmBillingSummary);
+  const createInvoice = useServerFn(createFirmInvoice);
+  const getBillingDefaults = useServerFn(getFirmBillingDefaults);
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role !== 'staff';
@@ -70,8 +72,21 @@ export function BillingWorkspace() {
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
   const [paymentDate, setPaymentDate] = useState(localDateValue());
   const [paymentNotice, setPaymentNotice] = useState('');
+  const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(false);
+  const [invoiceMatterId, setInvoiceMatterId] = useState('');
+  const [invoiceClientId, setInvoiceClientId] = useState('');
+  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDateValue());
+  const [invoiceDueOn, setInvoiceDueOn] = useState('');
+  const [invoiceNotes, setInvoiceNotes] = useState('');
+  const [invoiceItems, setInvoiceItems] = useState([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
   const paymentRequestKeys = useRef(new Map<string, string>());
 
+  const billingDefaultsQuery = useQuery({
+    queryKey: ['firm', firmId, 'billing-defaults'],
+    queryFn: () => getBillingDefaults({ data: { firmId } }),
+    enabled: !!firmId && permitted,
+    staleTime: 60_000,
+  });
   const billingSummaryQuery = useQuery({
     queryKey: ['firm', firmId, 'billing-summary'],
     queryFn: () => getBillingSummary({ data: { firmId } }),
@@ -158,6 +173,40 @@ export function BillingWorkspace() {
     queryFn: () => getPaymentHistory({ data: { firmId, invoiceId: selected!.id } }),
     enabled: !!firmId && permitted && !!selected,
   });
+
+  const createInvoiceMutation = useMutation({
+    mutationFn: (input: { matterId: string | null; clientId: string | null; issuedOn: string; dueOn: string | null; notes: string; items: Array<{ description: string; quantity: number; unitPriceCents: number }> }) => createInvoice({ data: { firmId, ...input } }),
+    onSuccess: async () => {
+      setInvoiceCreateOpen(false);
+      setInvoiceMatterId(''); setInvoiceClientId(''); setInvoiceDueOn(''); setInvoiceNotes('');
+      setInvoiceItems([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
+        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+      ]);
+    },
+  });
+  const submitInvoice = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const parsedItems = invoiceItems.map(item => ({
+      description: item.description.trim(),
+      quantity: Number(item.quantity),
+      unitPriceCents: Math.round(Number(item.unitPrice) * 100),
+    }));
+    const invalid = parsedItems.some((item, index) => !item.description || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+      Math.round(item.quantity * 1000) !== item.quantity * 1000 || !Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 0 ||
+      Math.abs(Number(invoiceItems[index].unitPrice) * 100 - item.unitPriceCents) > 0.000001);
+    if (invalid) return;
+    createInvoiceMutation.mutate({
+      matterId: invoiceMatterId || null, clientId: invoiceClientId || null,
+      issuedOn: invoiceIssuedOn, dueOn: invoiceDueOn || null, notes: invoiceNotes, items: parsedItems,
+    });
+  };
+  const invoiceSubtotalPreview = invoiceItems.reduce((sum, item) =>
+    sum + (Number(item.quantity) > 0 && Number(item.unitPrice) >= 0
+      ? Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)) : 0), 0);
+  const invoiceTaxPreview = Math.round(invoiceSubtotalPreview * (billingDefaultsQuery.data?.taxRate ?? 0) / 100);
+
   const paymentMutation = useMutation({
     mutationFn: (input: { invoiceId: string; amountCents: number; method: string; paidOn: string; idempotencyKey: string }) => recordPayment({ data: { firmId, ...input } }),
     onSuccess: async (_result, variables) => {
@@ -197,6 +246,7 @@ export function BillingWorkspace() {
 
   return <>
     <PageHeading title="Billing">
+      {permitted && <Button size="sm" onClick={() => setInvoiceCreateOpen(true)}><Plus size={14}/>Create invoice</Button>}
       <Button size="sm" variant="outline" disabled={view === 'invoices' ? !visibleInvoices.length : !visiblePayments.length} onClick={() => view === 'invoices'
         ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
         : exportCsv('legalos-payments.csv', ['Invoice', 'Client', 'Paid on', 'Method', 'Amount'], visiblePayments.map(payment => { const invoice = invoices.find(item => item.id === payment.invoice_id); return [invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', money(payment.amount_cents, invoice?.currency ?? 'AUD')]; }))}>
