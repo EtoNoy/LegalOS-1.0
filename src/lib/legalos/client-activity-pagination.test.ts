@@ -7,6 +7,7 @@ const ui = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-pr
 const start = source.indexOf('export const getClientActivityPage');
 const end = source.indexOf('export const getClientProfile', start);
 const handler = source.slice(start, end);
+const pageInput = source.slice(source.indexOf('const clientActivityPageInput'), start);
 
 describe('Client activity history pagination', () => {
   it('requires an authenticated active firm member and verifies the client belongs to that firm', () => {
@@ -17,8 +18,8 @@ describe('Client activity history pagination', () => {
   });
 
   it('bounds page sizes and uses stable newest-first pagination with an exact total', () => {
-    expect(handler).toContain('offset: z.number().int().min(0).max(10000000).default(0)');
-    expect(handler).toContain('limit: z.number().int().min(1).max(100).default(100)');
+    expect(pageInput).toContain('offset: z.number().int().min(0).max(10000000).default(0)');
+    expect(pageInput).toContain('limit: z.number().int().min(1).max(100).default(100)');
     expect(handler).toContain("{ count: 'exact' }");
     expect(handler).toContain(".order('occurred_at', { ascending: false }).order('id', { ascending: false })");
     expect(handler).toContain('.range(data.offset, data.offset + data.limit - 1)');
