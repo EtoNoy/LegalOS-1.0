@@ -6,11 +6,11 @@ import { ArrowLeft, ArrowRight, Info, CalendarDays, Video, MapPin, Star, Plug, S
 import { Button } from '@/components/ui/button';
 import { appointments, correspondence, documents, invoices, matters } from '@/lib/legalos/data';
 import { integrations } from '@/lib/legalos/integrations';
-import { Metric, Modal, PageHeading, RevenueChart, SectionHeading, Status } from './primitives';
+import { Metric, Modal, PageHeading, SectionHeading, Status } from './primitives';
 import { Directory } from './directory';
 import { useFirm } from './firm-context';
 import { getFirmAnalytics } from '@/lib/legalos/firm.functions';
-import { formatAnalyticsCurrency, formatAnalyticsCurrencyTotals, formatAnalyticsDuration, getAnalyticsDateRange, type AnalyticsMonthlyPoint, type AnalyticsPeriod } from '@/lib/legalos/analytics-utils';
+import { formatAnalyticsCurrencyTotals, formatAnalyticsDuration, getAnalyticsDateRange, type AnalyticsMonthlyPoint, type AnalyticsPeriod } from '@/lib/legalos/analytics-utils';
 
 export function ClientsPage() { return <Directory kind="clients"/>; }
 export function MattersPage() { return <Directory kind="matters"/>; }
@@ -56,7 +56,7 @@ function AnalyticsTrendChart({ monthly }: { monthly: AnalyticsMonthlyPoint[] }) 
   };
   return <>
     <svg className="revenue-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Monthly new client, matter and enquiry trends">
-      {[0, 0.25, 0.5, 0.75, 1].map((fraction, index) => {
+      {[0, 0.25, 0.5, 0.75, 1].map(fraction => {
         const yPos = top + fraction * (height - top - bottom);
         return <g key={fraction}><line x1={left} y1={yPos} x2={width - right} y2={yPos} className="chart-grid"/><text x="4" y={yPos + 3}>{Math.round(maxValue * (1 - fraction))}</text></g>;
       })}
@@ -95,21 +95,21 @@ export function AnalyticsPage() {
       </select>
     </PageHeading>
     <div className="sample-note mb-4">Live firm reporting · {range.from} to {range.to} · Monetary values remain separated by currency; no foreign-exchange conversion is applied.</div>
-    {role === 'staff' ? <div className="notice-band"><ShieldCheck/>Firm analytics are available to owners and solicitors.</div>
+    {!firm ? <div className="notice-band">Select an active firm to view analytics.</div> : role === 'staff' ? <div className="notice-band"><ShieldCheck/>Firm analytics are available to owners and solicitors.</div>
       : query.isPending ? <p role="status" className="billing-loading">Loading live firm analytics…</p>
       : query.error ? <div className="notice-band" role="alert">{query.error.message}</div>
       : data && overview ? <>
         <div className="stats-row">
           <Metric label="Enquiries" value={String(overview.enquiries)} note="Created in selected period"/>
           <Metric label="New clients" value={String(overview.newClients)} note="Created in selected period"/>
-          <Metric label="Active matters" value={String(overview.activeMatters)} note="Accessible open matters"/>
+          <Metric label="New matters" value={String(overview.newMatters)} note="Created in selected period"/>
           <Metric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} converted enquiries`}/>
         </div>
         <div className="stats-row mt-4">
           <Metric label="Collected" value={formatAnalyticsCurrencyTotals(overview.collectedByCurrency)} note="Payments received in selected period"/>
           <Metric label="Outstanding" value={formatAnalyticsCurrencyTotals(outstanding)} note={`${outstanding.reduce((sum, row) => sum + (overview.outstandingByCurrency.find(item => item.currency === row.currency)?.invoiceCount ?? 0), 0)} unpaid invoices`}/>
           <Metric label="Overdue" value={formatAnalyticsCurrencyTotals(overdue)} note={`${overview.outstandingByCurrency.reduce((sum, row) => sum + row.overdueInvoiceCount, 0)} overdue invoices`} warning={overview.overdueTasks > 0}/>
-          <Metric label="Billable time" value={formatAnalyticsDuration(overview.billableMinutes)} note={`${formatAnalyticsDuration(overview.nonBillableMinutes)} non-billable`}/>
+          <Metric label="Active matters" value={String(overview.activeMatters)} note="Accessible open matters"/>
         </div>
         <div className="report-columns mt-8">
           <section><SectionHeading title="Practice growth" subtitle="New clients, matters and enquiries by month"/><AnalyticsTrendChart monthly={data.monthly}/></section>
@@ -122,7 +122,7 @@ export function AnalyticsPage() {
             {data.pipeline.length ? data.pipeline.map(row => <div className="practice-bar" key={row.name}><span>{row.name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(row.count / maxPipeline) * 100}%` }}/></div><span className="mono">{row.count}</span></div>) : <p className="sample-note">No enquiry pipeline stages are configured.</p>}
           </section>
           <section><SectionHeading title="Operational workload" subtitle="Current matter and task visibility"/>
-            <div className="stats-row"><Metric label="Open tasks" value={String(overview.openTasks)} note="Across accessible matters"/><Metric label="Overdue tasks" value={String(overview.overdueTasks)} note="Requires attention" warning={overview.overdueTasks > 0}/><Metric label="Completed tasks" value={String(overview.completedTasks)} note="In selected period"/><Metric label="Closed matters" value={String(overview.closedMatters)} note="Current total"/></div>
+            <div className="stats-row"><Metric label="Open tasks" value={String(overview.openTasks)} note="Across accessible matters"/><Metric label="Overdue tasks" value={String(overview.overdueTasks)} note="Requires attention" warning={overview.overdueTasks > 0}/><Metric label="Completed tasks" value={String(overview.completedTasks)} note="In selected period"/><Metric label="Closed matters" value={String(overview.closedMatters)} note="Current total"/><Metric label="Billable time" value={formatAnalyticsDuration(overview.billableMinutes)} note={`${formatAnalyticsDuration(overview.nonBillableMinutes)} non-billable`}/></div>
           </section>
         </div>
         <div className="report-columns mt-8">
