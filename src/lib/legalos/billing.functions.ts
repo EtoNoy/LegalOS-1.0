@@ -157,6 +157,7 @@ const createInvoiceInput = z.object({
     description: z.string().trim().min(1).max(500),
     quantity: z.number().positive().max(1_000_000).refine(value => Math.round(value * 1000) === value * 1000, 'Use up to three decimal places.'),
     unitPriceCents: z.number().int().min(0).max(9_000_000_000_000_000),
+    timeEntryId: z.uuid().optional(),
   })).min(1).max(100),
 });
 
@@ -180,6 +181,7 @@ export const createFirmInvoice = createServerFn({ method: 'POST' })
         description: item.description,
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,
+        timeEntryId: item.timeEntryId ?? null,
       })),
       _idempotency_key: data.idempotencyKey,
     });
@@ -205,6 +207,7 @@ export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
     ) => Promise<{ data: Array<{
       id: string; description: string; quantity: number | string;
       unit_price_cents: number | string; line_total_cents: number | string; position: number;
+      source_time_entry_id: string | null;
     }> | null; error: { message: string } | null }>;
     const result = await itemsRpc('get_firm_invoice_items', { _firm: data.firmId, _invoice: data.invoiceId });
     if (result.error) throw new Error(result.error.message);
@@ -277,15 +280,30 @@ export const getFirmTimeEntries = createServerFn({ method: 'GET' })
     const matterById = new Map(matters.map(matter => [matter.id, matter]));
     const clientById = new Map((clientsResult.data ?? []).map(client => [client.id, client.name]));
     const memberById = new Map(members.map(member => [member.user_id, member.full_name || member.email || 'Firm member']));
+    const timeEntryIds = records.map(entry => entry.id);
+    const billingStatusRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: Array<{ time_entry_id: string; invoice_id: string; invoice_number: string; invoice_status: string }> | null; error: { message: string } | null }>;
+    const billingStatusResult = timeEntryIds.length
+      ? await billingStatusRpc('get_firm_time_entry_billing_status', { _firm: data.firmId, _time_entry_ids: timeEntryIds })
+      : { data: [], error: null };
+    if (billingStatusResult.error) throw new Error(billingStatusResult.error.message);
+    const billingStatusByEntry = new Map((billingStatusResult.data ?? []).map(link => [link.time_entry_id, link]));
     return {
       records: records.map(entry => {
         const matter = matterById.get(entry.matter_id);
+        const billingLink = billingStatusByEntry.get(entry.id);
         return {
           ...entry,
           matter_title: matter?.title ?? 'Matter not available',
           matter_reference: matter?.reference ?? null,
           client_name: matter?.client_id ? clientById.get(matter.client_id) ?? null : null,
           user_name: memberById.get(entry.user_id) ?? 'Firm member',
+          invoiced: !!billingLink,
+          invoice_id: billingLink?.invoice_id ?? null,
+          invoice_number: billingLink?.invoice_number ?? null,
+          invoice_status: billingLink?.invoice_status ?? null,
         };
       }),
       total: result.count ?? 0,
