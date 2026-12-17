@@ -63,6 +63,8 @@ describe('Firm settings workspace', () => {
   it('applies saved practice defaults to new matter creation', () => {
     expect(matterWorkspace).toContain('useServerFn(getFirmSettings)');
     expect(matterWorkspace).toContain("queryKey: ['firm', firmId, 'settings']");
+    expect(matterWorkspace).toContain("enabled: !!firmId && role === 'owner'");
+    expect(matterWorkspace).toContain('Firm practice defaults are managed by an owner.');
     expect(matterWorkspace).toContain("configuredMatterStatus === 'in_progress' || configuredMatterStatus === 'awaiting_client'");
     expect(matterWorkspace).toContain('status: createStatus');
     expect(matterWorkspace).toContain('Preselected from your firm’s Practice configuration.');
