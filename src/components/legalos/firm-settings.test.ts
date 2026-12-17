@@ -32,8 +32,8 @@ describe('Firm settings workspace', () => {
     const ownerGuard = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216063912_prevent_last_active_owner_removal.sql'), 'utf8');
     expect(ownerGuard).toContain('before update of role, status or delete');
     expect(ownerGuard).toContain('pg_advisory_xact_lock');
-    expect(ownerGuard).toContain("role::text = 'owner'");
-    expect(ownerGuard).toContain("status::text = 'active'");
+    expect(ownerGuard).toContain("m.role = 'owner'");
+    expect(ownerGuard).toContain("m.status = 'active'");
     expect(ownerGuard).toContain('A firm must retain at least one active owner.');
     expect(firmFunctions).toContain("if (!permission.data) throw new Error('Only active firm owners can manage members.')");
     expect(firmFunctions).toContain('You cannot change your own firm membership.');
