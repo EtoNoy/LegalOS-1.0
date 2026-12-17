@@ -97,3 +97,10 @@ Updated: 17 December 2026
 - Live definitions of `get_firm_billing_summary` and `get_invoice_payment_totals` aggregate firm-wide invoice/payment data without filtering restricted matters through `can_access_matter`.
 - The deployed six-argument `record_invoice_payment` also lacks a matter-access check before new writes and idempotent replay. The legacy five-argument overload remains executable by `authenticated` and lacks idempotency.
 - Repository migrations `20261217200000_respect_ethical_walls_in_billing_aggregates.sql`, `20261217210000_enforce_matter_access_for_payment_writes.sql`, `20261217223000_respect_ethical_walls_currency_billing.sql`, and `20261217133000_revoke_legacy_non_idempotent_payment_rpc.sql` address these issues, but all are pending in the connected project's live migration history. Treat this as a priority production blocker; do not use sensitive real-client billing data on the assumption these fixes are live.
+
+### Document Centre recovery improvement — 17 December 2026
+
+- The Document Centre now treats folder-query failures as library load failures instead of silently falling through to an empty-looking library state.
+- The error notice offers a retry action. Failed next-page requests retry the same page cursor; initial/refetch failures restart the affected query; healthy query data is not unnecessarily restarted.
+- Added `src/components/legalos/document-library-load-recovery.test.ts` to cover folder-error visibility and targeted retry behaviour.
+- The migration-version collision correction also includes `src/lib/legalos/migration-version-uniqueness.test.ts`; the document matter-integrity migration test now references version `20261217221000`.
