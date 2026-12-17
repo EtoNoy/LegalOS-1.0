@@ -32,3 +32,31 @@ describe('billing aggregate matter ethical walls', () => {
     expect(migration).not.toMatch(/\b(grant|revoke)\b/i);
   });
 });
+
+describe('billing payment write ethical wall', () => {
+  const paymentWrite = readFileSync(
+    resolve(process.cwd(), 'supabase/migrations/20261217210000_enforce_matter_access_for_payment_writes.sql'),
+    'utf8',
+  );
+
+  it('checks matter access inside the SECURITY DEFINER payment RPC', () => {
+    expect(paymentWrite).toContain('public.can_access_matter(invoice_row.matter_id)');
+    expect(paymentWrite).toContain('You do not have access to this matter invoice.');
+    expect(paymentWrite).toContain('for update');
+  });
+
+  it('checks access before returning an idempotent replay', () => {
+    const accessCheck = paymentWrite.indexOf('public.can_access_matter(invoice_row.matter_id)');
+    const replayLookup = paymentWrite.indexOf('select * into existing_payment');
+    const replayReturn = paymentWrite.indexOf('return existing_payment.id');
+    expect(accessCheck).toBeGreaterThan(-1);
+    expect(replayLookup).toBeGreaterThan(accessCheck);
+    expect(replayReturn).toBeGreaterThan(replayLookup);
+  });
+
+  it('retains the firm-scoped idempotency lock and does not widen RPC grants', () => {
+    expect(paymentWrite).toContain('pg_catalog.pg_advisory_xact_lock');
+    expect(paymentWrite).toContain('idempotency_key = _idempotency_key');
+    expect(paymentWrite).not.toMatch(/\\b(grant|revoke)\\b/i);
+  });
+});
