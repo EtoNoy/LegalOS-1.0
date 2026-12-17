@@ -158,10 +158,10 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
-  const invoiceClientRows = [...(clientsQuery.data?.clients ?? [])];
+  const invoiceClientRows: Array<{ id: string; name: string }> = (clientsQuery.data?.clients ?? []).map(client => ({ id: client.id, name: client.name }));
   if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
     const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
-    if (linkedClient) invoiceClientRows.push(linkedClient);
+    if (linkedClient) invoiceClientRows.push({ id: linkedClient.id, name: linkedClient.name });
   }
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
   const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
