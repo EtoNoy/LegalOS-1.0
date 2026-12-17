@@ -35,4 +35,15 @@ describe('Firm document filing defaults', () => {
     expect(workspace).toContain('Firm’s preferred matter structure:');
     expect(workspace).toContain('LegalOS preserves the original file name.');
   });
+  it('creates missing matter folders from the configured template without duplicating or moving existing folders', () => {
+    expect(workspace).toContain('createMatterFolderStructureMutation');
+    expect(workspace).toContain("folder.scope === 'matter' && folder.matter_id === matter.id && !folder.parent_id");
+    expect(workspace).toContain('existingNames.has(name.toLocaleLowerCase())');
+    expect(workspace).toContain("scope: 'matter', clientId: matter.client_id ?? '', matterId: matter.id, parentId: ''");
+    expect(workspace).toContain('Apply matter template');
+    expect(workspace).toContain('Retry to create any remaining folders; existing folders will be preserved.');
+    expect(workspace).toContain("queryKey: ['firm', firmId, 'document-folders']");
+    expect(workspace).toContain('Select a matter and use Apply matter template to create any missing root folders');
+  });
+
 });
