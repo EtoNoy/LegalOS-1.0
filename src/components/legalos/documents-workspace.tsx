@@ -1306,7 +1306,7 @@ export function DocumentsWorkspace() {
         <div className="form-grid">
           <label className="field-label">Filing folder
             <select className="select-field" value={uploadFolderId} onChange={event => setUploadFolderId(event.target.value)}><option value="">No folder selected</option>{uploadDestinationFolders.map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select>
-            {configuredFolderTemplate.length > 0 && <small className="text-muted-foreground">Firm’s preferred matter structure: {configuredFolderTemplate.join(' · ')}. Create or select the appropriate folders before filing.</small>}
+            {configuredFolderTemplate.length > 0 && <small className="text-muted-foreground">Firm’s preferred matter structure: {configuredFolderTemplate.join(' · ')}. Select a matter and use Apply matter template to create any missing root folders; existing folders are preserved.</small>}
           </label>
           <label className="field-label">Default category
             <select className="select-field" value={uploadFolder} onChange={event => setUploadFolder(event.target.value)}>{allFolders.map(item => <option key={item}>{item}</option>)}</select>
