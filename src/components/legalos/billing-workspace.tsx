@@ -141,7 +141,8 @@ export function BillingWorkspace() {
   const getBalance = (invoice: Invoice) => invoice.status === 'paid' ? 0 : Math.max(0, invoice.amount_cents - getPaid(invoice));
   const getClientName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
-    const clientId = invoice.client_id ?? matter?.client_id;\n    return clientId ? clientById.get(clientId)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No client linked';
+    const clientId = invoice.client_id ?? matter?.client_id;
+    return clientId ? clientById.get(clientId)?.name ?? 'Client not loaded' : matter ? 'Matter has no linked client' : 'No client linked';
   };
   const getMatterName = (invoice: Invoice) => {
     const matter = invoice.matter_id ? matterById.get(invoice.matter_id) : null;
@@ -209,7 +210,8 @@ export function BillingWorkspace() {
   const invoiceTaxPreview = Math.round(invoiceSubtotalPreview * (billingDefaultsQuery.data?.taxRate ?? 0) / 100);
 
   const selectedInvoiceItemsQuery = useQuery({
-    queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],\n    queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),
+    queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],
+    queryFn: () => getInvoiceItems({ data: { firmId, invoiceId: selected!.id } }),
     enabled: !!firmId && permitted && !!selected,
   });
   const paymentMutation = useMutation({
