@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/task-workspace.tsx'), 'utf8');
 const completion = readFileSync(resolve(process.cwd(), 'src/lib/legalos/crm.functions.ts'), 'utf8');
 const bulkStart = workspace.indexOf('const bulkCompleteMutation');
-const bulkEnd = workspace.indexOf('const editMutation', bulkStart);
+const bulkEnd = workspace.indexOf('const totalTasks', bulkStart);
 const bulkMutation = workspace.slice(bulkStart, bulkEnd);
 
 describe('Task bulk completion', () => {
