@@ -277,6 +277,36 @@ export function BillingWorkspace() {
         </> : <div className="empty-state"><CreditCard size={25}/><h2>No payments recorded yet</h2></div>}
       </div>
       <div className="billing-footnote"><CalendarClock size={14}/><span>Payment processing and trust accounting are not enabled. This screen is a firm ledger view, not a trust-account reconciliation tool.</span></div>
+
+      {invoiceCreateOpen && <Modal title="Create invoice" onClose={() => { if (!createInvoiceMutation.isPending) { setInvoiceCreateOpen(false); createInvoiceMutation.reset(); } }} wide>
+        <form className="form-stack" onSubmit={submitInvoice}>
+          <p className="muted-copy">Create a draft invoice. Invoice numbering, currency, tax and totals are applied by the server using your firm’s saved billing defaults.</p>
+          {billingDefaultsQuery.isError && <p role="alert" className="notice-band">{billingDefaultsQuery.error.message}</p>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>Client<select className="select-field" value={invoiceClientId} disabled={createInvoiceMutation.isPending || !!invoiceMatterId} onChange={event => setInvoiceClientId(event.target.value)}><option value="">No client selected</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+            <label>Matter<select className="select-field" value={invoiceMatterId} disabled={createInvoiceMutation.isPending} onChange={event => { const id = event.target.value; setInvoiceMatterId(id); const matter = matters.find(item => item.id === id); setInvoiceClientId(matter?.client_id ?? ''); }}><option value="">General / no matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+            <label>Issue date<input className="field" type="date" required value={invoiceIssuedOn} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceIssuedOn(event.target.value)}/></label>
+            <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceDueOn(event.target.value)}/><small className="muted-copy">Leave blank to use the firm’s {billingDefaultsQuery.data?.paymentTermsDays ?? 14}-day terms.</small></label>
+          </div>
+          <div className="billing-payment-history">
+            <div className="section-heading"><div><h2>Line items</h2><p className="muted-copy">Quantities support up to three decimal places.</p></div><Button type="button" size="sm" variant="outline" disabled={createInvoiceMutation.isPending || invoiceItems.length >= 100} onClick={() => setInvoiceItems(items => [...items, { description: '', quantity: '1', unitPrice: '' }])}><Plus size={13}/>Add line</Button></div>
+            {invoiceItems.map((item, index) => <div key={index} className="grid gap-2 border-b border-border py-3 sm:grid-cols-[minmax(0,1fr)_100px_130px_32px]">
+              <label className="text-xs">Description<input className="field mt-1" required maxLength={500} value={item.description} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, description: event.target.value } : row))}/></label>
+              <label className="text-xs">Quantity<input className="field mt-1" type="number" min="0.001" max="1000000" step="0.001" required value={item.quantity} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))}/></label>
+              <label className="text-xs">Unit price ({billingDefaultsQuery.data?.currency ?? 'AUD'})<input className="field mt-1" type="number" min="0" step="0.01" required value={item.unitPrice} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, unitPrice: event.target.value } : row))}/></label>
+              <div className="flex items-end"><Button type="button" size="icon" variant="ghost" aria-label="Remove line item" disabled={createInvoiceMutation.isPending || invoiceItems.length === 1} onClick={() => setInvoiceItems(items => items.filter((_, i) => i !== index))}><X size={14}/></Button></div>
+            </div>)}
+            <div className="ml-auto mt-3 max-w-xs space-y-1 text-sm">
+              <div className="flex justify-between"><span>Subtotal</span><strong>{money(invoiceSubtotalPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
+              <div className="flex justify-between"><span>{billingDefaultsQuery.data?.taxLabel ?? 'Tax'} ({billingDefaultsQuery.data?.taxRate ?? 0}%)</span><strong>{money(invoiceTaxPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
+              <div className="flex justify-between border-t border-border pt-2 text-base"><span>Total</span><strong>{money(invoiceSubtotalPreview + invoiceTaxPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
+            </div>
+          </div>
+          <label>Notes / payment instructions<textarea className="field min-h-20" rows={3} maxLength={5000} value={invoiceNotes} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceNotes(event.target.value)} placeholder={billingDefaultsQuery.data?.paymentInstructions || 'Optional invoice notes'}/></label>
+          {createInvoiceMutation.error && <p role="alert" className="notice-band">{createInvoiceMutation.error.message}</p>}
+          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={createInvoiceMutation.isPending} onClick={() => setInvoiceCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={createInvoiceMutation.isPending || billingDefaultsQuery.isPending || invoiceItems.some(item => !item.description.trim() || !item.quantity || !item.unitPrice || !Number.isFinite(Number(item.quantity)) || !Number.isFinite(Number(item.unitPrice)) || Number(item.quantity) <= 0 || Number(item.unitPrice) < 0)}>{createInvoiceMutation.isPending ? 'Creating…' : 'Create draft invoice'}</Button></div>
+        </form>
+      </Modal>}
       {selected && <Modal title={selected.number} onClose={() => { if (paymentMutation.isPending) return; setSelected(null); setPaymentNotice(''); paymentMutation.reset(); }} wide>
         <div className="billing-detail-top"><div><span className="eyebrow">INVOICE RECORD</span><h3>{getClientName(selected)}</h3><p>{getMatterName(selected)}</p></div><Status value={invoiceStatus(selected)}/></div>
         <div className="billing-detail-amounts"><div><span>Invoice total</span><strong>{money(selected.amount_cents, selected.currency)}</strong></div><div><span>Payments recorded</span><strong>{money(getPaid(selected), selected.currency)}</strong></div><div><span>Outstanding</span><strong>{money(getBalance(selected), selected.currency)}</strong></div></div>
