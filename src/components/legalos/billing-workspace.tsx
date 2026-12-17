@@ -81,6 +81,7 @@ export function BillingWorkspace() {
   const [invoiceNotes, setInvoiceNotes] = useState('');
   const [invoiceItems, setInvoiceItems] = useState([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
   const paymentRequestKeys = useRef(new Map<string, string>());
+  const invoiceCreationKey = useRef('');
 
   const billingDefaultsQuery = useQuery({
     queryKey: ['firm', firmId, 'billing-defaults'],
@@ -177,9 +178,10 @@ export function BillingWorkspace() {
   });
 
   const createInvoiceMutation = useMutation({
-    mutationFn: (input: { matterId: string | null; clientId: string | null; issuedOn: string; dueOn: string | null; notes: string; items: Array<{ description: string; quantity: number; unitPriceCents: number }> }) => createInvoice({ data: { firmId, ...input } }),
+    mutationFn: (input: { matterId: string | null; clientId: string | null; issuedOn: string; dueOn: string | null; notes: string; items: Array<{ description: string; quantity: number; unitPriceCents: number }>; idempotencyKey: string }) => createInvoice({ data: { firmId, ...input } }),
     onSuccess: async () => {
       setInvoiceCreateOpen(false);
+      invoiceCreationKey.current = '';
       setInvoiceMatterId(''); setInvoiceClientId(''); setInvoiceDueOn(''); setInvoiceNotes('');
       setInvoiceItems([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
       await Promise.all([
@@ -202,6 +204,7 @@ export function BillingWorkspace() {
     createInvoiceMutation.mutate({
       matterId: invoiceMatterId || null, clientId: invoiceClientId || null,
       issuedOn: invoiceIssuedOn, dueOn: invoiceDueOn || null, notes: invoiceNotes, items: parsedItems,
+      idempotencyKey: invoiceCreationKey.current || (invoiceCreationKey.current = crypto.randomUUID()),
     });
   };
   const invoiceSubtotalPreview = invoiceItems.reduce((sum, item) =>
@@ -290,18 +293,18 @@ export function BillingWorkspace() {
           <p className="muted-copy">Create a draft invoice. Invoice numbering, currency, tax and totals are applied by the server using your firm’s saved billing defaults.</p>
           {billingDefaultsQuery.isError && <p role="alert" className="notice-band">{billingDefaultsQuery.error.message}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label>Client<select className="select-field" required={!invoiceMatterId} value={invoiceClientId} disabled={createInvoiceMutation.isPending || !!invoiceMatterId} onChange={event => setInvoiceClientId(event.target.value)}><option value="">No client selected</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-            <label>Matter<select className="select-field" value={invoiceMatterId} disabled={createInvoiceMutation.isPending} onChange={event => { const id = event.target.value; setInvoiceMatterId(id); const matter = matters.find(item => item.id === id); setInvoiceClientId(matter?.client_id ?? ''); }}><option value="">General / no matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
-            <label>Issue date<input className="field" type="date" required value={invoiceIssuedOn} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceIssuedOn(event.target.value)}/></label>
-            <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceDueOn(event.target.value)}/><small className="muted-copy">Leave blank to use the firm’s {billingDefaultsQuery.data?.paymentTermsDays ?? 14}-day terms.</small></label>
+            <label>Client<select className="select-field" required={!invoiceMatterId} value={invoiceClientId} disabled={createInvoiceMutation.isPending || !!invoiceMatterId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); }}><option value="">No client selected</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+            <label>Matter<select className="select-field" value={invoiceMatterId} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; const id = event.target.value; setInvoiceMatterId(id); const matter = matters.find(item => item.id === id); setInvoiceClientId(matter?.client_id ?? ''); }}><option value="">General / no matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+            <label>Issue date<input className="field" type="date" required value={invoiceIssuedOn} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceIssuedOn(event.target.value); }}/></label>
+            <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDueOn(event.target.value); }}/><small className="muted-copy">Leave blank to use the firm’s {billingDefaultsQuery.data?.paymentTermsDays ?? 14}-day terms.</small></label>
           </div>
           <div className="billing-payment-history">
-            <div className="section-heading"><div><h2>Line items</h2><p className="muted-copy">Quantities support up to three decimal places.</p></div><Button type="button" size="sm" variant="outline" disabled={createInvoiceMutation.isPending || invoiceItems.length >= 100} onClick={() => setInvoiceItems(items => [...items, { description: '', quantity: '1', unitPrice: '' }])}><Plus size={13}/>Add line</Button></div>
+            <div className="section-heading"><div><h2>Line items</h2><p className="muted-copy">Quantities support up to three decimal places.</p></div><Button type="button" size="sm" variant="outline" disabled={createInvoiceMutation.isPending || invoiceItems.length >= 100} onClick={() => { invoiceCreationKey.current = ''; setInvoiceItems(items => [...items, { description: '', quantity: '1', unitPrice: '' }]); }}><Plus size={13}/>Add line</Button></div>
             {invoiceItems.map((item, index) => <div key={index} className="grid gap-2 border-b border-border py-3 sm:grid-cols-[minmax(0,1fr)_100px_130px_32px]">
-              <label className="text-xs">Description<input className="field mt-1" required maxLength={500} value={item.description} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, description: event.target.value } : row))}/></label>
-              <label className="text-xs">Quantity<input className="field mt-1" type="number" min="0.001" max="1000000" step="0.001" required value={item.quantity} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))}/></label>
-              <label className="text-xs">Unit price ({billingDefaultsQuery.data?.currency ?? 'AUD'})<input className="field mt-1" type="number" min="0" step="0.01" required value={item.unitPrice} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, unitPrice: event.target.value } : row))}/></label>
-              <div className="flex items-end"><Button type="button" size="icon" variant="ghost" aria-label="Remove line item" disabled={createInvoiceMutation.isPending || invoiceItems.length === 1} onClick={() => setInvoiceItems(items => items.filter((_, i) => i !== index))}><X size={14}/></Button></div>
+              <label className="text-xs">Description<input className="field mt-1" required maxLength={500} value={item.description} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, description: event.target.value } : row)); }}/></label>
+              <label className="text-xs">Quantity<input className="field mt-1" type="number" min="0.001" max="1000000" step="0.001" required value={item.quantity} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row)); }}/></label>
+              <label className="text-xs">Unit price ({billingDefaultsQuery.data?.currency ?? 'AUD'})<input className="field mt-1" type="number" min="0" step="0.01" required value={item.unitPrice} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceItems(items => items.map((row, i) => i === index ? { ...row, unitPrice: event.target.value } : row)); }}/></label>
+              <div className="flex items-end"><Button type="button" size="icon" variant="ghost" aria-label="Remove line item" disabled={createInvoiceMutation.isPending || invoiceItems.length === 1} onClick={() => { invoiceCreationKey.current = ''; setInvoiceItems(items => items.filter((_, i) => i !== index)); }}><X size={14}/></Button></div>
             </div>)}
             <div className="ml-auto mt-3 max-w-xs space-y-1 text-sm">
               <div className="flex justify-between"><span>Subtotal</span><strong>{money(invoiceSubtotalPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
@@ -309,7 +312,7 @@ export function BillingWorkspace() {
               <div className="flex justify-between border-t border-border pt-2 text-base"><span>Total</span><strong>{money(invoiceSubtotalPreview + invoiceTaxPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
             </div>
           </div>
-          <label>Notes / payment instructions<textarea className="field min-h-20" rows={3} maxLength={5000} value={invoiceNotes} disabled={createInvoiceMutation.isPending} onChange={event => setInvoiceNotes(event.target.value)} placeholder={billingDefaultsQuery.data?.paymentInstructions || 'Optional invoice notes'}/></label>
+          <label>Notes / payment instructions<textarea className="field min-h-20" rows={3} maxLength={5000} value={invoiceNotes} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }} placeholder={billingDefaultsQuery.data?.paymentInstructions || 'Optional invoice notes'}/></label>
           {createInvoiceMutation.error && <p role="alert" className="notice-band">{createInvoiceMutation.error.message}</p>}
           <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={createInvoiceMutation.isPending} onClick={() => setInvoiceCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={createInvoiceMutation.isPending || billingDefaultsQuery.isPending || billingDefaultsQuery.isError || (!invoiceMatterId && !invoiceClientId) || invoiceItems.some(item => !item.description.trim() || !item.quantity || !item.unitPrice || !Number.isFinite(Number(item.quantity)) || !Number.isFinite(Number(item.unitPrice)) || Number(item.quantity) <= 0 || Number(item.unitPrice) < 0)}>{createInvoiceMutation.isPending ? 'Creating…' : 'Create draft invoice'}</Button></div>
         </form>
