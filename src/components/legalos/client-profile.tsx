@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, CalendarClock, CheckCircle2, Download, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
-import { addClientActivity, addClientFollowUp, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, filterClientActivities, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
@@ -24,6 +24,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getClientProfile);
+  const getActivityPage = useServerFn(getClientActivityPage);
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
@@ -46,10 +47,19 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     queryFn: () => getProfile({ data: { firmId, clientId } }),
     enabled: !!firmId && !!clientId,
   });
+  const activityPagesQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'client-activity', clientId],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getActivityPage({ data: { firmId, clientId, offset: pageParam, limit: 100 } }),
+    getNextPageParam: lastPage => lastPage.records.length === 100 ? lastPage.offset + lastPage.records.length : undefined,
+    enabled: !!firmId && !!clientId && activeTab === 'activity',
+  });
   const data = profile.data;
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
-  const visibleActivities = filterClientActivities(activities, activitySearch, activityFilter);
+  const activityRecords = (activityPagesQuery.data?.pages.flatMap(page => page.records) ?? []) as Activity[];
+  const visibleActivities = filterClientActivities(activityRecords, activitySearch, activityFilter);
+  const activityTotal = data?.communicationCount ?? activities.length;
   const followUps = (data?.tasks ?? []) as FollowUp[];
   const documents = (data?.documents ?? []) as ClientDocument[];
   const refresh = async () => {
@@ -127,7 +137,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activities.length}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{money(outstandingCents)}</strong></div><div><span>Fees overdue</span><strong>{money(overdueCents)}</strong></div></>}</section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{money(outstandingCents)}</strong></div><div><span>Fees overdue</span><strong>{money(overdueCents)}</strong></div></>}</section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
@@ -155,12 +165,13 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
       <div className="profile-columns client-profile-single-column">
         {activeTab === 'activity' && <section className="profile-section">
-          <div className="section-heading"><div><h2>Activity & notes</h2><p>{activities.length} recorded {activities.length === 1 ? 'activity' : 'activities'} · client communications and internal notes</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={exportActivities} disabled={!visibleActivities.length}><Download size={14}/> Export</Button><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div></div>
-          {activities.length > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client activity" placeholder="Search activity, subject or details…" value={activitySearch} onChange={event => setActivitySearch(event.target.value)}/></div><select className="select-field" aria-label="Filter activity type" value={activityFilter} onChange={event => setActivityFilter(event.target.value as ClientActivityFilter)}><option value="all">All activity types</option><option value="internal_note">Internal notes</option><option value="email">Emails</option><option value="phone">Phone calls</option><option value="meeting">Meetings</option><option value="other">Other</option></select></div>}
-          {visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
+          <div className="section-heading"><div><h2>Activity & notes</h2><p>{activityTotal} recorded {activityTotal === 1 ? 'activity' : 'activities'} · client communications and internal notes</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={exportActivities} disabled={!visibleActivities.length}><Download size={14}/> Export</Button><Button size="sm" variant="outline" onClick={() => { setActivityType('internal_note'); setActivityOpen(true); }}><Plus size={14}/> Add note</Button></div></div>
+          {activityTotal > 0 && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client activity" placeholder="Search activity, subject or details…" value={activitySearch} onChange={event => setActivitySearch(event.target.value)}/></div><select className="select-field" aria-label="Filter activity type" value={activityFilter} onChange={event => setActivityFilter(event.target.value as ClientActivityFilter)}><option value="all">All activity types</option><option value="internal_note">Internal notes</option><option value="email">Emails</option><option value="phone">Phone calls</option><option value="meeting">Meetings</option><option value="other">Other</option></select></div>}
+          {activityPagesQuery.isPending ? <p role="status" className="muted-copy">Loading client activity…</p> : activityPagesQuery.error ? <div className="notice-band" role="alert">{activityPagesQuery.error.message}<Button size="sm" variant="outline" onClick={() => activityPagesQuery.refetch()}>Retry</Button></div> : visibleActivities.length ? <div className="activity-timeline">{visibleActivities.map((item) => <article className="activity-item" key={item.id}>
             <div className="activity-icon">{item.channel === 'internal_note' ? <FileText size={15}/> : item.channel === 'email' ? <Mail size={15}/> : item.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>}</div>
             <div className="activity-content"><div className="activity-meta"><strong>{item.subject || (item.channel === 'internal_note' ? 'Internal note' : item.channel.replaceAll('_',' '))}</strong><time>{dateTime(item.occurred_at)}</time></div><p>{item.body}</p><span>{item.channel === 'internal_note' ? 'Firm-internal note (visible to authorised firm members)' : item.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {matterName(item.matter_id)}</span></div>
-          </article>)}</div> : activities.length ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2> <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
+          </article>)}</div> : activityTotal > 0 ? <div className="empty-state compact"><Search size={20}/><p>No activities match the current search or type filter.</p><Button size="sm" variant="outline" onClick={() => { setActivitySearch(''); setActivityFilter('all'); }}>Clear filters</Button></div> : <div className="empty-state compact"><FileText size={22}/><h2>No activity recorded</h2> <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add first activity</Button></div>}
+          {!activityPagesQuery.isPending && activityTotal > 0 && <div className="live-records-pagination" aria-live="polite"><span>{activityRecords.length} of {activityTotal} activities loaded</span>{activityPagesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={activityPagesQuery.isFetchingNextPage} onClick={() => activityPagesQuery.fetchNextPage()}>{activityPagesQuery.isFetchingNextPage ? 'Loading…' : 'Load older activity'}</Button>}</div>}
         </section>}
 
         {(activeTab === 'overview' || activeTab === 'followups') && <div className="profile-side">
