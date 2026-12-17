@@ -47,6 +47,8 @@ describe('Structured invoice creation', () => {
     expect(migration).toContain('create or replace function public.issue_firm_invoice');
     expect(migration).toContain('grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated');
     expect(migration).toContain('does not email the client or initiate payment processing');
+    const issueStart = migration.indexOf('create or replace function public.issue_firm_invoice');
+    expect(migration.slice(issueStart)).toContain('for update;');
     expect(migration).toContain("status,\n    issued_on, due_on, subtotal_cents, tax_cents, tax_rate, tax_label, notes, creation_key");
   });
 
