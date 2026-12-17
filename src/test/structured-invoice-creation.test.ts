@@ -42,7 +42,7 @@ describe('Structured invoice creation', () => {
     expect(functions).toContain("invoiceRpc('create_firm_invoice'");
     expect(functions).toContain('z.array(z.object({');
     expect(functions).toContain('unitPriceCents: z.number().int()');
-    expect(functions).toContain("rpc('get_firm_billing_defaults'");
+    expect(functions).toContain("billingRpc('get_firm_billing_defaults'");
     expect(functions).toContain("setResponseHeader('Cache-Control', 'private, no-store')");
   });
 
