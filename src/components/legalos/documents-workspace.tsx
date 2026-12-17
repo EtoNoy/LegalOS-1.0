@@ -843,6 +843,12 @@ export function DocumentsWorkspace() {
   }, [matterFilter, matters]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
+  const retryLibraryLoads = () => {
+    if (docsQuery.isError) void (docsQuery.data ? docsQuery.fetchNextPage() : docsQuery.refetch());
+    if (clientsQuery.isError) void (clientsQuery.data ? clientsQuery.fetchNextPage() : clientsQuery.refetch());
+    if (mattersQuery.isError) void (mattersQuery.data ? mattersQuery.fetchNextPage() : mattersQuery.refetch());
+    if (foldersQuery.isError) void foldersQuery.refetch();
+  };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
   const currentSavedViewFilters: SavedDocumentViewFilters = { search, folder, folderId: selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope };
   const activeSavedView = savedDocumentViews.find(view => view.id === activeSavedViewId);
@@ -1222,8 +1228,11 @@ export function DocumentsWorkspace() {
         {mattersQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {matters.length} matters</span><Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button></div>}
         {busy ? (
           <div className="notice-band">Loading firm document records…</div>
-        ) : docsQuery.error || clientsQuery.error || mattersQuery.error ? (
-          <div className="notice-band" role="alert">{(docsQuery.error || clientsQuery.error || mattersQuery.error)?.message}</div>
+        ) : docsQuery.error || clientsQuery.error || mattersQuery.error || foldersQuery.error ? (
+          <div className="notice-band document-cap-notice" role="alert">
+            <span>{(docsQuery.error || clientsQuery.error || mattersQuery.error || foldersQuery.error)?.message || 'Some document library records could not be loaded.'}</span>
+            <Button size="sm" variant="outline" onClick={retryLibraryLoads}>Retry failed requests</Button>
+          </div>
         ) : visible.length ? (
           <>
             {documentViewMode === 'list' ? (
