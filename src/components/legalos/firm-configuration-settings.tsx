@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Activity, Check, Clock3, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useFirm } from './firm-context';
-import { getFirmSettings, getFirmSettingsHistory, saveFirmSettings } from '@/lib/legalos/firm.functions';
+import { getFirmAuditHistory, getFirmSettings, getFirmSettingsHistory, saveFirmSettings } from '@/lib/legalos/firm.functions';
 import { SectionHeading } from './primitives';
 
 export type FirmSettingsSection = 'branding' | 'practice' | 'workflows' | 'billing' | 'client_experience' | 'security' | 'documents';
@@ -199,6 +199,14 @@ export function FirmSettingsHistory() {
     staleTime: 10_000,
   });
   const rows = query.data ?? [];
+  const getAudit = useServerFn(getFirmAuditHistory);
+  const auditQuery = useQuery({
+    queryKey: ['firm', firmId, 'audit-history'],
+    queryFn: () => getAudit({ data: { firmId, limit: 50 } }),
+    enabled: !!firmId,
+    staleTime: 10_000,
+  });
+  const auditRows = auditQuery.data ?? [];
   return <div className="space-y-4">
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Configuration change history" subtitle="Owner-only history of changes saved through the Settings workspace."/>
@@ -213,6 +221,14 @@ export function FirmSettingsHistory() {
         </div>;
       })}</div> : <div className="mt-5 rounded-lg bg-muted/30 p-5 text-center"><Activity size={20} className="mx-auto text-muted-foreground"/><p className="mt-2 text-sm font-medium">No configuration changes yet</p><p className="mt-1 text-xs text-muted-foreground">Saved firm configuration changes will appear here with a timestamp and section.</p></div>}
       <p className="mt-4 text-xs text-muted-foreground">Showing the 100 most recent configuration changes. Membership history remains available in Team & access.</p>
+    </section>
+    <section className="rounded-xl border border-border p-5">
+      <SectionHeading title="Firm activity audit log" subtitle="Owner-only record of audited changes across firm records. Sensitive field values are not displayed here."/>
+      {auditQuery.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading firm audit history…</p> : auditQuery.error ? <p role="alert" className="mt-4 text-sm text-destructive">{auditQuery.error.message}</p> : auditRows.length ? <div className="mt-4 divide-y divide-border">{auditRows.map(event => <div key={String(event.id)} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0"><p className="text-sm font-medium capitalize">{String(event.action)} · {String(event.table_name).replaceAll('_', ' ')}</p><p className="mt-1 text-xs text-muted-foreground">By {event.actor_name} · {event.changed_fields.length ? `Fields: ${event.changed_fields.join(', ')}${event.additional_field_count ? ` +${event.additional_field_count} more` : ''}` : 'Record activity'}</p></div>
+        <time className="shrink-0 text-xs text-muted-foreground" dateTime={String(event.created_at)}>{new Date(String(event.created_at)).toLocaleString('en-AU')}</time>
+      </div>)}</div> : <div className="mt-5 rounded-lg bg-muted/30 p-5 text-center"><Activity size={20} className="mx-auto text-muted-foreground"/><p className="mt-2 text-sm font-medium">No firm audit events yet</p><p className="mt-1 text-xs text-muted-foreground">Audited record changes will appear here as they occur.</p></div>}
+      <p className="mt-4 text-xs text-muted-foreground">Showing up to 50 recent events. Audit details are read-only and are not editable from Settings.</p>
     </section>
   </div>;
 }
