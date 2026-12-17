@@ -1,4 +1,5 @@
 import { findMattersWithoutNextAction } from './dashboard-utils';
+import { firmSettingsValueSchema } from './firm-settings-validation';
 import { loadFirmMemberDirectory } from './member-directory';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -108,7 +109,7 @@ export const saveFirmSettings = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
     section: z.enum(['branding','practice','workflows','billing','client_experience','security','documents']),
-    value: z.record(z.string(), z.union([z.string(), z.boolean()])),
+    value: firmSettingsValueSchema,
   }).parse(input))
   .handler(async ({ data, context }) => {
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
