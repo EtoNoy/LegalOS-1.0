@@ -167,3 +167,22 @@ export const createFirmInvoice = createServerFn({ method: 'POST' })
     if (!result.data) throw new Error('The invoice was not created.');
     return { id: result.data };
   });
+
+
+const invoiceItemsInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+
+export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => invoiceItemsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const access = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
+    if (access.error) throw new Error(access.error.message);
+    if (!access.data) throw new Error('Billing information is restricted to firm owners and solicitors.');
+    const result = await context.supabase.from('invoice_items')
+      .select('id,description,quantity,unit_price_cents,line_total_cents,position')
+      .eq('firm_id', data.firmId).eq('invoice_id', data.invoiceId)
+      .order('position', { ascending: true });
+    if (result.error) throw new Error(result.error.message);
+    return result.data ?? [];
+  });
