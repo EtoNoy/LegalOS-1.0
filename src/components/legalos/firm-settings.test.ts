@@ -207,9 +207,10 @@ describe('Firm settings workspace', () => {
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
     expect(configuration).toContain('They do not automatically create tasks');
-    expect(configuration).toContain('not yet applied automatically by invoice generation');
+    expect(configuration).toContain('applied when creating new draft invoices');
     expect(configuration).toContain('does not change MFA, sessions, database permissions');
-    expect(configuration).toContain('Automatic folder creation, upload defaults, retention execution and legal-hold enforcement still require integration');
+    expect(configuration).toContain('The default category is preselected in the upload form');
+    expect(configuration).toContain('automatic folder creation, retention execution and legal-hold enforcement still require integration');
     expect(configuration).toContain('must not be selectively sent only to clients expected to provide positive feedback');
   });
 
