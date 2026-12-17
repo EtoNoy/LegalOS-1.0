@@ -30,3 +30,8 @@ after insert on public.matters
 for each row execute function public.seed_matter_document_folders();
 comment on function public.seed_matter_document_folders() is
   'Creates the configured firm matter folder template for new matters; existing matters can apply missing folders from the Documents workspace.';
+
+-- Keep folder hierarchy changes visible in the firm's audit history.
+create trigger document_folders_audit
+after insert or update or delete on public.document_folders
+for each row execute function public.write_audit_event();
