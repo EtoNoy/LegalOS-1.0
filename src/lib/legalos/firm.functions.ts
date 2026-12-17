@@ -1724,7 +1724,6 @@ export const getFirmAnalytics = createServerFn({ method: 'GET' })
   }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    await requireActiveFirm(context, data.firmId);
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       name: string,
       args: Record<string, unknown>,
