@@ -136,3 +136,12 @@ Migration: `20261217170000_document_activity_history_index.sql`. It replaces the
 The document metadata audit trigger now records changes to descriptions and tags as well as names, categories, status, client/matter associations and filing folders. The audit event records only the names of changed fields, not the description or tag values themselves, reducing the risk of duplicating potentially sensitive client information into the audit trail. The forward-only migration replaces the trigger definition and preserves the append-only activity model.
 
 Migration: `20261217180000_audit_document_description_and_tag_changes.sql`. It is committed but not verified as applied to the connected Supabase project.
+
+
+## RLS-aware matter integrity metadata — 17 December 2026
+
+The keyset-paginated document search response now includes each accessible document's `matter_client_id` and `matter_exists` values. These are obtained through a same-firm `LEFT JOIN` to `matters` inside the existing `SECURITY INVOKER` RPC. The explicit `can_access_document` predicate and normal table RLS remain in force; a document behind an ethical wall is not returned, and its matter relationship is not exposed.
+
+The Document Centre uses this metadata to calculate its missing-client and orphaned-matter record checks without downloading the entire matter directory. A capability marker is included in the RPC response. If the database has not yet received this migration and does not return the marker, the UI retains the previous full matter-directory fallback rather than silently treating missing metadata as a clean result.
+
+This reduces redundant matter-directory retrieval, but it does not yet eliminate the Document Centre's full document-page loading for its existing client-side filtering and listing model. A later step should move integrity issue retrieval and the relevant filters to bounded server-side pages. The UI must continue to distinguish inaccessible records from genuinely broken relationships.
