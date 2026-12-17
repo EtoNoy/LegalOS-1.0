@@ -117,7 +117,7 @@ const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> = {
   documents: {
     title: 'Documents & data defaults',
     description: 'Define the filing conventions and metadata standards used by the firm.',
-    notice: 'The default category is preselected in the upload form, while folder and naming conventions are shown as filing guidance. LegalOS does not silently rename or move uploaded files. Existing files are not rewritten; automatic folder creation, retention execution and legal-hold enforcement still require integration with the Document Centre and storage lifecycle.',
+    notice: 'The default category is preselected in the upload form. New matters automatically receive this top-level folder structure; existing matters can use Apply matter template to add missing folders without moving documents. Folder and naming conventions remain visible as guidance, and LegalOS does not silently rename or move uploaded files. Retention execution and legal-hold enforcement still require integration with the storage lifecycle.',
     fields: [
       { key: 'folderTemplate', label: 'Default matter folder structure', description: 'One folder per line, in the preferred order.', type: 'textarea', placeholder: '01 - Instructions\n02 - Correspondence\n03 - Pleadings\n04 - Evidence\n05 - Court documents\n06 - Costs and invoices' },
       { key: 'fileNamingConvention', label: 'File naming convention', description: 'Describe the standard order of date, document type, subject and version.', placeholder: 'YYYY-MM-DD - Document type - Description - v01' },
