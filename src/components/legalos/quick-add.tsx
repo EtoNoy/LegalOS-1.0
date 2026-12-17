@@ -9,7 +9,7 @@ import { Modal } from './primitives';
 import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
-import { addClientActivity, addMatterTimeEntry, createCrmClient } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addMatterTimeEntry, createCrmClient, getCrmWorkspace } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
@@ -73,6 +73,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
   const addTimeEntry = useServerFn(addMatterTimeEntry);
   const addClient = useServerFn(createCrmClient);
   const addNote = useServerFn(addClientActivity);
+  const loadClients = useServerFn(getCrmWorkspace);
   const startUpload = useServerFn(createFirmDocumentUpload);
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
@@ -105,6 +106,11 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
     enabled: !!firmId,
   });
   const matterRows = matters.data?.matters ?? [];
+  const clientsQuery = useQuery({
+    queryKey: ['firm', firmId, 'quick-add-clients', search],
+    queryFn: () => loadClients({ data: { firmId, limit: 30, search: search.trim() || undefined } }),
+    enabled: mode === 'note',
+  });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
   const matterOptions = matterRows.map(matter => <option key={matter.id} value={matter.id}>{[getClientName(matter.client_id), matter.reference, matter.title].filter(Boolean).join(' · ')}</option>);
   const elapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
@@ -251,7 +257,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
       </>}
       {mode === 'note' && <>
         <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{(matters.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
         <label>Matter (optional)<select className="select-field" value={noteMatterId} onChange={event => setNoteMatterId(event.target.value)}><option value="">Client-level note</option>{matterRows.filter(matter => matter.client_id === noteClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
         <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>
