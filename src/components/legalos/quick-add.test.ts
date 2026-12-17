@@ -6,12 +6,15 @@ const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/quick
 
 describe('Quick Add workflows', () => {
   it('offers fast entry points for dates, tasks, matter time, clients and document scans', () => {
-    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'scan'"]) {
+    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'note'", "'scan'"]) {
       expect(source).toContain(`id: ${mode}`);
     }
     expect(source).toContain('createMatterEvent');
     expect(source).toContain('createFirmTask');
     expect(source).toContain('createCrmClient');
+    expect(source).toContain('addClientActivity');
+    expect(source).toContain("channel: 'internal_note'");
+    expect(source).toContain('Save note');
     expect(source).toContain('createFirmDocumentUpload');
   });
 
