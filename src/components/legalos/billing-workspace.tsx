@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, CreditCard, Download, FileText, Search, Wallet, Plus, X } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, CalendarClock, CheckCircle2, Clock3, CreditCard, Download, FileText, Search, Wallet, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { buildInvoicePdf } from '@/lib/legalos/invoice-pdf';
@@ -457,6 +457,20 @@ export function BillingWorkspace() {
       </div>
       <div className="billing-footnote"><CalendarClock size={14}/><span>Payment processing and trust accounting are not enabled. This screen is a firm ledger view, not a trust-account reconciliation tool.</span></div>
 
+      {timeEntryCreateOpen && <Modal title="Record matter time" onClose={() => !recordTimeMutation.isPending && setTimeEntryCreateOpen(false)}>
+        <form className="form-stack" onSubmit={event => { event.preventDefault(); recordTimeMutation.mutate(); }}>
+          <p className="muted-copy">Record work against a matter. The entry is saved to the matter's audited time history.</p>
+          <label>Related matter<select className="select-field" required value={timeMatterId} disabled={recordTimeMutation.isPending} onChange={event => setTimeMatterId(event.target.value)}><option value="">Choose a matter</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+          <label>Work description<textarea className="field min-h-20" required maxLength={1000} rows={3} value={timeDescription} disabled={recordTimeMutation.isPending} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work performed"/></label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} disabled={recordTimeMutation.isPending} onChange={event => setTimeDuration(event.target.value)}/></label>
+            <label>Work date<input className="field" type="date" max={localDateValue()} required value={timeWorkDate} disabled={recordTimeMutation.isPending} onChange={event => setTimeWorkDate(event.target.value)}/></label>
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={timeBillable} disabled={recordTimeMutation.isPending} onChange={event => setTimeBillable(event.target.checked)}/> Billable work</label>
+          {recordTimeMutation.error && <p role="alert" className="notice-band">{recordTimeMutation.error.message}</p>}
+          <div className="heading-actions"><Button type="button" variant="outline" disabled={recordTimeMutation.isPending} onClick={() => setTimeEntryCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={recordTimeMutation.isPending || !matters.length}>{recordTimeMutation.isPending ? 'Recording…' : 'Record time'}</Button></div>
+        </form>
+      </Modal>}
       {invoiceCreateOpen && <Modal title="Create invoice" onClose={() => { if (!createInvoiceMutation.isPending) { setInvoiceCreateOpen(false); createInvoiceMutation.reset(); } }} wide>
         <form className="form-stack" onSubmit={submitInvoice}>
           <p className="muted-copy">Create a draft invoice. Invoice numbering, currency, tax and totals are applied by the server using your firm’s saved billing defaults.</p>
