@@ -843,6 +843,20 @@ export function DocumentsWorkspace() {
   }, [matterFilter, matters]);
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
+  const hasInitialLibraryError = Boolean(
+    (!docsQuery.data && docsQuery.error) ||
+    (!clientsQuery.data && clientsQuery.error) ||
+    (!mattersQuery.data && mattersQuery.error) ||
+    (!foldersQuery.data && foldersQuery.error)
+  );
+  const hasLibraryPageError = Boolean(
+    docsQuery.isFetchNextPageError || clientsQuery.isFetchNextPageError || mattersQuery.isFetchNextPageError ||
+    (docsQuery.isError && docsQuery.data) || (clientsQuery.isError && clientsQuery.data) ||
+    (mattersQuery.isError && mattersQuery.data) || (foldersQuery.isError && foldersQuery.data)
+  );
+  const initialLibraryErrorMessage = (!docsQuery.data && docsQuery.error) ||
+    (!clientsQuery.data && clientsQuery.error) || (!mattersQuery.data && mattersQuery.error) ||
+    (!foldersQuery.data && foldersQuery.error);
   const retryLibraryLoads = () => {
     if (docsQuery.isFetchNextPageError) void docsQuery.fetchNextPage();
     else if (docsQuery.isError) void docsQuery.refetch();
@@ -1229,11 +1243,12 @@ export function DocumentsWorkspace() {
           <button type="button" className="documents-active-filters-clear" onClick={clearFilters}>Clear all</button>
         </div>}
         {mattersQuery.hasNextPage && <div className="documents-load-more"><span>Loaded {matters.length} matters</span><Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button></div>}
+        {hasLibraryPageError && !busy && <div className="notice-band document-cap-notice" role="alert"><span>Some older document, client or matter records could not be loaded. The records already on screen remain available.</span><Button size="sm" variant="outline" onClick={retryLibraryLoads}>Retry failed requests</Button></div>}
         {busy ? (
           <div className="notice-band">Loading firm document records…</div>
-        ) : docsQuery.error || clientsQuery.error || mattersQuery.error || foldersQuery.error ? (
+        ) : hasInitialLibraryError ? (
           <div className="notice-band document-cap-notice" role="alert">
-            <span>{(docsQuery.error || clientsQuery.error || mattersQuery.error || foldersQuery.error)?.message || 'Some document library records could not be loaded.'}</span>
+            <span>{initialLibraryErrorMessage?.message || 'Some document library records could not be loaded.'}</span>
             <Button size="sm" variant="outline" onClick={retryLibraryLoads}>Retry failed requests</Button>
           </div>
         ) : visible.length ? (
