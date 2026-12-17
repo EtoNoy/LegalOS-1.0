@@ -34,10 +34,10 @@ begin
   if _clean_email is null and _clean_phone is null then
     raise exception 'Please enter a phone number or an email so we can reach you.';
   end if;
-  if _clean_email is not null and (char_length(_clean_email) > 254 or _clean_email !~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') then
+  if _clean_email is not null and (char_length(_clean_email) > 254 or _clean_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then
     raise exception 'Please enter a valid email address.';
   end if;
-  if _clean_phone is not null and (char_length(_clean_phone) > 40 or _clean_phone !~ '^[0-9+()\\-\\s.]{6,40}$') then
+  if _clean_phone is not null and (char_length(_clean_phone) > 40 or _clean_phone !~ '^[0-9+()\-\s.]{6,40}$') then
     raise exception 'Please enter a valid phone number.';
   end if;
   if char_length(coalesce(_clean_message, '')) > 4000 then
