@@ -1172,7 +1172,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     const searchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
-    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number; nextCursor: { createdAt: string; id: string } | null } | null; error: { message: string } | null }>;
+    ) => Promise<{ data: { records: Array<Record<string, unknown>>; total: number; nextCursor: { createdAt: string; id: string } | null; matterIntegrityMetadataAvailable?: boolean } | null; error: { message: string } | null }>;
     const result = await searchRpc('search_firm_documents', {
       _firm_id: data.firmId,
       _search: data.search?.trim() ?? '',
@@ -1186,6 +1186,7 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
       records: (payload.records ?? []) as unknown as Tables<'documents'>[],
       total: Number(payload.total ?? 0),
       nextCursor: payload.nextCursor ?? null,
+      matterIntegrityMetadataAvailable: payload.matterIntegrityMetadataAvailable === true,
     };
   });
 
