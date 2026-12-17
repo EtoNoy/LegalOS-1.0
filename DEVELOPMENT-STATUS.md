@@ -64,6 +64,7 @@ Updated: 17 December 2026
 - Confirmed merge commit `6c5690b1ac16135449a469f4d62fe314e469229e` passed GitHub Actions run 50041116118 (automated tests, TypeScript and production build).
 - Added `supabase/migrations/20261217261000_pin_trigger_and_legacy_cleanup_search_paths.sql` to pin six remaining SECURITY DEFINER trigger functions and two legacy cleanup routines to an empty search path. No function bodies or EXECUTE grants are changed.
 - Added `src/lib/legalos/remaining-definer-search-paths.test.ts` to guard the exact function inventory and ensure this migration does not alter grants.
+- Found two duplicate Supabase migration version prefixes that would prevent a clean ordered migration run. Renumbered the pending document matter-integrity migration to `20261217221000` and the pending Storage cleanup verification migration to `20261217241000`; updated the affected test path and added `src/lib/legalos/migration-version-uniqueness.test.ts` to prevent recurrence. The connected Supabase project's migration history and empty branch list were checked first.
 - Updated `SECURITY-REVIEW.md` with the live Supabase catalogue review and concrete deployment blockers.
 
 ### Live Supabase verification (read-only)
@@ -76,7 +77,7 @@ Updated: 17 December 2026
 
 ### Outstanding deployment and verification
 
-1. Apply pending migrations to a non-production database/branch and test them in order. Several repository migration files share a version prefix; resolve duplicate migration versions safely before attempting a full ordered deployment. Do not rename any migration that may have been applied to another shared database without first checking that database's history.
+1. Apply pending migrations to a non-production database/branch and test them in order. Two duplicate migration version prefixes were found and corrected in the repository: document matter-integrity metadata is now versioned `20261217221000`, and Storage cleanup verification is now `20261217241000`. A regression test now rejects duplicate 14-digit migration versions. The connected Supabase project and its branch list were checked before this correction; no 17 December migration had been applied there and no Supabase development branches existed.
 2. Verify the legacy five-argument payment RPC is no longer executable after the revocation migration.
 3. Test tenant isolation and ethical walls with two firms and owner/solicitor/staff roles.
 4. Test document initial upload, version finalisation, cleanup, signed links and Storage policies against the deployed schema.
