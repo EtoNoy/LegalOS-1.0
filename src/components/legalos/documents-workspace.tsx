@@ -844,9 +844,12 @@ export function DocumentsWorkspace() {
   if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
   const retryLibraryLoads = () => {
-    if (docsQuery.isError) void (docsQuery.data ? docsQuery.fetchNextPage() : docsQuery.refetch());
-    if (clientsQuery.isError) void (clientsQuery.data ? clientsQuery.fetchNextPage() : clientsQuery.refetch());
-    if (mattersQuery.isError) void (mattersQuery.data ? mattersQuery.fetchNextPage() : mattersQuery.refetch());
+    if (docsQuery.isFetchNextPageError) void docsQuery.fetchNextPage();
+    else if (docsQuery.isError) void docsQuery.refetch();
+    if (clientsQuery.isFetchNextPageError) void clientsQuery.fetchNextPage();
+    else if (clientsQuery.isError) void clientsQuery.refetch();
+    if (mattersQuery.isFetchNextPageError) void mattersQuery.fetchNextPage();
+    else if (mattersQuery.isError) void mattersQuery.refetch();
     if (foldersQuery.isError) void foldersQuery.refetch();
   };
   const clearFilters = () => { setSearch(''); setFolder('All documents'); setSelectedFolderId(''); setClientFilter('all'); setMatterFilter('all'); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all'); };
