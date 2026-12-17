@@ -3,6 +3,10 @@ alter table public.invoice_items
   add column if not exists source_time_entry_id uuid
   references public.matter_time_entries(id) on delete restrict;
 
+alter table public.invoices
+  add column if not exists voided_at timestamptz,
+  add column if not exists void_reason text check (void_reason is null or length(trim(void_reason)) between 1 and 1000);
+
 create unique index if not exists invoice_items_source_time_entry_unique
   on public.invoice_items(source_time_entry_id)
   where source_time_entry_id is not null;
@@ -255,6 +259,60 @@ drop trigger if exists invoices_release_time_entry_links_on_void on public.invoi
 create trigger invoices_release_time_entry_links_on_void
 after update of status on public.invoices
 for each row execute function public.release_invoice_time_entry_links_on_void();
+
+create or replace function public.void_firm_invoice(
+  _firm uuid,
+  _invoice uuid,
+  _reason text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  invoice_matter uuid;
+  invoice_status text;
+begin
+  if auth.uid() is null or not public.has_firm_role(_firm, array['owner','solicitor']::public.firm_role[]) then
+    raise exception 'Billing access is restricted to firm owners and solicitors.' using errcode = '42501';
+  end if;
+  if _reason is null or length(trim(_reason)) < 1 or length(trim(_reason)) > 1000 then
+    raise exception 'Provide a reason of 1–1,000 characters for voiding this invoice.' using errcode = '22023';
+  end if;
+  select i.matter_id, i.status into invoice_matter, invoice_status
+  from public.invoices i
+  where i.id = _invoice and i.firm_id = _firm
+  for update;
+  if not found then
+    raise exception 'Invoice not found.' using errcode = 'P0002';
+  end if;
+  if invoice_matter is not null and not public.can_access_matter(invoice_matter) then
+    raise exception 'This invoice is restricted by matter access controls.' using errcode = '42501';
+  end if;
+  if invoice_status = 'void' then
+    return _invoice;
+  end if;
+  if invoice_status not in ('draft', 'sent') then
+    raise exception 'Only draft or unpaid issued invoices can be voided. Paid or partially paid invoices require a separate credit process.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.payments p
+    where p.firm_id = _firm and p.invoice_id = _invoice and p.amount_cents > 0
+  ) then
+    raise exception 'An invoice with recorded payments cannot be voided. Use a credit or refund workflow.' using errcode = '22023';
+  end if;
+  update public.invoices
+  set status = 'void', voided_at = now(), void_reason = trim(_reason)
+  where id = _invoice and firm_id = _firm;
+  return _invoice;
+end;
+$;
+
+revoke all on function public.void_firm_invoice(uuid, uuid, text) from public, anon;
+grant execute on function public.void_firm_invoice(uuid, uuid, text) to authenticated;
+comment on function public.void_firm_invoice(uuid, uuid, text) is
+  'Voids a draft or unpaid issued invoice with an audit reason; refuses invoices with recorded payments and releases linked time entries through the invoice status trigger.';
 
 comment on column public.invoice_items.source_time_entry_id is
   'Optional source matter time entry. A partial unique index prevents the same time entry from being billed twice; links are released when an invoice is voided.';
