@@ -256,6 +256,10 @@ export function BillingWorkspace() {
   });
   const submitInvoice = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!timeBillingReady && invoiceItems.some(item => item.timeEntryId)) {
+      toast.error('Time-entry invoice linking is unavailable until the required database migration is installed. No invoice was created.');
+      return;
+    }
     const parsedItems = invoiceItems.map(item => ({
       description: item.description.trim(),
       quantity: Number(item.quantity),
