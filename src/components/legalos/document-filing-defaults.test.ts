@@ -31,6 +31,8 @@ describe('Firm document filing defaults', () => {
     expect(workspace).toContain('configuredDefaultCategory || \'Other\'');
     expect(workspace).toContain('Preselected from your firm’s Documents & data settings.');
     expect(workspace).toContain('Firm file-naming standard:');
+    expect(workspace).toContain('configuredFolderTemplate');
+    expect(workspace).toContain('Firm’s preferred matter structure:');
     expect(workspace).toContain('LegalOS preserves the original file name.');
   });
 });
