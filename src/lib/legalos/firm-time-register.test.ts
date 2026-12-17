@@ -30,6 +30,7 @@ describe('Firm time register access and workflow', () => {
   it('provides a central time tab, manual recording, filtering and export', () => {
     expect(workspace).toContain("view === 'time'");
     expect(workspace).toContain('Record time');
+    expect(workspace).toContain('Load more matters');
     expect(workspace).toContain('Billable only');
     expect(workspace).toContain('exportTimeEntries');
     expect(workspace).toContain('Load next 100 time entries');
