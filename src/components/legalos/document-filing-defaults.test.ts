@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const migration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261217140000_member_accessible_document_filing_defaults.sql'),
+  'utf8',
+);
+const functions = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+
+describe('Firm document filing defaults', () => {
+  it('exposes only safe filing conventions to active firm members', () => {
+    expect(migration).toContain("array['owner','solicitor','staff']::public.firm_role[]");
+    expect(migration).toContain("'folderTemplate'");
+    expect(migration).toContain("'fileNamingConvention'");
+    expect(migration).toContain("'defaultDocumentCategory'");
+    expect(migration).not.toContain("'security'");
+    expect(migration).not.toContain("'billing'");
+    expect(migration).toContain('revoke all on function public.get_firm_document_defaults(uuid) from public, anon');
+    expect(migration).toContain('grant execute on function public.get_firm_document_defaults(uuid) to authenticated');
+  });
+
+  it('loads filing defaults without exposing the full owner-only settings register', () => {
+    expect(functions).toContain("rpc('get_firm_document_defaults'");
+    expect(workspace).toContain('useServerFn(getFirmDocumentDefaults)');
+    expect(workspace).toContain("queryKey: ['firm', firmId, 'document-filing-defaults']");
+  });
+
+  it('preselects the configured document category and shows the naming convention as guidance', () => {
+    expect(workspace).toContain('configuredDefaultCategory || \'Other\'');
+    expect(workspace).toContain('Preselected from your firm’s Documents & data settings.');
+    expect(workspace).toContain('Firm file-naming standard:');
+    expect(workspace).toContain('LegalOS preserves the original file name.');
+  });
+});
