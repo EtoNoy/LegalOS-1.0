@@ -57,6 +57,8 @@ describe('Firm document filing defaults', () => {
     expect(matterFolderMigration).toContain('after insert on public.matters');
     expect(matterFolderMigration).toContain("values (new.firm_id, folder_name, 'matter', new.client_id, new.id)");
     expect(matterFolderMigration).toContain('on conflict do nothing');
+    expect(matterFolderMigration).toContain('create trigger document_folders_audit');
+    expect(matterFolderMigration).toContain('execute function public.write_audit_event()');
     expect(matterFolderMigration).toContain('revoke all on function public.seed_matter_document_folders()');
     expect(workspace).toContain('createMatterFolderStructureMutation');
     expect(workspace).toContain('Apply matter template');
