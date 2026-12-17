@@ -22,15 +22,16 @@ Updated: 17 December 2026
 ## Verification
 
 - The CI run for the initial settings-validation and development-branch workflow changes passed: automated tests, production build and TypeScript checks.
-- A subsequent CI run for the public enquiry hardening is in progress; inspect its result before treating the migration tests as verified.
+- The first public-enquiry hardening CI run exposed one incorrect test expectation (the SQL checks `char_length(coalesce(...))`); the assertion was corrected and the rerun passed tests, production build and TypeScript checks.
 - The connected Supabase project's current public-schema inventory reports 32 tables, all with RLS enabled.
-- Supabase critical-severity checks currently report no findings. Warning-level SECURITY DEFINER exposure findings require per-function review; do not revoke grants indiscriminately because public intake and token-based calendar feeds intentionally expose limited endpoints.
+- Supabase critical-severity checks currently report no findings. Warning-level findings include three intentionally public SECURITY DEFINER endpoints and 27 authenticated SECURITY DEFINER functions, plus disabled leaked-password protection. The public endpoints are not blanket grant-removal candidates: the website intake and token-based calendar feed are intended public APIs. Review every function's caller checks, tenant scoping, and exposure individually.
+- Added a follow-up migration pinning the search path to an empty path for the matter/document access helpers and three deliberately public endpoints. Their SQL bodies use schema-qualified relations/functions; existing EXECUTE grants are left unchanged. Added regression tests for the function list and grant preservation.
 - The connected project's latest reported applied migration is `20261216125548`. Later repository migrations, including the new public-intake hardening migration, are not to be assumed applied.
 
 ## Next priorities
 
-1. Finish and inspect CI for the latest branch commit; resolve any test, type-check or build failures.
-2. Review the Supabase warning-level SECURITY DEFINER findings function-by-function, confirming caller checks, tenant scoping, ethical-wall enforcement, search paths and intended grants before changing permissions.
+1. Inspect CI for the latest search-path hardening commit; resolve any test, type-check or build failures.
+2. Continue function-by-function review of the remaining authenticated SECURITY DEFINER routines. Prioritise firm membership changes, matter access, document lifecycle, billing and enquiry conversion; do not revoke intended RPC grants without verifying callers.
 3. Replace the Document Centre's full-browser relationship-integrity scan with RLS/ethical-wall-aware database summary and paginated issue queries. Preserve the current incomplete/error states and never report inaccessible matters as orphaned.
 4. Design malware scanning, OCR/content indexing, legal holds and retention as separate, auditable workflows; do not represent metadata allowlists or client hashes as malware protection or server-verified integrity.
 5. Verify all pending migrations on a non-production Supabase branch before requesting permission for any live application.
