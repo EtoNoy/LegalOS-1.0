@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, FilePlus, FileText, Pencil, Plus, Receipt, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Download, FilePlus, FileText, Pencil, Plus, Receipt, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/legalos/primitives';
@@ -16,6 +16,8 @@ import { isTaskOverdue, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { filterClientMatters, type ClientMatterStatusFilter } from '@/lib/legalos/crm-utils';
 import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
 import { partyRoleLabel } from '@/lib/legalos/party-utils';
+import { buildCrmCsv } from '@/lib/legalos/crm-utils';
+import { filterMatterTimeEntries, summarizeMatterTimeEntries, type MatterTimeBillingFilter } from '@/lib/legalos/matter-time-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null; opened_on: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null };
 type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; completed_at: string | null; created_at: string; assignee_id: string | null };
@@ -113,6 +115,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [timeDuration, setTimeDuration] = useState('30');
   const [timeDate, setTimeDate] = useState(localDateInput());
   const [timeBillable, setTimeBillable] = useState(true);
+  const [timeSearch, setTimeSearch] = useState('');
+  const [timeBillingFilter, setTimeBillingFilter] = useState<MatterTimeBillingFilter>('all');
+  const [timeFromDate, setTimeFromDate] = useState('');
+  const [timeToDate, setTimeToDate] = useState('');
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
@@ -159,6 +165,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
   const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
   const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
+  const visibleTimeEntries = useMemo(() => filterMatterTimeEntries(focusedTimeEntries, { search: timeSearch, billing: timeBillingFilter, from: timeFromDate, to: timeToDate }), [focusedTimeEntries, timeSearch, timeBillingFilter, timeFromDate, timeToDate]);
+  const timeEntrySummary = useMemo(() => summarizeMatterTimeEntries(visibleTimeEntries), [visibleTimeEntries]);
   const focusedOutstandingCents = paymentTotalsReady ? focusedInvoices.reduce((total, invoice) => {
     const paid = paidByInvoice.get(invoice.id) ?? 0;
     return total + Math.max(0, Number(invoice.amount_cents) - paid);
@@ -369,14 +377,29 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
           </div>
         )}
         {activeMatterId && activeMatterTab === 'time' && <section className="profile-section matter-time-section">
-          <div className="section-heading"><div><h2>Time recording</h2><p>Work logged against this matter. Time entries are separate from invoice totals.</p></div><Button size="sm" onClick={() => setTimeEntryOpen(true)}><Plus size={14}/> Record time</Button></div>
-          {focusedTimeEntries.length ? <>
+          <div className="section-heading"><div><h2>Time recording</h2><p>Review, filter and export the work recorded against this matter.</p></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={() => {
+            const csv = buildCrmCsv(['Work date', 'Description', 'Duration minutes', 'Duration', 'Billing', 'Recorded by', 'Created at'], visibleTimeEntries.map(entry => [
+              entry.work_date, entry.description, entry.duration_minutes, `${Math.floor(entry.duration_minutes / 60)}h ${entry.duration_minutes % 60}m`,
+              entry.billable ? 'Billable' : 'Non-billable', memberLabel(entry.user_id), entry.created_at,
+            ]));
+            const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+            const link = document.createElement('a'); link.href = url; link.download = 'legalos-matter-time.csv'; link.click(); URL.revokeObjectURL(url);
+          }} disabled={!visibleTimeEntries.length}><Download size={14}/> Export</Button><Button size="sm" onClick={() => setTimeEntryOpen(true)}><Plus size={14}/> Record time</Button></div></div>
+          <div className="filter-bar">
+            <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search time entries" placeholder="Search work descriptions…" value={timeSearch} onChange={event => setTimeSearch(event.target.value)}/></div>
+            <select className="select-field" aria-label="Filter time entries by billing status" value={timeBillingFilter} onChange={event => setTimeBillingFilter(event.target.value as MatterTimeBillingFilter)}><option value="all">All time</option><option value="billable">Billable only</option><option value="non_billable">Non-billable only</option></select>
+            <label className="text-sm">From <input className="field" aria-label="Time entries from date" type="date" value={timeFromDate} max={timeToDate || undefined} onChange={event => setTimeFromDate(event.target.value)}/></label>
+            <label className="text-sm">To <input className="field" aria-label="Time entries to date" type="date" value={timeToDate} min={timeFromDate || undefined} onChange={event => setTimeToDate(event.target.value)}/></label>
+            {(timeSearch || timeBillingFilter !== 'all' || timeFromDate || timeToDate) && <Button size="sm" variant="ghost" onClick={() => { setTimeSearch(''); setTimeBillingFilter('all'); setTimeFromDate(''); setTimeToDate(''); }}>Clear filters</Button>}
+          </div>
+          {visibleTimeEntries.length ? <>
             <div className="stats-row">
-              <div className="stat"><div className="stat-label">Total time</div><div className="stat-number">{Math.floor(focusedTimeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0) / 60)}h {focusedTimeEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0) % 60}m</div></div>
-              <div className="stat"><div className="stat-label">Billable time</div><div className="stat-number">{Math.floor(focusedTimeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0) / 60)}h {focusedTimeEntries.filter(entry => entry.billable).reduce((sum, entry) => sum + entry.duration_minutes, 0) % 60}m</div></div>
-              <div className="stat"><div className="stat-label">Entries</div><div className="stat-number">{focusedTimeEntries.length}</div></div>
+              <div className="stat"><div className="stat-label">Selected time</div><div className="stat-number">{Math.floor(timeEntrySummary.totalMinutes / 60)}h {timeEntrySummary.totalMinutes % 60}m</div></div>
+              <div className="stat"><div className="stat-label">Billable</div><div className="stat-number">{Math.floor(timeEntrySummary.billableMinutes / 60)}h {timeEntrySummary.billableMinutes % 60}m</div></div>
+              <div className="stat"><div className="stat-label">Non-billable</div><div className="stat-number">{Math.floor(timeEntrySummary.nonBillableMinutes / 60)}h {timeEntrySummary.nonBillableMinutes % 60}m</div></div>
+              <div className="stat"><div className="stat-label">Entries</div><div className="stat-number">{timeEntrySummary.entryCount}</div></div>
             </div>
-            <div className="profile-list">{focusedTimeEntries.map(entry => <article className="matter-invoice-card" key={entry.id}>
+            <div className="profile-list">{visibleTimeEntries.map(entry => <article className="matter-invoice-card" key={entry.id}>
               <div className="matter-invoice-heading"><div><strong>{entry.description}</strong><span>{dateLabel(entry.work_date)} · {memberLabel(entry.user_id)}</span></div><span className={'invoice-status ' + (entry.billable ? 'partially_paid' : 'draft')}>{entry.billable ? 'Billable' : 'Non-billable'}</span></div>
               <div className="flex items-center justify-between gap-3">
                 <div className="text-sm font-medium tabular-nums">{Math.floor(entry.duration_minutes / 60)}h {entry.duration_minutes % 60}m</div>
@@ -392,7 +415,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
                 </div>
               </div>
             </article>)}</div>
-          </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>No time has been recorded for this matter.</p></div>}
+          </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>{focusedTimeEntries.length ? 'No time entries match these filters.' : 'No time has been recorded for this matter.'}</p>{focusedTimeEntries.length > 0 && <Button size="sm" variant="outline" onClick={() => { setTimeSearch(''); setTimeBillingFilter('all'); setTimeFromDate(''); setTimeToDate(''); }}>Clear filters</Button>}</div>}
         </section>}
         {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
