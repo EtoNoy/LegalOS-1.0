@@ -38,6 +38,10 @@ export function IntegrationsPage() {
   const visible = integrations.filter(item => category === 'All categories' || item.category === category);
   return <><PageHeading title="Integrations"  /><div className="notice-band"><Plug/>No services are connected. The directory below shows planned connections, not working integrations.</div><div className="filter-bar"><select aria-label="Integration category" className="select-field" value={category} onChange={event => setCategory(event.target.value)}><option>All categories</option>{Array.from(new Set(integrations.map(item => item.category))).map(value => <option key={value}>{value}</option>)}</select><span className="result-count">{visible.length} planned connections</span></div><div className="integration-grid mb-8">{visible.map(item => <article key={item.name} className="integration-item"><div className="flex justify-between"><div className="integration-mark">{item.mark}</div><span className="eyebrow">{item.category}</span></div><h2>{item.name}</h2><p>{item.description}</p><div className="integration-bottom"><Status value={item.status}/><Button variant="ghost" size="sm" onClick={() => setSelected(item)}>Details<ArrowRight/></Button></div></article>)}</div>{selected && <Modal title={selected.name} onClose={() => setSelected(null)}><Status value="Planned · Not connected"/><p className="sample-note">{selected.description}</p><p className="sample-note">This connection is not available in the initial foundation. A future connection will use secure authorisation for each firm’s own account. No credentials have been added and no information is being synced.</p></Modal>}</>;
 }
+function AnalyticsMetric({ label, value, note, warning = false }: { label: string; value: string; note: string; warning?: boolean }) {
+  return <div className="stat"><div className="stat-label">{label}</div><div className="stat-number">{value}</div><div className="stat-comparison"><span className={warning ? 'attention' : ''}>{note}</span></div></div>;
+}
+
 function AnalyticsTrendChart({ monthly }: { monthly: AnalyticsMonthlyPoint[] }) {
   if (!monthly.length) return <div className="empty-state"><h2>No trend data yet</h2><p>New activity will appear here as the firm uses LegalOS.</p></div>;
   const maxValue = Math.max(1, ...monthly.flatMap(row => [row.newClients, row.newMatters, row.newEnquiries]));
@@ -100,16 +104,16 @@ export function AnalyticsPage() {
       : query.error ? <div className="notice-band" role="alert">{query.error.message}</div>
       : data && overview ? <>
         <div className="stats-row">
-          <Metric label="Enquiries" value={String(overview.enquiries)} note="Created in selected period"/>
-          <Metric label="New clients" value={String(overview.newClients)} note="Created in selected period"/>
-          <Metric label="New matters" value={String(overview.newMatters)} note="Created in selected period"/>
-          <Metric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} converted enquiries`}/>
+          <AnalyticsMetric label="Enquiries" value={String(overview.enquiries)} note="Created in selected period"/>
+          <AnalyticsMetric label="New clients" value={String(overview.newClients)} note="Created in selected period"/>
+          <AnalyticsMetric label="New matters" value={String(overview.newMatters)} note="Created in selected period"/>
+          <AnalyticsMetric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} converted enquiries`}/>
         </div>
         <div className="stats-row mt-4">
-          <Metric label="Collected" value={formatAnalyticsCurrencyTotals(overview.collectedByCurrency)} note="Payments received in selected period"/>
-          <Metric label="Outstanding" value={formatAnalyticsCurrencyTotals(outstanding)} note={`${outstanding.reduce((sum, row) => sum + (overview.outstandingByCurrency.find(item => item.currency === row.currency)?.invoiceCount ?? 0), 0)} unpaid invoices`}/>
-          <Metric label="Overdue" value={formatAnalyticsCurrencyTotals(overdue)} note={`${overview.outstandingByCurrency.reduce((sum, row) => sum + row.overdueInvoiceCount, 0)} overdue invoices`} warning={overview.overdueTasks > 0}/>
-          <Metric label="Active matters" value={String(overview.activeMatters)} note="Accessible open matters"/>
+          <AnalyticsMetric label="Collected" value={formatAnalyticsCurrencyTotals(overview.collectedByCurrency)} note="Payments received in selected period"/>
+          <AnalyticsMetric label="Outstanding" value={formatAnalyticsCurrencyTotals(outstanding)} note={`${outstanding.reduce((sum, row) => sum + (overview.outstandingByCurrency.find(item => item.currency === row.currency)?.invoiceCount ?? 0), 0)} unpaid invoices`}/>
+          <AnalyticsMetric label="Overdue" value={formatAnalyticsCurrencyTotals(overdue)} note={`${overview.outstandingByCurrency.reduce((sum, row) => sum + row.overdueInvoiceCount, 0)} overdue invoices`} warning={overview.overdueTasks > 0}/>
+          <AnalyticsMetric label="Active matters" value={String(overview.activeMatters)} note="Accessible open matters"/>
         </div>
         <div className="report-columns mt-8">
           <section><SectionHeading title="Practice growth" subtitle="New clients, matters and enquiries by month"/><AnalyticsTrendChart monthly={data.monthly}/></section>
@@ -122,7 +126,7 @@ export function AnalyticsPage() {
             {data.pipeline.length ? data.pipeline.map(row => <div className="practice-bar" key={row.name}><span>{row.name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(row.count / maxPipeline) * 100}%` }}/></div><span className="mono">{row.count}</span></div>) : <p className="sample-note">No enquiry pipeline stages are configured.</p>}
           </section>
           <section><SectionHeading title="Operational workload" subtitle="Current matter and task visibility"/>
-            <div className="stats-row"><Metric label="Open tasks" value={String(overview.openTasks)} note="Across accessible matters"/><Metric label="Overdue tasks" value={String(overview.overdueTasks)} note="Requires attention" warning={overview.overdueTasks > 0}/><Metric label="Completed tasks" value={String(overview.completedTasks)} note="In selected period"/><Metric label="Closed matters" value={String(overview.closedMatters)} note="Current total"/><Metric label="Billable time" value={formatAnalyticsDuration(overview.billableMinutes)} note={`${formatAnalyticsDuration(overview.nonBillableMinutes)} non-billable`}/></div>
+            <div className="stats-row"><AnalyticsMetric label="Open tasks" value={String(overview.openTasks)} note="Across accessible matters"/><AnalyticsMetric label="Overdue tasks" value={String(overview.overdueTasks)} note="Requires attention" warning={overview.overdueTasks > 0}/><AnalyticsMetric label="Completed tasks" value={String(overview.completedTasks)} note="In selected period"/><AnalyticsMetric label="Closed matters" value={String(overview.closedMatters)} note="Current total"/><AnalyticsMetric label="Billable time" value={formatAnalyticsDuration(overview.billableMinutes)} note={`${formatAnalyticsDuration(overview.nonBillableMinutes)} non-billable`}/></div>
           </section>
         </div>
         <div className="report-columns mt-8">
