@@ -10,7 +10,7 @@ import { calendarDateKey, getCalendarDateRange, getCalendarMonthGrid, getCalenda
 import { getTaskCountWindow, isTaskOverdue } from '@/lib/legalos/task-utils';
 import { getFirmEvents } from '@/lib/legalos/events.functions';
 import { getUserPreferences } from '@/lib/legalos/firm.functions';
-import { EVENT_KIND_LABELS, eventUrgency, findCourtDateConflicts, isActiveEvent, type EventKind } from '@/lib/legalos/event-utils';
+import { EVENT_KINDS, EVENT_KIND_LABELS, eventUrgency, filterEventsByKind, findCourtDateConflicts, isActiveEvent, type EventKind, type EventKindFilter } from '@/lib/legalos/event-utils';
 import { toast } from 'sonner';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
@@ -93,6 +93,7 @@ export function FirmCalendar() {
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => calendarDateKey(new Date()));
   const [staff, setStaff] = useState('all');
+  const [eventKindFilter, setEventKindFilter] = useState<EventKindFilter>('all');
   const [showCompleted, setShowCompleted] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskRow | null>(null);
   const [editingTask, setEditingTask] = useState(false);
@@ -133,7 +134,7 @@ export function FirmCalendar() {
   });
   const courtEvents = eventsQuery.data?.pages.flatMap(page => page.events) ?? [];
   const totalCourtEvents = eventsQuery.data?.pages[0]?.total ?? 0;
-  const visibleCourtEvents = courtEvents.filter(event => staff === 'all' || event.responsible_user_id === staff);
+  const visibleCourtEvents = filterEventsByKind(courtEvents.filter(event => staff === 'all' || event.responsible_user_id === staff), eventKindFilter);
   const courtConflicts = findCourtDateConflicts(courtEvents).filter(conflict => staff === 'all' || conflict.responsibleUserId === staff);
   const conflictEventIds = new Set(courtConflicts.flatMap(conflict => [conflict.first.id, conflict.second.id]));
   const eventsForDate = (date: Date) => visibleCourtEvents.filter(event => taskDateKey(event.starts_at) === calendarDateKey(date));
@@ -321,7 +322,7 @@ export function FirmCalendar() {
     </div>
     <div className="firm-calendar-toolbar">
       <div className="firm-calendar-navigation"><Button size="icon" variant="ghost" aria-label="Previous period" onClick={() => shiftCursor(-1)}><ArrowLeft size={16}/></Button><Button size="icon" variant="ghost" aria-label="Next period" onClick={() => shiftCursor(1)}><ArrowRight size={16}/></Button><strong>{rangeLabel}</strong><Button size="sm" variant="outline" onClick={goToday}>Today</Button></div>
-      <div className="firm-calendar-controls"><select className="select-field" aria-label="Filter calendar by staff member" value={staff} onChange={event => setStaff(event.target.value)}><option value="all">All staff</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select><div className="firm-calendar-view-switch">{(['week', 'month', 'day', 'agenda'] as const).map(option => <Button key={option} size="sm" variant={view === option ? 'default' : 'ghost'} aria-pressed={view === option} onClick={() => { if (option === 'day') setSelectedDate(calendarDateKey(cursor)); setView(option); }}>{option[0]?.toUpperCase()}{option.slice(1)}</Button>)}</div></div>
+      <div className="firm-calendar-controls"><select className="select-field" aria-label="Filter calendar by staff member" value={staff} onChange={event => setStaff(event.target.value)}><option value="all">All staff</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select><select className="select-field" aria-label="Filter calendar by court event type" value={eventKindFilter} onChange={event => setEventKindFilter(event.target.value as EventKindFilter)}><option value="all">All event types</option>{EVENT_KINDS.map(kind => <option key={kind} value={kind}>{EVENT_KIND_LABELS[kind]}</option>)}</select><div className="firm-calendar-view-switch">{(['week', 'month', 'day', 'agenda'] as const).map(option => <Button key={option} size="sm" variant={view === option ? 'default' : 'ghost'} aria-pressed={view === option} onClick={() => { if (option === 'day') setSelectedDate(calendarDateKey(cursor)); setView(option); }}>{option[0]?.toUpperCase()}{option.slice(1)}</Button>)}</div></div>
     </div>
     <label className="firm-calendar-completed"><input type="checkbox" checked={showCompleted} onChange={event => setShowCompleted(event.target.checked)}/> Show completed tasks</label>
     {eventsQuery.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>Loaded {courtEvents.length} of {totalCourtEvents} court dates. Load remaining dates to complete the calendar and conflict review.</span><Button size="sm" variant="outline" disabled={eventsQuery.isFetchingNextPage} onClick={() => eventsQuery.fetchNextPage()}>{eventsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 court dates'}</Button></div>}
