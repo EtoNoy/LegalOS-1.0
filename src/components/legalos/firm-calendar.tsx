@@ -141,12 +141,12 @@ export function FirmCalendar() {
   const renderEvent = (event: (typeof courtEvents)[number], compact = false) => {
     const urgent = isActiveEvent(event) && eventUrgency(event.starts_at) === 'urgent';
     const conflict = conflictEventIds.has(event.id);
-    return <div key={event.id} className={'firm-calendar-task ' + (urgent ? 'overdue ' : '') + (conflict ? 'conflict ' : '') + (isActiveEvent(event) ? '' : 'completed ') + (compact ? 'compact' : '')} title={[event.client_name, event.matter_title, event.court, conflict ? 'Potential overlap for responsible solicitor' : ''].filter(Boolean).join(' · ')}>
+    return <button type="button" key={event.id} className={'firm-calendar-task ' + (urgent ? 'overdue ' : '') + (conflict ? 'conflict ' : '') + (isActiveEvent(event) ? '' : 'completed ') + (compact ? 'compact' : '')} title={[event.client_name, event.matter_title, event.court, 'Open matter dates', conflict ? 'Potential overlap for responsible solicitor' : ''].filter(Boolean).join(' · ')} aria-label={`Open matter dates: ${event.matter_reference ? event.matter_reference + ' · ' : ''}${event.matter_title ?? event.title} · ${dateTitle(new Date(event.starts_at))}`} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}>
       <span className="firm-calendar-task-time">{taskTime(event.starts_at)}</span>
       <span className="firm-calendar-task-title">{EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}: {event.client_name ?? event.matter_title ?? event.title}</span>
       {!compact && <span className="firm-calendar-task-context">{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title}{event.court ? ' · ' + event.court : ''}{event.responsible_name ? ' · ' + event.responsible_name : ''}{event.status !== 'scheduled' ? ' · ' + event.status : ''}</span>}
       {conflict && <span className="firm-calendar-task-flag">Possible overlap</span>}
-    </div>;
+    </button>;
   };
 
   const updateMutation = useMutation({
