@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, Info, CalendarDays, Video, MapPin, Star, Plug, ShieldCheck, Bell, Plus, Send, Check, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +8,9 @@ import { appointments, correspondence, documents, invoices, matters } from '@/li
 import { integrations } from '@/lib/legalos/integrations';
 import { Metric, Modal, PageHeading, RevenueChart, SectionHeading, Status } from './primitives';
 import { Directory } from './directory';
+import { useFirm } from './firm-context';
+import { getFirmAnalytics } from '@/lib/legalos/firm.functions';
+import { formatAnalyticsCurrency, formatAnalyticsCurrencyTotals, formatAnalyticsDuration, getAnalyticsDateRange, type AnalyticsMonthlyPoint, type AnalyticsPeriod } from '@/lib/legalos/analytics-utils';
 
 export function ClientsPage() { return <Directory kind="clients"/>; }
 export function MattersPage() { return <Directory kind="matters"/>; }
@@ -33,9 +38,104 @@ export function IntegrationsPage() {
   const visible = integrations.filter(item => category === 'All categories' || item.category === category);
   return <><PageHeading title="Integrations"  /><div className="notice-band"><Plug/>No services are connected. The directory below shows planned connections, not working integrations.</div><div className="filter-bar"><select aria-label="Integration category" className="select-field" value={category} onChange={event => setCategory(event.target.value)}><option>All categories</option>{Array.from(new Set(integrations.map(item => item.category))).map(value => <option key={value}>{value}</option>)}</select><span className="result-count">{visible.length} planned connections</span></div><div className="integration-grid mb-8">{visible.map(item => <article key={item.name} className="integration-item"><div className="flex justify-between"><div className="integration-mark">{item.mark}</div><span className="eyebrow">{item.category}</span></div><h2>{item.name}</h2><p>{item.description}</p><div className="integration-bottom"><Status value={item.status}/><Button variant="ghost" size="sm" onClick={() => setSelected(item)}>Details<ArrowRight/></Button></div></article>)}</div>{selected && <Modal title={selected.name} onClose={() => setSelected(null)}><Status value="Planned · Not connected"/><p className="sample-note">{selected.description}</p><p className="sample-note">This connection is not available in the initial foundation. A future connection will use secure authorisation for each firm’s own account. No credentials have been added and no information is being synced.</p></Modal>}</>;
 }
+function AnalyticsTrendChart({ monthly }: { monthly: AnalyticsMonthlyPoint[] }) {
+  if (!monthly.length) return <div className="empty-state"><h2>No trend data yet</h2><p>New activity will appear here as the firm uses LegalOS.</p></div>;
+  const maxValue = Math.max(1, ...monthly.flatMap(row => [row.newClients, row.newMatters, row.newEnquiries]));
+  const width = 760;
+  const height = 240;
+  const left = 42;
+  const right = 18;
+  const top = 18;
+  const bottom = 42;
+  const x = (index: number) => monthly.length === 1 ? (width - left - right) / 2 + left : left + index * (width - left - right) / (monthly.length - 1);
+  const y = (value: number) => top + (maxValue - value) * (height - top - bottom) / maxValue;
+  const points = (key: 'newClients' | 'newMatters' | 'newEnquiries') => monthly.map((row, index) => `${x(index)},${y(row[key])}`).join(' ');
+  const monthLabel = (value: string) => {
+    const date = new Date(`${value}-01T12:00:00`);
+    return date.toLocaleDateString('en-AU', { month: 'short', year: '2-digit' });
+  };
+  return <>
+    <svg className="revenue-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Monthly new client, matter and enquiry trends">
+      {[0, 0.25, 0.5, 0.75, 1].map((fraction, index) => {
+        const yPos = top + fraction * (height - top - bottom);
+        return <g key={fraction}><line x1={left} y1={yPos} x2={width - right} y2={yPos} className="chart-grid"/><text x="4" y={yPos + 3}>{Math.round(maxValue * (1 - fraction))}</text></g>;
+      })}
+      <polyline points={points('newClients')} fill="none" className="chart-main" strokeWidth="3"/>
+      <polyline points={points('newMatters')} fill="none" className="chart-previous" strokeWidth="2"/>
+      <polyline points={points('newEnquiries')} fill="none" className="analytics-enquiries-line" strokeWidth="2"/>
+      {monthly.map((row, index) => <g key={row.month}><circle cx={x(index)} cy={y(row.newClients)} r="3" className="analytics-clients-point"/><text x={x(index)} y={height - 12} textAnchor="middle">{monthLabel(row.month)}</text></g>)}
+    </svg>
+    <div className="chart-legend"><span><i className="legend-line"/>New clients</span><span><i className="legend-line previous"/>New matters</span><span><i className="legend-line analytics-enquiries-legend"/>New enquiries</span></div>
+  </>;
+}
+
 export function AnalyticsPage() {
-  const [period,setPeriod] = useState('6 months');
-  return <><PageHeading title="Analytics"  ><select className="select-field" aria-label="Analytics period" value={period} onChange={event => setPeriod(event.target.value)}><option>6 months</option><option>This year</option></select></PageHeading><div className="stats-row"><Metric label="Enquiries" value="24" change="18.4%" note="vs. last month"/><Metric label="New clients" value="16" change="4 more" note="than last month"/><Metric label="Enquiry conversion" value="66.7%" change="5.2%" note="vs. last month"/><Metric label="Revenue" value="$48,620" change="14.8%" note="vs. last month"/></div><div className="report-columns"><section><SectionHeading title="Revenue performance" subtitle="AUD · Sample reporting period"/><RevenueChart period={period}/></section><section><SectionHeading title="Matter mix" subtitle="Open matters by practice area"/>{[['Family law','38'],['Commercial','29'],['Property','21'],['Wills & estates','12']].map(([name,value]) => <div className="practice-bar" key={name}><span>{name}</span><div className="bar-track"><div className={`bar-fill bar-${value}`}/></div><span className="mono">{value}%</span></div>)}</section></div><div className="stats-row mt-8"><Metric label="Closed matters" value="12" change="2 more" note="than last month"/><Metric label="Outstanding invoices" value="$32,450" change="$8,250 overdue" note="needs attention" warning/><Metric label="Average review" value="4.9 / 5" change="32 reviews" note="sample performance"/><Metric label="Consultations" value="18" change="4 more" note="than last month"/></div><p className="sample-note mb-7">All reports use synthetic information. Live reporting will follow your firm’s data connection.</p></>;
+  const { firm, role } = useFirm();
+  const analytics = useServerFn(getFirmAnalytics);
+  const [period, setPeriod] = useState<AnalyticsPeriod>('6 months');
+  const range = useMemo(() => getAnalyticsDateRange(period), [period]);
+  const query = useQuery({
+    queryKey: ['firm', firm?.id, 'analytics', range.from, range.to],
+    queryFn: () => analytics({ data: { firmId: firm!.id, from: range.from, to: range.to } }),
+    enabled: !!firm?.id && role !== 'staff',
+    staleTime: 60_000,
+  });
+  const data = query.data;
+  const overview = data?.overview;
+  const outstanding = overview?.outstandingByCurrency.map(row => ({ currency: row.currency, amountCents: row.amountCents })) ?? [];
+  const overdue = overview?.outstandingByCurrency.map(row => ({ currency: row.currency, amountCents: row.overdueCents })) ?? [];
+  const totalActive = data?.practiceAreas.reduce((sum, row) => sum + row.count, 0) ?? 0;
+  const maxPracticeArea = Math.max(1, ...(data?.practiceAreas.map(row => row.count) ?? [0]));
+  const maxPipeline = Math.max(1, ...(data?.pipeline.map(row => row.count) ?? [0]));
+
+  return <>
+    <PageHeading title="Analytics">
+      <select className="select-field" aria-label="Analytics period" value={period} onChange={event => setPeriod(event.target.value as AnalyticsPeriod)}>
+        <option value="30 days">30 days</option><option value="90 days">90 days</option><option value="6 months">6 months</option><option value="12 months">12 months</option><option value="This year">This year</option>
+      </select>
+    </PageHeading>
+    <div className="sample-note mb-4">Live firm reporting · {range.from} to {range.to} · Monetary values remain separated by currency; no foreign-exchange conversion is applied.</div>
+    {role === 'staff' ? <div className="notice-band"><ShieldCheck/>Firm analytics are available to owners and solicitors.</div>
+      : query.isPending ? <p role="status" className="billing-loading">Loading live firm analytics…</p>
+      : query.error ? <div className="notice-band" role="alert">{query.error.message}</div>
+      : data && overview ? <>
+        <div className="stats-row">
+          <Metric label="Enquiries" value={String(overview.enquiries)} note="Created in selected period"/>
+          <Metric label="New clients" value={String(overview.newClients)} note="Created in selected period"/>
+          <Metric label="Active matters" value={String(overview.activeMatters)} note="Accessible open matters"/>
+          <Metric label="Enquiry conversion" value={`${overview.conversionRate.toFixed(1)}%`} note={`${overview.convertedEnquiries} converted enquiries`}/>
+        </div>
+        <div className="stats-row mt-4">
+          <Metric label="Collected" value={formatAnalyticsCurrencyTotals(overview.collectedByCurrency)} note="Payments received in selected period"/>
+          <Metric label="Outstanding" value={formatAnalyticsCurrencyTotals(outstanding)} note={`${outstanding.reduce((sum, row) => sum + (overview.outstandingByCurrency.find(item => item.currency === row.currency)?.invoiceCount ?? 0), 0)} unpaid invoices`}/>
+          <Metric label="Overdue" value={formatAnalyticsCurrencyTotals(overdue)} note={`${overview.outstandingByCurrency.reduce((sum, row) => sum + row.overdueInvoiceCount, 0)} overdue invoices`} warning={overview.overdueTasks > 0}/>
+          <Metric label="Billable time" value={formatAnalyticsDuration(overview.billableMinutes)} note={`${formatAnalyticsDuration(overview.nonBillableMinutes)} non-billable`}/>
+        </div>
+        <div className="report-columns mt-8">
+          <section><SectionHeading title="Practice growth" subtitle="New clients, matters and enquiries by month"/><AnalyticsTrendChart monthly={data.monthly}/></section>
+          <section><SectionHeading title="Matter mix" subtitle={`${totalActive} active matters by practice area`}/>
+            {data.practiceAreas.length ? data.practiceAreas.map(row => <div className="practice-bar" key={row.name}><span>{row.name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(row.count / maxPracticeArea) * 100}%` }}/></div><span className="mono">{row.count}</span></div>) : <p className="sample-note">No active matters in this reporting scope.</p>}
+          </section>
+        </div>
+        <div className="report-columns mt-8">
+          <section><SectionHeading title="Enquiry pipeline" subtitle="Current enquiries by configured stage"/>
+            {data.pipeline.length ? data.pipeline.map(row => <div className="practice-bar" key={row.name}><span>{row.name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(row.count / maxPipeline) * 100}%` }}/></div><span className="mono">{row.count}</span></div>) : <p className="sample-note">No enquiry pipeline stages are configured.</p>}
+          </section>
+          <section><SectionHeading title="Operational workload" subtitle="Current matter and task visibility"/>
+            <div className="stats-row"><Metric label="Open tasks" value={String(overview.openTasks)} note="Across accessible matters"/><Metric label="Overdue tasks" value={String(overview.overdueTasks)} note="Requires attention" warning={overview.overdueTasks > 0}/><Metric label="Completed tasks" value={String(overview.completedTasks)} note="In selected period"/><Metric label="Closed matters" value={String(overview.closedMatters)} note="Current total"/></div>
+          </section>
+        </div>
+        <div className="report-columns mt-8">
+          <section><SectionHeading title="Monthly activity" subtitle="Firm activity and collections by currency"/>
+            <div className="table-wrap"><table className="data-table"><thead><tr><th>Month</th><th>Clients</th><th>Matters</th><th>Enquiries</th><th>Billable time</th><th>Collections</th></tr></thead><tbody>{data.monthly.map(row => <tr key={row.month}><td className="mono">{row.month}</td><td>{row.newClients}</td><td>{row.newMatters}</td><td>{row.newEnquiries}</td><td>{formatAnalyticsDuration(row.billableMinutes)}</td><td>{formatAnalyticsCurrencyTotals(row.collectedByCurrency)}</td></tr>)}</tbody></table></div>
+          </section>
+          <section><SectionHeading title="Client communication" subtitle={`${overview.communications} activity records in selected period`}/>
+            {overview.communicationsByChannel.length ? overview.communicationsByChannel.map(row => <div className="practice-bar" key={row.channel}><span className="capitalize">{row.channel.replaceAll('_', ' ')}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(row.count / Math.max(1, ...overview.communicationsByChannel.map(item => item.count))) * 100}%` }}/></div><span className="mono">{row.count}</span></div>) : <p className="sample-note">No communication activity in this reporting period.</p>}
+        </section>
+        </div>
+        <p className="sample-note mb-7">Reports use firm records visible under your matter permissions. Time is classified as billable or non-billable; billable time is not necessarily invoiced or paid.</p>
+      </> : <div className="empty-state"><h2>No analytics data available</h2><p>Live reports will appear as your firm records are created.</p></div>}
+  </>;
 }
 export function ReputationPage() {
   const [tab,setTab] = useState('Reviews');
