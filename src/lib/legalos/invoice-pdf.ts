@@ -59,16 +59,17 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arra
   document.setSubject('Invoice ' + input.invoice.number);
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const pages: PDFPage[] = [];
-  let page: PDFPage;
-  let y = 0;
+  const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  const pages: PDFPage[] = [page];
+  let currentPage = page;
+  let y = PAGE_HEIGHT - 52;
   const newPage = () => {
-    page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    pages.push(page);
+    currentPage = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    pages.push(currentPage);
     y = PAGE_HEIGHT - 52;
   };
   const draw = (text: string, x: number, top: number, size = 10, font = regular, color = rgb(0.16, 0.19, 0.23)) => {
-    page.drawText(printable(text), { x, y: top - size, size, font, color });
+    currentPage.drawText(printable(text), { x, y: top - size, size, font, color });
   };
   const paragraph = (text: string, x: number, size: number, maxWidth: number, lineHeight = size + 4) => {
     const lines = wrap(text, regular, size, maxWidth);
@@ -78,9 +79,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arra
       y -= lineHeight;
     }
   };
-  const rule = (top: number) => page.drawLine({ start: { x: LEFT, y: top }, end: { x: RIGHT, y: top }, thickness: 0.7, color: rgb(0.82, 0.84, 0.87) });
-  newPage();
-
+  const rule = (top: number) => currentPage.drawLine({ start: { x: LEFT, y: top }, end: { x: RIGHT, y: top }, thickness: 0.7, color: rgb(0.82, 0.84, 0.87) });
   draw(input.firm.name || 'Law firm', LEFT, y, 17, bold, rgb(0.12, 0.16, 0.21));
   const firmLines = [input.firm.address, input.firm.email, input.firm.phone].filter((value): value is string => !!value?.trim());
   y -= 25;
