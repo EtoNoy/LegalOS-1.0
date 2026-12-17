@@ -39,7 +39,7 @@ export function QuickAdd() {
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<TimerState>;
         if (typeof parsed.accumulatedSeconds === 'number' && (parsed.startedAt === null || typeof parsed.startedAt === 'number')) {
-          setTimer({ matterId: typeof parsed.matterId === 'string' ? parsed.matterId : '', description: typeof parsed.description === 'string' ? parsed.description : '', accumulatedSeconds: Math.max(0, parsed.accumulatedSeconds), startedAt: parsed.startedAt ?? null });
+          setTimer({ matterId: '', description: '', accumulatedSeconds: Math.max(0, parsed.accumulatedSeconds), startedAt: parsed.startedAt ?? null });
         }
       }
     } catch { /* A damaged local timer must never block the workspace. */ }
@@ -48,7 +48,7 @@ export function QuickAdd() {
 
   useEffect(() => {
     if (!firmId || !timerReady) return;
-    try { localStorage.setItem(timerStorageKey(firmId), JSON.stringify(timer)); } catch { /* Timer remains usable for this session. */ }
+    try { localStorage.setItem(timerStorageKey(firmId), JSON.stringify({ accumulatedSeconds: timer.accumulatedSeconds, startedAt: timer.startedAt })); } catch { /* Timer remains usable for this session. */ }
   }, [firmId, timer, timerReady]);
 
   useEffect(() => {
@@ -249,7 +249,7 @@ function QuickAddDialog({ firmId, timer, setTimer, clock, onClose }: { firmId: s
             {!timer.startedAt ? <Button type="button" size="sm" onClick={startTimer}><Play size={14}/> {elapsedSeconds ? 'Resume' : 'Start timer'}</Button> : <Button type="button" size="sm" variant="outline" onClick={pauseTimer}><Pause size={14}/> Pause</Button>}
             <Button type="button" size="sm" variant="ghost" onClick={resetTimer}><RotateCcw size={14}/> Reset</Button>
           </div>
-          <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS and is saved on this device. Pausing or closing this window does not discard it.</p>
+          <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS. Its duration survives a refresh; for privacy, matter details and work descriptions are not stored in browser storage, so reselect them after a full reload.</p>
         </div>
         {!timer.startedAt && <label>Manual duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" value={timeMinutes} onChange={event => setTimeMinutes(event.target.value)}/></label>}
         <label>Work date<input className="field" type="date" max={localDate()} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
