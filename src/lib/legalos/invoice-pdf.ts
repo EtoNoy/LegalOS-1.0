@@ -118,27 +118,6 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arra
     rule(y);
     y -= 12;
   };
-  drawTableHeader();
-  for (const item of input.items) {
-    const descriptionLines = wrap(item.description, regular, 9, 285);
-    const rowHeight = Math.max(18, descriptionLines.length * 12);
-    if (y - rowHeight < 105) {
-      newPage();
-      drawTableHeader();
-    }
-    descriptionLines.forEach((line, index) => draw(line, columns.description, y - index * 12, 9));
-    const quantity = String(item.quantity);
-    const unit = money(item.unitPriceCents, input.invoice.currency);
-    const total = money(item.lineTotalCents, input.invoice.currency);
-    draw(quantity, columns.quantity, y, 9);
-    draw(unit, columns.unit, y, 9);
-    draw(total, columns.total - regular.widthOfTextAtSize(printable(total), 9), y, 9);
-    y -= rowHeight + 8;
-    rule(y);
-    y -= 12;
-  }
-
-  if (y < 185) newPage();
   const totalsX = 345;
   const drawTotal = (label: string, amount: string, size = 10, isBold = false) => {
     const font = isBold ? bold : regular;
@@ -146,11 +125,37 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arra
     draw(amount, RIGHT - font.widthOfTextAtSize(printable(amount), size), y, size, font);
     y -= size + 8;
   };
-  drawTotal('Subtotal', money(input.invoice.subtotalCents, input.invoice.currency));
-  drawTotal('Tax (' + input.invoice.taxRate + '%)', money(input.invoice.taxCents, input.invoice.currency));
-  rule(y + 2);
-  y -= 8;
-  drawTotal('TOTAL', money(input.invoice.totalCents, input.invoice.currency), 14, true);
+  if (input.items.length) {
+    drawTableHeader();
+    for (const item of input.items) {
+      const descriptionLines = wrap(item.description, regular, 9, 285);
+      const rowHeight = Math.max(18, descriptionLines.length * 12);
+      if (y - rowHeight < 105) {
+        newPage();
+        drawTableHeader();
+      }
+      descriptionLines.forEach((line, index) => draw(line, columns.description, y - index * 12, 9));
+      const quantity = String(item.quantity);
+      const unit = money(item.unitPriceCents, input.invoice.currency);
+      const total = money(item.lineTotalCents, input.invoice.currency);
+      draw(quantity, columns.quantity, y, 9);
+      draw(unit, columns.unit, y, 9);
+      draw(total, columns.total - regular.widthOfTextAtSize(printable(total), 9), y, 9);
+      y -= rowHeight + 8;
+      rule(y);
+      y -= 12;
+    }
+    if (y < 185) newPage();
+    drawTotal('Subtotal', money(input.invoice.subtotalCents, input.invoice.currency));
+    drawTotal('Tax (' + input.invoice.taxRate + '%)', money(input.invoice.taxCents, input.invoice.currency));
+    rule(y + 2);
+    y -= 8;
+    drawTotal('TOTAL', money(input.invoice.totalCents, input.invoice.currency), 14, true);
+  } else {
+    paragraph('Line-item and tax breakdown is not available for this legacy invoice.', LEFT, 9, CONTENT_WIDTH);
+    y -= 12;
+    drawTotal('INVOICE TOTAL', money(input.invoice.totalCents, input.invoice.currency), 14, true);
+  }
 
   if (input.invoice.notes?.trim()) {
     y -= 12;
