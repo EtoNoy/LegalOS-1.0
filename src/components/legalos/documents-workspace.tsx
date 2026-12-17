@@ -854,9 +854,10 @@ export function DocumentsWorkspace() {
     (docsQuery.isError && docsQuery.data) || (clientsQuery.isError && clientsQuery.data) ||
     (mattersQuery.isError && mattersQuery.data) || (foldersQuery.isError && foldersQuery.data)
   );
-  const initialLibraryErrorMessage = (!docsQuery.data && docsQuery.error) ||
-    (!clientsQuery.data && clientsQuery.error) || (!mattersQuery.data && mattersQuery.error) ||
-    (!foldersQuery.data && foldersQuery.error);
+  const initialLibraryErrorMessage = (!docsQuery.data ? docsQuery.error?.message : undefined) ||
+    (!clientsQuery.data ? clientsQuery.error?.message : undefined) ||
+    (!mattersQuery.data ? mattersQuery.error?.message : undefined) ||
+    (!foldersQuery.data ? foldersQuery.error?.message : undefined);
   const retryLibraryLoads = () => {
     if (docsQuery.isFetchNextPageError) void docsQuery.fetchNextPage();
     else if (docsQuery.isError) void docsQuery.refetch();
@@ -1248,7 +1249,7 @@ export function DocumentsWorkspace() {
           <div className="notice-band">Loading firm document records…</div>
         ) : hasInitialLibraryError ? (
           <div className="notice-band document-cap-notice" role="alert">
-            <span>{initialLibraryErrorMessage?.message || 'Some document library records could not be loaded.'}</span>
+            <span>{initialLibraryErrorMessage || 'Some document library records could not be loaded.'}</span>
             <Button size="sm" variant="outline" onClick={retryLibraryLoads}>Retry failed requests</Button>
           </div>
         ) : visible.length ? (
