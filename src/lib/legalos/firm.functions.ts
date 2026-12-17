@@ -181,9 +181,26 @@ export const getMembershipHistory = createServerFn({ method: 'GET' })
 export const addMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ email: z.email(), role }).parse(input)).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('add_firm_member', { _firm: data.firmId, _email: data.email, _role: data.role }); fail(result.error); return result.data;
 });
-export const changeMember = createServerFn({ method: 'POST' }).middleware([attachFirmSession, requireSupabaseAuth]).inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input)).handler(async ({ data, context }) => {
-  const result = await context.supabase.from('firm_memberships').update({ role: data.role, status: data.status }).eq('id',data.id).eq('firm_id',data.firmId).select('id').single(); fail(result.error); return result.data;
-});
+export const changeMember = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ id: z.uuid(), role, status }).parse(input))
+  .handler(async ({ data, context }) => {
+    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
+    fail(permission.error);
+    if (!permission.data) throw new Error('Only active firm owners can manage members.');
+
+    const target = await context.supabase.from('firm_memberships')
+      .select('user_id').eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
+    fail(target.error);
+    if (!target.data) throw new Error('This firm membership could not be found.');
+    if (target.data.user_id === context.userId) throw new Error('You cannot change your own firm membership. Ask another firm owner to make this change.');
+
+    const result = await context.supabase.from('firm_memberships')
+      .update({ role: data.role, status: data.status })
+      .eq('id', data.id).eq('firm_id', data.firmId).select('id').single();
+    fail(result.error);
+    return result.data;
+  });
 export const getFirmCommunicationPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
