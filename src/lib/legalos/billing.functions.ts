@@ -311,3 +311,29 @@ export const getFirmTimeEntries = createServerFn({ method: 'GET' })
       limit: data.limit,
     };
   });
+
+
+const voidInvoiceInput = z.object({
+  firmId: z.uuid(),
+  invoiceId: z.uuid(),
+  reason: z.string().trim().min(1).max(1000),
+});
+
+export const voidFirmInvoice = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator(input => voidInvoiceInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      functionName: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string } | null }>;
+    const result = await rpc('void_firm_invoice', {
+      _firm: data.firmId,
+      _invoice: data.invoiceId,
+      _reason: data.reason,
+    });
+    if (result.error) throw new Error(result.error.message);
+    if (!result.data) throw new Error('The invoice could not be voided.');
+    return { id: result.data };
+  });
