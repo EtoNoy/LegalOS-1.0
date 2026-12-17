@@ -37,6 +37,8 @@ describe('billable time to invoice linkage', () => {
     expect(migration).toContain('public.can_access_matter(i.matter_id)');
     expect(billingFunctions).toContain('timeEntryId: z.uuid().optional()');
     expect(billingFunctions).toContain("'get_firm_time_entry_billing_status'");
+    expect(billingFunctions).toContain('let timeBillingReady = true');
+    expect(billingFunctions).toContain("message.includes('schema cache')");
     expect(billingFunctions).toContain('source_time_entry_id: string | null');
   });
 
@@ -48,6 +50,8 @@ describe('billable time to invoice linkage', () => {
     expect(billingWorkspace).toContain('availableUnbilledTimeEntries');
     expect(billingWorkspace).toContain('Unbilled billable time loaded');
     expect(billingWorkspace).toContain('invoice_number');
+    expect(billingWorkspace).toContain('timeBillingReady ?');
+    expect(billingWorkspace).toContain('Time-to-invoice linking will be available after the latest database migration is applied.');
   });
 
   it('provides a reasoned void action and refreshes the time register', () => {
