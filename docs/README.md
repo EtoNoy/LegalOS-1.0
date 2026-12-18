@@ -1,0 +1,32 @@
+# LegalOS documentation index
+
+This directory contains the product and engineering documentation used to build LegalOS.
+
+## Start here
+
+1. [Development handover](DEVELOPMENT-HANDOVER.md) — current verified repository, CI and Supabase state; read first when continuing work.
+2. [Product blueprint](PRODUCT-BLUEPRINT.md) — product structure, workflows, principles and AI/mobile requirements.
+3. [Development roadmap](DEVELOPMENT-ROADMAP.md) — delivery sequence, priorities and acceptance gates.
+4. [Architecture](ARCHITECTURE.md) — current stack, service boundaries, security model and planned architecture.
+5. [Master vision](vision/LEGALOS-MASTER-VISION.md) — stable long-term product ambition; reference only.
+
+## Architecture decisions
+
+- [ADR-001: Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md).
+
+## Existing subsystem design documents
+
+The repository root also contains detailed subsystem documents. Read and update the relevant existing document rather than creating duplicate design specifications:
+
+- `DOCUMENT-CENTRE-DESIGN.md`
+- `DOCUMENT-STORAGE-IMPLEMENTATION.md`
+- `SETTINGS-DESIGN.md`
+- `CRM-DESIGN.md`
+- `BACKEND-REQUESTS.md`
+- `SECURITY-REVIEW.md`
+- `DEVELOPMENT-STATUS.md` (historical development record; the current handover above is the operational snapshot).
+
+## Agent instructions
+
+- [`AGENTS.md`](../AGENTS.md) is the shared source of truth for coding-agent rules.
+- [`CLAUDE.md`](../CLAUDE.md) imports those rules for Claude Code.
