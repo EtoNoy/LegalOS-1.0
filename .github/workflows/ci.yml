@@ -31,6 +31,9 @@ jobs:
       - name: Run automated tests
         run: bun run test
 
+      - name: Run lint
+        run: bun run lint
+
       - name: Build production application
         run: bun run build
 
