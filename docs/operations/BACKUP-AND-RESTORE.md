@@ -22,7 +22,7 @@ LegalOS must not be considered production-ready for real client files until data
 - Applied migrations at last verification: 89
 - No Supabase development branches were present at last verification.
 - Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. This is a development dataset, not evidence of backup readiness.
-- Current Free-plan global upload limit is 50 MB; the bucket limit is 52,428,800 bytes (50 MiB). Supabase documents up to 500 GB per file on Pro/Team and custom Enterprise limits, subject to plan, storage quota and configuration. This is a material constraint for large evidence files and must be reviewed before firm rollout.
+- Current Free-plan global upload limit is 50 MB; the bucket limit is 52,428,800 bytes (50 MiB). Supabase documents up to 500 GB per file on Pro/Team and custom Enterprise limits, subject to plan and configuration. The current published included Storage Size quota is 1 GB on Free and 100 GB on Pro/Team; overage is billed, and Enterprise quota is custom. Terabytes are therefore not included by default: they require a specific quota/overage model or Enterprise arrangement. This is a material constraint for large evidence archives and must be costed before firm rollout.
 - No off-site Storage object backup or restore drill has been verified.
 - The connected Supabase organization is currently on the Free plan (verified 18 December 2026). Do not assume automated daily database backups or PITR are available; re-check plan and backup entitlements before relying on them.
 
@@ -145,3 +145,4 @@ Until this runbook is implemented and a restore drill is successful, LegalOS mus
 - [Supabase restore to a new project](https://supabase.com/docs/guides/platform/clone-project)
 - [Supabase Storage file limits](https://supabase.com/docs/guides/storage/uploads/file-limits)
 - [Supabase Storage object downloads and S3-compatible bulk access](https://supabase.com/docs/guides/storage/management/download-objects)
+- [Supabase organization billing and included usage quotas](https://supabase.com/docs/guides/platform/billing-on-supabase)
