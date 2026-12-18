@@ -21,6 +21,12 @@ declare
   new_matter_id uuid;
   target_matter_id uuid;
 begin
+  -- Let a parent matter's FK cascade remove its children after the parent row
+  -- has been deleted; ordinary user-initiated deletes still take the lock below.
+  if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
+    return old;
+  end if;
+
   if tg_op = 'DELETE' then
     row_firm_id := old.firm_id;
     old_matter_id := old.matter_id;
@@ -64,7 +70,6 @@ end;
 $$;
 
 revoke all on function public.lock_matter_access_for_write() from public, anon, authenticated;
-grant execute on function public.lock_matter_access_for_write() to service_role;
 
 -- Run after the existing BEFORE triggers so folder/client/matter validation
 -- has normalised the row before its final matter access boundary is locked.
