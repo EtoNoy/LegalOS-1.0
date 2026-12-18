@@ -841,7 +841,6 @@ export function DocumentsWorkspace() {
     const matter = matters.find(item => item.id === matterFilter);
     if (matter?.client_id) setExpandedClientIds(current => current.includes(matter.client_id!) ? current : [...current, matter.client_id!]);
   }, [matterFilter, matters]);
-  if (!firm) return <FirmOnboarding />;
   const busy = docsQuery.isPending || clientsQuery.isPending || mattersQuery.isPending || foldersQuery.isPending;
   const hasInitialLibraryError = Boolean(
     (!docsQuery.data && docsQuery.error) ||
@@ -1098,6 +1097,7 @@ export function DocumentsWorkspace() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showUpload, selectedDoc]);
+  if (!firm) return <FirmOnboarding />;
   return <div className={`documents-centre ${documentDensity === 'compact' ? 'document-density-compact' : ''}`}>
     <PageHeading title="Document centre">
       <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Prepare filing</Button>
