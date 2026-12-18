@@ -1,37 +1,64 @@
 # LegalOS
 
-Practice management software for a solo criminal defence firm (Frontline Lawyers), with the aim of making it usable by other small firms later.
+**LegalOS — The operating system for modern legal practice.**
 
-Built with [Lovable](https://lovable.dev), TanStack Start, Supabase (auth, Postgres with row-level security, private storage) and Tailwind.
+LegalOS is a legal-practice management platform being developed initially around the workflows of Frontline Lawyers, with the intention of supporting other Australian legal practices over time.
 
-## What it does today
+Built with React, TypeScript, TanStack Start, Tailwind CSS and Supabase (PostgreSQL, Auth, RLS and private Storage). The project is connected to Lovable, while GitHub remains the source of truth for application code and database migrations.
 
-- Today screen: court dates, urgent enquiries, tasks due and overdue, enquiries waiting for a reply, matters with no next date
-- Court dates, People on a matter, defence checklists, printable court list, phone reminders via a private calendar link, Quick add (including phone scans), opt-in website enquiry form
-- CRM: enquiry pipeline, conflict and duplicate warnings, enquiry-to-client conversion
-- Clients, matters, tasks, communications log, calendar of task deadlines
-- Document centre with private storage and immutable versions
-- Invoices and payments (owners and solicitors only), idempotent payment recording, matter time capture and audited time corrections
-- Audit history, matter ethical walls and permission-checked operational workflows
+## Product documentation
 
-Reputation, Client Portal and Analytics are sample-data previews. They are hidden from the firm navigation and only show on their own sample routes.
+Start with the [documentation index](docs/README.md).
 
-## Not safe for real client data yet
+- [Master product vision](docs/vision/LEGALOS-MASTER-VISION.md) — stable strategic reference.
+- [Product blueprint](docs/PRODUCT-BLUEPRINT.md) — product structure, workflows and requirements.
+- [Development roadmap](docs/DEVELOPMENT-ROADMAP.md) — priorities and delivery gates.
+- [Architecture](docs/ARCHITECTURE.md) — current stack, data boundaries and planned services.
+- [Development handover](docs/DEVELOPMENT-HANDOVER.md) — current verified repository, CI and Supabase state.
+- [Agent instructions](AGENTS.md) and [Claude Code entry point](CLAUDE.md).
 
-See `SECURITY-REVIEW.md`. The migrations and row-level security policies still need to be run and tested against a test Supabase project, and the project region must be confirmed as Australian before any real client information is entered.
+## Current capabilities
 
-## Current development priorities
+The repository contains working foundations for:
+- Today/dashboard workflows, court dates, tasks, enquiries and follow-ups.
+- CRM enquiry pipeline, client and matter records.
+- Matter workspaces, related people, events and defence-related fields.
+- Document Centre with private storage, immutable versions, resumable upload foundations, signed previews/downloads, filing folders, metadata search, pagination and activity.
+- Communications/activity records.
+- Matter time capture and audited corrections.
+- Draft invoices, invoice items and idempotent payment recording.
+- Firm settings, personal preferences, membership roles and audit foundations.
+- Quick Add workflows, including existing time recording and draft invoice creation.
 
-Current development is focused on deepening the matter workspace, making billing and time capture reliable, and building the secure document-processing pipeline. Metadata search is firm-scoped and ethical-wall-aware; OCR and full-text document-content search are not yet implemented. See `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md` for scope and outstanding requirements.
+Some areas remain sample-data previews or incomplete. Consult the handover and roadmap before treating any capability as complete or production-ready.
 
-## Development
+## Important production warning
+
+**Do not treat the current connected environment as approved for unrestricted real client or matter data.**
+
+The connected Supabase project is healthy and its 84 live migration versions match the 84 repository migration files (verified 18 December 2026). However, its reported region is `ap-northeast-1`, not Australia. Australian data residency and contractual processing requirements have not been resolved. The Document Centre also has important remaining operational work, including malware scanning, OCR/content indexing, server-verified integrity, retention/legal holds and independently tested object backup/restore. Cross-firm and matter ethical-wall controls require continued adversarial testing and independent security review.
+
+See [Development Handover](docs/DEVELOPMENT-HANDOVER.md) and [Security Review](SECURITY-REVIEW.md) before using sensitive data.
+
+## Technology and development
+
+- Runtime/tooling: Bun.
+- Application: React + TypeScript + TanStack Start.
+- Build: Vite.
+- Database/Auth/Storage: Supabase.
+- Tests: Vitest.
+- CI: GitHub Actions (tests, TypeScript check and production build).
+
+Typical local commands:
 
 ```sh
 bun install
-bun run dev      # local dev server
-bun run test     # vitest
+bun run dev
+bun run test
 bun run build
+bun run lint
 ```
 
-GitHub is the source of truth for application code and forward-only Supabase migrations. Review and apply migrations to a non-production Supabase project first; a committed migration is not evidence that it has been applied. Follow `AGENTS.md` for schema, generated types, security and testing rules. Environment values live in `.env` (Supabase URL and public key only; never put a service-role key in the repo).
+GitHub `main` is the source of truth. Schema changes must be forward-only migrations under `supabase/migrations/`. Never modify a migration already applied to a shared database. Verify live Supabase state after deployment and update the development handover. Follow `AGENTS.md` for coding, security, migration and testing rules.
 
+Never commit service-role keys, provider secrets or other credentials. Use the appropriate local/deployment secret configuration.
