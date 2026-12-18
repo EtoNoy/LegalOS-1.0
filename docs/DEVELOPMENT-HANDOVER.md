@@ -442,3 +442,14 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 
 
 - Verified connected Supabase organization `fszzndztthjslneqcxkp` is on the `free` plan. Do not assume automated daily database backups or PITR. The current development dataset has 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 Storage objects in `legal-documents`.
+
+
+## 19. Final SECURITY DEFINER inventory triage — 18 December 2026
+
+- Re-ran the Supabase security advisor after both matter-write serialization migrations.
+- Advisor reports 33 authenticated-callable SECURITY DEFINER functions, 3 anon-callable SECURITY DEFINER endpoints, and leaked-password protection disabled. The new trigger function is not directly executable by API roles and is therefore not added to the exposed function inventory.
+- All 33 authenticated-callable functions have a pinned search path. A source-body guard-pattern triage found caller identity, firm membership, role, matter/document access, or a narrowly scoped self-user check across the callable functions. This is a useful static inventory check, not a substitute for manual review of every function branch and real adversarial role tests.
+- The three anonymous functions are the intentionally public calendar feed and public website-intake lookup/submission endpoints; their token, data-minimisation and rate-limit behaviour is covered by `public-endpoint-security.test.ts`.
+- No blanket EXECUTE revocations were applied. Public endpoints remain available as designed; authenticated RPC grants remain scoped.
+- The leaked-password protection warning remains open on the current Free organization plan. Revisit after a plan/security configuration decision.
+- The security advisor still reports one informational RLS-enabled/no-policy table, `firm_invoice_counters`; it has no anon/authenticated table privileges and is accessed only inside the guarded invoice-creation SECURITY DEFINER function.
