@@ -179,3 +179,6 @@ Suggested order:
 5. Build the first LegalOS Intelligence workflows around the lawyer's real drafting and matter-management needs.
 
 These priorities should be re-evaluated against the live code and current handover before every substantial development session.
+
+
+- [ ] Implement and test independent encrypted database and Storage object backups, then complete a restore drill. Runbook: `docs/operations/BACKUP-AND-RESTORE.md`.
