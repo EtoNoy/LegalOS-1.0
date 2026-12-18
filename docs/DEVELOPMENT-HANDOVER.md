@@ -439,3 +439,6 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 - Added `docs/operations/BACKUP-AND-RESTORE.md` with database, Storage-object and configuration backup layers; restore steps; object manifest requirements; proposed RPO/RTO/retention targets for firm approval; and a release checklist.
 - No backup job was enabled, no credentials were handled, no external storage provider was selected, and no restore was run. The runbook is a design/checklist, not evidence of an operational backup.
 - Production gate: encrypted off-site database and Storage backups plus a successful isolated restore drill. LegalOS must not be used for real client documents until this and the other release gates are met.
+
+
+- Verified connected Supabase organization `fszzndztthjslneqcxkp` is on the `free` plan. Do not assume automated daily database backups or PITR. The current development dataset has 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 Storage objects in `legal-documents`.
