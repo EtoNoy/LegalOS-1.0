@@ -108,8 +108,8 @@ describe('Matter-write serialization with ethical-wall changes', () => {
   it('retains SECURITY DEFINER, fixed search paths and authenticated-only RPC grants', () => {
     expect(migration.match(/security definer/gi)?.length).toBe(6);
     expect(migration.match(/set search_path = (?:''|pg_catalog, public, pg_temp)/gi)?.length).toBe(6);
-    expect(migration.match(/revoke all on function public\./g)?.length).toBe(5);
-    expect(migration.match(/grant execute on function public\./g)?.length).toBe(5);
+    expect(migration.match(/revoke all on function public\./g)?.length).toBe(6);
+    expect(migration.match(/grant execute on function public\./g)?.length).toBe(6);
     expect(migration).not.toMatch(/grant execute on function public\.[^;]+ to anon/i);
   });
 });
