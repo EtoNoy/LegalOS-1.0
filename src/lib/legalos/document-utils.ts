@@ -1,3 +1,5 @@
+/* eslint-disable no-control-regex -- These patterns intentionally detect control characters in untrusted CSV cells. */
+
 export type DocumentQuickView = 'all' | 'review' | 'final' | 'archived' | 'uncategorised' | 'no-matter' | 'needs-filing' | 'unfiled' | 'missing-client' | 'orphaned-matter' | 'no-file';
 export type DocumentFolderDestination = {
   id: string;
