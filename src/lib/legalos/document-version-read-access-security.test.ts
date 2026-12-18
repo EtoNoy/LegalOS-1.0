@@ -50,3 +50,26 @@ describe('Document version read access and ethical-wall isolation', () => {
     expect(application).toContain("rpc('create_document_version'");
   });
 });
+
+
+describe('Document signed-link availability gate', () => {
+  it('only issues previews and downloads for versions marked available', () => {
+    const previewStart = application.indexOf('export const createFirmDocumentVersionPreviewUrl');
+    const downloadStart = application.indexOf('export const createFirmDocumentVersionDownloadUrl');
+    expect(previewStart).toBeGreaterThanOrEqual(0);
+    expect(downloadStart).toBeGreaterThan(previewStart);
+    const preview = application.slice(previewStart, downloadStart);
+    const download = application.slice(downloadStart, application.indexOf('export const cleanupFailedFirmDocumentVersion'));
+    expect(preview).toContain("version.data.status !== 'available'");
+    expect(download).toContain("version.data.status !== 'available'");
+    expect(preview).toContain(".createSignedUrl(version.data.storage_path, 60)");
+    expect(download).toContain(".createSignedUrl(version.data.storage_path, 60");
+  });
+
+  it('keeps version metadata access behind firm membership and database RLS', () => {
+    const versionReads = application.match(/context\.supabase\.from\('document_versions'\)/g) ?? [];
+    expect(versionReads.length).toBeGreaterThanOrEqual(3);
+    expect(application).toContain("context.supabase.rpc('is_firm_member', { _firm: data.firmId })");
+    expect(migration).toContain('public.can_access_document(document_id, firm_id)');
+  });
+});
