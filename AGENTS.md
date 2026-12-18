@@ -51,6 +51,9 @@
   access revocation serializes with the write. Re-read mutable child rows after
   acquiring locks and follow one documented lock order (documents -> matters ->
   document versions for document-version mutations; invoice -> matter for billing).
+  Direct RLS-protected writes to matter-bound tables need an equivalent BEFORE-write
+  lock/access trigger: RLS checks alone do not serialize with matter restriction
+  changes. Lock old/new matter rows in deterministic order when a row is moved.
 - Prefer transactional database operations for workflows that must succeed or
   fail as a unit. Add constraints and indexes that support the intended
   invariants and query patterns.
@@ -84,7 +87,7 @@
 - The product owner has given standing permission to make necessary Supabase backend/schema changes alongside repository work. Apply forward-only migrations when required, verify the live result, and keep the repository migration ledger aligned. Do not pause for routine confirmation of an ordinary, necessary migration.
 - This standing permission does **not** authorise paid-plan upgrades, purchases, new recurring charges, public publishing, destructive data deletion, irreversible service changes or unrelated account/organisation changes. Obtain explicit approval for those.
 - Current connected Supabase project is `lxrairlqtdyfdoasuytw`; verify its current state rather than relying on this identifier or the handover alone. The reported region is `ap-northeast-1`; do not use it for real client data or claim Australian data residency without an approved residency decision.
-- Never edit, rename, delete or reorder any migration that has been applied to a shared database. Add a new forward-only migration. Check for duplicate 14-digit migration prefixes before applying.
+- Never edit, delete or reorder an applied migration. Add a new forward-only migration. After applying, immediately compare the actual Supabase ledger version with the repository filename; if the migration runner assigned a different timestamp, align the filename once to that exact applied version before further work. Never change the migration contents or version after that alignment. Check for duplicate 14-digit migration prefixes.
 - If a separate staging/test Supabase project is available, apply and test there first. If it is not available, record that limitation and use extra review and targeted verification before applying a necessary production migration.
 - After schema changes, verify the live migration ledger, policies/functions and affected application workflow. A successful SQL migration alone does not prove the feature is correct.
 - Run `bun run test`, `bun run build` and `bun run lint`; run the repository's TypeScript check/CI workflow as well. Inspect the latest GitHub Actions result for the exact final commit.
