@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- These legacy table queries use Supabase tables not yet represented in generated database types. */
+
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
