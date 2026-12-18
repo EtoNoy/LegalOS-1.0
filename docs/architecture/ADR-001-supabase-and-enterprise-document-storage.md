@@ -1,7 +1,7 @@
 # Architecture decision: Supabase backend and enterprise document storage
 
-**Status:** Recommended direction; not a production deployment decision  
-**Date:** 17 December 2026
+**Status:** Accepted — current backend direction, subject to the review triggers below  
+**Last reviewed:** 18 December 2026
 
 ## Decision
 
@@ -107,6 +107,8 @@ Any migration should be incremental: copy objects, verify checksums and metadata
 
 The current repository implementation uses a private `legal-documents` Supabase bucket, immutable document-version rows, short-lived signed previews/downloads, TUS resumable uploads for larger files, firm/matter access checks and audit events. It currently limits each app upload to 50 MiB. This is an application limit, not a statement about the provider's total storage capacity.
 
-The repository's own implementation notes identify unfinished work: malware scanning, OCR/content indexing, retention schedules, legal holds, automated disposition, firm quotas/usage reporting and verified Australian data residency. The connected Supabase project also has repository migrations pending; a migration being committed to GitHub does not mean it is live.
+The repository's own implementation notes identify unfinished work: malware scanning, OCR/content indexing, retention schedules, legal holds, automated disposition, firm quotas/usage reporting and verified Australian data residency. As verified on 18 December 2026, the connected Supabase project has 84 applied migrations and the repository contains the same 84 version prefixes. This parity is a point-in-time check, not a guarantee that future migrations are deployed.
 
-**Conclusion:** keep Supabase as the core. Build a replaceable storage boundary and the missing legal-document safeguards before promising enterprise-grade storage. Do not migrate platforms pre-emptively.
+**Current deployment facts (18 December 2026):** the connected project is `ACTIVE_HEALTHY`, running PostgreSQL 17.12, on the Free plan, and reports region `ap-northeast-1`. This is not an Australian region. Do not claim Australian data residency or use the project for real client data on the assumption of Australian hosting. Resolve jurisdiction, vendor terms and the target region before production use. A separate staging project/branch was not available for the 17 December migration batch; establish one before the next major batch. Leaked-password protection remains disabled and is unavailable on the current Free plan.
+
+**Conclusion:** keep Supabase as the core for now. Build a replaceable storage boundary and the missing legal-document safeguards before promising enterprise-grade storage. Do not migrate platforms pre-emptively. Revisit this decision if measured performance, contractual isolation, residency, security controls, backup/recovery or total cost justify a change.
