@@ -21,6 +21,7 @@ LegalOS must not be considered production-ready for real client files until data
 - Private Storage bucket: `legal-documents`
 - Applied migrations at last verification: 89
 - No Supabase development branches were present at last verification.
+- Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. This is a development dataset, not evidence of backup readiness.
 - No off-site Storage object backup or restore drill has been verified.
 - The current project has been operated on the Free plan; confirm the plan in the dashboard before relying on any backup feature or retention period.
 
@@ -127,3 +128,11 @@ A database restore may cause downtime. Review the current Supabase restore workf
 ## 7. Release gate
 
 Until this runbook is implemented and a restore drill is successful, LegalOS must be treated as a development system only. A database backup without Storage object backup is not an acceptable legal-document recovery plan.
+
+
+## 8. Official references
+
+- [Supabase database backups](https://supabase.com/docs/guides/platform/backups)
+- [Supabase CLI: `supabase db dump`](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase backup and restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+- [Supabase restore to a new project](https://supabase.com/docs/guides/platform/clone-project)
