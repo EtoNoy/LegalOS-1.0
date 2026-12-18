@@ -85,9 +85,29 @@ describe('Matter-write serialization with ethical-wall changes', () => {
     expect(update).toBeGreaterThan(access);
   });
 
+
+  it('locks document then matter then version before changing checksum metadata', () => {
+    const body = functionBlock(
+      'create or replace function public.record_document_version_checksum(',
+      '-- CREATE OR REPLACE preserves the existing function ACLs',
+    );
+    const documentLock = body.indexOf('from public.documents');
+    const documentForUpdate = body.indexOf('for update', documentLock);
+    const matterLock = body.indexOf('for share');
+    const versionLock = body.indexOf('from public.document_versions', matterLock);
+    const versionForUpdate = body.indexOf('for update', versionLock);
+    const access = body.indexOf('public.can_access_document(v.document_id, _firm_id)');
+    const update = body.indexOf('update public.document_versions');
+    expect(documentForUpdate).toBeGreaterThan(documentLock);
+    expect(matterLock).toBeGreaterThan(documentForUpdate);
+    expect(versionForUpdate).toBeGreaterThan(matterLock);
+    expect(access).toBeGreaterThan(versionForUpdate);
+    expect(update).toBeGreaterThan(access);
+  });
+
   it('retains SECURITY DEFINER, fixed search paths and authenticated-only RPC grants', () => {
-    expect(migration.match(/security definer/gi)?.length).toBe(5);
-    expect(migration.match(/set search_path = (?:''|pg_catalog, public, pg_temp)/gi)?.length).toBe(5);
+    expect(migration.match(/security definer/gi)?.length).toBe(6);
+    expect(migration.match(/set search_path = (?:''|pg_catalog, public, pg_temp)/gi)?.length).toBe(6);
     expect(migration.match(/revoke all on function public\./g)?.length).toBe(5);
     expect(migration.match(/grant execute on function public\./g)?.length).toBe(5);
     expect(migration).not.toMatch(/grant execute on function public\.[^;]+ to anon/i);
