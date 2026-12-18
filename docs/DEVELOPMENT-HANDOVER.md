@@ -238,3 +238,8 @@ Do not write "complete" where only a UI stub, local test or migration file exist
 7. Keep the existing client-computed checksum labelled as such until server-side verification has actually been implemented and deployed.
 
 The ADR and roadmap commits are documentation/architecture only. Verify the CI run for the latest documentation commit before describing the latest branch head as green.
+
+
+- Added ADR-002 to the documentation index in `docs/README.md` (commit `8e5f4e15d7128a67e83e2a8895a37bf6877bed63`).
+- Latest documentation-only branch head at this handover refresh: `8e5f4e15d7128a67e83e2a8895a37bf6877bed63`. The preceding ADR-002 handover commit `62bb88f48158f3b8e026e42f726d8fdd60e659e8` triggered CI run [50287857798](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50287857798), which was pending at the time of the last check. Verify the exact latest commit's run before declaring the documentation batch green.
+- Lovable project was rechecked. It has synced the application code through `962e1ed6926e611773c935171e31d7f2149790ca`; the remaining commits in this documentation batch do not change application source. Lovable remains `needs_attention / out_of_credits`; do not use Lovable AI or consume build credits. The preview remains available at https://id-preview--a5f03406-1cc0-4931-9cc0-4c13418587c2.lovable.app when its current build is available.
