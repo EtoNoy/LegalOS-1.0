@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 18 December 2026 (continuation session — Quick Add upload consistency and CI lint)  
+**Last updated:** 18 December 2026 (latest continuation — 87-migration parity and final CI verification)  
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -298,3 +298,32 @@ Do not claim the storage access model is fully proven until real authenticated t
 - A targeted SECURITY DEFINER inventory found 33 authenticated-callable functions with explicit search-path configuration, no anonymous execution grants among those functions, and no callable function lacking an obvious identity/firm/matter guard in the automated source-body screening. This screening is a triage aid, not a substitute for manual function-by-function security review. The three anon-callable functions remain the intentionally public calendar feed and website enquiry endpoints.
 - Updated `AGENTS.md` in commit `486b1414db564818cf157e5092465bf7c23f6e8c` with an explicit rule: permissive RLS policies combine with OR, so every policy must independently enforce the full security boundary; avoid broad ALL policies alongside narrower policies. This prevents the exact class of regression found in the live audit.
 - The AGENTS-only commit `486b1414db564818cf157e5092465bf7c23f6e8c` was followed by this handover update; current branch head after the handover is `e9b423b109f13c4ed41f8fca3d524cd007dcb11f`. CI for the AGENTS-only commit was still in progress at the last check, and the exact handover-commit run [50289698175](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289698175) was pending. Verify the newest exact commit before declaring the branch green.
+
+
+## 15. Continuation verification — 18 December 2026
+
+### Exact live state rechecked
+
+- Verified GitHub `main` head: `db23daf0da30d3018f4542579ed721bba238edcc`.
+- Verified exact-commit GitHub Actions run [50289776798](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289776798): completed successfully. The prior handover's pending status is superseded.
+- Recounted repository migration files from the GitHub directory listing: 87 SQL migration files.
+- Re-read the connected Supabase migration ledger: 87 applied versions. The 87 repository version prefixes and live ledger versions match; latest three are `20261218114456`, `20261218114714` and `20261218115056`.
+- Rechecked Lovable project metadata: its latest synced commit is exactly `db23daf0da30d3018f4542579ed721bba238edcc`. The project remains `needs_attention` because the workspace is out of AI build credits. No Lovable credits were used.
+- No Supabase schema, Auth, Storage, project, billing or live-data changes were made during this verification pass.
+
+### Work sequencing decision
+
+- Re-read ADR-002 and the current document-storage implementation. The existing checksum is explicitly client-computed; server-side verification, malware scanning, quarantine and OCR are not implemented.
+- ADR-002 correctly requires staging and provider/data-processing approval before implementation. No staging project or approved scanner is available, and creating a Supabase project/branch can incur charges. Do not bypass this gate by deploying a half-built quarantine state machine directly to the connected project.
+- The roadmap's security migration count was stale at 84 even though the later handover section documented 87. The roadmap count is corrected to 87 in this update.
+- The current CI run for the exact branch head passed; this does not resolve the outstanding production-readiness gates.
+
+### Next priorities
+
+1. Establish a staging environment in an approved Australian region after the user approves any quoted cost and organisation.
+2. Design and execute real authenticated adversarial tests for cross-firm isolation, suspended memberships, matter ethical walls, version lifecycle and signed URL access.
+3. Complete a function-by-function review of SECURITY DEFINER functions and their grants.
+4. Implement server-side document verification and malware quarantine in staging after provider/processing approval.
+5. Add document OCR/content indexing only after the ingestion and access-control boundaries are proven.
+6. Test enquiry → client → matter → document/task/time → invoice → payment end to end.
+7. Specify independent Storage object backup, legal holds, retention and tested restore.
