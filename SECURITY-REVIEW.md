@@ -288,7 +288,7 @@ The new regression assertion is in `src/lib/legalos/document-storage-version-pol
 This dated section supersedes earlier historical statements in this document that described the connected Supabase migrations as unapplied or unverified. It records a limited live verification snapshot, not an independent security certification.
 
 - Connected project `lxrairlqtdyfdoasuytw` is `ACTIVE_HEALTHY`, PostgreSQL 17.12, region `ap-northeast-1`. This is not an Australian region.
-- The repository contains 87 SQL migration files and the connected database reports 87 applied migration versions. All version prefixes match.
+- The repository contains 88 SQL migration files and the connected database reports 88 applied migration versions. All version prefixes match.
 - Live catalogue verification found RLS enabled on all 34 public tables, no remaining `FOR ALL` policies across public and Storage schemas, and four command-specific policies on the private `legal-documents` Storage bucket.
 - The live matter ethical-wall policy-composition repair covers communications, document activity/folders/documents/versions, invoices, disclosure/evidence records, events, parties, matters, payments and tasks. The Storage ALL-policy bypass was also removed. Authenticated direct INSERT/UPDATE/DELETE on `document_versions` remains denied; authenticated SELECT is governed by the document/matter-aware policy.
 - The Supabase security advisor reports one informational RLS-enabled/no-policy table: `firm_invoice_counters`. Direct anon/authenticated table privileges are all denied and no policies exist. This is intentional: invoice numbering accesses the counter only through the SECURITY DEFINER invoice-creation RPC, which checks authenticated identity, owner/solicitor role, matter access, firm/client relationship and idempotency.
@@ -307,3 +307,14 @@ This dated section supersedes earlier historical statements in this document tha
 - Independent security and privacy/vendor review remains required before real client data or commercial release.
 
 Do not describe LegalOS as production-ready or suitable for unrestricted real legal client documents on the basis of these catalogue and static-test results.
+
+
+### Matter-write TOCTOU serialization — 18 December 2026
+
+- Migration `20261218121227_serialize_matter_writes_with_ethical_wall_changes` applies a shared parent-matter row lock before access checks in six privileged write RPCs: invoice creation, invoice issue, idempotent payment recording, matter time entry, court-event adjournment and document checksum metadata updates.
+- Invoice issue now checks the matter ethical wall before returning an already-issued invoice on a retry.
+- Document checksum mutation now follows document → matter → version lock order and re-reads the version after locks are acquired.
+- The migration was applied and live catalogue verification confirmed all six functions have fixed search paths, authenticated execution, no anon execution, and shared matter lock before the access check. The legacy non-idempotent payment overload remains unavailable to authenticated and anon roles.
+- These locks serialize with `set_matter_access`, which locks the matter row `FOR UPDATE`. This closes the identified check-then-write race for these RPCs under PostgreSQL row-lock semantics.
+- Static tests and catalogue inspection do not replace two-session concurrent transaction tests. No staging project exists; real concurrency/adversarial testing remains an explicit release gate.
+- This does not implement server-side file-byte checksum verification. The checksum remains client-computed; only its metadata write is now serialized with matter access changes.
