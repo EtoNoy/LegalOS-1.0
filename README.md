@@ -6,6 +6,10 @@ LegalOS is a legal-practice management platform being developed initially around
 
 Built with React, TypeScript, TanStack Start, Tailwind CSS and Supabase (PostgreSQL, Auth, RLS and private Storage). The project is connected to Lovable, while GitHub remains the source of truth for application code and database migrations.
 
+## Continue development
+
+To resume work in a fresh AI session, open this repository with GitHub/Codex access and say **Continue with LegalOS**. The agent must follow [CONTINUE-LEGALOS.md](CONTINUE-LEGALOS.md): inspect the actual code and live backend, select the next justified task, implement and verify it, then update the development handover and commit the result. Chat history is not the source of truth.
+
 ## Product documentation
 
 Start with the [documentation index](docs/README.md).
