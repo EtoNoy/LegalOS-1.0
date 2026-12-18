@@ -243,3 +243,37 @@ The ADR and roadmap commits are documentation/architecture only. Verify the CI r
 - Added ADR-002 to the documentation index in `docs/README.md` (commit `8e5f4e15d7128a67e83e2a8895a37bf6877bed63`).
 - Latest documentation-only branch head at this handover refresh: `8e5f4e15d7128a67e83e2a8895a37bf6877bed63`. The preceding ADR-002 handover commit `62bb88f48158f3b8e026e42f726d8fdd60e659e8` triggered CI run [50287857798](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50287857798), which was pending at the time of the last check. Verify the exact latest commit's run before declaring the documentation batch green.
 - Lovable project was rechecked. It has synced the application code through `962e1ed6926e611773c935171e31d7f2149790ca`; the remaining commits in this documentation batch do not change application source. Lovable remains `needs_attention / out_of_credits`; do not use Lovable AI or consume build credits. The preview remains available at https://id-preview--a5f03406-1cc0-4931-9cc0-4c13418587c2.lovable.app when its current build is available.
+
+
+## 14. Live RLS and Document Centre security repair — 18 December 2026
+
+### Confirmed issue and changes
+
+- Continued beyond the document quarantine design and audited actual production RLS policies and table grants. Found that PostgreSQL's permissive RLS policies are combined with OR. Several matter-scoped tables had broad firm-member/role policies that OR-ed with separate ethical-wall policies, bypassing the intended matter restriction.
+- Affected live tables: `communications`, `document_activity`, `document_folders`, `documents`, `document_versions`, `invoices`, `matter_disclosure_items`, `matter_events`, `matter_evidence_custody_events`, `matter_evidence_items`, `matter_parties`, `matters`, `payments` and `tasks`.
+- Applied `20261218114714_enforce_matter_ethical_wall_policies`: replaced broad/ALL policy combinations with command-specific policies that combine firm membership or the existing role requirements with `can_access_matter` or `can_access_document`. Preserved intended firm-wide rows where `matter_id` is null. Restricted matter creation remains owner-only.
+- Found that authenticated clients had no SELECT privilege on `document_versions`, despite the server functions directly querying it for version history, resume information and signed-link preparation. Applied `20261218114456_secure_document_version_read_access`: grants authenticated SELECT under a new `can_access_document` RLS policy, removes the broad firm-member read policy and the redundant permissive ALL policy, and explicitly keeps authenticated INSERT/UPDATE/DELETE denied.
+- Live verification after both migrations: repository and Supabase each contain 86 migration versions with no missing/extra prefixes; authenticated SELECT on `document_versions` is true while INSERT/UPDATE/DELETE are false; the old broad version policies are absent; updated policies are present with matter-aware expressions.
+- Added `src/lib/legalos/document-version-read-access-security.test.ts` and `src/lib/legalos/matter-ethical-wall-policy-composition.test.ts`.
+- Updated `SECURITY-REVIEW.md` and `docs/DEVELOPMENT-ROADMAP.md` with the actual findings and deployed state.
+- No staging branch exists for this Supabase project. These repairs were applied to the connected project under the standing backend-change authorisation; they were reviewed and verified with live catalogue queries. A real two-user adversarial test environment is still required before claiming tenant isolation is fully proven.
+
+### CI and commit state
+
+- A first test run caught a test-fixture mistake: the policy-composition test referenced the document-version policy from the other migration file. This was corrected; the document-version policy is tested by its dedicated regression file.
+- Latest application/security test commit before the documentation updates: `c2e70476fa20838e38981d4991aab7133bdfd5d8`; run [50289107152](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289107152) was in progress at the last check. Verify the latest documentation commit's CI before declaring the branch green.
+- Current documentation commits: roadmap `989f76c743e59cea693e911b46ae94677c640004`; security review `3909fee18344d9c6fe598ec97500552120963b4a`.
+- Migration filename prefixes now match the live ledger exactly: `20261218114456` and `20261218114714`. Do not rename either applied migration.
+- Lovable remains out of credits; no Lovable build credits were used. The database and repository changes are already live in Supabase and pushed to GitHub; the source sync status should be checked after the final code commit.
+
+### Remaining priorities
+
+1. Verify CI for the newest final commit; fix any regression caused by this work.
+2. Add real authenticated two-firm and restricted-matter adversarial tests against a staging project, including every affected table and Storage.
+3. Continue individual SECURITY DEFINER body/grant review; do not bulk revoke the 33 authenticated functions.
+4. Implement ADR-002's server-side file verification and malware quarantine after staging and provider/data-processing approval.
+5. Test the complete enquiry → client → matter → document/task/time → invoice → payment workflow.
+6. Establish Australian-region staging/production architecture; current project remains `ap-northeast-1`.
+7. Continue backup/restore, retention/legal hold, OCR/indexing and document quota work.
+
+The project must not be described as production-ready. The policy-composition bypasses found in this audit have been corrected in the connected database, but end-to-end adversarial validation, staging and residency work remain outstanding.
