@@ -89,12 +89,13 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 88 repository migrations match the connected project's 88 applied migration versions (verified 18 December 2026).
+- [x] 89 repository migrations match the connected project's 89 applied migration versions (verified 18 December 2026).
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
 - [ ] Run automated adversarial cross-firm and ethical-wall tests against a real test database.
 - [x] Serialize matter-bound SECURITY DEFINER writes with concurrent ethical-wall changes for invoice creation/issue/payment, time entry, court-event adjournment and document checksum updates (migration `20261218121227`; CI and live catalogue verification passed).
+- [x] Serialize direct RLS-protected matter-bound INSERT/UPDATE/DELETE operations with ethical-wall changes using a SECURITY DEFINER BEFORE-write trigger on 11 matter-linked tables (migration `20261218121714`; CI and live trigger/catalogue verification passed).
 - [ ] Review all SECURITY DEFINER functions individually, including intended grants, auth identity, firm membership and matter access.
 - [ ] Enable leaked-password protection by upgrading the Supabase plan if justified and explicitly approved; it is unavailable on the current Free plan.
 - [ ] Confirm the appropriate Australian data-residency arrangement. The connected project currently reports `ap-northeast-1`; do not treat this as Australian residency.
