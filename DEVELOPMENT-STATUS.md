@@ -1,15 +1,23 @@
-# LegalOS development continuation
+# LegalOS development history
 
-Updated: 17 December 2026
+> **Historical log:** This file preserves chronological development notes from earlier sessions. Some statements below describe the state at the time they were written and have since been superseded. Do not use old entries below as the current operational status.
+>
+> For current facts, read [docs/DEVELOPMENT-HANDOVER.md](docs/DEVELOPMENT-HANDOVER.md). It is the single current snapshot for the repository, CI and connected Supabase project.
 
-## Working state
+Updated: 18 December 2026
 
-- Repository: `EtoNoy/LegalOS-1.0`
-- Active development branch: `main` (the user explicitly requires direct commits to main).
-- Latest verified main commit at the time of this update: `e341f3e9ca8858d0f6e5e0ae7191a5d066c4ca94`.
-- The Quick Add draft-invoice workflow was merged to main in PR #90; its merge-commit CI passed.
-- Supabase project changes are not assumed applied. The connected project's live migration history currently ends at `20261216125548`; later repository migrations remain pending until verified separately.
-- Do not apply migrations or change production Auth/Storage settings without explicit approval.
+## Current verified snapshot
+
+- Repository: `EtoNoy/LegalOS-1.0`; primary branch: `main`.
+- GitHub is the source of truth for application code, migrations, tests and documentation.
+- The user has authorised necessary Supabase backend changes alongside repository development. Do not upgrade paid plans, incur new recurring charges or publish without explicit approval.
+- Connected Supabase project: `lxrairlqtdyfdoasuytw`; status `ACTIVE_HEALTHY`; PostgreSQL 17.12; reported region `ap-northeast-1`.
+- On 18 December 2026, live migration history and repository migration filenames were compared: 84 live versions, 84 repository files, exact version-list match.
+- The connected region is not Australian. Do not represent the environment as Australian-resident or approved for real client data.
+- Leaked-password protection is disabled and unavailable on the current Supabase Free plan.
+- Latest CI must be checked against the exact current `main` commit; see the development handover for the latest verified run.
+
+## Historical development notes
 
 ## Completed in this continuation
 
