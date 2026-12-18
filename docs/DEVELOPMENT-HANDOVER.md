@@ -206,3 +206,35 @@ Do not write "complete" where only a UI stub, local test or migration file exist
 - The file-level ESLint exceptions are transitional and should be removed when Supabase generated types cover the relevant tables and sanitisation patterns have dedicated lint-safe helpers.
 - The hook-order correction is a runtime stability fix in a high-priority workflow and should remain protected by its new regression test.
 - Next priorities remain: verify the newest exact-commit CI run; continue the Document Centre server-side integrity/quarantine architecture; establish staging and resolve Australian data residency; add real-database tenant/ethical-wall adversarial tests; verify the complete enquiry-to-payment workflow.
+
+
+## 13. Continued development — 18 December 2026 (document security architecture)
+
+### Verification and live environment review
+
+- Verified the exact preceding handover commit `d1f3d43c8e560e484bfa3f304e4adaccddd49ce3` with CI run [50285957183](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50285957183); GitHub reports the run completed successfully.
+- Re-read the current document-storage implementation, resumable uploader, client checksum helper, file-signature validation, checksum migration, document metadata migration, roadmap and architecture decision.
+- Rechecked the connected Supabase project `lxrairlqtdyfdoasuytw`: `ACTIVE_HEALTHY`, PostgreSQL 17.12, region `ap-northeast-1`.
+- A read-only schema inventory returned 34 public tables; all 34 have RLS enabled. This is a catalogue-level check only and does not prove that each policy is correctly scoped.
+- Supabase security checks still report three intentionally public SECURITY DEFINER functions, 33 authenticated-callable SECURITY DEFINER functions and leaked-password protection disabled. These are findings to review individually; do not blanket-revoke function grants. The performance checks returned no warning findings.
+- Confirmed the document-version checksum is browser-computed and write-once, not independently recomputed from stored object bytes. The code's file-signature validation is also browser-side and explicitly not malware scanning. Current document version metadata therefore must not be represented as server-verified integrity or malware-free.
+- No live database, Storage, Auth or project configuration changes were made. No migration was added or applied. The connected project remains unsuitable for real client files until residency, staging and document safeguards are resolved.
+
+### New architecture work
+
+- Added `docs/architecture/ADR-002-document-quarantine-and-server-verification.md` in commit `236c331d68329125e1a2634932dae7cf2ae85bea`.
+- ADR-002 defines a fail-closed document ingestion state machine, server-side object digest/size verification, replaceable malware-scanner adapter, quarantine/promotion boundary, read-path invariants, audit requirements, retry/replay protection, adversarial test matrix and staged implementation sequence.
+- Explicitly left scanner vendor, deployment model, quarantine bucket/prefix choice and processing region undecided. These require staging and contractual/security review; no new paid service was selected or enabled.
+- Updated `docs/DEVELOPMENT-ROADMAP.md` in commit `962e1ed6926e611773c935171e31d7f2149790ca` to link ADR-002 and make its acceptance contract the basis for the Document Centre verification/quarantine implementation.
+
+### Next work
+
+1. Establish a non-production Supabase project in an approved region before the next significant migration batch.
+2. Select and approve the malware-scanning provider/deployment model and data-processing terms.
+3. Implement ADR-002's verification and quarantine state machine in staging, including server-only status transitions and fail-closed signed URL/Storage read paths.
+4. Add real-database adversarial tests for cross-firm, suspended-member and ethical-wall access across upload, scan status, promotion, search, preview and download.
+5. Continue object backup/restore, OCR/content indexing, retention/legal hold and quota/usage work.
+6. Verify the enquiry-to-payment journey end to end.
+7. Keep the existing client-computed checksum labelled as such until server-side verification has actually been implemented and deployed.
+
+The ADR and roadmap commits are documentation/architecture only. Verify the CI run for the latest documentation commit before describing the latest branch head as green.
