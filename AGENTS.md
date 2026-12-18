@@ -45,6 +45,12 @@
 - For SECURITY DEFINER functions, set a safe search_path, fully qualify
   referenced objects where practical, validate the caller and tenant access
   inside the function, and grant execution only to the intended roles.
+- A matter-bound SECURITY DEFINER write must lock the parent matter row `FOR SHARE`
+  before checking `can_access_matter` and retain that lock until the write commits.
+  Matter restriction/grant administration locks the same row `FOR UPDATE`, so
+  access revocation serializes with the write. Re-read mutable child rows after
+  acquiring locks and follow one documented lock order (documents -> matters ->
+  document versions for document-version mutations; invoice -> matter for billing).
 - Prefer transactional database operations for workflows that must succeed or
   fail as a unit. Add constraints and indexes that support the intended
   invariants and query patterns.
