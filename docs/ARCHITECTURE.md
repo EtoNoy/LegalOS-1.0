@@ -1,0 +1,224 @@
+# LegalOS System Architecture
+
+**Status:** Current architecture and approved direction  
+**Last verified:** 18 December 2026  
+**Repository:** `EtoNoy/LegalOS-1.0`  
+**Primary branch:** `main`
+
+> This document describes the architecture visible in the repository and connected services. Future AI, mobile, enterprise and self-hosting capabilities are clearly labelled as planned—not existing functionality.
+
+## 1. System overview
+
+LegalOS is a web application with a shared application codebase and a Supabase-backed data platform.
+
+```text
+Lawyer / firm staff
+        |
+        v
+LegalOS web application
+React + TypeScript + TanStack Start + Vite + Tailwind
+        |
+        +---- Browser-side authenticated Supabase client
+        |
+        +---- TanStack server functions
+                    |
+                    +---- Supabase Auth (identity and JWT)
+                    |
+                    +---- PostgreSQL (domain records, RLS, RPCs, audit)
+                    |
+                    +---- Supabase Storage (private document objects)
+```
+
+The application is connected to Lovable for project editing/hosting workflows, but GitHub is the source of truth for code and database migrations. Lovable is not the database source of truth.
+
+### Current technology inventory
+
+| Layer | Current technology | Notes |
+|---|---|---|
+| UI | React 19, TypeScript | Existing application interface |
+| Application framework | TanStack Start / TanStack Router | Authenticated and public route structure |
+| Build/runtime tooling | Vite 8, Bun | See root `package.json` |
+| Styling | Tailwind CSS 4 | Existing design system and components |
+| Data fetching/state | TanStack Query and application domain functions | Inspect existing hooks before adding another state layer |
+| Authentication | Supabase Auth | Email/password and JWT claim verification are present |
+| Database | Supabase PostgreSQL 17 | RLS, SQL functions/RPCs, triggers and migrations |
+| File storage | Supabase Storage | Private `legal-documents` bucket; immutable version metadata |
+| Tests | Vitest and GitHub Actions | Tests, TypeScript check and production build in CI |
+| Source control | GitHub | `main` is the user's requested direct-development branch |
+| Project integration | Lovable | Connected to GitHub; not a substitute for GitHub or Supabase |
+
+Verify versions in `package.json` and the live service before relying on this inventory.
+
+## 2. Source-of-truth boundaries
+
+- **GitHub:** application source, SQL migrations, tests, architecture decisions and project documentation.
+- **Supabase:** live authentication, database schema/data, RLS, database functions, Storage buckets/policies and deployed configuration.
+- **Lovable:** connected project editor and potential hosting/deployment surface. Commits to the connected branch sync to the Lovable project.
+- **External providers:** their own services and credentials; configuration must be documented without committing secret values.
+
+A source-code change does not prove a live service change has happened. A migration commit is not proof it has been applied. A successful migration is not proof the application workflow works. Record all three states separately.
+
+## 3. Supabase architecture
+
+Supabase is the current backend platform. The application uses its PostgreSQL database, Auth and private Storage. PostgreSQL is the source of truth for firm records and access policy.
+
+### Live project snapshot (18 December 2026)
+
+- Project ref: `lxrairlqtdyfdoasuytw`.
+- Status: `ACTIVE_HEALTHY`.
+- PostgreSQL: 17.12.
+- Reported region: `ap-northeast-1`.
+- Applied migrations: 84.
+- Repository migrations: 84.
+- Live and repository migration version lists were checked and matched exactly.
+
+**Data-residency warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change generally requires a deliberate migration/redeployment plan; it is not a simple settings toggle.
+
+The organisation is currently on the Supabase Free plan. Plan-dependent controls and production capabilities must be rechecked before launch. Leaked-password protection is not enabled and is unavailable on the current plan according to the current project review.
+
+### Data and authorisation model
+
+- Firm-owned records are tenant-scoped.
+- Profiles and firm memberships are distinct concepts.
+- Firm membership and role are evaluated on the server/database.
+- RLS is a required security boundary, not an optional convenience.
+- Matter ethical walls restrict access to otherwise firm-visible records.
+- Privileged server operations use authenticated server functions and narrowly scoped database RPCs.
+- Ordinary firm operations must not use a service-role client to bypass RLS.
+- SECURITY DEFINER functions require safe search paths, fully qualified references where practical, explicit caller checks and narrow grants.
+- Audit events must not be writable or modifiable by ordinary members.
+- Cross-firm and cross-matter isolation must be tested adversarially, not assumed from policy inspection.
+
+### Document storage model
+
+- PostgreSQL stores document records, filing metadata, version metadata, permissions, audit information and object references.
+- Supabase Storage stores document bytes in a private bucket.
+- Document versions are immutable; a new upload creates a new version.
+- Access is checked before a short-lived signed preview/download is issued.
+- Upload finalisation and failed-upload cleanup must be verified against the underlying object state.
+- The current application upload limit is 50 MiB; this is an application limit, not a statement of total platform capacity.
+
+Known remaining work includes malware scanning/quarantine, OCR and content extraction, content indexing/full-text search, server-verified integrity checks, retention/legal-hold workflows, firm quotas and independent object backup/restore. Database backups alone do not prove that document objects can be restored.
+
+See [ADR-001 — Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md) and the existing `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md`.
+
+## 4. Migration discipline
+
+1. Inspect live schema, policies, functions, triggers, constraints, indexes and dependent application code before writing SQL.
+2. Add a new timestamped migration under `supabase/migrations/`.
+3. Never edit, rename, delete or reorder a migration already applied to a shared database.
+4. Run migration regression tests and inspect the SQL for transactionality, security and clean-database ordering.
+5. Apply to a separate staging/test project first when available.
+6. Apply to the connected project only under the product owner's standing authorisation, while avoiding irreversible or cost-incurring service changes.
+7. Verify the live migration ledger and the resulting live objects after application.
+8. Update generated database types using the established generation process.
+9. Update the handover with the exact migration state and any deployment caveats.
+
+The user has authorised the assistant to make necessary Supabase backend changes alongside repository development. This is not authorisation to upgrade paid plans, purchase services, incur new recurring charges or make unrelated destructive changes.
+
+## 5. AI architecture — planned, not yet implemented
+
+LegalOS Intelligence should be built as a server-side application service, not by calling model APIs directly from browser components.
+
+```text
+Desktop / future mobile / future assistant interfaces
+                    |
+                    v
+          LegalOS Intelligence API
+                    |
+          Authentication + policy gate
+                    |
+       Permission-aware context retrieval
+        /           |             \
+  Postgres      Document index   Approved legal sources
+        \           |             /
+          Context + provenance builder
+                    |
+          Provider/model router
+             /            \
+        Provider A      Provider B
+                    |
+          Output validation and
+          source/provenance mapping
+                    |
+        User review / approval gate
+                    |
+          Save to LegalOS records
+                    |
+               Audit event
+```
+
+Design requirements:
+- Provider API keys and prompts remain server-side.
+- Check firm membership, role and matter ethical walls before retrieving or transmitting context.
+- Retrieval must return only records the current user is permitted to access.
+- Apply the same access checks to semantic search, background jobs, cached results, generated files and mobile.
+- Store provider/model, request purpose, usage/cost, source IDs, output status and appropriate audit metadata without unnecessarily copying sensitive legal content into logs.
+- Distinguish authoritative legal sources from user files and model-generated analysis.
+- Use structured outputs, bounded context, timeouts, retries, rate limits and clear failure states.
+- Drafts remain drafts until a lawyer approves them.
+- Evaluate provider confidentiality, retention, training, subprocessors, processing location, deletion and contractual terms before confidential matter context is sent.
+- Build evaluations from synthetic or approved redacted matter data before production use.
+
+Planned provider candidates include OpenAI and Anthropic, but no provider choice is final. No production LegalOS AI integration is established by this document.
+
+## 6. Mobile architecture — planned
+
+Mobile should be another client of the same LegalOS platform, not a separate system.
+
+- Reuse authentication, firm membership, RLS, matter ethical walls, audit and domain services.
+- Expose typed, permission-checked server APIs rather than allowing mobile to bypass the web application's controls.
+- Use secure device storage and explicit offline-cache rules; do not casually cache confidential matter files.
+- Voice input must pass through the same policy and context assembly as typed requests.
+- Mobile assistant actions should have the same review and approval gates as desktop.
+- Device loss/session revocation and notification privacy are core requirements.
+- Hands-free driving mode must minimise distraction and defer consequential actions.
+
+The mobile technology and delivery plan are not yet selected.
+
+## 7. Hosting and deployment direction
+
+Current arrangement:
+- GitHub `main` is the code source of truth.
+- The Lovable project is connected to the repository.
+- The Lovable project has not been verified as publicly published in the latest known workspace snapshot.
+- Supabase is the connected backend.
+
+Longer-term intended domain arrangement:
+- Marketing website: `legalos.com.au`.
+- Application: `app.legalos.com.au`.
+
+Keep the marketing website separate from the authenticated legal application. Hosting, custom domains, production environment separation, secrets, CI/CD and rollback need to be explicitly configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
+
+## 8. Scaling and portability
+
+Keep boundaries clear:
+- PostgreSQL remains the relational source of truth.
+- Binary document storage remains a replaceable subsystem behind a LegalOS-owned interface.
+- AI providers remain behind a provider adapter.
+- Email, e-signature, payments, accounting and legal research remain integrations with explicit provider contracts.
+- Mobile and desktop share the same domain services and authorisation model.
+
+Do not migrate away from Supabase merely because the long-term product may serve larger firms or store many documents. Measure query performance, concurrency, storage, egress, backup needs and contractual requirements first.
+
+## 9. Supabase self-hosting and independence
+
+Supabase is built from open-source components, and its self-hosting path makes it technically possible to operate much of the platform on infrastructure you control. That does not mean a hosted Supabase project can be turned into an independent installation with one click.
+
+A self-hosted LegalOS backend would require:
+- Deploying and operating PostgreSQL and the required Supabase services (Auth/GoTrue, REST/PostgREST, Realtime, Storage, Functions/runtime, Studio/management and supporting gateway/pooling services).
+- Managing secrets, JWT signing keys, TLS, networking, backups, upgrades, monitoring, logs, scaling and disaster recovery.
+- Migrating database schema/data and users/auth configuration carefully.
+- Copying document objects and verifying every stored object reference and checksum.
+- Reconfiguring application URLs, keys, redirect URLs, webhooks, email, OAuth and external integrations.
+- Testing RLS, storage policies, signed URLs, background processing and all auth flows in the new environment.
+
+Supabase's component licences differ (for example, its platform repository is Apache-2.0; several services use MIT or Apache-2.0; PostgreSQL has its own permissive licence). Review the licence of each repository/dependency and any third-party component before redistributing or offering a hosted derivative. Open-source licences do not transfer Supabase's hosted service, trademarks, operational infrastructure or commercial support.
+
+**Practical conclusion:** LegalOS can use Supabase now and retain a credible path to self-hosting or replacing parts later. Keep migrations, Postgres schema, object-storage abstraction and provider integrations under LegalOS control. Do not fork the entire Supabase platform unless a concrete commercial, operational, residency or control requirement justifies taking on the engineering and operations burden.
+
+## 10. Architecture decision records
+
+- [ADR-001: Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md).
+
+New material architectural decisions should be recorded as numbered ADRs with context, options, decision, consequences, status and review triggers. Do not silently reverse a decision in code without updating its ADR.
