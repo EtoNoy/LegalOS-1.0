@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261218115500_serialize_matter_writes_with_ethical_wall_changes.sql'),
+  resolve(process.cwd(), 'supabase/migrations/20261218121227_serialize_matter_writes_with_ethical_wall_changes.sql'),
   'utf8',
 );
 
