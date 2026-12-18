@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 18 December 2026 (documentation baseline established)  
+**Last updated:** 18 December 2026 (continuation session — Quick Add upload consistency and CI lint)  
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -111,8 +111,9 @@ Before real-client use:
 ## 7. Latest verified CI
 
 - Workflow: `LegalOS checks`.
-- Last fully verified successful run before the documentation restructuring: [run 50064084284](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50064084284), commit `f58b0c977a2ea4679d4ecf4f388cb6b270122ff3`; tests, TypeScript check and production build passed.
-- The documentation-only commits through `7db4e3302f3fe00494ee187218f7494529d22b74` triggered newer CI runs. The latest observed run is [run 50197749184](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50197749184), which was pending at the time of this update.
+- Successful baseline run: [run 50281434162](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50281434162), commit `9449096bca402822d5a813485b7b916d5b5d483c`; the tests, TypeScript check and production build passed.
+- The CI workflow now also runs `bun run lint`, matching the repository's required verification checklist.
+- Application and workflow changes are committed through `81fe1e1f85145e574abbdfae20f54346966aae3c`. Its run [50284079492](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50284079492) was pending when this handover was prepared. The later handover commit will trigger another run; verify the exact final commit before declaring CI green.
 
 Inspect the latest run for the exact final commit before relying on its result. Never infer CI success from an earlier commit.
 
@@ -149,5 +150,38 @@ Do not write "complete" where only a UI stub, local test or migration file exist
 - Added the one-line continuation workflow to the root README and documentation index.
 - Added the playbook milestone to Phase 0 of the roadmap.
 - The playbook explicitly requires current repository access, source-code inspection, live Supabase/CI verification, evidence-based task selection, implementation, tests, direct-main commit and handover update.
-- Current branch head before this handover refresh: `78e7a1de0cabd803f4a663dad9afc9a1a9ce4614`.
-- Latest CI run observed for that commit: [run 50281384305](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50281384305), queued at the time of this update. Earlier repeated documentation pushes caused some superseded runs to be cancelled; do not treat those cancellations as test failures. Verify the final run for the handover commit before declaring CI green.
+- Current application/documentation branch head before this handover refresh: `81fe1e1f85145e574abbdfae20f54346966aae3c`.
+- CI for that commit: [run 50284079492](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50284079492), pending at the time of this update. Verify the run triggered by the final handover commit before declaring CI green.
+
+
+## 11. Continuation session — 18 December 2026
+
+### Repository inspection and work completed
+
+- Re-read the mandatory continuation playbook, shared agent rules, operational handover, product blueprint, roadmap and architecture. Inspected the current source tree, Quick Add component/tests, document uploader, document server functions, storage implementation notes, CI workflow and recent Git history.
+- Found that Quick Add's camera-scan workflow was uploading directly to Supabase Storage. Unlike the Document Centre's normal upload path, it bypassed the shared file-signature validation, SHA-256 fingerprint calculation and resumable TUS uploader, and it did not record the version checksum.
+- Updated `src/components/legalos/quick-add.tsx` so scans use `uploadLegalDocument`, record the checksum through `recordFirmDocumentVersionChecksum`, and only then finalise the immutable version. Upload failures continue to use the existing failed-version and cleanup workflow.
+- Added a regression test in `src/components/legalos/quick-add.test.ts` asserting that scan upload, checksum recording and finalisation occur in the correct order and that the direct Storage upload path is not used.
+- Updated `DOCUMENT-STORAGE-IMPLEMENTATION.md` to record that Quick Add scans share the Document Centre's validated/checksummed/resumable upload pipeline.
+- Updated `.github/workflows/ci.yml` to run `bun run lint` in addition to tests, production build and TypeScript checking.
+- These changes were committed directly to `main`; the application/workflow commit before this handover refresh is `81fe1e1f85145e574abbdfae20f54346966aae3c`.
+
+### Live Supabase review
+
+- Reconfirmed the connected project is `ACTIVE_HEALTHY` on PostgreSQL 17.12, reported region `ap-northeast-1`.
+- No schema, migration, Auth, Storage or live data changes were made in this session.
+- A read-only catalogue screen found 36 exposed SECURITY DEFINER functions: three callable by `anon` and 33 callable by `authenticated`. All 33 authenticated-callable functions had either a direct `auth.uid()` check or an identity/firm/role/matter/document access helper referenced in their definitions; none fell into the no-identity/no-access-helper screen. This is a coarse screening result, not proof that every function is correctly authorised.
+- All 36 screened functions had a pinned `search_path`. The three intentionally public functions were individually inspected: calendar feeds require a token whose hash matches an active member's unrevoked feed and apply matter restrictions; public firm intake details are returned only for firms with intake enabled; public enquiry submission validates input and firm enablement and applies a honeypot, per-firm rate limit and duplicate suppression.
+- Do not blanket-revoke the authenticated function grants. Continue the planned function-by-function review and adversarial testing.
+- Existing limitations remain: non-Australian reported region, leaked-password protection disabled on the current Free plan, and no separate staging environment. No real-client-data readiness claim is made.
+
+### Verification status and next priorities
+
+- The new regression test is committed but its result is pending in the latest CI run at handover preparation. The final handover commit triggers another CI run. Do not claim tests, lint, typecheck or build passed until the exact final commit's run succeeds.
+- Next priorities:
+  1. Verify the exact final commit's CI, including the newly added lint job.
+  2. Complete a function-by-function review of all exposed SECURITY DEFINER functions, then add real-database adversarial tests for firm, role, suspended-member and matter ethical-wall boundaries.
+  3. Establish a non-production Supabase environment and resolve Australian data-residency requirements before real client files are used.
+  4. Design server-side file checksum verification and malware quarantine; client-computed hashes and browser signature checks remain bypassable.
+  5. Continue Document Centre OCR/content indexing, bounded query work and tested database-plus-object backup/restore.
+  6. Verify the enquiry-to-client-to-matter-to-task/document/time/invoice/payment workflow end to end.
