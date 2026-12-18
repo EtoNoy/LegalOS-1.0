@@ -63,3 +63,20 @@
 - Firm operations use authenticated TanStack server functions and RLS; never use a service-role client for ordinary firm reads or writes.
 - Tenant-scoped roles are stored separately from profiles in firm_memberships; active membership is evaluated by the database on every operation.
 - Synthetic directory editing is isolated to the explicitly labeled sample workspace; real record lists read only the selected firm.
+
+## Project-specific working protocol
+
+- Before substantial work, read `docs/DEVELOPMENT-HANDOVER.md`, `docs/ARCHITECTURE.md`, `docs/PRODUCT-BLUEPRINT.md` and the relevant roadmap section. Read the master vision as a strategic reference only; do not edit it during ordinary development.
+- Inspect the existing routes, components, domain functions, SQL objects, migrations and tests before proposing changes. Search for existing implementations and extend them rather than duplicating features.
+- The product owner prefers direct, focused commits to `main`. Keep the branch buildable and do not create branches or pull requests unless requested or required by a tool constraint.
+- The product owner has given standing permission to make necessary Supabase backend/schema changes alongside repository work. Apply forward-only migrations when required, verify the live result, and keep the repository migration ledger aligned. Do not pause for routine confirmation of an ordinary, necessary migration.
+- This standing permission does **not** authorise paid-plan upgrades, purchases, new recurring charges, public publishing, destructive data deletion, irreversible service changes or unrelated account/organisation changes. Obtain explicit approval for those.
+- Current connected Supabase project is `lxrairlqtdyfdoasuytw`; verify its current state rather than relying on this identifier or the handover alone. The reported region is `ap-northeast-1`; do not use it for real client data or claim Australian data residency without an approved residency decision.
+- Never edit, rename, delete or reorder any migration that has been applied to a shared database. Add a new forward-only migration. Check for duplicate 14-digit migration prefixes before applying.
+- If a separate staging/test Supabase project is available, apply and test there first. If it is not available, record that limitation and use extra review and targeted verification before applying a necessary production migration.
+- After schema changes, verify the live migration ledger, policies/functions and affected application workflow. A successful SQL migration alone does not prove the feature is correct.
+- Run `bun run test`, `bun run build` and `bun run lint`; run the repository's TypeScript check/CI workflow as well. Inspect the latest GitHub Actions result for the exact final commit.
+- Add or update regression tests, especially for cross-firm isolation, roles, ethical walls, invalid input, idempotency, transactional invariants and failure/recovery paths.
+- Do not mark a feature production-ready solely because its UI exists or its migration is committed. Distinguish implemented, deployed, tested and production-ready.
+- At the end of every substantial session, update `docs/DEVELOPMENT-HANDOVER.md` with the final commit, changed files, tests/CI, live Supabase state, migrations applied, risks and next priorities.
+- Keep `DEVELOPMENT-STATUS.md` as a historical log if needed; the current operational snapshot is `docs/DEVELOPMENT-HANDOVER.md`.
