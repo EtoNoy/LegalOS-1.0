@@ -328,3 +328,14 @@ Do not describe LegalOS as production-ready or suitable for unrestricted real le
 - Live verification confirms 11 enabled triggers, 34/34 public tables with RLS enabled, and zero permissive FOR ALL policies. Repository and Supabase migration histories match at 89 versions.
 - The implementation includes a nested-trigger exception for parent-matter FK cascades. Real concurrent two-session testing is still required to validate lock behaviour and cascade paths in staging.
 - This is an additional serialization control, not proof of production readiness. The project has no staging environment and remains in `ap-northeast-1`; Australian data residency, adversarial testing, independent review, document quarantine, server-side byte verification and backup/restore remain outstanding.
+
+
+### Direct RLS matter writes and operational recovery — 18 December 2026
+
+- Migration `20261218121714_serialize_rls_matter_writes_with_ethical_wall_changes` adds 11 enabled BEFORE-write triggers across matter-linked tables. The SECURITY DEFINER trigger locks old/new matter rows FOR SHARE in deterministic order and checks active membership, firm ownership and matter access before direct RLS-protected writes. Its function has an empty search path and no direct API-role EXECUTE grant.
+- Live catalogue verification confirms all 11 triggers enabled, 34/34 public tables with RLS and zero permissive FOR ALL policies. The migration ledger matches the repository at 89 versions.
+- The trigger intentionally fails closed when `auth.uid()` is absent. Background service-role writes require a separate reviewed path; do not weaken the guard to accommodate a future worker.
+- The connected Supabase organization is on the Free plan. Its private `legal-documents` bucket currently has a 50 MiB per-object limit and the Free plan includes 1 GB Storage Size. Supabase's published Pro/Team included Storage Size is 100 GB, with configurable per-file maximum up to 500 GB; Enterprise is custom. Terabyte-scale use needs an explicit cost, quota, egress and residency decision.
+- Supabase database backups do not include Storage object bytes. The current project has no verified off-site object backup or restore drill. The runbook is `docs/operations/BACKUP-AND-RESTORE.md`; it is a plan, not an operational backup.
+- Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`.
+- Real two-session concurrency testing, Australian-region staging, server-side byte verification, malware quarantine, retention/legal holds and a successful database-plus-object restore remain release gates.
