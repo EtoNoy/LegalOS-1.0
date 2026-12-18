@@ -1,3 +1,5 @@
+/* eslint-disable no-control-regex -- These patterns intentionally detect control characters in untrusted CSV cells. */
+
 export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
 
 /** Format a local calendar date without converting it through UTC. */
