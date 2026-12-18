@@ -289,3 +289,12 @@ The project must not be described as production-ready. The policy-composition by
 - Lovable project was rechecked and synced to commit `3909fee18344d9c6fe598ec97500552120963b4a`; the newer Storage migration and test commits are expected to sync through the same connected GitHub branch. Lovable remains out of credits, and no Lovable build credits were consumed.
 
 Do not claim the storage access model is fully proven until real authenticated tests exercise pending/available/failed objects, cross-firm attempts, restricted-matter grants and signed-link issuance/expiry.
+
+
+### Final verification and regression prevention
+
+- CI for commit `9da78d4233eee992814e31cdf7a528582c842a27` passed in [run 50289506158](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289506158): all automated tests, ESLint, production build and TypeScript check succeeded. This run includes the document-version read policy tests, the matter-policy-composition regression tests and the Storage ALL-policy removal test.
+- A final read-only live catalogue check reports: 34/34 public tables have RLS enabled; zero `FOR ALL` policies remain across public and Storage schemas; `document_versions` grants authenticated SELECT but no authenticated INSERT/UPDATE/DELETE; four command-specific Storage object policies remain.
+- A targeted SECURITY DEFINER inventory found 33 authenticated-callable functions with explicit search-path configuration, no anonymous execution grants among those functions, and no callable function lacking an obvious identity/firm/matter guard in the automated source-body screening. This screening is a triage aid, not a substitute for manual function-by-function security review. The three anon-callable functions remain the intentionally public calendar feed and website enquiry endpoints.
+- Updated `AGENTS.md` in commit `486b1414db564818cf157e5092465bf7c23f6e8c` with an explicit rule: permissive RLS policies combine with OR, so every policy must independently enforce the full security boundary; avoid broad ALL policies alongside narrower policies. This prevents the exact class of regression found in the live audit.
+- The AGENTS-only commit is the current branch head after the verified application/security commit. Check its exact CI run before describing the latest branch head as green.
