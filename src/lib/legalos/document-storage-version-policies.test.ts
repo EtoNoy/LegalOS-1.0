@@ -6,7 +6,7 @@ const migration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261216063620_align_storage_policies_with_document_versions.sql'),
   'utf8',
 );
-const cleanupMigration = readFileSync(
+const storagePolicyHardening = readFileSync(\n  resolve(process.cwd(), 'supabase/migrations/20261218115056_remove_permissive_storage_all_policy.sql'),\n  'utf8',\n);\nconst cleanupMigration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261216063627_atomic_failed_document_cleanup.sql'),
   'utf8',
 );
@@ -30,7 +30,7 @@ describe('Version-aware private document storage policies', () => {
     }
   });
 
-  it('limits reads to available versions and cleanup to the uploader’s own failed version', () => {
+  it('removes the broad permissive ALL policy so command-specific object rules cannot be bypassed', () => {\n    expect(storagePolicyHardening).toContain('drop policy if exists \\"Private legal storage ethical wall\\" on storage.objects');\n    expect(storagePolicyHardening).not.toContain('create policy');\n  });\n\n  it('limits reads to available versions and cleanup to the uploader’s own failed version', () => {
     expect(migration).toContain("v.status = 'available'");
     expect(migration).toContain("v.status = 'failed'");
     expect(migration).toContain('public.can_access_document(v.document_id, v.firm_id)');
