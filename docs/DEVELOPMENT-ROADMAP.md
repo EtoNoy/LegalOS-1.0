@@ -27,6 +27,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Establish this product blueprint, roadmap, architecture and handover structure.
 - [x] Keep shared coding instructions in `AGENTS.md`.
 - [x] Add a Claude Code entry point that imports the same instructions.
+- [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
 - [x] Verify repository and live Supabase migration histories are aligned.
 - [ ] Maintain a repeatable non-production migration/testing environment.
 - [ ] Add automated checks for migration history drift and required documentation freshness.
