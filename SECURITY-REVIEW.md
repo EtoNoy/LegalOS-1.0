@@ -222,3 +222,49 @@ The post-deployment issue scan still reports three public SECURITY DEFINER endpo
 The migrations were deployed directly to the connected project under explicit user authorization. No staging branch was available. Future major production batches should be validated on a separate staging database first. The deployment does not substitute for adversarial two-firm RLS/ethical-wall tests, end-to-end upload and cleanup tests, or payment workflow testing with controlled test records.
 
 - Supabase organisation plan is currently Free. Supabase's current password-security documentation states that built-in leaked-password protection is available on Pro and above; it therefore cannot be enabled on the current plan. This is a plan limitation, not a missing SQL migration. Reassess if the organisation upgrades; do not claim this protection is enabled.
+
+
+## Live RLS policy-composition repair — 18 December 2026
+
+A broader read-only audit of the connected database found a critical policy-composition problem. PostgreSQL combines permissive RLS policies with **OR**, not AND. Several tables had a generic firm-member or role policy alongside a separate ethical-wall policy. The generic policy therefore allowed access to rows that the ethical-wall policy was intended to exclude.
+
+The following affected tables were corrected with a forward-only migration:
+- `communications`
+- `document_activity`
+- `document_folders`
+- `documents`
+- `document_versions`
+- `invoices`
+- `matter_disclosure_items`
+- `matter_events`
+- `matter_evidence_custody_events`
+- `matter_evidence_items`
+- `matter_parties`
+- `matters`
+- `payments`
+- `tasks`
+
+The replacement policies combine firm membership/role checks and matter access in the same command-specific policy. Firm-wide records with nullable `matter_id` remain visible where intended; matter-bound records require `can_access_matter`, while documents and document activity use `can_access_document`. Restricted matter creation remains owner-only. Existing owner/solicitor/member write roles were retained where they were previously intended.
+
+Two live migrations were applied and are now present in the repository with exact migration-ledger version prefixes:
+- `20261218114456_secure_document_version_read_access.sql`
+- `20261218114714_enforce_matter_ethical_wall_policies.sql`
+
+The first repair also corrected a functional permission gap: the application reads `document_versions` directly for version history, resume state and signed-link preparation, but the authenticated role had no SELECT privilege on that table. SELECT is now granted, governed by a row policy using `can_access_document`. Direct INSERT, UPDATE and DELETE remain denied to authenticated clients; version writes remain through guarded RPCs.
+
+Live post-migration checks confirmed:
+- Repository and live migration histories both contain 86 versions, with no missing or extra version prefixes.
+- Authenticated `document_versions` SELECT is granted; INSERT, UPDATE and DELETE are not.
+- The previous broad document-version SELECT policy and permissive ALL policy are gone.
+- The affected tables now have command-specific policies whose expressions include the required matter/document access checks.
+- The previous generic firm-member read/update policies and broad ethical-wall ALL policies were removed from the affected tables.
+
+Regression coverage was added in:
+- `src/lib/legalos/document-version-read-access-security.test.ts`
+- `src/lib/legalos/matter-ethical-wall-policy-composition.test.ts`
+
+**Important verification limit:** These are live catalogue/policy checks and source-level regression tests. No dedicated staging project or two-user adversarial fixture environment exists yet. Do not claim the entire tenant-isolation model is proven until real authenticated tests exercise two firms, multiple roles, suspended members and restricted matters against the deployed database and Storage API.
+
+The Supabase security advisor continues to report three intentionally public SECURITY DEFINER endpoints, 33 authenticated-callable SECURITY DEFINER functions and leaked-password protection disabled. These warnings remain under individual review; do not revoke grants in bulk. The current Free plan does not expose the built-in leaked-password protection setting.
+
+The older deployment notes above describe the state at their own dates. This section is the latest verified RLS policy-composition status.
