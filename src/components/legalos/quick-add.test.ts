@@ -94,6 +94,8 @@ describe('Quick Add workflows', () => {
   it('routes Quick Add scans through the shared validated, checksummed and resumable document upload pipeline', () => {
     expect(source).toContain("import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload'");
     expect(source).toContain("if (!record?.storage_path || !record.id || !record.version_id || !record.mime_type)");
+    expect(source).toContain("if (record?.id) {");
+    expect(source).toContain("await markFailed({ data: { firmId, documentId: record.id } })");
     expect(source).toContain('contentSha256 = await uploadLegalDocument(file, record.storage_path, record.mime_type)');
     expect(source).toContain('await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: record.version_id, contentSha256 } })');
     const uploadPosition = source.indexOf('contentSha256 = await uploadLegalDocument(file, record.storage_path, record.mime_type)');
