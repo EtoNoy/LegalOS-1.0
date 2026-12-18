@@ -91,4 +91,17 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("['firm', firmId, 'crm-workspace']");
     expect(source).toContain("['firm', firmId, 'documents-library']");
   });
+  it('routes Quick Add scans through the shared validated, checksummed and resumable document upload pipeline', () => {
+    expect(source).toContain("import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload'");
+    expect(source).toContain('contentSha256 = await uploadLegalDocument(file, record.storage_path, record.mime_type)');
+    expect(source).toContain('await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: record.version_id, contentSha256 } })');
+    const uploadPosition = source.indexOf('contentSha256 = await uploadLegalDocument(file, record.storage_path, record.mime_type)');
+    const checksumPosition = source.indexOf('await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: record.version_id, contentSha256 } })');
+    const finalizePosition = source.indexOf('await finalize({ data: { firmId, versionId: record.version_id } })', checksumPosition);
+    expect(uploadPosition).toBeGreaterThan(-1);
+    expect(checksumPosition).toBeGreaterThan(uploadPosition);
+    expect(finalizePosition).toBeGreaterThan(checksumPosition);
+    expect(source).not.toContain("supabase.storage.from('legal-documents').upload(record.storage_path");
+  });
+
 });
