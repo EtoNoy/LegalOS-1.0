@@ -1,3 +1,5 @@
+/* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
+
 import { findMattersWithoutNextAction } from './dashboard-utils';
 import { firmSettingsValueSchema } from './firm-settings-validation';
 import { loadFirmMemberDirectory } from './member-directory';
@@ -912,7 +914,7 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
       if (!client.data) throw new Error('Choose a client belonging to this firm.');
     }
 
-    let resolvedFolderId = data.folderId;
+    const resolvedFolderId = data.folderId;
     if (resolvedFolderId) {
       const folder = await context.supabase.from('document_folders').select('id,scope,client_id,matter_id')
         .eq('id', resolvedFolderId).eq('firm_id', data.firmId).maybeSingle();
