@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 18 December 2026  
+**Last updated:** 18 December 2026 (documentation baseline established)  
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -18,7 +18,21 @@ Read in this order:
 
 Then inspect the actual code, relevant migrations and latest CI run. Documentation is a map, not a substitute for source inspection.
 
-## 2. Repository and development rules
+## 2. Documentation established in this session
+
+The following canonical documents have been created or aligned:
+- `docs/PRODUCT-BLUEPRINT.md` — practical product blueprint.
+- `docs/DEVELOPMENT-ROADMAP.md` — sequenced roadmap and acceptance gates.
+- `docs/ARCHITECTURE.md` — current and planned architecture.
+- `docs/DEVELOPMENT-HANDOVER.md` — this operational handover.
+- `docs/README.md` — documentation index.
+- `CLAUDE.md` — Claude Code entry point importing `AGENTS.md`.
+- `AGENTS.md` — expanded shared instructions for both coding agents, including standing Supabase authorisation and spending boundaries.
+- `README.md`, `DEVELOPMENT-STATUS.md` and ADR-001 — corrected to distinguish current facts from historical notes.
+
+These changes are documentation and agent guidance only. No application source, database schema, live Supabase data, Auth configuration or Storage configuration was changed in this documentation session.
+
+## 3. Repository and development rules
 
 - Repository: `EtoNoy/LegalOS-1.0`.
 - Branch: `main`.
@@ -30,7 +44,7 @@ Then inspect the actual code, relevant migrations and latest CI run. Documentati
 - Do not store secrets in the repository, logs, fixtures or documentation.
 - Do not rewrite published Git history, force-push, rebase, amend or squash pushed commits.
 
-## 3. Current product state
+## 4. Current product state
 
 LegalOS is an operating system for legal practice, initially validated against the needs of Frontline Lawyers and an Australian small-firm workflow.
 
@@ -54,7 +68,7 @@ This list is a summary, not a guarantee that every workflow is production-ready.
 
 Known future or incomplete areas include OCR/full-text document content search, malware scanning, server-verified file integrity, document retention/legal holds, independent object backup/restore, deeper email/calendar/payment/accounting integrations, client portal production workflows, LegalOS Intelligence, Legal Drafting Studio and the mobile application.
 
-## 4. Live Supabase snapshot — verified 18 December 2026
+## 5. Live Supabase snapshot — verified 18 December 2026
 
 - Project ref: `lxrairlqtdyfdoasuytw`.
 - Status: `ACTIVE_HEALTHY`.
@@ -77,7 +91,7 @@ The exact migration history is in `supabase/migrations/`; do not rename or modif
 - Live SQL verification after deployment confirmed the legacy five-argument non-idempotent payment RPC is no longer executable by anon/authenticated; the six-argument idempotent RPC remains available to authenticated callers. Billing aggregate/payment-write matter checks and failed-document cleanup object verification are present in live definitions.
 - These catalogue checks do not replace adversarial tests or a full independent security audit.
 
-## 5. Production and real-client-data caution
+## 6. Production and real-client-data caution
 
 The app should not yet be represented as ready for unrestricted real client/matter data. The connected project is in a non-Australian region, and important security, operational and document lifecycle checks remain outstanding.
 
@@ -91,17 +105,15 @@ Before real-client use:
 7. Verify MFA, session controls, account recovery, monitoring and incident response.
 8. Complete an independent security assessment and applicable legal/privacy/vendor review.
 
-## 6. Latest verified CI
+## 7. Latest verified CI
 
 - Workflow: `LegalOS checks`.
-- Latest verified run at the start of this handover: [run 50064084284](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50064084284).
-- Commit: `f58b0c977a2ea4679d4ecf4f388cb6b270122ff3`.
-- Result: success.
-- Job: tests, TypeScript check and production build.
+- Last fully verified successful run before the documentation restructuring: [run 50064084284](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50064084284), commit `f58b0c977a2ea4679d4ecf4f388cb6b270122ff3`; tests, TypeScript check and production build passed.
+- The documentation-only commits through `7db4e3302f3fe00494ee187218f7494529d22b74` triggered newer CI runs. The latest observed run is [run 50197749184](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50197749184), which was pending at the time of this update.
 
-After documentation changes or application changes, inspect the newest run and record its commit and result here. Never infer CI success from an earlier commit.
+Inspect the latest run for the exact final commit before relying on its result. Never infer CI success from an earlier commit.
 
-## 7. Immediate recommended work
+## 8. Immediate recommended work
 
 1. **Environment and security gate:** resolve Australian region/data-residency requirements, create a staging project and formalise a repeatable deployment workflow.
 2. **Document Centre:** finish malware scanning/quarantine, server-verified checksums, OCR/content indexing, bounded server-side filtering, independent object backup and tested recovery.
@@ -113,7 +125,7 @@ After documentation changes or application changes, inspect the newest run and r
 
 See [Development Roadmap](DEVELOPMENT-ROADMAP.md) for the complete sequence.
 
-## 8. Required end-of-session handover update
+## 9. Required end-of-session handover update
 
 At the end of every substantial session, update this file with:
 - date and exact final `main` commit SHA;
