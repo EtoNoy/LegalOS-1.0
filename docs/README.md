@@ -15,6 +15,7 @@ This directory contains the product and engineering documentation used to build 
 ## Architecture decisions
 
 - [ADR-001: Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md).
+- [ADR-002: Document quarantine and server-side verification](architecture/ADR-002-document-quarantine-and-server-verification.md) — proposed fail-closed upload lifecycle and security acceptance criteria.
 
 ## Existing subsystem design documents
 
