@@ -456,3 +456,6 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 
 
 - Additional Storage capacity audit: the private `legal-documents` bucket currently caps each object at 52,428,800 bytes (50 MiB) and allows PDF, Office, RTF, text/CSV, EML and common image formats. Supabase documentation states Free global per-file limit is 50 MB; Pro/Team can configure up to 500 GB per file and Enterprise is custom. This does not mean terabyte-scale storage is included: total storage quota, egress, object backup, region and plan costs must be evaluated separately before rollout.
+
+
+- Supabase current published included Storage Size quotas: 1 GB on Free, 100 GB on Pro/Team, Enterprise custom; Pro/Team per-file maximum can be configured up to 500 GB. Terabyte-scale object storage is not included by default and needs an explicit overage/Enterprise cost model. References are recorded in `docs/operations/BACKUP-AND-RESTORE.md`.
