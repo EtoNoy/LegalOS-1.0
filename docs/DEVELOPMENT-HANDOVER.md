@@ -428,3 +428,14 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 3. Continue individual SECURITY DEFINER grant/body review and validate the full tenant/role/matter access matrix.
 4. Resolve Australian data residency and staging before further high-risk backend work.
 5. Continue document quarantine, server-side byte verification, backup/restore, retention/legal holds and OCR after the staging/provider gates are satisfied.
+
+
+## 18. Backup and recovery architecture — 18 December 2026
+
+- Reviewed current Supabase backup documentation using the installed Supabase documentation connector.
+- Critical finding: database backups do not include Storage object bytes. Supabase's CLI `db dump` also excludes managed `auth` and `storage` schemas; default output is schema-only, with role and data exports requiring separate options.
+- Supabase documents automated daily database backups for Pro, Team and Enterprise plans. Free projects should export data regularly and keep off-site backups. The current LegalOS project has been operated on the Free plan; confirm current billing before relying on any backup feature.
+- A backup of the database alone would restore document/version metadata without necessarily restoring the legal files those rows reference.
+- Added `docs/operations/BACKUP-AND-RESTORE.md` with database, Storage-object and configuration backup layers; restore steps; object manifest requirements; proposed RPO/RTO/retention targets for firm approval; and a release checklist.
+- No backup job was enabled, no credentials were handled, no external storage provider was selected, and no restore was run. The runbook is a design/checklist, not evidence of an operational backup.
+- Production gate: encrypted off-site database and Storage backups plus a successful isolated restore drill. LegalOS must not be used for real client documents until this and the other release gates are met.
