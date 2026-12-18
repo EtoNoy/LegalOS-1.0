@@ -59,8 +59,8 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Document metadata search, keyset pagination, saved views and folder hierarchy foundations.
 - [x] Failed-upload cleanup verification against the actual Storage object row.
 - [ ] Complete end-to-end adversarial testing for cross-firm, restricted-matter, pending, failed, deleted and historical versions.
-- [ ] Implement server-verified checksums/integrity rather than relying only on client-calculated digests.
-- [ ] Implement malware scanning and quarantine before files become available.
+- [ ] Implement server-verified checksums/integrity rather than relying only on client-calculated digests. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
+- [ ] Implement malware scanning and quarantine before files become available, following ADR-002; vendor, region and processing terms must be approved before integration.
 - [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
 - [ ] Move remaining client-side register filtering/counting to bounded server-side queries without breaking saved views, selection or integrity review.
 - [ ] Implement retention schedules, legal holds, defensible deletion and restoration workflows.
@@ -169,8 +169,8 @@ Suggested order:
 
 ## Immediate next priorities
 
-1. Complete a real test-environment and security verification plan, including the region/data-residency decision.
-2. Finish the Document Centre's remaining integrity, malware, OCR/search, server-side query and backup/recovery gaps.
+1. Establish a staging project in an approved region and complete the security verification plan.
+2. Implement the fail-closed Document Centre verification/quarantine state machine from ADR-002, then complete OCR/search, server-side query and backup/recovery gaps.
 3. Test the complete matter/client/task/time/invoice workflows end to end.
 4. Establish the shared AI foundation design only after the data-access and document-processing boundaries are sufficiently clear.
 5. Build the first LegalOS Intelligence workflows around the lawyer's real drafting and matter-management needs.
