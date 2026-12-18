@@ -4,6 +4,10 @@ This repository uses one shared set of coding-agent instructions.
 
 @AGENTS.md
 
+## Mandatory fresh-session continuation
+
+When the user says "Continue with LegalOS", "continue" or "C", follow [CONTINUE-LEGALOS.md](CONTINUE-LEGALOS.md) from beginning to end. This playbook is the mandatory procedure for inspecting the current repository, choosing and implementing the next justified task, verifying it, committing to `main`, and updating the handover.
+
 Before substantial work, also read:
 - `docs/DEVELOPMENT-HANDOVER.md` for the latest verified project and backend state.
 - `docs/ARCHITECTURE.md` for actual system boundaries.
