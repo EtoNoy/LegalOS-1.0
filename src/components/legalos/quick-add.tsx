@@ -4,10 +4,10 @@ import { useServerFn } from '@tanstack/react-start';
 import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
+import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { Modal } from './primitives';
 import { useFirm } from './firm-context';
-import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed, recordFirmDocumentVersionChecksum } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
 import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions';
 import { addClientActivity, addMatterTimeEntry, createClientMatter, createCrmClient, getCrmWorkspace } from '@/lib/legalos/crm.functions';
@@ -258,13 +258,20 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       const file = new File([pdfBytes as BlobPart], name, { type: 'application/pdf' });
       const record = await startUpload({ data: { firmId, name, category: 'Scans', status: 'received', clientId: '', matterId, folderId: '', fileSize: file.size } });
       if (!record?.storage_path || !record.id || !record.mime_type) throw new Error('The secure upload could not be prepared.');
-      const { error } = await supabase.storage.from('legal-documents').upload(record.storage_path, file, { contentType: record.mime_type, upsert: false });
-      if (error) {
+      let contentSha256: string;
+      try {
+        // Scans must use the same signature validation, checksum and resumable
+        // upload pipeline as files added through the Document Centre.
+        contentSha256 = await uploadLegalDocument(file, record.storage_path, record.mime_type);
+      } catch (uploadError) {
         try { await failVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* keep original error */ }
         try { await markFailed({ data: { firmId, documentId: record.id } }); } catch { /* keep original error */ }
-        throw new Error(error.message);
+        throw uploadError;
       }
-      try { await finalize({ data: { firmId, versionId: record.version_id } }); } catch (finalizeError) {
+      try {
+        await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: record.version_id, contentSha256 } });
+        await finalize({ data: { firmId, versionId: record.version_id } });
+      } catch (finalizeError) {
         try { await failVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* keep original error */ }
         throw finalizeError;
       }
