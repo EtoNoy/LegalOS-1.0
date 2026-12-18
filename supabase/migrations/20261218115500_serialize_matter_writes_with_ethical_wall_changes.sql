@@ -434,6 +434,100 @@ begin
 end;
 $$;
 
+create or replace function public.record_document_version_checksum(
+  _firm_id uuid,
+  _version_id uuid,
+  _content_sha256 text
+) returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+  v public.document_versions%rowtype;
+  target public.documents%rowtype;
+begin
+  if auth.uid() is null or not public.is_firm_member(_firm_id) then
+    raise exception 'Your firm membership is no longer active.';
+  end if;
+
+  -- Follow the established document -> matter -> version lock order. The
+  -- checksum is mutable upload metadata, so revoking matter access must
+  -- serialize with this update just like version finalisation.
+  select * into v
+  from public.document_versions
+  where id = _version_id and firm_id = _firm_id and uploaded_by = auth.uid();
+  if not found or v.status <> 'uploading' then
+    raise exception 'This document upload is no longer pending.';
+  end if;
+
+  select * into target
+  from public.documents
+  where id = v.document_id and firm_id = _firm_id
+  for update;
+  if not found then
+    raise exception 'Document not found in this firm.';
+  end if;
+
+  if target.matter_id is not null then
+    perform 1 from public.matters
+    where id = target.matter_id and firm_id = _firm_id
+    for share;
+    if not found then
+      raise exception 'Matter not found in this firm.';
+    end if;
+  end if;
+
+  select * into v
+  from public.document_versions
+  where id = _version_id and firm_id = _firm_id and uploaded_by = auth.uid()
+  for update;
+  if not found or v.status <> 'uploading' then
+    raise exception 'This document upload is no longer pending.';
+  end if;
+  if not public.can_access_document(v.document_id, _firm_id) then
+    raise exception 'Document access is restricted.';
+  end if;
+  if _content_sha256 is null or _content_sha256 !~ '^[0-9a-f]{64} assert the intended
+-- authenticated-only grants without widening any public endpoint.
+revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) from public, anon;
+grant execute on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) to authenticated;
+revoke all on function public.issue_firm_invoice(uuid, uuid) from public, anon;
+grant execute on function public.issue_firm_invoice(uuid, uuid) to authenticated;
+revoke all on function public.record_invoice_payment(uuid, uuid, bigint, text, date, uuid) from public, anon;
+grant execute on function public.record_invoice_payment(uuid, uuid, bigint, text, date, uuid) to authenticated;
+revoke all on function public.record_matter_time_entry(uuid, uuid, text, integer, date, boolean) from public, anon;
+grant execute on function public.record_matter_time_entry(uuid, uuid, text, integer, date, boolean) to authenticated;
+revoke all on function public.adjourn_matter_event(uuid, uuid, text, text, timestamptz, timestamptz, text, text, text) from public, anon;
+revoke all on function public.record_document_version_checksum(uuid, uuid, text) from public, anon;
+grant execute on function public.adjourn_matter_event(uuid, uuid, text, text, timestamptz, timestamptz, text, text, text) to authenticated;
+grant execute on function public.record_document_version_checksum(uuid, uuid, text) to authenticated;
+
+comment on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) is
+  'Creates a draft invoice atomically. Locks the linked matter FOR SHARE so matter-access changes cannot race invoice creation.';
+comment on function public.issue_firm_invoice(uuid, uuid) is
+  'Issues a draft invoice only after locking and authorising its linked matter; already-issued retries re-check access.';
+comment on function public.record_invoice_payment(uuid, uuid, bigint, text, date, uuid) is
+  'Atomic idempotent payment entry. Locks invoice then linked matter and enforces ethical-wall access before create or replay.';
+comment on function public.record_matter_time_entry(uuid, uuid, text, integer, date, boolean) is
+  'Records matter time while holding a shared lock on the matter against concurrent ethical-wall changes.';
+comment on function public.adjourn_matter_event(uuid, uuid, text, text, timestamptz, timestamptz, text, text, text) is
+  'Adjourns a court event while holding a shared lock on the parent matter against concurrent ethical-wall changes.';
+ then
+    raise exception 'A valid SHA-256 checksum is required.';
+  end if;
+  if v.content_sha256 is not null and v.content_sha256 <> _content_sha256 then
+    raise exception 'The checksum for this upload has already been recorded.';
+  end if;
+
+  update public.document_versions
+  set content_sha256 = _content_sha256
+  where id = _version_id and firm_id = _firm_id
+    and uploaded_by = auth.uid() and status = 'uploading'
+    and content_sha256 is null;
+end;
+$;
+
 -- CREATE OR REPLACE preserves the existing function ACLs; assert the intended
 -- authenticated-only grants without widening any public endpoint.
 revoke all on function public.create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid) from public, anon;
