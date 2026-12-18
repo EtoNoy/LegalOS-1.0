@@ -268,3 +268,16 @@ Regression coverage was added in:
 The Supabase security advisor continues to report three intentionally public SECURITY DEFINER endpoints, 33 authenticated-callable SECURITY DEFINER functions and leaked-password protection disabled. These warnings remain under individual review; do not revoke grants in bulk. The current Free plan does not expose the built-in leaked-password protection setting.
 
 The older deployment notes above describe the state at their own dates. This section is the latest verified RLS policy-composition status.
+
+
+### Additional live Storage policy repair — 18 December 2026
+
+A subsequent audit of every policy on `storage.objects` found the same permissive-policy composition flaw in a broad `ALL` policy named `Private legal storage ethical wall`. Because it allowed any matching document with matter access, it OR-ed around the command-specific rules requiring an available version for reads, uploader ownership for pending writes, and uploader ownership plus failed status for deletes.
+
+The project has exactly one Storage bucket, `legal-documents`. The broad policy was removed with migration `20261218115056_remove_permissive_storage_all_policy.sql`; the four command-specific policies remain. Live verification confirms the broad policy is absent and the remaining policies retain:
+- SELECT: matching version must be `available` and matter-accessible.
+- INSERT: matching version must be `uploading`, uploaded by the current user and matter-accessible.
+- UPDATE: same uploader-owned pending-version condition in both USING and WITH CHECK.
+- DELETE: matching version must be `failed`, uploaded by the current user and matter-accessible.
+
+The new regression assertion is in `src/lib/legalos/document-storage-version-policies.test.ts`. Repository and live Supabase migration histories now both contain 87 versions with exact prefix parity. This is still a policy-catalogue verification, not a substitute for authenticated adversarial Storage API tests.
