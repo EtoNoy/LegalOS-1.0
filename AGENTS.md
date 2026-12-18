@@ -36,6 +36,12 @@
   scoping, active membership, role permissions, and matter-level access.
   Enable and configure RLS where appropriate; never rely on client-side checks
   for authorization.
+- PostgreSQL permissive RLS policies are combined with OR, not AND. Every
+  policy that can authorise a command must independently enforce the complete
+  firm, role, uploader/status, and matter-access conditions for that command.
+  Avoid broad `FOR ALL` policies alongside narrower command-specific policies
+  on sensitive tables or Storage objects; they can silently bypass the narrower
+  rules. Review the complete policy set for each table, not one policy at a time.
 - For SECURITY DEFINER functions, set a safe search_path, fully qualify
   referenced objects where practical, validate the caller and tenant access
   inside the function, and grant execution only to the intended roles.
