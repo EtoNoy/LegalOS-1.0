@@ -277,3 +277,15 @@ The ADR and roadmap commits are documentation/architecture only. Verify the CI r
 7. Continue backup/restore, retention/legal hold, OCR/indexing and document quota work.
 
 The project must not be described as production-ready. The policy-composition bypasses found in this audit have been corrected in the connected database, but end-to-end adversarial validation, staging and residency work remain outstanding.
+
+
+### Additional Storage RLS repair — 18 December 2026
+
+- Audited every `storage.objects` policy after the public-schema repair. Found the broad `Private legal storage ethical wall` ALL policy could OR around the four command-specific object rules, allowing pending/failed file reads and bypassing uploader/status restrictions on writes/deletes.
+- The connected project has exactly one Storage bucket: private `legal-documents`. Removed the broad ALL policy with live migration `20261218115056_remove_permissive_storage_all_policy`. The command-specific SELECT/INSERT/UPDATE/DELETE policies remain intact and were re-read after deployment.
+- Added a regression assertion to `src/lib/legalos/document-storage-version-policies.test.ts` to prevent the broad policy from returning.
+- Repository and live Supabase migration histories now contain 87 versions with no missing or extra prefixes.
+- Latest test source commit `3a7c382c59beca59cf7bfd9a2906953a665dc26d`; run [50289459162](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289459162) was pending at the last check. The immediately preceding policy-composition documentation commit `390c83744c9f14c9bb5bdcfcf28de8830be9c62c` passed CI in run [50289238692](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50289238692). Verify the latest exact commit's CI before declaring the branch green.
+- Lovable project was rechecked and synced to commit `3909fee18344d9c6fe598ec97500552120963b4a`; the newer Storage migration and test commits are expected to sync through the same connected GitHub branch. Lovable remains out of credits, and no Lovable build credits were consumed.
+
+Do not claim the storage access model is fully proven until real authenticated tests exercise pending/available/failed objects, cross-firm attempts, restricted-matter grants and signed-link issuance/expiry.
