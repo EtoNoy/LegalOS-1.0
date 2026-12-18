@@ -257,7 +257,12 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       const name = scanFileName(new Date(), scanLabel);
       const file = new File([pdfBytes as BlobPart], name, { type: 'application/pdf' });
       const record = await startUpload({ data: { firmId, name, category: 'Scans', status: 'received', clientId: '', matterId, folderId: '', fileSize: file.size } });
-      if (!record?.storage_path || !record.id || !record.version_id || !record.mime_type) throw new Error('The secure upload could not be prepared.');
+      if (!record?.storage_path || !record.id || !record.version_id || !record.mime_type) {
+        if (record?.id) {
+          try { await markFailed({ data: { firmId, documentId: record.id } }); } catch { /* preserve preparation error */ }
+        }
+        throw new Error('The secure upload could not be prepared.');
+      }
       let contentSha256: string;
       try {
         // Scans must use the same signature validation, checksum and resumable
