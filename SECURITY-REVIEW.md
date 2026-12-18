@@ -281,3 +281,29 @@ The project has exactly one Storage bucket, `legal-documents`. The broad policy 
 - DELETE: matching version must be `failed`, uploaded by the current user and matter-accessible.
 
 The new regression assertion is in `src/lib/legalos/document-storage-version-policies.test.ts`. Repository and live Supabase migration histories now both contain 87 versions with exact prefix parity. This is still a policy-catalogue verification, not a substitute for authenticated adversarial Storage API tests.
+
+
+## Live Supabase verification — 18 December 2026
+
+This dated section supersedes earlier historical statements in this document that described the connected Supabase migrations as unapplied or unverified. It records a limited live verification snapshot, not an independent security certification.
+
+- Connected project `lxrairlqtdyfdoasuytw` is `ACTIVE_HEALTHY`, PostgreSQL 17.12, region `ap-northeast-1`. This is not an Australian region.
+- The repository contains 87 SQL migration files and the connected database reports 87 applied migration versions. All version prefixes match.
+- Live catalogue verification found RLS enabled on all 34 public tables, no remaining `FOR ALL` policies across public and Storage schemas, and four command-specific policies on the private `legal-documents` Storage bucket.
+- The live matter ethical-wall policy-composition repair covers communications, document activity/folders/documents/versions, invoices, disclosure/evidence records, events, parties, matters, payments and tasks. The Storage ALL-policy bypass was also removed. Authenticated direct INSERT/UPDATE/DELETE on `document_versions` remains denied; authenticated SELECT is governed by the document/matter-aware policy.
+- The Supabase security advisor reports one informational RLS-enabled/no-policy table: `firm_invoice_counters`. Direct anon/authenticated table privileges are all denied and no policies exist. This is intentional: invoice numbering accesses the counter only through the SECURITY DEFINER invoice-creation RPC, which checks authenticated identity, owner/solicitor role, matter access, firm/client relationship and idempotency.
+- The advisor reports three anon-callable SECURITY DEFINER functions for intentionally public calendar-feed and website-enquiry endpoints, and 33 authenticated-callable SECURITY DEFINER functions. Search paths are pinned, but grants and function bodies still require individual review. These warnings must not be addressed with blanket revocations.
+- The performance advisor reports 40 foreign keys without covering indexes and 30 currently unused indexes. The connected project has almost no representative business data; do not add or drop indexes solely from these counters. Re-evaluate with staging query plans and representative workloads.
+- A final RLS/privilege scan found no other RLS-enabled public table with zero policies. `firm_invoice_counters` is the only such table and has no client grants.
+
+### Remaining production blockers
+
+- No separate staging environment has been established.
+- Australian data residency has not been achieved or contractually verified.
+- Client-computed SHA-256 fingerprints are not server-side integrity verification.
+- Malware scanning/quarantine, OCR, retention/legal holds, independent object backup/restore and restore drills remain incomplete.
+- No authenticated adversarial two-firm/ethical-wall integration suite has been run against a dedicated staging database.
+- Leaked-password protection remains disabled on the current Free plan.
+- Independent security and privacy/vendor review remains required before real client data or commercial release.
+
+Do not describe LegalOS as production-ready or suitable for unrestricted real legal client documents on the basis of these catalogue and static-test results.
