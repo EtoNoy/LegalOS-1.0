@@ -80,3 +80,9 @@
 - Do not mark a feature production-ready solely because its UI exists or its migration is committed. Distinguish implemented, deployed, tested and production-ready.
 - At the end of every substantial session, update `docs/DEVELOPMENT-HANDOVER.md` with the final commit, changed files, tests/CI, live Supabase state, migrations applied, risks and next priorities.
 - Keep `DEVELOPMENT-STATUS.md` as a historical log if needed; the current operational snapshot is `docs/DEVELOPMENT-HANDOVER.md`.
+## Fresh-session continuation
+
+- When the user says "Continue with LegalOS", "continue" or "C", follow the repository's `CONTINUE-LEGALOS.md` playbook. Treat it as the mandatory session-start and end-of-session workflow.
+- The playbook requires fresh inspection of the current `main` branch, actual source code, tests, migrations, latest CI and live Supabase state; do not rely on chat memory or stale handover claims.
+- Choose and execute the next justified development task without asking the user to reselect work when the repository and roadmap provide enough direction.
+- At the end of every substantial session, update the development handover with verified outcomes and next priorities, then verify the final commit.
