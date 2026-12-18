@@ -27,8 +27,11 @@ The following canonical documents have been created or aligned:
 - `docs/DEVELOPMENT-HANDOVER.md` — this operational handover.
 - `docs/README.md` — documentation index.
 - `CLAUDE.md` — Claude Code entry point importing `AGENTS.md`.
+- `CONTINUE-LEGALOS.md` — mandatory fresh-session continuation playbook.
 - `AGENTS.md` — expanded shared instructions for both coding agents, including standing Supabase authorisation and spending boundaries.
 - `README.md`, `DEVELOPMENT-STATUS.md` and ADR-001 — corrected to distinguish current facts from historical notes.
+
+The continuation playbook is linked from the root README, documentation index, `AGENTS.md` and `CLAUDE.md`. Saying Continue with LegalOS directs a fresh agent to inspect the latest repository and live backend, select and implement the next justified task, run verification, commit to `main` and update this handover. If repository access is unavailable, the agent must disclose that rather than pretend to inspect it.
 
 These changes are documentation and agent guidance only. No application source, database schema, live Supabase data, Auth configuration or Storage configuration was changed in this documentation session.
 
@@ -138,3 +141,13 @@ At the end of every substantial session, update this file with:
 - next three to seven concrete priorities.
 
 Do not write "complete" where only a UI stub, local test or migration file exists. Distinguish committed, deployed, tested and production-ready.
+
+
+## 10. Continuation playbook implementation
+
+- Added root-level `CONTINUE-LEGALOS.md` and made it mandatory through `AGENTS.md` and `CLAUDE.md`.
+- Added the one-line continuation workflow to the root README and documentation index.
+- Added the playbook milestone to Phase 0 of the roadmap.
+- The playbook explicitly requires current repository access, source-code inspection, live Supabase/CI verification, evidence-based task selection, implementation, tests, direct-main commit and handover update.
+- Current branch head before this handover refresh: `78e7a1de0cabd803f4a663dad9afc9a1a9ce4614`.
+- Latest CI run observed for that commit: [run 50281384305](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50281384305), queued at the time of this update. Earlier repeated documentation pushes caused some superseded runs to be cancelled; do not treat those cancellations as test failures. Verify the final run for the handover commit before declaring CI green.
