@@ -387,3 +387,44 @@ A deeper SECURITY DEFINER review identified a time-of-check/time-of-use race. Se
 4. Establish an approved Australian-region staging environment before further major backend work.
 5. Continue Document Centre ingestion integrity, malware quarantine, independent object backup/restore, retention and OCR only after the staging/vendor gates are resolved.
 6. Exercise enquiry → client → matter → document/task/time → invoice → payment in a connected test environment.
+
+
+## 17. Direct RLS matter-write serialization — 18 December 2026
+
+### Additional race found
+
+After the SECURITY DEFINER repair in section 16, the live privilege audit showed that authenticated users also have direct INSERT/UPDATE/DELETE privileges on multiple matter-linked tables. RLS predicates enforce access at statement evaluation, but they do not by themselves hold a lock on the parent matter until the write commits. Those direct write paths could therefore race an owner's matter restriction change.
+
+### Implemented and deployed
+
+- Added and applied `20261218121714_serialize_rls_matter_writes_with_ethical_wall_changes`.
+- Added `public.lock_matter_access_for_write()`, a SECURITY DEFINER trigger function with an empty search path. It requires an authenticated active firm member, locks every old/new matter row `FOR SHARE` in deterministic UUID order, verifies the matter belongs to the row's firm and rechecks `can_access_matter` before the write proceeds.
+- Added enabled BEFORE-write triggers to 11 tables: `communications`, `document_folders`, `documents`, `invoices`, `matter_disclosure_items`, `matter_events`, `matter_evidence_custody_events` (INSERT only), `matter_evidence_items`, `matter_parties`, `matter_time_entries` and `tasks`.
+- UPDATE operations moving a row between matters lock both old and new matter rows in deterministic order. Firm changes are rejected.
+- Parent-matter FK cascades are allowed through the nested-trigger path; ordinary user-initiated deletes still take the matter lock and pass the access check.
+- The trigger function has no direct EXECUTE grant to anon or authenticated API roles; the trigger executes it under its owner context.
+- Added `src/lib/legalos/direct-matter-write-serialization-security.test.ts` covering trigger attachment, lock/access order, firm boundaries, cascade behaviour and grants.
+
+### Live verification
+
+- Live Supabase reports 11 enabled `zz_lock_matter_access_before_write` triggers on the intended tables.
+- Trigger function is SECURITY DEFINER, has an empty search path and is not directly executable by anon/authenticated.
+- 34/34 public tables still have RLS enabled; zero permissive `FOR ALL` policies remain.
+- Repository and live Supabase migration ledger now match exactly: 89 SQL migration files and 89 applied versions, no missing or extra prefixes. The new migration's actual ledger version is `20261218121714`; the repository filename was aligned to that version.
+- The preceding content/test commit `613ccc18f3314ffd613fc3252cafa5bb6532f333` passed CI run [50293275957](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50293275957). Verify the exact latest branch head after filename alignment before declaring it green.
+- Lovable synced through the latest code branch at the time of this check; it remains `needs_attention / out_of_credits`. No Lovable credits were consumed.
+
+### Important operational boundary
+
+- The trigger intentionally fails closed when there is no authenticated user identity. Future background workers using the service-role key must not bypass this by weakening the trigger. Design an explicitly scoped server-side processing path and test it before enabling automated document processing.
+- Static regression tests and catalogue verification do not simulate concurrent transactions. Real two-session race tests against a dedicated staging database are still required.
+- No staging project exists, and the connected database remains in `ap-northeast-1`. This is not Australian data residency.
+- These protections do not replace a full independent security review or make the application production-ready.
+
+### Next priorities
+
+1. Verify CI for the exact final commit after migration filename alignment.
+2. Create authenticated two-session concurrency tests in an approved staging project for both SECURITY DEFINER and direct RLS writes racing matter access revocation.
+3. Continue individual SECURITY DEFINER grant/body review and validate the full tenant/role/matter access matrix.
+4. Resolve Australian data residency and staging before further high-risk backend work.
+5. Continue document quarantine, server-side byte verification, backup/restore, retention/legal holds and OCR after the staging/provider gates are satisfied.
