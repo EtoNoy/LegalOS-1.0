@@ -23,7 +23,7 @@ LegalOS must not be considered production-ready for real client files until data
 - No Supabase development branches were present at last verification.
 - Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. This is a development dataset, not evidence of backup readiness.
 - No off-site Storage object backup or restore drill has been verified.
-- The current project has been operated on the Free plan; confirm the plan in the dashboard before relying on any backup feature or retention period.
+- The connected Supabase organization is currently on the Free plan (verified 18 December 2026). Do not assume automated daily database backups or PITR are available; re-check plan and backup entitlements before relying on them.
 
 ## 3. Required backup layers
 
