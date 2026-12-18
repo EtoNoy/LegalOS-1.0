@@ -453,3 +453,6 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 - No blanket EXECUTE revocations were applied. Public endpoints remain available as designed; authenticated RPC grants remain scoped.
 - The leaked-password protection warning remains open on the current Free organization plan. Revisit after a plan/security configuration decision.
 - The security advisor still reports one informational RLS-enabled/no-policy table, `firm_invoice_counters`; it has no anon/authenticated table privileges and is accessed only inside the guarded invoice-creation SECURITY DEFINER function.
+
+
+- Additional Storage capacity audit: the private `legal-documents` bucket currently caps each object at 52,428,800 bytes (50 MiB) and allows PDF, Office, RTF, text/CSV, EML and common image formats. Supabase documentation states Free global per-file limit is 50 MB; Pro/Team can configure up to 500 GB per file and Enterprise is custom. This does not mean terabyte-scale storage is included: total storage quota, egress, object backup, region and plan costs must be evaluated separately before rollout.
