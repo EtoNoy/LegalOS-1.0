@@ -1,0 +1,129 @@
+# LegalOS Backup and Restore Runbook
+
+**Status:** design and operational checklist only. No automated backup job or successful restore drill has been configured or verified.
+
+## 1. Why this is a release requirement
+
+LegalOS stores legal matter records and private document bytes. A database backup alone is not a complete LegalOS backup:
+
+- Supabase's database backup contains PostgreSQL data, but Storage object bytes are not included.
+- The Supabase CLI `db dump` excludes Supabase-managed `auth` and `storage` schemas. Its default output is schema-only; roles and data require separate flags.
+- A database restore can therefore restore document metadata and version rows while the actual files remain missing unless Storage objects are backed up separately.
+- Supabase documents automated daily database backups for Pro, Team and Enterprise plans. Free projects should export data regularly and maintain off-site backups. Point-in-Time Recovery is a separately priced add-on for eligible paid projects.
+
+LegalOS must not be considered production-ready for real client files until database and object backups are both configured, encrypted, access-controlled, monitored and successfully restored in a separate environment.
+
+## 2. Current project snapshot
+
+- Supabase project ref: `lxrairlqtdyfdoasuytw`
+- Region: `ap-northeast-1` (not Australia)
+- PostgreSQL: 17.12
+- Private Storage bucket: `legal-documents`
+- Applied migrations at last verification: 89
+- No Supabase development branches were present at last verification.
+- No off-site Storage object backup or restore drill has been verified.
+- The current project has been operated on the Free plan; confirm the plan in the dashboard before relying on any backup feature or retention period.
+
+## 3. Required backup layers
+
+### A. Database
+
+Use the Supabase CLI, authenticated to the intended project. Store output only in an encrypted backup destination outside GitHub and outside the same Supabase project.
+
+Example logical export (run from a trusted operator workstation with the Supabase CLI and Docker available):
+
+```bash
+supabase login
+supabase link --project-ref lxrairlqtdyfdoasuytw
+
+# Roles, schema and data are separate exports.
+supabase db dump --linked --role-only -f roles.sql
+supabase db dump --linked -f schema.sql
+supabase db dump --linked --data-only --use-copy -f data.sql
+```
+
+The schema dump does not include data or custom roles by default. These commands do not export Supabase-managed Auth or Storage schemas. Never put database passwords, access tokens, service-role keys or raw client data in the repository.
+
+For a paid plan, verify the actual dashboard backup schedule, retention window and restore availability rather than assuming a plan upgrade automatically satisfies LegalOS requirements. Consider PITR only after reviewing its additional compute and recurring costs.
+
+### B. Storage object bytes
+
+Back up every object in the private `legal-documents` bucket independently of the database.
+
+The backup process must preserve:
+
+- Exact bucket and object path (the document version rows reference these paths).
+- Object bytes without transformation.
+- Content type, cache-control and supported object metadata.
+- Object size and a cryptographic digest calculated by the backup process.
+- A manifest mapping object path to document ID, version ID, upload status, size, content type and digest.
+
+Use a separate encrypted destination in a different failure domain and, where possible, a separate account/provider. Restrict access to named operators, require MFA, log reads/writes, and prevent routine application credentials from deleting backup copies. Keep backup retention and legal-hold rules consistent with the firm's obligations.
+
+Do not assume database snapshots, `supabase db dump`, or a cloned project contain Storage object bytes. Supabase's documented project-clone workflow also requires Storage buckets and objects to be reconfigured/transferred separately.
+
+### C. Configuration and recovery material
+
+Maintain a separate, encrypted operator record for:
+
+- Auth provider settings, redirect URLs, SMTP configuration and MFA recovery.
+- Supabase project identifiers, region, bucket privacy/configuration and relevant quotas.
+- Edge Function source/configuration, scheduled jobs and webhooks, if introduced.
+- DNS/custom-domain and email configuration.
+- Encryption key ownership, rotation and emergency access procedures.
+- Exact application commit and migration version used for each backup.
+
+Do not store secrets in this runbook or GitHub.
+
+## 4. Suggested operating targets (must be approved by the firm)
+
+These are proposed targets, not currently configured service guarantees:
+
+| Item | Proposed target |
+|---|---|
+| Database export | At least daily; more frequent if acceptable RPO requires it |
+| Storage object backup | Daily incremental/object-level backup, with a verified full baseline |
+| Database retention | 35 daily points plus longer-term monthly points, subject to legal retention policy |
+| Object retention | Same or longer than database retention; preserve held evidence |
+| Backup encryption | In transit and at rest |
+| Backup access | MFA, least privilege, audit log, separate credentials |
+| Restore drill | Monthly in isolated staging; record duration and data loss |
+| Recovery objectives | Firm must approve explicit RPO/RTO before production |
+
+## 5. Restore procedure
+
+Restore only into a separate, isolated recovery/staging project until the complete process has been validated.
+
+1. Create/prepare an approved destination project in the required Australian region. Do not overwrite the live project.
+2. Restore database roles, schema and data using the documented Supabase restore process for the selected Postgres version.
+3. Recreate required Auth settings, redirect URLs, email provider configuration, API keys and project secrets. Auth and Storage managed schemas are not included in the ordinary CLI dump.
+4. Recreate the private `legal-documents` bucket with the correct privacy and upload limits.
+5. Restore object bytes to their exact original object paths. Do not make the bucket public.
+6. Verify each restored object against the independent manifest digest and size.
+7. Verify document/version rows, current-version pointers, upload states and storage paths.
+8. Reapply or verify RLS policies, grants, SECURITY DEFINER search paths, triggers, Storage policies and all migrations.
+9. Test sign-in, firm membership, ethical walls, document preview/download, uploads, version history, billing and client/matter relationships using test identities.
+10. Record restore duration, missing objects, failed checks, data loss and remediation. Do not connect the restored environment to real clients until approved.
+
+A database restore may cause downtime. Review the current Supabase restore workflow and confirm the selected restore point before proceeding.
+
+## 6. Restore verification checklist
+
+- [ ] Database dump completes and archive integrity is verified.
+- [ ] Storage export includes every object and has a signed manifest.
+- [ ] Database and Storage backups are encrypted and stored separately from the source project.
+- [ ] Backup access is restricted and logged.
+- [ ] Restore into a clean isolated project succeeds.
+- [ ] All expected migrations and schema objects are present.
+- [ ] All 34 public tables retain RLS.
+- [ ] Storage bucket remains private and all object paths resolve.
+- [ ] Object size and digest match the independent manifest.
+- [ ] Restricted matter access is tested with multiple firm users.
+- [ ] Document preview/download and version history work.
+- [ ] Authentication and email flows work after reconfiguration.
+- [ ] Recovery time and recovery point are measured and meet approved targets.
+- [ ] Firm owner signs off the drill and remediation.
+
+## 7. Release gate
+
+Until this runbook is implemented and a restore drill is successful, LegalOS must be treated as a development system only. A database backup without Storage object backup is not an acceptable legal-document recovery plan.
