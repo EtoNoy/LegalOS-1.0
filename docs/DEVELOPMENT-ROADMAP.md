@@ -89,7 +89,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 84 repository migrations match the connected project's 84 applied migration versions (verified 18 December 2026).
+- [x] 87 repository migrations match the connected project's 87 applied migration versions (verified 18 December 2026).
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
