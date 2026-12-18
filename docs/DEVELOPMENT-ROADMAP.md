@@ -1,0 +1,177 @@
+# LegalOS Development Roadmap
+
+**Last reviewed:** 18 December 2026  
+**Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
+**Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
+
+> This roadmap is a prioritised delivery plan, not a promise of dates. Check the code and live environment before marking any item complete. Do not repeat work that is already implemented.
+
+## How to use the roadmap
+
+- **Now** means the next highest-value work, not a claim that it has already started.
+- **In progress** means code exists but the end-to-end capability still needs completion or verification.
+- **Later** means intentionally deferred.
+- Mark an item complete only when its acceptance criteria are met and evidence is recorded in the handover.
+- Reprioritise when testing with the initial firm reveals a more important blocker.
+- Keep the master vision unchanged during ordinary roadmap maintenance.
+
+## Current product strategy
+
+Build a trustworthy, usable core legal-practice system first. Deepen existing matter and document workflows, verify security against the live backend, and close operational gaps. Then build the shared AI foundation and LegalOS Intelligence. Design for mobile and multi-provider AI now, but do not divert effort into a separate mobile product before the shared services and core workflows are ready.
+
+## Phase 0 — Establish a reliable development system
+
+**Objective:** Make it easy for any coding agent or developer to understand the project and continue safely.
+
+- [x] Preserve the stable master product vision separately from implementation.
+- [x] Establish this product blueprint, roadmap, architecture and handover structure.
+- [x] Keep shared coding instructions in `AGENTS.md`.
+- [x] Add a Claude Code entry point that imports the same instructions.
+- [x] Verify repository and live Supabase migration histories are aligned.
+- [ ] Maintain a repeatable non-production migration/testing environment.
+- [ ] Add automated checks for migration history drift and required documentation freshness.
+- [ ] Document a repeatable local development and end-to-end test setup, including required environment variables by name (never values).
+
+**Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
+
+## Phase 1 — Complete and validate the core practice-management product
+
+**Objective:** Make existing core workflows dependable for the initial Australian law-firm use case.
+
+### 1A. Matter and client workflows
+- [x] Live client and matter records with firm-scoped access.
+- [x] Matter workspaces with overview, tasks, documents, activity and billing sections.
+- [x] Matter dates/events, defence details and related people/parties foundations.
+- [x] CRM enquiry pipeline, follow-up and conversion foundations.
+- [ ] Verify the complete enquiry-to-client-to-matter journey in a connected test environment.
+- [ ] Improve matter correspondence and activity context without duplicating the communications register.
+- [ ] Complete firm onboarding, firm switching and membership lifecycle.
+- [ ] Complete professional profiles, signatures, invitation lifecycle and granular permission presets.
+- [ ] Verify personal timezone handling consistently across deadlines, calendars, notifications and display.
+
+### 1B. Document Centre — highest-priority product subsystem
+- [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.
+- [x] Immutable document versions and upload finalisation workflow.
+- [x] Resumable upload support and upload recovery foundations.
+- [x] Short-lived authorised previews/downloads and document activity records.
+- [x] Firm/matter access checks and ethical-wall-aware document access.
+- [x] Document metadata search, keyset pagination, saved views and folder hierarchy foundations.
+- [x] Failed-upload cleanup verification against the actual Storage object row.
+- [ ] Complete end-to-end adversarial testing for cross-firm, restricted-matter, pending, failed, deleted and historical versions.
+- [ ] Implement server-verified checksums/integrity rather than relying only on client-calculated digests.
+- [ ] Implement malware scanning and quarantine before files become available.
+- [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
+- [ ] Move remaining client-side register filtering/counting to bounded server-side queries without breaking saved views, selection or integrity review.
+- [ ] Implement retention schedules, legal holds, defensible deletion and restoration workflows.
+- [ ] Implement independent object backup/replication and prove restoration of both object bytes and Postgres metadata.
+- [ ] Implement firm storage quotas, usage reporting, lifecycle monitoring and operational alerts.
+- [ ] Evaluate a provider-neutral storage adapter and enterprise object storage only against verified requirements.
+
+### 1C. Tasks, calendar and Quick Add
+- [x] Live firm task queue, assignments, status changes and dashboard refresh.
+- [x] Court-date and task reminders foundations.
+- [x] Quick Add for existing supported workflows, including time capture and draft invoice creation.
+- [ ] Audit the entire Quick Add menu against existing full-page workflows; add only missing, genuinely faster workflows.
+- [ ] Add safe natural-language Quick Add only after a validated intent schema, preview and confirmation flow exist.
+- [ ] Complete calendar provider integrations and robust timezone handling.
+- [ ] Verify notifications, delivery, preferences and access scoping.
+
+### 1D. Billing and finance
+- [x] Time entries and audited correction workflow.
+- [x] Draft invoice creation with saved firm billing defaults.
+- [x] Transactional/idempotent payment recording foundations.
+- [x] Ethical-wall-aware billing aggregate and payment-write protections deployed.
+- [x] Currency-aware billing summary and firm analytics foundations.
+- [ ] Test complete billing workflows with realistic multi-matter and restricted-matter scenarios.
+- [ ] Complete invoice review, issue, delivery, reminders, receipts and payment reconciliation.
+- [ ] Design trust-accounting requirements separately before claiming support.
+- [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
+
+### 1E. Security and production readiness
+- [x] 84 repository migrations match the connected project's 84 applied migration versions (verified 18 December 2026).
+- [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
+- [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
+- [ ] Run automated adversarial cross-firm and ethical-wall tests against a real test database.
+- [ ] Review all SECURITY DEFINER functions individually, including intended grants, auth identity, firm membership and matter access.
+- [ ] Enable leaked-password protection by upgrading the Supabase plan if justified and explicitly approved; it is unavailable on the current Free plan.
+- [ ] Confirm the appropriate Australian data-residency arrangement. The connected project currently reports `ap-northeast-1`; do not treat this as Australian residency.
+- [ ] Complete MFA/session configuration review, secret rotation policy, monitoring and incident response.
+- [ ] Perform an independent application security assessment before real client-data use or commercial launch.
+- [ ] Verify database backup restore and independent document-object restore.
+
+**Phase 1 exit criteria:** The initial firm can complete real-world workflows in a controlled test environment; tenant and ethical-wall controls have adversarial evidence; document backup/recovery is tested; data-residency and vendor requirements are resolved; outstanding security limitations are explicitly accepted or fixed.
+
+## Phase 2 — AI foundation
+
+**Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
+
+- [ ] Define a server-only AI orchestration service and typed task interface.
+- [ ] Define provider adapters (initial candidates: OpenAI and Anthropic) without exposing provider secrets to the browser.
+- [ ] Define firm-level provider configuration and model/task routing.
+- [ ] Define a permission-aware context assembly service for clients, matters, documents and firm records.
+- [ ] Enforce firm membership, role permissions and ethical walls before retrieval and before any provider request.
+- [ ] Define document ingestion pipeline: malware scan → type validation → extraction/OCR → indexing → permission-aware retrieval.
+- [ ] Add a vector/semantic search strategy only alongside source-level access checks and exact-record retrieval.
+- [ ] Define structured citations/provenance for every retrieved source and distinguish source evidence from model-generated analysis.
+- [ ] Add provider retention/training/location policy checks, configurable data minimisation and sensitive-data controls.
+- [ ] Add AI audit events, usage metering, cost limits, quotas, latency/error metrics and safe retries.
+- [ ] Create evaluation datasets and regression tests using synthetic or approved redacted legal material.
+- [ ] Add user controls for provider/model selection where appropriate; do not expose unsafe technical complexity.
+
+**Exit criteria:** A user can make a controlled test request and receive a source-grounded result from authorised context; unauthorised and ethical-wall-restricted material is never included; costs, errors and provenance are observable.
+
+## Phase 3 — LegalOS Intelligence
+
+**Objective:** Deliver the highest-value legal AI workflows using the shared foundation.
+
+Suggested order:
+1. [ ] Matter Q&A and matter summaries, with source links and explicit uncertainty.
+2. [ ] Legal Drafting Studio: editable drafts saved as document versions, firm templates, letterheads and drafting preferences.
+3. [ ] Correspondence and email drafting, with review before sending.
+4. [ ] Document summaries, extraction and comparison.
+5. [ ] Chronologies, issue lists, missing-information checks and next-action suggestions.
+6. [ ] Precedent and firm-knowledge retrieval with access controls and provenance.
+7. [ ] Legal research integrations and citation verification against authoritative sources.
+8. [ ] AI-assisted Quick Add and workflow preparation with previews and explicit approvals.
+9. [ ] Firm Intelligence for authorised operational reporting.
+
+**Exit criteria:** AI outputs are auditable, editable and source-grounded; no legal citation or firm fact is treated as verified without evidence; high-impact actions require human approval; quality is evaluated on real workflows before broad release.
+
+## Phase 4 — Connected mobile application
+
+**Objective:** Extend the same LegalOS platform to a dedicated mobile experience.
+
+- [ ] Define mobile product requirements and supported iOS/Android stack after reviewing the shared API/service architecture.
+- [ ] Reuse the same identity, firm membership, permissions, matter ethical walls and audit model.
+- [ ] Build mobile navigation around search, matters, documents, tasks, calendar and LegalOS Intelligence.
+- [ ] Add voice input and conversational assistant with source-grounded answers.
+- [ ] Add document preview, scan, upload, download and secure offline boundaries.
+- [ ] Add mobile Quick Add for notes, tasks, reminders and time entries.
+- [ ] Add privacy-aware notifications and biometric/device security options.
+- [ ] Design safe hands-free/vehicle use: voice-first, minimal distraction, defer consequential approvals and never encourage interaction while driving.
+- [ ] Test lost-device, session revocation, offline cache, attachment and notification privacy scenarios.
+
+**Exit criteria:** Mobile is a secure client of the same platform, not a second database or a shortcut around desktop permissions.
+
+## Phase 5 — Commercial readiness and scale
+
+- [ ] Firm onboarding, migration/import tools and guided setup.
+- [ ] Subscription/billing architecture and tier/usage entitlements.
+- [ ] Support, documentation, training and customer feedback process.
+- [ ] Service monitoring, alerting, backups, disaster recovery and incident response.
+- [ ] Performance/load testing with realistic firm and document volumes.
+- [ ] Enterprise options for dedicated isolation, storage, residency and contractual requirements.
+- [ ] Integration marketplace/catalogue and provider lifecycle management.
+- [ ] Independent penetration test, privacy review and legal/vendor assessments.
+- [ ] Release management, staging/production separation and rollback procedures.
+- [ ] Public launch only after the production-readiness checklist is signed off.
+
+## Immediate next priorities
+
+1. Complete a real test-environment and security verification plan, including the region/data-residency decision.
+2. Finish the Document Centre's remaining integrity, malware, OCR/search, server-side query and backup/recovery gaps.
+3. Test the complete matter/client/task/time/invoice workflows end to end.
+4. Establish the shared AI foundation design only after the data-access and document-processing boundaries are sufficiently clear.
+5. Build the first LegalOS Intelligence workflows around the lawyer's real drafting and matter-management needs.
+
+These priorities should be re-evaluated against the live code and current handover before every substantial development session.
