@@ -342,3 +342,48 @@ Do not claim the storage access model is fully proven until real authenticated t
 
 - Current `main` head after the migration-count correction: `61c864e140f4dad86dd93678861aee058ec331cf`.
 - Exact-commit CI run [50290814161](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50290814161) was pending at the time of this update. Recheck it before declaring this documentation update green.
+
+
+## 16. Ethical-wall write-race hardening — 18 December 2026
+
+### Finding
+
+A deeper SECURITY DEFINER review identified a time-of-check/time-of-use race. Several matter-bound write RPCs called `can_access_matter` but did not lock the parent matter while committing the write. Since `set_matter_access` takes `FOR UPDATE` on the matter row, a concurrent access revocation could otherwise race the authorised write. The document-version workflows already used a shared parent-matter lock; the same serialization boundary is now applied to the remaining write paths.
+
+### Implemented and deployed
+
+- Added forward-only migration `20261218121227_serialize_matter_writes_with_ethical_wall_changes.sql`, applied to the connected Supabase project.
+- `create_firm_invoice`: locks the linked matter `FOR SHARE` before the access check and keeps the lock through invoice creation/idempotent return.
+- `issue_firm_invoice`: locks and checks the linked matter before returning an already-issued invoice, closing the previous early-return-before-access-check path.
+- `record_invoice_payment` (the active idempotent overload): locks invoice then matter and holds the matter lock through access validation, replay and payment write.
+- `record_matter_time_entry`: locks the matter before checking access and inserting time.
+- `adjourn_matter_event`: locks the event, then its parent matter, before access check and adjournment.
+- `record_document_version_checksum`: now follows document → matter → version lock order, re-reads the version after locking and checks access before changing upload metadata.
+- Preserved pinned search paths and authenticated-only execution grants; the legacy non-idempotent payment overload remains unavailable to browser roles.
+- Added `src/lib/legalos/matter-write-serialization-security.test.ts` covering lock order, access-check order, idempotent issue/payment paths, document checksum mutation and grants.
+- Added `src/lib/legalos/public-endpoint-security.test.ts` covering calendar-feed secret hashing/revocation, active membership, ethical-wall filtering, public intake data minimisation and anonymous submission limits.
+- Added `src/lib/legalos/matter-access-administration-security.test.ts` covering owner-only restriction changes, active same-firm grants, row locking and audit history.
+
+### Verification
+
+- GitHub Actions run [50292575265](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50292575265) passed automated tests, ESLint, production build and TypeScript checks for the pre-filename-alignment commit.
+- Live Supabase verification after applying migration: all six intended RPCs have the expected fixed search path, authenticated execution, no anon execution, and the shared matter lock appears before the access check. The old non-idempotent payment overload remains non-executable by authenticated/anon roles.
+- Supabase migration ledger and repository filenames now match exactly: 88 versions, no missing or extra prefixes. The new applied version is `20261218121227`; the repository filename was aligned to that exact version. Do not rename it.
+- Lovable synced through commit `15c2840f2068cef3712650284a8c352046ce7bbd`; it remains `needs_attention / out_of_credits`. No Lovable credits were consumed.
+- The latest branch commit is `15c2840f2068cef3712650284a8c352046ce7bbd`. Verify its exact CI run before declaring the latest branch head green; the prior successful run predates the migration filename alignment and the final test-path update.
+
+### Remaining caveats
+
+- No staging project exists. This migration was applied to the connected project under the standing backend-change authorisation after source review and successful CI for the migration/test content. This is not a substitute for staging or adversarial multi-user testing.
+- Static tests and catalogue checks do not simulate concurrent transactions. Add real two-session PostgreSQL tests that race `set_matter_access` against each write RPC before production readiness.
+- Region remains `ap-northeast-1`; Australian data residency remains unresolved.
+- Do not claim server-side file checksum verification: this change only secures the write of the client-supplied checksum metadata. Server-side byte verification, malware quarantine, OCR, backup/restore and retention/legal holds remain open.
+
+### Next priorities
+
+1. Verify CI for the latest exact branch head after the migration filename alignment.
+2. Add real concurrent transaction tests against staging for access revocation racing each matter-bound write.
+3. Continue individual SECURITY DEFINER function review and verify the complete tenant/role/matter authorization matrix.
+4. Establish an approved Australian-region staging environment before further major backend work.
+5. Continue Document Centre ingestion integrity, malware quarantine, independent object backup/restore, retention and OCR only after the staging/vendor gates are resolved.
+6. Exercise enquiry → client → matter → document/task/time → invoice → payment in a connected test environment.
