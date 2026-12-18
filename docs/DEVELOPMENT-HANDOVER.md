@@ -327,3 +327,18 @@ Do not claim the storage access model is fully proven until real authenticated t
 5. Add document OCR/content indexing only after the ingestion and access-control boundaries are proven.
 6. Test enquiry → client → matter → document/task/time → invoice → payment end to end.
 7. Specify independent Storage object backup, legal holds, retention and tested restore.
+
+
+### Additional live Supabase advisor review — 18 December 2026
+
+- Re-ran the current Supabase security and performance advisors after the RLS repairs.
+- Security advisor reports one informational `rls_enabled_no_policy` finding: `public.firm_invoice_counters`. Inspected live privileges: RLS is enabled, there are no policies, and anon/authenticated have no SELECT/INSERT/UPDATE/DELETE table privileges. The only discovered application use is inside the SECURITY DEFINER `create_firm_invoice` RPC, which checks `auth.uid()`, owner/solicitor firm role, matter access, client/firm consistency and an idempotency key before using the counter. This is an intentionally private internal counter table, not an exposed-table policy omission; retain the restrictive configuration.
+- Security advisor still reports three anon-callable SECURITY DEFINER endpoints (calendar feed token, public intake firm lookup, public enquiry submission) and 33 authenticated-callable SECURITY DEFINER functions. These are warnings requiring individual function/grant review, not instructions to revoke all grants. No broad grant changes were made.
+- Performance advisor reports 40 foreign keys without covering indexes and 30 indexes currently classified as unused. Reviewed live table statistics: the connected project contains almost no representative business data (most affected tables estimate zero rows; only a handful of task/enquiry reads are visible). Therefore it would be premature to add 40 indexes or drop 30 indexes based on this development project's tiny workload. Add indexes only after reviewing query patterns, FK delete/update behaviour, existing composite-index prefixes and realistic staging/load-test data. Do not drop unused indexes without production-like evidence.
+- The live RLS/privilege scan across public tables found no additional exposed RLS-enabled table with zero policies; `firm_invoice_counters` is the sole no-policy finding and has no client grants.
+- No database changes were made from these advisor findings.
+
+### Documentation commit state
+
+- Current `main` head after the migration-count correction: `61c864e140f4dad86dd93678861aee058ec331cf`.
+- Exact-commit CI run [50290814161](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50290814161) was pending at the time of this update. Recheck it before declaring this documentation update green.
