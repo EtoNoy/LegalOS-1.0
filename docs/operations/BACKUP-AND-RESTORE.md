@@ -18,14 +18,21 @@ LegalOS must not be considered production-ready for real client files until data
 - Supabase project ref: `lxrairlqtdyfdoasuytw`
 - Region: `ap-northeast-1` (not Australia)
 - PostgreSQL: 17.12
-- Private Storage bucket: `legal-documents`
+- Private Storage bucket: `legal-documents` (50 MiB per-object limit; allowlist covers PDF, Office documents, RTF, text/CSV, EML and common image formats)
 - Applied migrations at last verification: 89
 - No Supabase development branches were present at last verification.
 - Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. This is a development dataset, not evidence of backup readiness.
+- Current Free-plan global upload limit is 50 MB; the bucket limit is 52,428,800 bytes (50 MiB). Supabase documents up to 500 GB per file on Pro/Team and custom Enterprise limits, subject to plan, storage quota and configuration. This is a material constraint for large evidence files and must be reviewed before firm rollout.
 - No off-site Storage object backup or restore drill has been verified.
 - The connected Supabase organization is currently on the Free plan (verified 18 December 2026). Do not assume automated daily database backups or PITR are available; re-check plan and backup entitlements before relying on them.
 
-## 3. Required backup layers
+## 3. Storage capacity and accepted document types
+
+The current bucket accepts PDF, Word, Excel, PowerPoint, RTF, plain text, CSV, EML (`message/rfc822`), JPEG, PNG, TIFF and WebP. It does not currently accept arbitrary archives or video formats. Do not broaden the allowlist casually: archives and uncommon formats increase the need for server-side file inspection and malware quarantine.
+
+The current 50 MiB object cap is a Free-plan ceiling, not a sensible long-term target for all law-firm evidence. Supabase documents a global per-file limit up to 500 GB on Pro/Team and custom Enterprise limits, but the firm must separately evaluate total storage quota, egress, object counts, backup costs, region and support commitments. Do not raise the limit or upgrade the plan without a documented workload and cost decision.
+
+## 4. Required backup layers
 
 ### A. Database
 
@@ -76,7 +83,7 @@ Maintain a separate, encrypted operator record for:
 
 Do not store secrets in this runbook or GitHub.
 
-## 4. Suggested operating targets (must be approved by the firm)
+## 5. Suggested operating targets (must be approved by the firm)
 
 These are proposed targets, not currently configured service guarantees:
 
@@ -91,7 +98,7 @@ These are proposed targets, not currently configured service guarantees:
 | Restore drill | Monthly in isolated staging; record duration and data loss |
 | Recovery objectives | Firm must approve explicit RPO/RTO before production |
 
-## 5. Restore procedure
+## 6. Restore procedure
 
 Restore only into a separate, isolated recovery/staging project until the complete process has been validated.
 
@@ -108,7 +115,7 @@ Restore only into a separate, isolated recovery/staging project until the comple
 
 A database restore may cause downtime. Review the current Supabase restore workflow and confirm the selected restore point before proceeding.
 
-## 6. Restore verification checklist
+## 7. Restore verification checklist
 
 - [ ] Database dump completes and archive integrity is verified.
 - [ ] Storage export includes every object and has a signed manifest.
@@ -125,14 +132,16 @@ A database restore may cause downtime. Review the current Supabase restore workf
 - [ ] Recovery time and recovery point are measured and meet approved targets.
 - [ ] Firm owner signs off the drill and remediation.
 
-## 7. Release gate
+## 8. Release gate
 
 Until this runbook is implemented and a restore drill is successful, LegalOS must be treated as a development system only. A database backup without Storage object backup is not an acceptable legal-document recovery plan.
 
 
-## 8. Official references
+## 9. Official references
 
 - [Supabase database backups](https://supabase.com/docs/guides/platform/backups)
 - [Supabase CLI: `supabase db dump`](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Supabase backup and restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
 - [Supabase restore to a new project](https://supabase.com/docs/guides/platform/clone-project)
+- [Supabase Storage file limits](https://supabase.com/docs/guides/storage/uploads/file-limits)
+- [Supabase Storage object downloads and S3-compatible bulk access](https://supabase.com/docs/guides/storage/management/download-objects)
