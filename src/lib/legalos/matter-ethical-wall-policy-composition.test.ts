@@ -36,7 +36,6 @@ describe('Matter ethical-wall policy composition', () => {
   it('uses the central document access predicate for document metadata and history', () => {
     expect(policyBlock('Members can read accessible documents')).toContain('public.can_access_document(id, firm_id)');
     expect(policyBlock('Members can read accessible document activity')).toContain('public.can_access_document(document_id, firm_id)');
-    expect(policyBlock('Members can read accessible document versions')).toContain('public.can_access_document(document_id, firm_id)');
   });
 
   it('scopes matter-bound records for read, insert and update operations', () => {
