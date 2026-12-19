@@ -71,25 +71,25 @@ This list is a summary, not a guarantee that every workflow is production-ready.
 
 Known future or incomplete areas include OCR/full-text document content search, malware scanning, server-verified file integrity, document retention/legal holds, independent object backup/restore, deeper email/calendar/payment/accounting integrations, client portal production workflows, LegalOS Intelligence, Legal Drafting Studio and the mobile application.
 
-## 5. Live Supabase snapshot — verified 18 December 2026
+## 5. Live Supabase snapshot — verified 19 December 2026
 
 - Project ref: `lxrairlqtdyfdoasuytw`.
 - Status: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
 - Organisation plan: Free (latest known).
-- Live migration versions: 84.
-- Repository migration files: 84.
+- Live migration versions: 92.
+- Repository migration files: 92.
 - Version lists: identical, verified by comparing all version prefixes against the live migration ledger.
 
-The latest 16 migrations from 17 December are deployed, including legacy payment RPC revocation, structured invoice creation, matter-folder seeding, public intake rate limiting, SECURITY DEFINER search-path hardening, billing ethical-wall enforcement, currency-aware billing, document matter integrity metadata, document-version validation, live firm analytics, failed Storage cleanup verification, upload extension parsing and trigger/cleanup hardening.
+Latest applied version `20261219135957` serializes calendar feed replacement and revocation. Section 21 covers the register and calendar changes. The earlier numbered sessions below document their own historical checkpoints.
 
 The exact migration history is in `supabase/migrations/`; do not rename or modify deployed migrations. Add forward-only migrations.
 
 ### Important live limitations
 - `ap-northeast-1` is not an Australian region. Do not claim Australian data residency. Resolve the region and contractual data-processing requirements before using real client data.
 - Leaked-password protection is disabled and unavailable on the current Free plan. Do not state that it is enabled.
-- A previous live security scan reported three intentionally public SECURITY DEFINER endpoints and 33 authenticated-callable SECURITY DEFINER functions. The endpoints require continued function-by-function review; do not blanket-revoke grants.
+- The 19 December catalog check found 47 public-schema SECURITY DEFINER signatures, including three anonymous endpoints. See tests/database/definers.json for their effective API grants. The endpoints require continued function-by-function review; do not blanket-revoke grants.
 - A separate staging project/branch was not available during the 17 December migration deployment. Establish a test/staging target before the next major migration batch.
 - Live SQL verification after deployment confirmed the legacy five-argument non-idempotent payment RPC is no longer executable by anon/authenticated; the six-argument idempotent RPC remains available to authenticated callers. Billing aggregate/payment-write matter checks and failed-document cleanup object verification are present in live definitions.
 - These catalogue checks do not replace adversarial tests or a full independent security audit.
@@ -508,3 +508,18 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - 018a200 adds paged correspondence to Matter Activity through getClientActivityPage with firm, client and matter checks. The mixed timeline is a 15-item preview. The dedicated list uses 20-row pages, subject to offset drift during concurrent inserts. Tested switching files, error/retry and real local RLS for correspondence.
 - Recovery scripts now support --catalog for an isolated read-only PostgreSQL restore. See docs/operations/BACKUP-AND-RESTORE.md. The disposable cluster tests the inventory SQL and the Python tests cover conflicting metadata with intact bytes. No real backup, replication or restore was performed.
 - Applied 20261219135957_serialize_calendar_feed_rotation after reproducing two active links locally. Verified 92 matching ordered versions, unique partial index, exact function bodies, empty paths and API grants on the connected project. No API signatures changed. No hosted tokens created. The 47-function grant allowlist and two-connection public intake and feed tests live under tests/database. See SECURITY-REVIEW.md.
+- ea5308e reduces calendar content in ics-utils.ts, prevents feed HTTP caching and removes the bearer link from mutation result data. The dialog requires a successful account-specific status read and clears when the firm or user changes. Existing external copies can remain. The anonymous RPC itself still returns event and matter titles to token holders.
+- 8419f73 checks partial payments, tax, overdue balances and line items across two currencies and two matters for one client. Verified that restricting the AUD file leaves only NZD visible to a solicitor. The owner retains both currencies. No hosted billing data changed.
+- Application head 5dca19fa60a1ed75d2e9fdca437480bb522f3280 pins the original account time zone while entering dates. A component regression test changes the preference during a draft and checks both the displayed zone and saved instant. The handover commit follows this application head.
+
+### Verification and next actions
+
+- Local application checks passed with 538 tests across 118 files, TypeScript, production build and ESLint. Eight Fast Refresh warnings remain. The PostgreSQL suite replayed 92 migrations and passed all 13 groups. Nine Python recovery tests passed. History comparison with acadbb5 preserved 90 published migrations and identified two additions.
+- The GitHub connector returned zero workflow runs and zero combined statuses for 5dca19f. No hosted CI pass established. No public app deployment, production user workflow or end-to-end hosted restore performed.
+- The connected project reported PostgreSQL 17.12 and ACTIVE_HEALTHY. Verified both API roles lack CREATE on public. Across 47 definer signatures the only changes seen after calendar migration were the two link-management routines. There are 33 authenticated, three anonymous, eight trigger and three other internal signatures.
+
+1. Confirm GitHub Actions can run on main. Establish isolated hosted staging with an approved residency decision. Test Auth, Storage and real browser role changes there.
+2. Exercise filtered saved document views, large folder trees, paged exports and signed-link revocation on staging. Check data access immediately after revoking an ethical-wall grant.
+3. Implement ADR-002 with private server-side byte verification and approved quarantine/scanning before releasing files. Verify both metadata and object restoration against an authenticated inventory.
+4. Test mobile subscriptions and calendar privacy end to end. Review raw feed titles, URL redaction, provider caching and stale device copies. Audit remaining device-local timestamps.
+5. Exercise enquiry conversion, matter correspondence and payment reconciliation through hosted browser sessions with distinct roles. Extend security review beyond the grant inventory.
