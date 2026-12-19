@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 22 for current checks)
+**Last updated:** 19 December 2026 (see section 23 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -597,3 +597,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 ## 23. Matter brief assembly
 
 - Scope is a temporary working PDF assembled in the browser. Use the existing audited document links and version hashes. No shared draft, storage writes or transmission to counsel. Connected Tokyo ledger remains at 95 through 20261219211704. No separate staging project appeared.
+- db6aea1 adds BriefBuilder to ClientMatterWorkspace and brief.functions, brief and brief-pdf helpers. The server checks role, firm, matter and client on list and revalidation. The browser verifies downloaded bytes and rechecks versions and matter title before saving. Page selection, cover, clickable index and folios are explained in [the guide](BRIEF-BUILDER.md).
+- 16e287b adds brief-plan and UI tests for local JSON resume, version review, ordering and access loss. 12c29b9 is the final tested source and guide revision including typed selectors, roadmap and SECURITY-REVIEW.md. GitHub returned no workflow runs or combined statuses for that revision.
+- 654 tests passed across 139 files. Production build, TypeScript and lint passed with eight existing Fast Refresh warnings. Inspected a rendered six-page synthetic sample across four orientations. Local replay passed 95 migrations and 47 security function checks, cold restore and 11 recovery tests. No migration or deployment. No hosted browser or live file validation.
+- Next verify mid-build revocation and changed-source resume in isolated staging. Address parser resource limits, multilingual coverage and export controls. Treat the plan and PDF as unencrypted confidential exports. Never use page extraction for redaction.
