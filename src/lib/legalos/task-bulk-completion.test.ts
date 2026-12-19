@@ -13,8 +13,8 @@ const assignmentMutation = workspace.slice(assignmentStart, assignmentEnd);
 
 describe('Task bulk completion', () => {
   it('only submits selected open tasks through the existing firm-scoped completion endpoint', () => {
-    expect(bulkMutation).toContain('tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
-    expect(bulkMutation).toContain('setCompleted({ data: { firmId, taskId: task.id, completed: true } })');
+    expect(bulkMutation).toContain('visible.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
+    expect(bulkMutation).toContain('setCompleted({ data: { firmId, taskId: task.id, expectedUpdatedAt: task.updated_at, completed: true } })');
     expect(completion).toContain(".eq('id', data.taskId).eq('firm_id', data.firmId)");
   });
 
@@ -40,10 +40,13 @@ describe('Task bulk completion', () => {
   });
 
   it('reassigns only selected open tasks while preserving their matter, due date and title', () => {
-    expect(assignmentMutation).toContain('tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
-    expect(assignmentMutation).toContain('title: task.title');
-    expect(assignmentMutation).toContain("matterId: task.matter_id ?? ''");
-    expect(assignmentMutation).toContain("dueAt: task.due_at ?? ''");
+    expect(assignmentMutation).toContain('visible.filter(task => selectedTaskIds.includes(task.id) && !task.completed)');
+    expect(assignmentMutation).toContain("action: 'assign'");
+    expect(assignmentMutation).toContain('expectedUpdatedAt: task.updated_at');
+    expect(assignmentMutation).not.toMatch(/title:|matterId:|dueAt:/);
+    const server = readFileSync(resolve(process.cwd(), 'src/lib/legalos/firm.functions.ts'), 'utf8');
+    expect(server).toContain(".eq('updated_at', data.expectedUpdatedAt)");
+    expect(server).toContain("if (data.action === 'assign') write = write.eq('completed', false)");
     expect(assignmentMutation).toContain('assigneeId: bulkAssigneeId');
   });
 

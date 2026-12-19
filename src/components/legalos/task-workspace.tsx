@@ -1,3 +1,4 @@
+import { TaskChangeNotice } from './task-change-notice';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -16,7 +17,7 @@ import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/tas
 
 type TaskRow = {
   id: string; matter_id: string | null; enquiry_id: string | null; enquiry_name?: string | null; title: string; due_at: string | null;
-  assignee_id: string | null; completed: boolean; completed_at: string | null; created_at: string;
+  assignee_id: string | null; completed: boolean; completed_at: string | null; created_at: string; updated_at: string;
 };
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
 type MemberRow = { user_id: string; role: string; full_name: string | null; email: string | null };
@@ -78,6 +79,7 @@ export function TaskWorkspace() {
       setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setTaskAssignee(''); setAdding(false);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
       ]);
       toast.success('Task created.');
@@ -85,34 +87,42 @@ export function TaskWorkspace() {
     onError: error => toast.error(error.message),
   });
   const mutation = useMutation({
-    mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, completed: !task.completed } }),
+    mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed } }),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
     },
-    onError: error => toast.error(error.message),
+    onError: error => {
+      toast.error(error.message);
+      void query.refetch();
+    },
   });
   const editMutation = useMutation({
     mutationFn: () => {
       if (!editingTask) throw new Error('Choose a task to edit.');
       return saveTask({ data: {
-        firmId, taskId: editingTask.id, title: editTitle, matterId: editMatter,
-        dueAt: editDue ? new Date(editDue).toISOString() : '', assigneeId: editAssignee,
+        firmId, taskId: editingTask.id, action: 'edit', expectedUpdatedAt: editingTask.updated_at, title: editTitle, matterId: editMatter,
+        dueAt: editDue === toLocalDateTimeInput(editingTask.due_at) ? editingTask.due_at ?? '' : editDue ? new Date(editDue).toISOString() : '', assigneeId: editAssignee,
       } });
     },
     onSuccess: async () => {
       setEditingTask(null);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
       toast.success('Task updated.');
     },
-    onError: error => toast.error(error.message),
+    onError: error => {
+      toast.error(error.message);
+      void query.refetch();
+    },
   });
   const applyTemplateMutation = useMutation({
     mutationFn: async () => {
@@ -136,6 +146,7 @@ export function TaskWorkspace() {
     onSuccess: async result => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
@@ -155,11 +166,14 @@ export function TaskWorkspace() {
   const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
   const bulkCompleteMutation = useMutation({
     mutationFn: async () => {
-      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
+      const selected = visible.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
       if (!selected.length) throw new Error('Select at least one open task.');
-      const results = await Promise.allSettled(selected.map(task =>
-        setCompleted({ data: { firmId, taskId: task.id, completed: true } }),
-      ));
+      const results: PromiseSettledResult<unknown>[] = [];
+      for (let index = 0; index < selected.length; index += 10) {
+        results.push(...await Promise.allSettled(selected.slice(index, index + 10).map(task =>
+          setCompleted({ data: { firmId, taskId: task.id, expectedUpdatedAt: task.updated_at, completed: true } }),
+        )));
+      }
       return {
         completed: results.filter(result => result.status === 'fulfilled').length,
         failed: results.filter(result => result.status === 'rejected').length,
@@ -170,6 +184,7 @@ export function TaskWorkspace() {
       setSelectedTaskIds(result.failedTaskIds);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
@@ -181,14 +196,14 @@ export function TaskWorkspace() {
   const bulkAssignMutation = useMutation({
     mutationFn: async () => {
       if (bulkAssigneeId === '__unset__') throw new Error('Choose an assignee or select Unassigned.');
-      const selected = tasks.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
+      const selected = visible.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
       if (!selected.length) throw new Error('Select at least one open task.');
       const results: PromiseSettledResult<unknown>[] = [];
       for (let index = 0; index < selected.length; index += 10) {
         const batch = selected.slice(index, index + 10);
         results.push(...await Promise.allSettled(batch.map(task => saveTask({ data: {
-          firmId, taskId: task.id, title: task.title, matterId: task.matter_id ?? '',
-          dueAt: task.due_at ?? '', assigneeId: bulkAssigneeId,
+          firmId, taskId: task.id, action: 'assign',
+          expectedUpdatedAt: task.updated_at, assigneeId: bulkAssigneeId,
         } }))));
       }
       return {
@@ -202,6 +217,7 @@ export function TaskWorkspace() {
       if (!result.failed) setBulkAssigneeId('__unset__');
       await Promise.all([
         client.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
+        client.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         client.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         client.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
@@ -210,6 +226,8 @@ export function TaskWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const latestTask = editingTask ? tasks.find(task => task.id === editingTask.id) : undefined;
+  const changedTask = latestTask && latestTask.updated_at !== editingTask?.updated_at ? latestTask : undefined;
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
@@ -301,13 +319,14 @@ export function TaskWorkspace() {
         
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
       </form>}
-      {editingTask && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); editMutation.mutate(); }}>
+      {editingTask && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); if (!changedTask) editMutation.mutate(); }}>
         <h3>Edit task</h3>
+        {changedTask && <TaskChangeNotice onReload={() => openTaskEditor(changedTask)}/>}
         <label>Task description<input className="field" required maxLength={200} value={editTitle} onChange={event => setEditTitle(event.target.value)}/></label>
         <label>Related matter (optional)<select className="select-field" value={editMatter} onChange={event => setEditMatter(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <label>Assign to<select className="select-field" value={editAssignee} onChange={event => setEditAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
         <label>Due date and time (optional)<input className="field" type="datetime-local" value={editDue} onChange={event => setEditDue(event.target.value)}/></label>
-        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditingTask(null)}>Cancel</Button><Button type="submit" disabled={editMutation.isPending}>{editMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
+        <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditingTask(null)}>Cancel</Button><Button type="submit" disabled={editMutation.isPending || !!changedTask}>{editMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form>}
       {templateOpen && <div className="overlay" onClick={() => !applyTemplateMutation.isPending && setTemplateOpen(false)}>
         <div className="dialog-panel dialog-wide task-template-dialog" role="dialog" aria-modal="true" aria-label="Apply a task checklist" onClick={event => event.stopPropagation()}>
@@ -342,7 +361,7 @@ export function TaskWorkspace() {
         </select>
       </div>
       {visibleOpenTaskIds.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-3 py-2 mb-3">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allVisibleOpenTasksSelected} onChange={toggleVisibleTaskSelection} aria-label="Select all visible open tasks"/> Select open tasks shown ({selectedOpenTaskCount}/{visibleOpenTaskIds.length})</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allVisibleOpenTasksSelected} disabled={bulkCompleteMutation.isPending || bulkAssignMutation.isPending} onChange={toggleVisibleTaskSelection} aria-label="Select all visible open tasks"/> Select open tasks shown ({selectedOpenTaskCount}/{visibleOpenTaskIds.length})</label>
         {selectedOpenTaskCount > 0 && <div className="heading-actions">
           <select className="select-field" aria-label="Assign selected tasks to" value={bulkAssigneeId} onChange={event => setBulkAssigneeId(event.target.value)} disabled={bulkAssignMutation.isPending || bulkCompleteMutation.isPending}>
             <option value="__unset__">Choose assignee…</option><option value="">Unassigned</option>

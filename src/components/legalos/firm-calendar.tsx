@@ -1,3 +1,4 @@
+import { TaskChangeNotice } from './task-change-notice';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import { CalendarFeedButton } from './calendar-feed';
 import { useGlobalSearchRequest } from './global-search-context';
 
 type TaskRow = {
+  updated_at: string;
   id: string;
   matter_id: string | null;
   title: string;
@@ -156,29 +158,26 @@ export function FirmCalendar() {
       const dueDate = editDueAt ? new Date(editDueAt) : null;
       if (dueDate && Number.isNaN(dueDate.getTime())) throw new Error('Choose a valid deadline date and time.');
       return saveTask({ data: {
-        firmId, taskId: selectedTask.id, title: editTitle.trim(), matterId: editMatterId,
-        dueAt: dueDate ? dueDate.toISOString() : '', assigneeId: editAssigneeId,
+        firmId, taskId: selectedTask.id, action: 'edit', expectedUpdatedAt: selectedTask.updated_at, title: editTitle.trim(), matterId: editMatterId,
+        dueAt: editDueAt === toDateTimeLocal(selectedTask.due_at) ? selectedTask.due_at ?? '' : dueDate ? dueDate.toISOString() : '', assigneeId: editAssigneeId,
       } });
     },
-    onSuccess: async () => {
+    onSuccess: async result => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
-      setSelectedTask(current => current ? {
-        ...current, title: editTitle.trim(), matter_id: editMatterId || null,
-        due_at: editDueAt ? new Date(editDueAt).toISOString() : null,
-        assignee_id: editAssigneeId || null,
-      } : current);
+      setSelectedTask(current => current?.id === result.id ? result : current);
       setEditingTask(false);
       toast.success('Task updated.');
     },
-    onError: error => toast.error(error.message),
+    onError: error => { toast.error(error.message); void query.refetch(); },
   });
 
   const completionMutation = useMutation({
-    mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, completed: !task.completed } }),
+    mutationFn: (task: TaskRow) => setCompleted({ data: { firmId, taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed } }),
     onSuccess: async (_result, task) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-task-deadlines'] }),
@@ -186,10 +185,10 @@ export function FirmCalendar() {
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['crm', firmId] }),
       ]);
-      setSelectedTask(current => current ? { ...current, completed: !task.completed } : current);
+      setSelectedTask(current => current?.id === task.id ? _result : current);
       toast.success(task.completed ? 'Task reopened.' : 'Task marked complete.');
     },
-    onError: error => toast.error(error.message),
+    onError: error => { toast.error(error.message); void query.refetch(); },
   });
 
   const startEditingTask = () => {
@@ -239,6 +238,8 @@ export function FirmCalendar() {
   };
 
   const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const latestTask = selectedTask ? tasks.find(task => task.id === selectedTask.id) : undefined;
+  const changedTask = latestTask && latestTask.updated_at !== selectedTask?.updated_at ? latestTask : undefined;
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
   const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
   const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
@@ -360,12 +361,13 @@ export function FirmCalendar() {
       </form>
     </Modal>}
     {selectedTask && <Modal title={editingTask ? 'Edit task deadline' : selectedTask.title} onClose={() => { if (!updateMutation.isPending) { setSelectedTask(null); setEditingTask(false); } }}>
-      {editingTask ? <form className="form-stack" onSubmit={event => { event.preventDefault(); updateMutation.mutate(); }}>
+      {editingTask ? <form className="form-stack" onSubmit={event => { event.preventDefault(); if (!changedTask) updateMutation.mutate(); }}>
+        {changedTask && <TaskChangeNotice onReload={() => { setSelectedTask(changedTask); setEditingTask(false); }}/>}
         <label>Task title<input className="field" required maxLength={200} value={editTitle} onChange={event => setEditTitle(event.target.value)}/></label>
         <label>Related matter<select className="select-field" value={editMatterId} onChange={event => setEditMatterId(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <label>Assign to<select className="select-field" value={editAssigneeId} onChange={event => setEditAssigneeId(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
         <label>Deadline<input className="field" type="datetime-local" value={editDueAt} onChange={event => setEditDueAt(event.target.value)}/></label>
-        <div className="heading-actions"><Button type="button" variant="outline" disabled={updateMutation.isPending} onClick={() => setEditingTask(false)}>Cancel</Button><Button type="submit" disabled={updateMutation.isPending}>{updateMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
+        <div className="heading-actions"><Button type="button" variant="outline" disabled={updateMutation.isPending} onClick={() => setEditingTask(false)}>Cancel</Button><Button type="submit" disabled={updateMutation.isPending || !!changedTask}>{updateMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form> : <>
         <dl className="detail-list"><div><dt>Due</dt><dd>{selectedTask.due_at ? dateTitle(new Date(selectedTask.due_at)) + ' · ' + taskTime(selectedTask.due_at) : 'No due date'}</dd></div><div><dt>Matter</dt><dd>{selectedTask.matter_id ? matterById.get(selectedTask.matter_id)?.title ?? 'Matter record unavailable' : 'General firm task'}</dd></div><div><dt>Assigned to</dt><dd>{selectedTask.assignee_id ? memberById.get(selectedTask.assignee_id)?.full_name ?? memberById.get(selectedTask.assignee_id)?.email ?? 'Assigned member' : 'Unassigned'}</dd></div><div><dt>Status</dt><dd><Status value={selectedTask.completed ? 'Completed' : isTaskOverdue(selectedTask) ? 'Overdue' : 'Open'}/></dd></div></dl>
         <div className="heading-actions"><Button size="sm" variant="outline" disabled={completionMutation.isPending} onClick={() => completionMutation.mutate(selectedTask)}>{selectedTask.completed ? <><Circle size={14}/> Reopen task</> : <><CheckCircle2 size={14}/> Mark complete</>}</Button><Button size="sm" variant="outline" onClick={startEditingTask}>Edit task</Button><Button size="sm" asChild><Link to="/tasks">Open task manager</Link></Button></div>

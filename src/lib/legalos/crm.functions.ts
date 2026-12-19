@@ -523,14 +523,15 @@ export const addClientFollowUp = createServerFn({ method: 'POST' })
 
 export const setClientFollowUpCompleted = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean() }).parse(input))
+  .inputValidator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const result = await context.supabase.from('tasks').update({ completed: data.completed })
-      .eq('id', data.taskId).eq('firm_id', data.firmId)
-      .select('id,firm_id,matter_id,title,due_at,completed,created_at').maybeSingle();
+    let write = context.supabase.from('tasks').update({ completed: data.completed })
+      .eq('id', data.taskId).eq('firm_id', data.firmId);
+    if (data.expectedUpdatedAt) write = write.eq('updated_at', data.expectedUpdatedAt);
+    const result = await write.select('id,firm_id,matter_id,title,due_at,completed,created_at,updated_at,assignee_id').maybeSingle();
     fail(result.error);
-    if (!result.data) throw new Error('Follow-up not found or you do not have permission to update it.');
+    if (!result.data) throw new Error('The task changed or is no longer available. Refresh and review it before retrying.');
     return result.data;
   });
 

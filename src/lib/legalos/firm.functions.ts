@@ -1,3 +1,4 @@
+import { taskChanges, taskEditSchema } from './task-edit';
 /* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
 
 import { findMattersWithoutNextAction } from './dashboard-utils';
@@ -438,7 +439,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const [tasks, matters, memberDirectory, openCount, overdueCount, dueTodayCount, dueSoonCount, completedCount] = await Promise.all([
       context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,completed_at,created_at', { count: 'exact' })
+        .select('id,firm_id,matter_id,enquiry_id,title,due_at,assignee_id,completed,completed_at,created_at,updated_at', { count: 'exact' })
         .eq('firm_id', data.firmId).order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
       context.supabase.from('matters')
         .select('id,title,reference,client_id')
@@ -456,7 +457,7 @@ export const getFirmTaskWorkspace = createServerFn({ method: 'GET' })
     const taskRows = (tasks.data ?? []) as unknown as Array<{
       id: string; firm_id: string; matter_id: string | null; enquiry_id: string | null;
       title: string; due_at: string | null; assignee_id: string | null; completed: boolean;
-      completed_at: string | null; created_at: string;
+      completed_at: string | null; created_at: string; updated_at: string;
     }>;
     const enquiryIds = [...new Set(taskRows.map(task => task.enquiry_id).filter((id): id is string => !!id))];
     const enquiries = enquiryIds.length
@@ -712,24 +713,13 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
 
 export const updateFirmTask = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
-    taskId: z.uuid(),
-    title: z.string().trim().min(1).max(200),
-    matterId: z.union([z.uuid(), z.literal('')]).optional(),
-    dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
-    assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
-  }).parse(input))
+  .inputValidator((input) => taskEditSchema.parse(input))
   .handler(async ({ data, context }) => {
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const existing = await context.supabase.from('tasks').select('id')
-      .eq('id', data.taskId).eq('firm_id', data.firmId).maybeSingle();
-    fail(existing.error);
-    if (!existing.data) throw new Error('Task not found in this firm.');
-
-    if (data.matterId) {
+    if (data.action === 'edit' && data.matterId) {
       const matter = await context.supabase.from('matters').select('id')
         .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
       fail(matter.error);
@@ -741,14 +731,13 @@ export const updateFirmTask = createServerFn({ method: 'POST' })
       fail(membership.error);
       if (!membership.data) throw new Error('Choose an active member of this firm as the assignee.');
     }
-    const result = await context.supabase.from('tasks').update({
-      title: data.title,
-      matter_id: data.matterId || null,
-      due_at: data.dueAt || null,
-      assignee_id: data.assigneeId || null,
-    }).eq('id', data.taskId).eq('firm_id', data.firmId)
-      .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at').single();
+    let write = context.supabase.from('tasks').update(taskChanges(data))
+      .eq('id', data.taskId).eq('firm_id', data.firmId)
+      .eq('updated_at', data.expectedUpdatedAt);
+    if (data.action === 'assign') write = write.eq('completed', false);
+    const result = await write.select('id,firm_id,matter_id,title,due_at,assignee_id,completed,created_at,updated_at').maybeSingle();
     fail(result.error);
+    if (!result.data) throw new Error('The task changed or is no longer available. Reopen it to review the latest details.');
     return result.data;
   });
 
