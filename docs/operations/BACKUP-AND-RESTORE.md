@@ -1,6 +1,6 @@
 # LegalOS Backup and Restore Runbook
 
-**Status:** design and operational checklist only. No automated backup job or successful restore drill has been configured or verified.
+**Status:** operational checklist with a local object verifier. No automated backup job or successful restore drill has been configured or verified.
 
 ## 1. Why this is a release requirement
 
@@ -146,3 +146,27 @@ Until this runbook is implemented and a restore drill is successful, LegalOS mus
 - [Supabase Storage file limits](https://supabase.com/docs/guides/storage/uploads/file-limits)
 - [Supabase Storage object downloads and S3-compatible bulk access](https://supabase.com/docs/guides/storage/management/download-objects)
 - [Supabase organization billing and included usage quotas](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+## Offline object verification for step 6
+
+Run this check on an isolated Linux recovery machine with Python 3.11 or newer. Verify the backup operator's manifest signature through the approved independent channel first. Mount the decrypted test export read-only, without nested mounts, and keep the manifest outside the bucket directory. Never commit manifests, restored bytes or verification logs.
+
+```sh
+python3 -B scripts/recovery/verify_restore.py "$MANIFEST" "$RESTORED_LEGAL_DOCUMENTS"
+```
+
+Use UTF-8 JSON Lines with one object per expected file. The inventory must cover all objects that were physically present, including pending and failed transfers. Exclude cleaned versions without objects. Reconcile those separately against the database.
+
+| Field | Required value |
+| --- | --- |
+| bucket | legal-documents |
+| firm_id, document_id, version_id | Canonical lowercase UUID strings |
+| path | Exact bucket-relative object key beginning with firm UUID and document UUID as the first two directories |
+| size | Nonnegative integer bytes |
+| sha256 | Lowercase 64-character hex digest calculated independently during backup |
+| content_type | Nonempty recorded media type |
+| status | available, uploading or failed |
+
+The command streams file bytes and holds the manifest index in memory. It emits aggregate JSON and reports missing or damaged records by line number. Exit 0 indicates a complete byte and path match. Exit 1 indicates missing, unexpected or damaged objects. Exit 2 means verification could not complete, including an empty or malformed inventory, links, special files or unreadable data. Stop the drill on any nonzero exit. Investigate in the isolated environment without exposing filenames or identifiers in shared logs.
+
+This check does not create a backup, authenticate the manifest, verify database mappings, compare Storage headers, scan for malware or prove recoverability. Retain the separate controls above. Run synthetic regression tests with `python3 -B -m unittest discover -s scripts/recovery`.

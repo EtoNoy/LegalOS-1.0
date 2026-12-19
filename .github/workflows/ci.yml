@@ -59,6 +59,8 @@ jobs:
             BASE_SHA="$(git merge-base HEAD origin/main)"
           fi
           node tests/database/history.mjs "$BASE_SHA"
+      - name: Check offline restore verifier with synthetic files
+        run: python3 -B -m unittest discover -s scripts/recovery
       - run: npm ci --prefix tests/database --ignore-scripts
       - name: Replay migrations and exercise real RLS in an isolated cluster
         run: |
