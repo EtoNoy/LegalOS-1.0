@@ -34,6 +34,28 @@ export async function verifyProfilePages(db, login) {
       from generate_series(1,201)`);
     const invoices = await pages("invoices", `matter_id=${matter}`, 200);
     assert.equal(invoices.size, 202);
+    const fees = `select * from client_fee_balances(${firm},${client},current_date)`;
+    assert.deepEqual((await db.query(fees)).rows, []);
+    await db.query(
+      `select issue_firm_invoice(${firm},id) from invoices where matter_id=${matter} and status='draft'`,
+    );
+    assert.deepEqual((await db.query(fees)).rows, [
+      {
+        currency: "AUD",
+        outstanding_cents: "20100",
+        overdue_cents: "0",
+        open_invoices: "201",
+        overdue_invoices: "0",
+      },
+    ]);
+    assert.equal(
+      (
+        await db.query(
+          "select has_function_privilege('anon','public.client_fee_balances(uuid,uuid,date,uuid)','EXECUTE') allowed",
+        )
+      ).rows[0].allowed,
+      false,
+    );
     for (const [table, field] of [
       ["tasks", "title"],
       ["documents", "name"],
@@ -53,6 +75,13 @@ export async function verifyProfilePages(db, login) {
     assert.equal((await db.query(earliest)).rows[0].title, "Court date 2");
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
+    assert.deepEqual((await db.query(fees)).rows, []);
+    for (const user of [3, 4]) {
+      await db.query("savepoint denied");
+      await login(db, user);
+      await assert.rejects(db.query(fees), { code: "42501" });
+      await db.query("rollback to denied");
+    }
     assert.equal((await db.query(focused)).rowCount, 0);
     assert.equal((await db.query(earliest)).rowCount, 0);
     assert.equal((await db.query(`select id from invoices where matter_id=${matter}`)).rowCount, 0);

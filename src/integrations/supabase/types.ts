@@ -1916,6 +1916,21 @@ export type Database = {
         Returns: boolean
       }
       can_access_matter: { Args: { _matter_id: string }; Returns: boolean }
+      client_fee_balances: {
+        Args: {
+          _as_of: string
+          _client: string
+          _firm: string
+          _matter?: string
+        }
+        Returns: {
+          currency: string
+          open_invoices: number
+          outstanding_cents: string
+          overdue_cents: string
+          overdue_invoices: number
+        }[]
+      }
       complete_failed_document_version_cleanup: {
         Args: { _firm_id: string; _version_id: string }
         Returns: boolean

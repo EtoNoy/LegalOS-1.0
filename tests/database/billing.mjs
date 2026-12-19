@@ -85,7 +85,8 @@ export async function verifyCurrencyVisibility(db, login) {
       on conflict(firm_id) do update set billing=excluded.billing`);
     await db.query("savepoint decimal_check");
     await db.query(`update firm_settings set billing='{"taxRate":25}' where firm_id=${firm}`);
-    const decimal = await db.query(`select create_firm_invoice(${firm},md5('matter')::uuid,null,current_date,null,null,
+    const decimal =
+      await db.query(`select create_firm_invoice(${firm},md5('matter')::uuid,null,current_date,null,null,
       '[{"description":"First","quantity":1.005,"unitPriceCents":100},
         {"description":"Second","quantity":1.005,"unitPriceCents":100}]',gen_random_uuid()) id`);
     const amounts = await db.query(
@@ -114,6 +115,34 @@ export async function verifyCurrencyVisibility(db, login) {
       { currency: "AUD", method: "bank_transfer", cents: 16500 },
       bank,
     ]);
+    const fees = `select * from client_fee_balances(${firm},md5('client')::uuid,current_date)`;
+    const bucket = (currency, cents) => ({
+      currency,
+      outstanding_cents: cents,
+      overdue_cents: cents,
+      open_invoices: "1",
+      overdue_invoices: "1",
+    });
+    const local = bucket("AUD", "8500");
+    const foreign = bucket("NZD", "8000");
+    assert.deepEqual((await db.query(fees)).rows, [local, foreign]);
+    const focusedFees = `select * from client_fee_balances(${firm},md5('client')::uuid,current_date,md5('matter')::uuid)`;
+    assert.deepEqual((await db.query(focusedFees)).rows, [local]);
+    assert.deepEqual(
+      (await db.query(fees.replace("current_date", "current_date-4"))).rows,
+      [local, foreign].map((row) => ({ ...row, overdue_cents: "0", overdue_invoices: "0" })),
+    );
+    await db.query("savepoint client_only");
+    const direct =
+      await db.query(`select create_firm_invoice(${firm},null,md5('client')::uuid,current_date,current_date,null,
+      '[{"description":"Direct","quantity":1,"unitPriceCents":100}]',gen_random_uuid()) id`);
+    await db.query(`select issue_firm_invoice(${firm},$1)`, [direct.rows[0].id]);
+    assert.deepEqual((await db.query(fees)).rows, [
+      local,
+      { ...foreign, outstanding_cents: "8110", open_invoices: "2" },
+    ]);
+    assert.deepEqual((await db.query(focusedFees)).rows, [local]);
+    await db.query("rollback to client_only");
     const full = (await db.query(report)).rows[0].data;
     assert.deepEqual(full.outstandingByCurrency, [
       outstanding("AUD", 8500),
@@ -130,6 +159,16 @@ export async function verifyCurrencyVisibility(db, login) {
     ]);
     await login(db, 2);
     assert.deepEqual((await db.query(reconcileDay)).rows, [bank]);
+    assert.deepEqual((await db.query(fees)).rows, [foreign]);
+    for (const denied of [
+      focusedFees,
+      fees.replace("md5('firm')", "md5('other')"),
+      fees.replace("md5('client')", "md5('unknown')"),
+    ]) {
+      await db.query("savepoint denied_scope");
+      await assert.rejects(db.query(denied), { code: "42501" });
+      await db.query("rollback to denied_scope");
+    }
     const scoped = (await db.query(report)).rows[0].data;
     assert.deepEqual(scoped.outstandingByCurrency, [outstanding("NZD", 8000)]);
     assert.deepEqual(scoped.collectedByCurrency, [{ currency: "NZD", amountCents: 3000 }]);
