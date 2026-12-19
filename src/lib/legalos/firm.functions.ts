@@ -846,7 +846,7 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
     fail(document.error);
     if (!document.data?.current_version_id) throw new Error('This document has no available file version.');
     const version = await context.supabase.from('document_versions')
-      .select('document_id,storage_path,original_filename,status')
+      .select('document_id,storage_path,original_filename,status,file_size,content_sha256')
       .eq('id', document.data.current_version_id)
       .eq('document_id', data.documentId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
@@ -859,7 +859,7 @@ export const createFirmDocumentDownloadUrl = createServerFn({ method: 'POST' })
       _firm_id: data.firmId, _document_id: data.documentId, _version_id: document.data.current_version_id,
     });
     fail(logged.error);
-    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename, fileSize: version.data.file_size, contentSha256: version.data.content_sha256 };
   });
 
 
@@ -1596,7 +1596,7 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const version = await context.supabase.from('document_versions')
-      .select('document_id,storage_path,original_filename,status')
+      .select('document_id,storage_path,original_filename,status,file_size,content_sha256')
       .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
     if (!version.data || version.data.status !== 'available') throw new Error('This version is not available for download.');
@@ -1608,7 +1608,7 @@ export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'PO
       _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
     });
     fail(logged.error);
-    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename };
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename, fileSize: version.data.file_size, contentSha256: version.data.content_sha256 };
   });
 
 

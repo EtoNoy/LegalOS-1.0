@@ -1,5 +1,5 @@
 /** SHA-256 content identity for document integrity and duplicate detection. */
-export async function calculateDocumentSha256(file: File): Promise<string> {
+export async function calculateDocumentSha256(file: Blob): Promise<string> {
   if (!globalThis.crypto?.subtle) {
     throw new Error('Secure file verification is unavailable in this browser. Use a secure browser connection and try again.');
   }
