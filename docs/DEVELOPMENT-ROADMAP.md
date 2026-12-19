@@ -207,3 +207,7 @@ Implemented in source and covered by local tests. See [the workflow guide](COLLE
 ### Chronology and PDF processing
 
 Implemented [matter chronology](MATTER-CHRONOLOGY.md), dated notes, cross-page selection and checked CSV export. Brief parsing now runs in a cancellable worker. After a production build run `node scripts/check-brief-worker.mjs` with Node 24. Next test hosted worker policy, repeated cancellation, concurrent matter changes and report consistency across revocations. Add idempotent note creation and consider paged history for high-volume files.
+
+### Practice supervision
+
+Implemented the [practice review](PRACTICE-REVIEW.md) inside Tasks with cross-matter follow-up planning, member workload, shared due-time projections and checked CSV handovers. Next validate hosted embedded joins and ethical-wall changes, add a transactional retry key for checklist creation and support larger registers through consistent paged reports.

@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 25 for current checks)
+**Last updated:** 19 December 2026 (see section 26 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -617,3 +617,10 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - e03a7dc is the final tested feature revision. BriefBuilder now delegates parsing to brief.worker via brief-assembly. The production bundle smoke test in scripts/check-brief-worker.mjs uses Node worker threads and verified a four-page output, linked index and rejection of malformed input. GitHub reported no workflows or combined statuses for this revision.
 - Verified 704 tests in 146 files, production build, TypeScript, lint with eight existing warnings, replay of 95 migrations and 47 security function checks, isolated restore and 11 recovery tests. Migration history unchanged. No database changes or public deployment.
 - Next test hosted worker startup and cancellation, chronology revocation during export and scoped custody joins on staging. The report uses separate queries with a 500-row limit each. Continue with idempotent note writes, larger report support and decoded PDF memory controls. See SECURITY-REVIEW.md and the roadmap.
+
+## 26. Practice review
+
+- Build a cross-matter supervision view inside Tasks using existing RLS and atomic checklist creation. Keep official deadlines separate from internal follow-up times. No separate staging project detected.
+- Tested feature revision 93ad363d6af8e58dd69cf5ab2a6dfcc4f8b784aa adds PracticeReview to TaskWorkspace plus practice-review domain logic, server function and tests. Existing task queue, overlap indicators and checklist RPC remain in use. [Workflow guide](PRACTICE-REVIEW.md) covers review categories, time windows, workload projections, task creation and handover CSV.
+- Verified 718 tests in 148 files, production build, TypeScript and lint with eight existing warnings. Isolated replay passed 95 migrations and 47 security function checks, cold restore and 11 recovery tests. GitHub returned no hosted runs or combined statuses for the feature revision. Tokyo ledger unchanged at 95 through 20261219211704. No live writes or public deployment.
+- Next verify hosted PostgREST joins and revocation, introduce idempotent batch retries, then support consistent paging beyond 1,000 records per source. Separate reads cannot guarantee a single snapshot or prevent simultaneous duplicate submissions. See SECURITY-REVIEW.md for remaining controls.
