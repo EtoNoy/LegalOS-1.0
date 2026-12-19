@@ -92,9 +92,32 @@ export async function verifyProfilePages(db, login) {
       (await db.query(change, [[...directory].find((id) => id !== target), personId])).rowCount,
       0,
     );
+    const exhibits = await db.query(`insert into matter_evidence_items(firm_id,matter_id,title)
+      select ${firm},${matter},'Exhibit '||i from generate_series(1,102) i returning id`);
+    const [first, second] = exhibits.rows;
+    await db.query(
+      `insert into matter_evidence_custody_events(firm_id,matter_id,evidence_id,event_type,occurred_at)
+      select ${firm},${matter},$1,'inspected',now() from generate_series(1,501)`,
+      [first.id],
+    );
+    await db.query(
+      `insert into matter_evidence_custody_events(firm_id,matter_id,evidence_id,event_type,occurred_at)
+      values(${firm},${matter},$1,'received',now()-interval '1 day')`,
+      [second.id],
+    );
+    const handling = `select id,event_type from matter_evidence_custody_events where
+      firm_id=${firm} and matter_id=${matter} and evidence_id=$1 order by occurred_at desc,id desc limit 50 offset $2`;
+    const seen = new Set();
+    for (let offset = 0; offset <= 500; offset += 50) {
+      for (const row of (await db.query(handling, [first.id, offset])).rows) seen.add(row.id);
+    }
+    assert.equal(seen.size, 501);
+    assert.equal((await db.query(handling, [second.id, 0])).rows[0].event_type, "received");
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.deepEqual((await db.query(fees)).rows, []);
+    assert.equal((await db.query(handling, [first.id, 0])).rowCount, 0);
+    assert.equal((await db.query(handling, [second.id, 0])).rowCount, 0);
     for (const user of [3, 4]) {
       await db.query("savepoint denied");
       await login(db, user);

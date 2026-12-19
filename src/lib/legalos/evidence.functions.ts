@@ -32,19 +32,20 @@ async function assertEvidenceDocument(supabase: any, firmId: string, matterId: s
 
 export const getMatterEvidence = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => base.parse(input))
+  .validator(input => base.extend({offset:z.number().int().min(0).max(10000000).default(0)}).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
-    const db = context.supabase as any;
+    const db = context.supabase;
     const [items, events] = await Promise.all([
-      db.from('matter_evidence_items').select('id,exhibit_reference,title,evidence_type,source_name,source_reference,obtained_on,received_by,document_id,description,created_at,updated_at')
-        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: false }),
-      db.from('matter_evidence_custody_events').select('id,evidence_id,event_type,occurred_at,from_person,to_person,location,notes,recorded_by,created_at')
-        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('occurred_at', { ascending: false }).limit(500),
+      db.from('matter_evidence_items').select('id,exhibit_reference,title,evidence_type,source_name,source_reference,obtained_on,received_by,document_id,description,created_at,updated_at',{count:'exact'})
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: false }).order('id',{ascending:false}).range(data.offset,data.offset+99),
+      db.from('matter_evidence_custody_events').select('id,evidence_id,event_type,occurred_at,from_person,to_person,location,notes,created_at',{count:'exact'})
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('occurred_at', { ascending: false }).order('id',{ascending:false}).limit(50),
     ]);
     fail(items.error); fail(events.error);
-    return { items: items.data ?? [], events: events.data ?? [] };
+    if (items.count === null || events.count === null) throw new Error('Evidence register counts unavailable.');
+    return { itemCount:items.count, eventCount:events.count, items: items.data ?? [], events: events.data ?? [] };
   });
 
 export const createMatterEvidence = createServerFn({ method: 'POST' })
@@ -121,4 +122,21 @@ export const addEvidenceCustodyEvent = createServerFn({ method: 'POST' })
     }).select('id').single();
     fail(result.error);
     return result.data;
+  });
+
+export const getCustodyPage = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => base.extend({ evidenceId:z.uuid(), offset:z.number().int().min(0).max(10000000) }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await assertMatterAccess(context.supabase, data.firmId, data.matterId);
+    const item = await context.supabase.from('matter_evidence_items').select('id')
+      .eq('firm_id', data.firmId).eq('matter_id', data.matterId).eq('id', data.evidenceId).maybeSingle();
+    if (item.error || !item.data) throw new Error('Evidence item unavailable.');
+    const result = await context.supabase.from('matter_evidence_custody_events')
+      .select('id,event_type,occurred_at,from_person,to_person,location,notes', {count:'exact'})
+      .eq('firm_id', data.firmId).eq('matter_id', data.matterId).eq('evidence_id', data.evidenceId)
+      .order('occurred_at',{ascending:false}).order('id',{ascending:false}).range(data.offset,data.offset+49);
+    if (result.error || result.count === null) throw new Error('Unable to load handling history.');
+    return { records:result.data, total:result.count };
   });
