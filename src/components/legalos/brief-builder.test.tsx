@@ -39,8 +39,8 @@ async function select() {
 }
 it("keeps custom ranges with their exhibit on reorder and refuses stale sources before signing", async () => {
   await select();
-  fireEvent.change(screen.getAllByLabelText("Source pages")[0], { target: { value: "2-3" } });
-  fireEvent.click(screen.getAllByText("Down")[0]);
+  fireEvent.change(screen.getAllByLabelText("Source pages")[0]!, { target: { value: "2-3" } });
+  fireEvent.click(screen.getAllByText("Down")[0]!);
   expect(screen.getAllByLabelText("Source pages")[1]).toHaveValue("2-3");
   list.mockResolvedValueOnce({
     ...result,

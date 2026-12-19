@@ -195,3 +195,7 @@ These priorities should be re-evaluated against the live code and current handov
 
 
 - [ ] Implement and test independent encrypted database and Storage object backups, then complete a restore drill. Runbook: `docs/operations/BACKUP-AND-RESTORE.md`.
+
+### Matter workspace · Brief builder
+
+Implemented in source for owners and solicitors. Arrange current matter PDFs, select page ranges, customise exhibit titles, add cover instructions and assemble a linked working PDF. Local plans support resuming work with version review. Next test with synthetic accounts on two sides of an ethical wall, including mid-build revocation. Prioritise isolated processing, multilingual cover fonts and controlled retention before shared plans or external distribution.

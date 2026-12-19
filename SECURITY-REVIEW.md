@@ -381,3 +381,11 @@ People lookup uses an authenticated POST, fixed name and role predicates, exact 
 The evidence preview uses the newest 50 matter-wide handling events. When that list is incomplete, per-exhibit history checks matter access, verifies the exhibit and reads under the caller’s session. Each page includes firm, matter and evidence predicates. No custody mutation privileges changed. Offset pages can shift during concurrent activity. A paged display is unsuitable as an immutable audit export.
 
 Disclosure counts use independent scoped requests. Concurrent changes can cause momentary differences between the register totals and displayed records. The reporting day follows the schedule zone. Missing counts produce an error. Hosted browser checks for revoked access, late responses, date rollover and stale cached pages remain open.
+
+### Counsel brief working copies
+
+The Brief builder lists current active PDFs under caller RLS, checking role, matter access, firm and client. Only owner and solicitor sessions see this workflow. The underlying individual document download policy is unchanged. A signed-link audit event proves link issuance only. A failed assembly may already have issued links. The local file, its delivery and any later use are outside the audit log. The final recheck narrows the revocation window but cannot revoke bytes already downloaded.
+
+Treat both the JSON plan and PDF as confidential, unencrypted exports. Plans carry instructions and source metadata. They cannot supply a download URL. Imported plans are untrusted and can mislabel content or select inappropriate pages. Review even when versions match. No automatic forwarding, server-side draft storage or browser persistence of drafts.
+
+PDF embedding is neither sanitisation nor redaction. Resources can include hidden content. Use only vetted, flattened material and retain originals. Interactive fields and annotations on selected pages are rejected. Appearance, signatures and layers require manual verification. Compressed bytes and output page count are bounded, decoded memory and synchronous parser work are not. Test hostile file handling in isolation and add worker termination, quarantine and managed export controls before wider rollout.
