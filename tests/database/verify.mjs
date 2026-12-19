@@ -87,32 +87,70 @@ try {
     console.log("Passed firm, suspension, grant, history and Storage visibility checks");
 
     // Verify actual lock contention before committing each revocation.
-    for (const write of [task, time]) {
+    async function revokeDuring(write, values = [], denied = /access is restricted/) {
       await db.query("begin");
-      await db.query(restrict);
-      const pending = second.query(write).then(
-        () => null,
-        (error) => error,
-      );
-      const deadline = Date.now() + 4000;
-      while (true) {
-        const check = await db.query(
-          "select pg_backend_pid() = any(pg_blocking_pids($1)) blocked",
-          [second.processID],
-        );
-        if (check.rows[0].blocked) break;
-        assert.ok(Date.now() < deadline, "Write did not wait for access administration");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+      try {
+        await db.query(restrict);
+        let completed = false;
+        const pending = second
+          .query(write, values)
+          .then(
+            () => null,
+            (error) => error,
+          )
+          .finally(() => {
+            completed = true;
+          });
+        const deadline = Date.now() + 4000;
+        while (true) {
+          const result = await db.query(
+            "select pg_backend_pid() = any(pg_blocking_pids($1)) blocked",
+            [second.processID],
+          );
+          if (result.rows[0].blocked) break;
+          if (completed)
+            throw new Error("Write did not wait for revocation", { cause: await pending });
+          assert.ok(Date.now() < deadline, "Timed out waiting for lock contention");
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await db.query("commit");
+        assert.match((await pending)?.message ?? "", denied);
+      } catch (error) {
+        await db.query("rollback");
+        throw error;
       }
-      await db.query("commit");
-      assert.match((await pending)?.message ?? "", /access is restricted/);
-      await visibility(second, false);
       await db.query(grant);
     }
+    await revokeDuring(task);
+    await revokeDuring(time);
+    const batch = `select * from create_firm_tasks_batch(${ids},auth.uid(),$1::jsonb)`;
+    const checklist = [
+      { title: "Review", due_at: "2027-02-01T12:00:00Z" },
+      { title: "File", due_at: "2027-02-02T12:00:00Z" },
+    ];
+    await revokeDuring(batch, [JSON.stringify(checklist)]);
+    await assert.rejects(
+      second.query(batch, [JSON.stringify([...checklist, { title: "" }])]),
+      /title and due date/,
+    );
+    const original = await second.query(
+      `insert into matter_events(firm_id,matter_id,title,starts_at) values (${ids},'Mention',now()) returning id`,
+    );
+    const adjourn =
+      "select adjourn_matter_event(md5('firm')::uuid,$1,'hearing','Rescheduled',now()+interval '1 day')";
+    await revokeDuring(adjourn, [original.rows[0].id], /do not have access/);
+    assert.deepEqual((await db.query("select status from matter_events")).rows, [
+      { status: "scheduled" },
+    ]);
+    await second.query(adjourn, [original.rows[0].id]);
+    assert.deepEqual((await db.query("select status from matter_events order by status")).rows, [
+      { status: "adjourned" },
+      { status: "scheduled" },
+    ]);
     for (const table of ["tasks", "matter_time_entries"]) {
       assert.equal((await db.query("select count(*)::int n from " + table)).rows[0].n, 1);
     }
-    console.log("Passed concurrent task and time-entry revocation checks");
+    console.log("Passed task, checklist, time and adjournment revocation checks");
     const initial = await db.query("select id, updated_at::text stamp from tasks");
     const taskRow = initial.rows[0];
     await db.query("update tasks set title='Revised deadline', due_at=current_date+1 where id=$1", [
@@ -130,9 +168,9 @@ try {
     assert.deepEqual(assigned.rows, [{ title: "Revised deadline", due_at: fresh.rows[0].due_at }]);
     console.log("Passed stale task assignment and deadline preservation checks");
     await verifyRegister(db, second, restrict, grant, login);
-    await verifyBilling(db, second, restrict, grant);
+    await verifyBilling(db, second, restrict, grant, revokeDuring);
     await verifyConversion(db, second);
-    await verifyDocuments(db, second, restrict, grant);
+    await verifyDocuments(db, second, restrict, grant, revokeDuring);
   } finally {
     await second.end();
   }
