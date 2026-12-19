@@ -11,7 +11,7 @@ const { list, ticket, build } = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/legalos/brief.functions", () => ({ briefSources: list }));
 vi.mock("@/lib/legalos/firm.functions", () => ({ createFirmDocumentDownloadUrl: ticket }));
-vi.mock("@/lib/legalos/brief-pdf", () => ({ buildBrief: build }));
+vi.mock("@/lib/legalos/brief-assembly", () => ({ assembleBrief: build, AssemblyFailure: Error }));
 const scope = { firmId: "firm", clientId: "client", matterId: "matter", userId: "user" };
 const files = ["First", "Second"].map((name) => ({
   id: name,

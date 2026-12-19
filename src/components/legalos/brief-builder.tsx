@@ -131,11 +131,11 @@ export function BriefBuilder({
         return [result.matter.reference, result.matter.title].filter(Boolean).join("  /  ");
       };
       const title = await verify();
-      const { buildBrief } = await import("@/lib/legalos/brief-pdf");
+      const { assembleBrief, AssemblyFailure } = await import("@/lib/legalos/brief-assembly");
       const failure =
         "Check the cover length and use standard Western European text for titles and instructions.";
       stage = failure;
-      const bytes = await buildBrief(
+      const bytes = await assembleBrief(
         title,
         notes,
         entries,
@@ -153,7 +153,10 @@ export function BriefBuilder({
           return file.arrayBuffer();
         },
         signal,
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof AssemblyFailure) stage = error.message;
+        throw error;
+      });
       stage = "Final access or version check failed. Review your sources.";
       if ((await verify()) !== title) throw Error();
       signal.throwIfAborted();
