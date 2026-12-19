@@ -10,9 +10,21 @@ export async function verifyRegister(owner, solicitor, restrict, grant, login) {
     );
     return rows[0].result;
   };
+  const exportRows = async (filters = {}, search = "") =>
+    (await reader.query(`select export_document_register(${firm},$1,$2) result`, [search, filters]))
+      .rows[0].result;
+  assert.equal(
+    (
+      await owner.query(
+        "select has_function_privilege('anon','public.export_document_register(uuid,text,jsonb)','EXECUTE') allowed",
+      )
+    ).rows[0].allowed,
+    false,
+  );
   for (const id of [3, 4]) {
     await login(solicitor, id);
     await assert.rejects(page(), /membership/);
+    await assert.rejects(exportRows(), { code: "42501" });
   }
   await login(solicitor, 2);
   await assert.rejects(page({ quickView: "invalid" }), { code: "22023" });
@@ -22,7 +34,25 @@ export async function verifyRegister(owner, solicitor, restrict, grant, login) {
   const base = await page();
   assert.equal(base.total, 1);
   assert.equal(base.libraryCounts.noFile, 0);
+  const [exported] = await exportRows();
+  assert.equal(exported.client_name, "Client");
+  assert.equal(exported.matter_title, "Matter");
+  assert.deepEqual(Object.keys(exported).sort(), [
+    "category",
+    "client_name",
+    "created_at",
+    "description",
+    "file_size",
+    "folder",
+    "id",
+    "matter_reference",
+    "matter_title",
+    "name",
+    "status",
+    "tags",
+  ]);
   await owner.query(restrict);
+  assert.deepEqual(await exportRows(), []);
   const hidden = await page();
   assert.equal(hidden.total, 0);
   assert.ok(
@@ -95,6 +125,23 @@ export async function verifyRegister(owner, solicitor, restrict, grant, login) {
       assert.equal((await page(filters)).total, expected, JSON.stringify(filters));
     assert.equal((await page({}, "%")).total, 0);
     assert.equal((await page({}, "Child")).total, 1101);
+    const filtered = await exportRows({ folderId: refs.folder, category: "Advice" }, "Child");
+    assert.equal(filtered.length, 551);
+    assert.equal(new Set(filtered.map((r) => r.id)).size, 551);
+    assert.ok(filtered.every((r) => r.folder === "Parent / Child" && r.status === "final"));
+    assert.equal(filtered.at(-1).name, "Register 1");
+    assert.deepEqual(await exportRows({}, "%"), []);
+    await owner.query("savepoint size_limit");
+    await assert.rejects(exportRows(), { code: "54000" });
+    await owner.query("rollback to size_limit");
+    await owner.query("reset role");
+    await owner.query(`update documents set category='Bounded' where name like 'Register %' and
+      substring(name from '^Register ([0-9]+)$')::int <= 1000`);
+    await owner.query("set role authenticated");
+    const atLimit = await exportRows({ category: "Bounded" });
+    assert.equal(atLimit.length, 1000);
+    assert.equal(new Set(atLimit.map((row) => row.id)).size, 1000);
+    assert.equal(atLimit.at(-1).name, "Register 1");
     console.log("Register fixture query time (ms)", Math.round(performance.now() - start));
   } finally {
     await owner.query("rollback");

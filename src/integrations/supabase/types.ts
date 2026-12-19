@@ -2060,6 +2060,10 @@ export type Database = {
         }
         Returns: Json
       }
+      export_document_register: {
+        Args: { _filters: Json; _firm_id: string; _search: string }
+        Returns: Json
+      }
       fail_document_version: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined

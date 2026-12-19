@@ -78,11 +78,11 @@ Known future or incomplete areas include OCR/full-text document content search, 
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
 - Organisation plan: Free (latest known).
-- Live migration versions: 92.
-- Repository migration files: 92.
+- Live migration versions: 93.
+- Repository migration files: 93.
 - Version lists: identical, verified by comparing all version prefixes against the live migration ledger.
 
-Latest applied version `20261219135957` serializes calendar feed replacement and revocation. Section 21 covers the register and calendar changes. The earlier numbered sessions below document their own historical checkpoints.
+Latest applied version `20261219141614` adds a register export. Version `20261219135957` serializes calendar feed replacement and revocation. Section 21 covers the register and calendar changes. The earlier numbered sessions below document their own historical checkpoints.
 
 The exact migration history is in `supabase/migrations/`; do not rename or modify deployed migrations. Add forward-only migrations.
 
@@ -529,3 +529,5 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - Started on 4ddc5e4. All 92 ordered migrations aligned. Only the connected Tokyo project was visible. No hosted Actions runs or combined statuses were returned for that SHA.
 - Version history now offers an explicit server comparison of available file bytes with the upload record. document-integrity.functions.ts accepts only firm, document and version IDs. The server-only module uses caller-scoped Storage, streams SHA-256 via @noble/hashes, enforces 50 MiB and a 30-second signal, and repeats the scoped version read after hashing. One concurrent check per user and three per process limit local work. These limits are per instance and do not provide distributed rate controls. Each check incurs a Storage read.
 - The result is ephemeral. A match confirms agreement with the recorded size and upload fingerprint at check time. It grants no permissions, cannot change version status and cannot establish safety, authenticity or a trusted original. Missing metadata prevents a full match. The production build placed the verifier in the server bundle only. Tested the actual Supabase SDK with synthetic Storage and PostgREST responses, including cancellation, interrupted access and changes during verification. Hosted Storage and worker limits still require staging.
+- 978689e routes inline previews through the same bounded byte reader as downloads. It compares any recorded size and fingerprint, checks a supported file header and presents a temporary local URL that expires after 60 seconds. Header checks are not full parsing or malware detection. Test native PDF viewers and large files in hosted browsers.
+- Applied 20261219141614_export_document_register after replay. All 93 versions aligned. Verified exact live body, STABLE, SECURITY INVOKER, empty path and authenticated-only access among API roles. Regenerated types. tests/database/register.mjs exercises cross-firm, suspended and restricted visibility, field allowlisting, a 551-record nested search, the exact 1,000-record limit and refusal above it. This read-only function reuses document_register_page with up to ten page calls per snapshot. Profile large libraries on staging. The 4 MiB JSON cap and 64-level folder limit can also prevent a complete export.
