@@ -1003,7 +1003,7 @@ export function DocumentsWorkspace() {
     if (docsQuery.isError || relationshipReviewComplete || relationshipReviewRequestedFor === reviewKey || relationshipReviewLoading || docsQuery.isPending || (needsMatterRelationshipReview && mattersQuery.isPending) || docsQuery.isFetchingNextPage || (needsMatterRelationshipReview && mattersQuery.isFetchingNextPage)) return;
     setRelationshipReviewRequestedFor(reviewKey);
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
-  }, [loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
+  }, [docsQuery.isError, loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => {
     const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter' : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' : 'firm');
     const destinationClientId = activeFolder?.client_id ?? (destinationScope === 'client' ? clientFilter : destinationScope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');
