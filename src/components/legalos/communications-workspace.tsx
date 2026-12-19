@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Download, FileText, Mail, MessageSquare, Phone, Plus, Search, X } from 'lucide-react';
@@ -105,7 +105,7 @@ export function CommunicationsWorkspace() {
     enabled: !!firmId && showEditor,
   });
 
-  const communications = communicationsQuery.data?.pages.flatMap(page => page.records) ?? [];
+  const communications = useMemo(() => communicationsQuery.data?.pages.flatMap(page => page.records) ?? [], [communicationsQuery.data]);
   const totalCommunicationRecords = communicationsQuery.data?.pages[0]?.total ?? 0;
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'communications' || communicationsQuery.isPending) return;
