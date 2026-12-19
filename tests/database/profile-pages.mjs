@@ -95,6 +95,11 @@ export async function verifyProfilePages(db, login) {
     const exhibits = await db.query(`insert into matter_evidence_items(firm_id,matter_id,title)
       select ${firm},${matter},'Exhibit '||i from generate_series(1,102) i returning id`);
     const [first, second] = exhibits.rows;
+    const findEvidence = `select title from matter_evidence_items where firm_id=${firm}
+      and matter_id=${matter} and title ~* $1 order by created_at desc,id desc limit 100 offset $2`;
+    assert.equal((await db.query(findEvidence, ["***=exhibit", 100])).rowCount, 2);
+    assert.equal((await db.query(findEvidence, ["***=Exhibit .*", 0])).rowCount, 0);
+    assert.equal((await db.query(findEvidence, ["***=EXHIBIT 102", 0])).rowCount, 1);
     await db.query(
       `insert into matter_evidence_custody_events(firm_id,matter_id,evidence_id,event_type,occurred_at)
       select ${firm},${matter},$1,'inspected',now() from generate_series(1,501)`,
@@ -123,6 +128,7 @@ export async function verifyProfilePages(db, login) {
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.deepEqual((await db.query(fees)).rows, []);
+    assert.equal((await db.query(findEvidence, ["***=exhibit", 0])).rowCount, 0);
     assert.equal((await db.query(handling, [first.id, 0])).rowCount, 0);
     assert.equal((await db.query(handling, [second.id, 0])).rowCount, 0);
     for (const user of [3, 4]) {

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Evidence tables are not yet represented in generated Supabase database types. */
 
+import { registerTerm, evidenceFilter } from './register-search';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -30,16 +31,19 @@ async function assertEvidenceDocument(supabase: any, firmId: string, matterId: s
     throw new Error('Choose a document filed to this matter or a general firm document you can access.');
 }
 
-export const getMatterEvidence = createServerFn({ method: 'GET' })
+export const getMatterEvidence = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => base.extend({offset:z.number().int().min(0).max(10000000).default(0)}).parse(input))
+  .validator(input => base.extend({search:registerTerm,evidenceType:z.enum(evidenceTypes).optional(),offset:z.number().int().min(0).max(10000000).default(0)}).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
     const db = context.supabase;
+    let register = db.from('matter_evidence_items').select('id,exhibit_reference,title,evidence_type,source_name,source_reference,obtained_on,received_by,document_id,description,created_at,updated_at',{count:'exact'})
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId);
+    if(data.evidenceType) register=register.eq('evidence_type',data.evidenceType);
+    if(data.search) register=register.or(evidenceFilter(data.search));
     const [items, events] = await Promise.all([
-      db.from('matter_evidence_items').select('id,exhibit_reference,title,evidence_type,source_name,source_reference,obtained_on,received_by,document_id,description,created_at,updated_at',{count:'exact'})
-        .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('created_at', { ascending: false }).order('id',{ascending:false}).range(data.offset,data.offset+99),
+      register.order('created_at', { ascending: false }).order('id',{ascending:false}).range(data.offset,data.offset+99),
       db.from('matter_evidence_custody_events').select('id,evidence_id,event_type,occurred_at,from_person,to_person,location,notes,created_at',{count:'exact'})
         .eq('firm_id', data.firmId).eq('matter_id', data.matterId).order('occurred_at', { ascending: false }).order('id',{ascending:false}).limit(50),
     ]);

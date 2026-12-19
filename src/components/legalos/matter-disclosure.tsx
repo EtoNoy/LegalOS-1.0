@@ -1,3 +1,5 @@
+import { RegisterDocument } from './register-document';
+import { useRegisterDocuments } from './use-register-documents';
 import { useScheduleDay } from './use-schedule-day';
 import { ProfilePages } from './profile-pages';
 import { useState, type FormEvent } from 'react';
@@ -17,7 +19,7 @@ const statusLabel = (value: string) => ({ requested: 'Requested', part_received:
 type Disclosure = { id: string; title: string; description: string | null; source: string; status: DisclosureStatus; requested_on: string; due_on: string | null; received_on: string | null; document_id: string | null; notes: string | null };
 type DocumentOption = { id: string; name: string; category: string | null };
 
-export function MatterDisclosure({ matterId, documents }: { matterId: string; documents: DocumentOption[] }) {
+export function MatterDisclosure({ matterId, documents: initialDocuments }: { matterId: string; documents: DocumentOption[] }) {
   const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -58,6 +60,7 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
 
   const disclosureItems = (query.data?.records ?? []) as Disclosure[];
+  const documents=useRegisterDocuments(firmId,matterId,initialDocuments,[documentId,...disclosureItems.map(item=>item.document_id)]);
   const overdue = (item: Disclosure) => isDisclosureOverdue(item, today);
   const summary = query.data?.summary;
 
@@ -81,7 +84,7 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
           <label>Source<select className="select-field" value={source} onChange={event => setSource(event.target.value as typeof source)}>{SOURCES.map(value => <option key={value} value={value}>{sourceLabel(value)}</option>)}</select></label>
           <label>Requested on<input className="field" type="date" required value={requestedOn} onChange={event => setRequestedOn(event.target.value)}/></label>
           <label>Due date<input className="field" type="date" min={requestedOn} value={dueOn} onChange={event => setDueOn(event.target.value)}/></label>
-          <label>Related document<select className="select-field" value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
+          <RegisterDocument firmId={firmId} matterId={matterId} documents={documents} value={documentId} change={setDocumentId} label="Related document"/>
         </div>
         <label>Notes<textarea className="field" rows={2} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></label>
         <div className="heading-actions"><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save request'}</Button><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button></div>
@@ -97,7 +100,7 @@ export function MatterDisclosure({ matterId, documents }: { matterId: string; do
           <div className="flex flex-wrap items-center gap-2 mt-2">
             <select className="select-field w-auto" aria-label={'Disclosure status for ' + item.title} value={item.status} disabled={change.isPending} onChange={event => change.mutate({ ...item, patch: { status: event.target.value as typeof STATUSES[number], receivedOn: event.target.value === 'received' ? (item.received_on || today) : item.received_on } })}>{STATUSES.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}</select>
             <label className="text-xs muted-copy">Received date <input className="field mt-1" aria-label={'Received date for ' + item.title} type="date" value={item.received_on ?? ''} onChange={event => change.mutate({ ...item, patch: { receivedOn: event.target.value || null } })}/></label>
-            <label className="text-xs muted-copy">Linked document <select className="select-field mt-1" aria-label={'Linked document for ' + item.title} value={item.document_id ?? ''} onChange={event => change.mutate({ ...item, patch: { documentId: event.target.value || null } })}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
+          <RegisterDocument firmId={firmId} matterId={matterId} documents={documents} value={item.document_id??''} label={'Linked document for '+item.title} disabled={change.isPending} change={id=>change.mutate({...item,patch:{documentId:id||null}})}/>
             {canManage && <Button size="sm" variant="ghost" aria-label={'Remove ' + item.title} onClick={() => { if (window.confirm('Remove this disclosure record? The audit history will retain the change.')) del.mutate(item.id); }}><Trash2 size={13}/></Button>}
           </div>
         </div>
