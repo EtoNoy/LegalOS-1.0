@@ -1,3 +1,4 @@
+import { useTaskClock } from '@/hooks/use-task-clock';
 import { TaskChangeNotice } from './task-change-notice';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -112,11 +113,11 @@ export function FirmCalendar() {
   const dateLocale = dateFormat === 'mm/dd/yyyy' ? 'en-US' : dateFormat === 'yyyy-mm-dd' ? 'sv-SE' : 'en-AU';
   const dateTitle = (date: Date, options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) => date.toLocaleDateString(dateLocale, options);
 
-  const taskCountWindow = useMemo(() => getTaskCountWindow(), [firmId]);
+  const { now: clockTime, todayStart } = useTaskClock();
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'calendar-task-deadlines', taskCountWindow.todayStart],
+    queryKey: ['firm', firmId, 'calendar-task-deadlines', todayStart],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => loadTasks({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, ...taskCountWindow } }),
+    queryFn: ({ pageParam }) => loadTasks({ data: { firmId, offset: pageParam, limit: PAGE_SIZE, ...getTaskCountWindow() } }),
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!firmId,
   });
@@ -245,7 +246,7 @@ export function FirmCalendar() {
   const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
-  const today = new Date();
+  const today = new Date(clockTime);
   const todayKey = calendarDateKey(today);
   const visibleTasks = tasks.filter(task => !!task.due_at && (showCompleted || !task.completed) && (staff === 'all' || task.assignee_id === staff))
     .filter(task => taskDateKey(task.due_at) !== null)

@@ -1,3 +1,4 @@
+import { useTaskClock } from '@/hooks/use-task-clock';
 import { TaskChangeNotice } from './task-change-notice';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -65,11 +66,11 @@ export function TaskWorkspace() {
   const createTasksBatch = useServerFn(createFirmTasksBatch);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
-  const taskCountWindow = useMemo(() => getTaskCountWindow(), [firmId]);
+  const { now: clockTime, todayStart } = useTaskClock();
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'task-workspace', taskCountWindow.todayStart],
+    queryKey: ['firm', firmId, 'task-workspace', todayStart],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100, ...taskCountWindow } }),
+    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100, ...getTaskCountWindow() } }),
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
   });
@@ -252,7 +253,7 @@ export function TaskWorkspace() {
   }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, tasks, query.fetchNextPage, clearSearchRequest]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
-  const now = Date.now();
+  const now = clockTime;
   const visible = sortTasksByPriority(tasks.filter(task => {
     const matter = task.matter_id ? matterById.get(task.matter_id) : undefined;
     return matchesTaskFilters(task, {
@@ -271,7 +272,9 @@ export function TaskWorkspace() {
     : [...new Set([...current, ...visibleOpenTaskIds])]);
   useEffect(() => { setSelectedTaskIds([]); }, [filter, assignmentFilter, dueFilter, search]);
   const loadedTaskCounts = getTaskCounts(tasks, now);
-  const firmTaskCounts = query.data?.pages[0]?.counts;
+  // Once every page is loaded the local clock can update overdue counts
+  // between server refreshes without another database request.
+  const firmTaskCounts = tasks.length === totalTasks ? loadedTaskCounts : query.data?.pages[0]?.counts;
   const openCount = firmTaskCounts?.open ?? loadedTaskCounts.open;
   const overdueCount = firmTaskCounts?.overdue ?? loadedTaskCounts.overdue;
   const dueTodayCount = firmTaskCounts?.dueToday ?? loadedTaskCounts.dueToday;
