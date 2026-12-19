@@ -19,3 +19,7 @@ Open a single matter as an owner or solicitor and choose **Brief builder**. The 
 - For a PDF with annotations, fields or encryption, obtain a reviewed flattened copy through your firm's approved process. Preserve the original.
 - If verification fails repeatedly, ask the firm administrator to check the stored version and permissions.
 - Never rely on page selection or cropping to remove confidential material. Embedded resources may retain hidden information. This working copy does not establish the validity of a signature or compliance with filing rules.
+
+## Cancelling slow assembly
+
+PDF processing runs in a dedicated browser worker. **Cancel** terminates the worker and aborts any pending download. A worker that takes over 60 seconds to start or process a stage is stopped. Network time is separate. If this happens, review the file, reduce the selected pages or split the brief. The browser must allow module workers. Continue to use vetted PDFs because a worker does not sanitise the input or limit decoded memory.

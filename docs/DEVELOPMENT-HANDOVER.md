@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 24 for current checks)
+**Last updated:** 19 December 2026 (see section 25 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -613,3 +613,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 ## 25. Matter chronology
 
 - Expand beyond the recent activity preview with a date-bounded register. Reuse existing matter-scoped communications for dated file notes. Only Tokyo is connected, ledger 95 through 20261219211704.
+- aaaf62d adds MatterChronology to ClientMatterWorkspace plus chronology functions, domain helpers and regression tests. Users can review ten event streams, record internal file notes, select across filters and export after a fresh comparison. See [the workflow guide](MATTER-CHRONOLOGY.md).
+- e03a7dc is the final tested feature revision. BriefBuilder now delegates parsing to brief.worker via brief-assembly. The production bundle smoke test in scripts/check-brief-worker.mjs uses Node worker threads and verified a four-page output, linked index and rejection of malformed input. GitHub reported no workflows or combined statuses for this revision.
+- Verified 704 tests in 146 files, production build, TypeScript, lint with eight existing warnings, replay of 95 migrations and 47 security function checks, isolated restore and 11 recovery tests. Migration history unchanged. No database changes or public deployment.
+- Next test hosted worker startup and cancellation, chronology revocation during export and scoped custody joins on staging. The report uses separate queries with a 500-row limit each. Continue with idempotent note writes, larger report support and decoded PDF memory controls. See SECURITY-REVIEW.md and the roadmap.

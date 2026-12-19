@@ -203,3 +203,7 @@ Implemented in source for owners and solicitors. Arrange current matter PDFs, se
 ### Collections and matter registers
 
 Implemented in source and covered by local tests. See [the workflow guide](COLLECTIONS-AND-REGISTERS.md) for receivables, statements, reminder drafts, cross-page evidence search and matter document linking. Next validate the hosted PostgREST relationships, nested payment counts, literal filter quoting and browser print output in an isolated environment. Larger ledgers need a paged or aggregate snapshot before lifting the current report limit.
+
+### Chronology and PDF processing
+
+Implemented [matter chronology](MATTER-CHRONOLOGY.md), dated notes, cross-page selection and checked CSV export. Brief parsing now runs in a cancellable worker. After a production build run `node scripts/check-brief-worker.mjs` with Node 24. Next test hosted worker policy, repeated cancellation, concurrent matter changes and report consistency across revocations. Add idempotent note creation and consider paged history for high-volume files.
