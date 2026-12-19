@@ -1,8 +1,7 @@
 import { RelatedMatter } from './client-matter-finder';
 import { useScheduleZone } from './schedule-zone';
-import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
-import { formatBillingAmount } from '@/lib/legalos/billing-decimal';
-import { dateKeyAt, deadlineInstant } from '@/lib/legalos/scheduling';
+import { ClientFees } from './client-fees';
+import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +15,7 @@ import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientP
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, filterClientActivities, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
-import { calculateClientInvoiceBalances } from '@/lib/legalos/billing-utils';
+
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
@@ -28,7 +27,7 @@ const dateOnly = (value: string | null) => { const date = value ? parseLocalDate
 export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const zone = useScheduleZone();
   const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
-  const { firm, role } = useFirm();
+  const { firm } = useFirm();
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getClientProfile);
@@ -64,14 +63,6 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     enabled: !!firmId && !!clientId && activeTab === 'activity',
   });
   const data = profile.data;
-  const getTotals = useServerFn(getInvoicePaymentTotals);
-  const invoiceIds = (data?.invoices ?? []).map(item => item.id).sort();
-  const billingAccess = role === 'owner' || role === 'solicitor';
-  const totals = useQuery({
-    queryKey: ['crm', firmId, 'matter-invoice-payment-totals', invoiceIds],
-    queryFn: () => getTotals({ data: { firmId, invoiceIds } }),
-    enabled: !!firmId && billingAccess && invoiceIds.length > 0,
-  });
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
   const activityRecords = (activityPagesQuery.data?.pages.flatMap(page => page.records) ?? []) as Activity[];
@@ -116,12 +107,6 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
 
   const client = data.client;
-  const limited = data.invoiceCount > data.invoices.length || data.matterCount > matters.length;
-  const clientBalances = calculateClientInvoiceBalances(data.invoices,
-    (totals.data ?? []).map(row => ({ invoice_id: row.invoice_id, amount_cents: Number(row.paid_cents) })),
-    dateKeyAt(new Date(), zone));
-  const formatClientBalances = (rows: Array<{ currency: string; amountCents: number }>) =>
-    limited ? 'See Billing' : totals.isSuccess ? rows.map(row => formatBillingAmount(row.amountCents, row.currency)).join(' · ') : '—';
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
   const sortedFollowUps = [...followUps].sort((a, b) => {
     if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
@@ -154,7 +139,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
         </section>
         {(data.matterCount > matters.length || data.taskCount > followUps.length || data.documentCount > documents.length) &&
           <p className="notice-band" role="status">Document and follow-up lists and counts cover loaded records only. Open a matter in Matters &amp; work to browse its full task and document lists.</p>}
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{billingAccess && (limited || invoiceIds.length > 0) && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div><ClientFees clientId={clientId}/></section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">

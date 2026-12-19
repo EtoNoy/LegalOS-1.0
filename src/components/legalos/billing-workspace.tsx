@@ -246,6 +246,7 @@ export function BillingWorkspace() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'fees'] }),
       ]);
     },
   });
@@ -283,6 +284,7 @@ export function BillingWorkspace() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoices'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'fees'] }),
       ]);
       toast.success('Invoice marked as issued. It has not been emailed to the client.');
     },
@@ -345,6 +347,7 @@ export function BillingWorkspace() {
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-totals'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'invoice-payment-history'] }),
         queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'billing-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'fees'] }),
       ]);
     },
   });

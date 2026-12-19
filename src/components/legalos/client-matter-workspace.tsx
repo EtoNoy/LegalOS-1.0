@@ -1,6 +1,6 @@
 import { ClientMatterFinder, RelatedMatter } from './client-matter-finder';
 import { ProfilePages } from './profile-pages';
-import { calculateClientInvoiceBalances } from '@/lib/legalos/billing-utils';
+import { ClientFees } from './client-fees';
 import { decimalAmount, formatBillingAmount as money, invoicePreview, parseCents } from '@/lib/legalos/billing-decimal';
 import { ReceiptButton } from './payment-receipt';
 import { MatterCorrespondence } from './matter-correspondence';
@@ -193,14 +193,9 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const partialDocuments = scope.documentOffset > 0 || (profile.data?.documentCount ?? 0) > documents.length;
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
-  const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
   const focusedTimeEntries = useMemo(() => activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [], [activeMatterId, timeEntries]);
   const visibleTimeEntries = useMemo(() => filterMatterTimeEntries(focusedTimeEntries, { search: timeSearch, billing: timeBillingFilter, from: timeFromDate, to: timeToDate }), [focusedTimeEntries, timeSearch, timeBillingFilter, timeFromDate, timeToDate]);
   const timeEntrySummary = useMemo(() => summarizeMatterTimeEntries(visibleTimeEntries), [visibleTimeEntries]);
-  const limitedInvoices = invoiceOffset > 0 || (profile.data?.invoiceCount ?? 0) > invoices.length;
-  const focusedOutstanding = calculateClientInvoiceBalances(focusedInvoices,
-    Array.from(paidByInvoice, ([invoice_id, amount_cents]) => ({ invoice_id, amount_cents })),
-    dateKeyAt(new Date(), zone)).outstanding;
   const refreshBilling = async () => {
     await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['firm', firmId] })]);
   };
@@ -333,7 +328,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       {partialDocuments && ' Open its Documents tab to browse documents.'}
       {profile.data.eventCount > matterEvents.length && ' Only the latest 200 court dates are included.'}
     </p>}
-    {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>COURT</span><strong>{focusedMatter.court || 'Not set'}</strong></div><div><span>BAIL</span><strong>{focusedMatter.bail_status === 'n/a' ? 'Not applicable / not recorded' : focusedMatter.bail_status.replaceAll('_', ' ')}</strong></div><div><span>LEGAL AID</span><strong>{focusedMatter.legal_aid_status.replaceAll('_', ' ')}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>TOTAL DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div>{canManage && <div><span>OUTSTANDING INVOICES</span><strong>{limitedInvoices ? 'See Billing' : paymentTotalsReady && !paymentTotalsQuery.isError ? focusedOutstanding.map(row => money(row.amountCents, row.currency)).join(' · ') || 'None' : '—'}</strong></div>}</div>}
+    {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>COURT</span><strong>{focusedMatter.court || 'Not set'}</strong></div><div><span>BAIL</span><strong>{focusedMatter.bail_status === 'n/a' ? 'Not applicable / not recorded' : focusedMatter.bail_status.replaceAll('_', ' ')}</strong></div><div><span>LEGAL AID</span><strong>{focusedMatter.legal_aid_status.replaceAll('_', ' ')}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>TOTAL DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div><ClientFees clientId={clientId} matterId={activeMatterId}/></div>}
     {activeMatterId && focusedMatter && activeMatterTab === 'overview' && <section className="profile-section matter-case-snapshot">
       <div className="section-heading"><div><h2>Case snapshot</h2><p>Core defence details at a glance. Confirm important information against filed source documents.</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -20,10 +20,7 @@ describe('currency-safe billing presentation', () => {
   });
 
   it('shows client outstanding and overdue balances grouped by invoice currency', () => {
-    expect(clientProfile).toContain('calculateClientInvoiceBalances');
-    expect(clientProfile).toContain('formatClientBalances(clientBalances.outstanding)');
-    expect(clientProfile).toContain('formatClientBalances(clientBalances.overdue)');
-    expect(clientProfile).toContain('currency: string');
-    expect(clientProfile).toContain('formatBillingAmount');
+    expect(clientProfile).toContain('<ClientFees clientId={clientId}');
+    expect(clientProfile).not.toContain('calculateClientInvoiceBalances(data.invoices');
   });
 });

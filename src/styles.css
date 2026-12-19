@@ -360,6 +360,7 @@
 .profile-counts div { display:flex; flex-direction:column; gap:8px; }
 .profile-counts span { color:var(--muted-foreground); font-size:10px; }
 .profile-counts strong { font:26px var(--font-serif); }
+.profile-counts .fee-value { font: 600 .88rem/1.4 var(--font-mono); overflow-wrap:anywhere; }
 .profile-columns { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr); gap:18px; align-items:start; }
 .profile-section { margin-bottom:18px; }
 .profile-section .section-heading { margin-bottom:18px; }

@@ -1,3 +1,4 @@
+import { getClientFees } from "./client-fees.functions";
 import { getReconciliation } from "./reconciliation.functions";
 import { expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
@@ -169,4 +170,34 @@ it("scopes reports to firm and inclusive dates and refuses truncated results", a
     "id,paid_on,method,amount_cents,invoices(number,currency)",
     { count: "exact" },
   );
+});
+
+it("validates the full client balance response before displaying any currency", async () => {
+  const row = {
+    currency: "AUD",
+    outstanding_cents: "101",
+    overdue_cents: "100",
+    open_invoices: 2,
+    overdue_invoices: 1,
+  };
+  const rpc = vi.fn().mockResolvedValue({ data: [row] });
+  const args = {
+    context: { supabase: { rpc } },
+    data: { firmId: data.firmId, clientId: crypto.randomUUID(), today: "2026-12-19" },
+  };
+  expect(await getClientFees(args)).toEqual([row]);
+  expect(rpc).toHaveBeenCalledWith("client_fee_balances", {
+    _firm: data.firmId,
+    _client: args.data.clientId,
+    _as_of: args.data.today,
+  });
+  for (const records of [
+    [row, row],
+    [{ ...row, overdue_cents: "102" }],
+    [{ ...row, outstanding_cents: "invalid" }],
+    null,
+  ]) {
+    rpc.mockResolvedValueOnce({ data: records });
+    await expect(getClientFees(args)).rejects.toThrow("Fee totals unavailable");
+  }
 });
