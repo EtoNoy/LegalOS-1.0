@@ -1,3 +1,4 @@
+import { verifyRegister } from "./register.mjs";
 import { verifyDocuments } from "./documents.mjs";
 import { verifyConversion } from "./conversion.mjs";
 import { verifyBilling } from "./billing.mjs";
@@ -128,6 +129,7 @@ try {
     const assigned = await second.query(assign, [taskRow.id, fresh.rows[0].stamp]);
     assert.deepEqual(assigned.rows, [{ title: "Revised deadline", due_at: fresh.rows[0].due_at }]);
     console.log("Passed stale task assignment and deadline preservation checks");
+    await verifyRegister(db, second, restrict, grant, login);
     await verifyBilling(db, second, restrict, grant);
     await verifyConversion(db, second);
     await verifyDocuments(db, second, restrict, grant);

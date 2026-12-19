@@ -774,6 +774,30 @@ export type Database = {
           },
         ]
       }
+      firm_invoice_counters: {
+        Row: {
+          firm_id: string
+          next_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          firm_id: string
+          next_number: number
+        }
+        Update: {
+          firm_id?: string
+          next_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_invoice_counters_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: true
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_member_preferences: {
         Row: {
           firm_id: string
@@ -970,45 +994,131 @@ export type Database = {
         }
         Relationships: []
       }
+      invoice_items: {
+        Row: {
+          created_at: string
+          description: string
+          firm_id: string
+          id: string
+          invoice_id: string
+          line_total_cents: number
+          position: number
+          quantity: number
+          unit_price_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          firm_id: string
+          id?: string
+          invoice_id: string
+          line_total_cents: number
+          position: number
+          quantity: number
+          unit_price_cents: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          firm_id?: string
+          id?: string
+          invoice_id?: string
+          line_total_cents?: number
+          position?: number
+          quantity?: number
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_items_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_items_invoice_id_firm_id_fkey"
+            columns: ["invoice_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           amount_cents: number
+          client_id: string | null
           created_at: string
+          creation_key: string | null
           currency: string
           due_on: string | null
           firm_id: string
           id: string
+          issued_at: string | null
+          issued_on: string
           matter_id: string | null
+          notes: string | null
           number: string
           status: string
+          subtotal_cents: number
+          tax_cents: number
+          tax_label: string
+          tax_rate: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           amount_cents?: number
+          client_id?: string | null
           created_at?: string
+          creation_key?: string | null
           currency?: string
           due_on?: string | null
           firm_id: string
           id?: string
+          issued_at?: string | null
+          issued_on?: string
           matter_id?: string | null
+          notes?: string | null
           number: string
           status?: string
+          subtotal_cents?: number
+          tax_cents?: number
+          tax_label?: string
+          tax_rate?: number
           updated_at?: string
         }
         Update: {
           amount_cents?: number
+          client_id?: string | null
           created_at?: string
+          creation_key?: string | null
           currency?: string
           due_on?: string | null
           firm_id?: string
           id?: string
+          issued_at?: string | null
+          issued_on?: string
           matter_id?: string | null
+          notes?: string | null
           number?: string
           status?: string
+          subtotal_cents?: number
+          tax_cents?: number
+          tax_label?: string
+          tax_rate?: number
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "invoices_client_id_firm_id_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
+          },
           {
             foreignKeyName: "invoices_firm_id_fkey"
             columns: ["firm_id"]
@@ -1879,6 +1989,19 @@ export type Database = {
         Args: { _contact_email?: string; _name: string; _phone?: string }
         Returns: string
       }
+      create_firm_invoice: {
+        Args: {
+          _client: string
+          _due_on: string
+          _firm: string
+          _idempotency_key: string
+          _issued_on: string
+          _items: Json
+          _matter: string
+          _notes: string
+        }
+        Returns: string
+      }
       create_firm_tasks_batch: {
         Args: {
           _assignee_id: string
@@ -1926,6 +2049,17 @@ export type Database = {
         Args: { _entry_id: string; _firm_id: string; _matter_id: string }
         Returns: string
       }
+      document_register_page: {
+        Args: {
+          _before_created_at?: string
+          _before_id?: string
+          _filters?: Json
+          _firm_id: string
+          _limit?: number
+          _search?: string
+        }
+        Returns: Json
+      }
       fail_document_version: {
         Args: { _firm_id: string; _version_id: string }
         Returns: undefined
@@ -1969,6 +2103,11 @@ export type Database = {
           matter_id: string
         }[]
       }
+      get_firm_analytics: {
+        Args: { _firm_id: string; _from: string; _to: string }
+        Returns: Json
+      }
+      get_firm_billing_defaults: { Args: { _firm: string }; Returns: Json }
       get_firm_billing_summary: {
         Args: { _firm_id: string }
         Returns: {
@@ -1976,6 +2115,28 @@ export type Database = {
           outstanding_invoices: number
           overdue_cents: number
           overdue_invoices: number
+        }[]
+      }
+      get_firm_billing_summary_by_currency: {
+        Args: { _firm_id: string }
+        Returns: {
+          currency: string
+          outstanding_cents: number
+          outstanding_invoices: number
+          overdue_cents: number
+          overdue_invoices: number
+        }[]
+      }
+      get_firm_document_defaults: { Args: { _firm: string }; Returns: Json }
+      get_firm_invoice_items: {
+        Args: { _firm: string; _invoice: string }
+        Returns: {
+          description: string
+          id: string
+          line_total_cents: number
+          position: number
+          quantity: number
+          unit_price_cents: number
         }[]
       }
       get_firm_member_directory: {
@@ -2020,6 +2181,10 @@ export type Database = {
         Returns: boolean
       }
       is_firm_member: { Args: { _firm: string }; Returns: boolean }
+      issue_firm_invoice: {
+        Args: { _firm: string; _invoice: string }
+        Returns: string
+      }
       mark_failed_document_version_cleaned: {
         Args: { _firm_id: string; _version_id: string }
         Returns: boolean
