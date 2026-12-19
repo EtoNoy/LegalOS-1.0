@@ -291,7 +291,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     if (!clientResult.data) throw new Error('Client not found or you do not have permission to view it.');
     const [mattersResult, communicationsResult, membersResult] = await Promise.all([
       context.supabase.from('matters')
-        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at')
+        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
         .order('created_at', { ascending: false }).limit(100),
       context.supabase.from('communications')
@@ -383,23 +383,30 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     }
     const canViewBilling = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     fail(canViewBilling.error);
+    let invoiceCount = 0;
+    let paymentCount = 0;
     let invoices: Array<{id:string;firm_id:string;matter_id:string|null;number:string;amount_cents:number;currency:string;status:string;due_on:string|null;created_at:string}> = [];
     let payments: Array<{id:string;firm_id:string;invoice_id:string;amount_cents:number;method:string|null;paid_on:string;created_at:string}> = [];
-    if (canViewBilling.data && matterIds.length) {
+    if (canViewBilling.data) {
+      // Include client-only invoices and legacy matter drafts without a client_id.
+      const clientOnly = `and(client_id.eq.${data.clientId},matter_id.is.null)`;
       const invoiceResult = await context.supabase.from('invoices')
-        .select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at')
-        .eq('firm_id', data.firmId).in('matter_id', matterIds)
-        .order('created_at', { ascending: false }).limit(200);
+        .select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at', { count: 'exact' })
+        .eq('firm_id', data.firmId)
+        .or(matterIds.length ? `${clientOnly},matter_id.in.(${matterIds.join(',')})` : clientOnly)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200);
       fail(invoiceResult.error);
       invoices = invoiceResult.data ?? [];
+      invoiceCount = invoiceResult.count ?? invoices.length;
       const invoiceIds = invoices.map(invoice => invoice.id);
       if (invoiceIds.length) {
         const paymentResult = await context.supabase.from('payments')
-          .select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at')
+          .select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at', { count: 'exact' })
           .eq('firm_id', data.firmId).in('invoice_id', invoiceIds)
           .order('paid_on', { ascending: false }).limit(500);
         fail(paymentResult.error);
         payments = paymentResult.data ?? [];
+        paymentCount = paymentResult.count ?? payments.length;
       }
     }
     let timeEntries: Array<{ id: string; firm_id: string; matter_id: string; user_id: string; description: string; duration_minutes: number; work_date: string; billable: boolean; created_at: string; updated_at: string }> = [];
@@ -409,7 +416,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, invoiceCount, paymentCount, matterCount: mattersResult.count ?? matters.length, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
@@ -706,35 +713,6 @@ export const addMatterDocumentRecord = createServerFn({ method: 'POST' })
     return result.data;
   });
 
-
-const invoiceInput = firmIdSchema.extend({
-  matterId: z.uuid(),
-  number: z.string().trim().min(1).max(80),
-  amountCents: z.number().int().positive().max(100000000000),
-  dueOn: z.union([z.iso.date(), z.literal('')]).optional(),
-});
-
-export const createMatterInvoice = createServerFn({ method: 'POST' })
-  .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => invoiceInput.parse(input))
-  .handler(async ({ data, context }) => {
-    const permission = await context.supabase.rpc('has_firm_role', {
-      _firm: data.firmId, _roles: ['owner', 'solicitor'],
-    });
-    fail(permission.error);
-    if (!permission.data) throw new Error('Only firm owners and solicitors can create invoices.');
-    const matter = await context.supabase.from('matters').select('id')
-      .eq('id', data.matterId).eq('firm_id', data.firmId).maybeSingle();
-    fail(matter.error);
-    if (!matter.data) throw new Error('Matter not found in this firm.');
-    const result = await context.supabase.from('invoices').insert({
-      firm_id: data.firmId, matter_id: data.matterId, number: data.number,
-      amount_cents: data.amountCents, currency: 'AUD', status: 'draft',
-      due_on: data.dueOn || null,
-    }).select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at').single();
-    fail(result.error);
-    return result.data;
-  });
 
 export const recordInvoicePayment = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])

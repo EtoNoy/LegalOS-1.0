@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { buildPaymentReceipt, receiptAmount } from "./payment-receipt";
 import { loadPaymentReceipt } from "./payment-receipt.functions";
-import { getInvoicePaymentHistory } from "./billing.functions";
+import { createFirmInvoice, getInvoicePaymentHistory } from "./billing.functions";
 import { setResponseHeader } from "@tanstack/react-start/server";
 
 vi.mock("@tanstack/react-start", () => ({
@@ -111,4 +111,30 @@ it("reaches payments beyond 500 and stops at the last record", async () => {
   expect((await history(500)).nextOffset).toBeNull();
   expect(db.range).toHaveBeenCalledWith(500, 549);
   expect(db.order).toHaveBeenLastCalledWith("id", { ascending: false });
+});
+
+it("passes exact thousandths and the original retry key through the invoice handler", async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: data.invoiceId });
+  const draft = {
+    firmId: data.firmId,
+    clientId: crypto.randomUUID(),
+    matterId: crypto.randomUUID(),
+    issuedOn: "2026-12-19",
+    idempotencyKey: crypto.randomUUID(),
+    items: [{ description: "Review", quantity: 1.005, unitPriceCents: 100 }],
+  };
+  const args = { context: { supabase: { rpc } }, data: draft };
+  await createFirmInvoice(args);
+  expect(rpc).toHaveBeenCalledWith(
+    "create_firm_invoice",
+    expect.objectContaining({
+      _client: draft.clientId,
+      _matter: draft.matterId,
+      _items: draft.items,
+      _idempotency_key: draft.idempotencyKey,
+    }),
+  );
+  draft.items[0]!.quantity = 1.0001;
+  expect(() => createFirmInvoice(args)).toThrow(/three decimal/);
+  expect(rpc).toHaveBeenCalledTimes(1);
 });

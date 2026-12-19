@@ -1,3 +1,4 @@
+import { decimalAmount, formatBillingAmount } from "./billing-decimal";
 import { expect, it } from "vitest";
 import { invoicePreview, parseCents, parseQuantity } from "./billing-decimal";
 
@@ -25,4 +26,11 @@ it("withholds misleading totals for malformed lines or excessive totals", () => 
   expect(invoicePreview([line, line], 0)).toBeNull();
   expect(invoicePreview([{ ...line, unitPrice: "" }], 0)).toBeNull();
   expect(invoicePreview([line], 100.001)).toBeNull();
+});
+
+it("retains every cent in payment inputs and currency labels", () => {
+  expect(decimalAmount(8999999999999999)).toBe("89999999999999.99");
+  expect(formatBillingAmount(8999999999999999, "NZD")).toBe("NZD 89,999,999,999,999.99");
+  expect(formatBillingAmount(100, "USD")).toBe("USD 1.00");
+  expect(decimalAmount(-1)).toBe("");
 });

@@ -13,7 +13,7 @@ describe('currency-safe billing presentation', () => {
   });
 
   it('does not label payments as AUD when their invoice is not loaded', () => {
-    expect(billingWorkspace).toContain("currencyDisplay: 'code'");
+    expect(billingWorkspace).toContain('formatBillingAmount');
     expect(billingWorkspace).toContain('currency unknown');
     expect(billingWorkspace).toContain("invoice?.currency ?? 'Unknown'");
     expect(billingWorkspace).toContain("'Currency unavailable'");
@@ -24,6 +24,6 @@ describe('currency-safe billing presentation', () => {
     expect(clientProfile).toContain('formatClientBalances(clientBalances.outstanding)');
     expect(clientProfile).toContain('formatClientBalances(clientBalances.overdue)');
     expect(clientProfile).toContain('currency: string');
-    expect(clientProfile).toContain("currencyDisplay: 'code'");
+    expect(clientProfile).toContain('formatBillingAmount');
   });
 });

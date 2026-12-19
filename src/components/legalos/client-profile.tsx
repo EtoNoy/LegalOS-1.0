@@ -1,5 +1,7 @@
 import { useScheduleZone } from './schedule-zone';
-import { deadlineInstant } from '@/lib/legalos/scheduling';
+import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
+import { formatBillingAmount } from '@/lib/legalos/billing-decimal';
+import { dateKeyAt, deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +14,7 @@ import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
-import { buildCrmCsv, filterClientActivities, getLocalDateKey, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, filterClientActivities, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
 import { calculateClientInvoiceBalances } from '@/lib/legalos/billing-utils';
 
 type Props = { clientId: string; onBack: () => void; onEdit: () => void };
@@ -25,7 +27,7 @@ const dateOnly = (value: string | null) => { const date = value ? parseLocalDate
 export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const zone = useScheduleZone();
   const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
-  const { firm } = useFirm();
+  const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getClientProfile);
@@ -61,6 +63,14 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     enabled: !!firmId && !!clientId && activeTab === 'activity',
   });
   const data = profile.data;
+  const getTotals = useServerFn(getInvoicePaymentTotals);
+  const invoiceIds = (data?.invoices ?? []).map(item => item.id).sort();
+  const billingAccess = role === 'owner' || role === 'solicitor';
+  const totals = useQuery({
+    queryKey: ['crm', firmId, 'matter-invoice-payment-totals', invoiceIds],
+    queryFn: () => getTotals({ data: { firmId, invoiceIds } }),
+    enabled: !!firmId && billingAccess && invoiceIds.length > 0,
+  });
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
   const activityRecords = (activityPagesQuery.data?.pages.flatMap(page => page.records) ?? []) as Activity[];
@@ -105,11 +115,12 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
 
   const client = data.client;
-  const billing = data as unknown as { invoices?: Array<{ id: string; amount_cents: number; currency: string; status: string; due_on: string | null }>; payments?: Array<{ invoice_id: string; amount_cents: number }> };
-  const today = getLocalDateKey();
-  const clientBalances = calculateClientInvoiceBalances(billing.invoices ?? [], billing.payments ?? [], today);
-  const money = (cents: number, currency = 'AUD') => { try { return new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format(cents / 100); } catch { return `${currency} ${(cents / 100).toFixed(2)}`; } };
-  const formatClientBalances = (rows: Array<{ currency: string; amountCents: number }>) => rows.map(row => money(row.amountCents, row.currency)).join(' · ') || money(0);
+  const limited = data.invoiceCount > data.invoices.length || data.matterCount > matters.length;
+  const clientBalances = calculateClientInvoiceBalances(data.invoices,
+    (totals.data ?? []).map(row => ({ invoice_id: row.invoice_id, amount_cents: Number(row.paid_cents) })),
+    dateKeyAt(new Date(), zone));
+  const formatClientBalances = (rows: Array<{ currency: string; amountCents: number }>) =>
+    limited ? 'See Billing' : totals.isSuccess ? rows.map(row => formatBillingAmount(row.amountCents, row.currency)).join(' · ') : '—';
   const matterName = (id: string | null) => matters.find((matter) => matter.id === id)?.title ?? 'General client activity';
   const sortedFollowUps = [...followUps].sort((a, b) => {
     if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
@@ -140,7 +151,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{(billing.invoices?.length ?? 0) > 0 && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{billingAccess && (limited || invoiceIds.length > 0) && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">

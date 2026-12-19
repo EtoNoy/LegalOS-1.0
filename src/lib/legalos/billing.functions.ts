@@ -30,7 +30,7 @@ export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
 
 const paymentTotalsInput = z.object({ firmId: z.uuid(), invoiceIds: z.array(z.uuid()).max(10000) });
 
-export const getInvoicePaymentTotals = createServerFn({ method: 'GET' })
+export const getInvoicePaymentTotals = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => paymentTotalsInput.parse(input))
   .handler(async ({ data, context }) => {

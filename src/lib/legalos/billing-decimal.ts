@@ -31,3 +31,15 @@ export function invoicePreview(items: { quantity: string; unitPrice: string }[],
   if (subtotal + tax > BigInt(limit)) return null;
   return { subtotal: Number(subtotal), tax: Number(tax), total: Number(subtotal + tax) };
 }
+
+export function decimalAmount(cents: number) {
+  if (!Number.isSafeInteger(cents) || cents < 0) return "";
+  return String(BigInt(cents) / 100n) + "." + String(cents % 100).padStart(2, "0");
+}
+
+export function formatBillingAmount(cents: number, currency: string) {
+  const value = decimalAmount(cents);
+  if (!value) return "—";
+  const [whole = "0", fraction] = value.split(".");
+  return currency.toUpperCase() + " " + BigInt(whole).toLocaleString("en-AU") + "." + fraction;
+}
