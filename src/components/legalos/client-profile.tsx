@@ -151,7 +151,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{matters.length}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{billingAccess && (limited || invoiceIds.length > 0) && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div>{billingAccess && (limited || invoiceIds.length > 0) && <><div><span>Fees outstanding</span><strong>{formatClientBalances(clientBalances.outstanding)}</strong></div><div><span>Fees overdue</span><strong>{formatClientBalances(clientBalances.overdue)}</strong></div></>}</section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
@@ -193,7 +193,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
             <section className="profile-section">
               <div className="section-heading"><div><h2>Matters</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('matters')}>View all</Button></div>
               {matters.length ? <div className="profile-list">{matters.slice(0, 5).map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
-              {matters.length > 5 && <p className="sample-note">{matters.length - 5} additional matters</p>}
+              {data.matterCount > 5 && <p className="sample-note">{data.matterCount - 5} additional matters</p>}
             </section>
             <section className="profile-section">
               <div className="section-heading"><div><h2>Recent activity</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('activity')}>View all</Button></div>

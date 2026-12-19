@@ -1,3 +1,4 @@
+import { verifyProfilePages } from "./profile-pages.mjs";
 import { contend } from "./contention.mjs";
 import { verifyPublic } from "./public.mjs";
 import { verifyDefiners } from "./definers.mjs";
@@ -180,6 +181,7 @@ try {
     console.log("Passed stale task assignment and deadline preservation checks");
     await verifyRegister(db, second, restrict, grant, login);
     await verifyBilling(db, second, restrict, grant, revokeDuring);
+    await verifyProfilePages(db, login);
     await verifyCurrencyVisibility(db, login);
     await verifyConversion(db, second);
     await verifyDocuments(db, second, restrict, grant, revokeDuring);

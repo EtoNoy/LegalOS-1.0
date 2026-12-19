@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- These legacy table queries use Supabase tables not yet represented in generated database types. */
 
+import { profileRequest, matterPage, invoicePage } from './profile-page.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -242,7 +243,7 @@ export const getMatterCreationClients = createServerFn({ method: 'GET' })
     }));
   });
 
-const clientProfileInput = firmIdSchema.extend({ clientId: z.uuid() });
+
 
 const clientActivityPageInput = firmIdSchema.extend({
   clientId: z.uuid(),
@@ -280,7 +281,7 @@ export const getClientActivityPage = createServerFn({ method: 'GET' })
 
 export const getClientProfile = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => clientProfileInput.parse(input))
+  .validator((input) => profileRequest.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -290,13 +291,11 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     fail(clientResult.error);
     if (!clientResult.data) throw new Error('Client not found or you do not have permission to view it.');
     const [mattersResult, communicationsResult, membersResult] = await Promise.all([
-      context.supabase.from('matters')
-        .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,court,charges,bail_status,legal_aid_status,legal_aid_reference,created_at', { count: 'exact' })
-        .eq('firm_id', data.firmId).eq('client_id', data.clientId)
-        .order('created_at', { ascending: false }).limit(100),
+      matterPage(context.supabase, data),
       context.supabase.from('communications')
         .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).eq('client_id', data.clientId)
+        .match(data.matterId ? { matter_id: data.matterId } : {})
         .order('occurred_at', { ascending: false }).limit(200),
       loadFirmMemberDirectory(context.supabase, data.firmId),
     ]);
@@ -304,6 +303,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     fail(communicationsResult.error);
     const members = membersResult;
     const matters = mattersResult.data ?? [];
+    if (data.matterId && !matters.length) throw new Error('Matter unavailable for this client or your access has changed.');
     const matterIds = matters.map((matter) => matter.id);
     let matterEvents: Array<{id:string;matter_id:string;title:string;kind:string;starts_at:string;ends_at:string|null;court:string|null;location:string|null;status:string;outcome:string|null}> = [];
     if (matterIds.length) {
@@ -388,13 +388,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     let invoices: Array<{id:string;firm_id:string;matter_id:string|null;number:string;amount_cents:number;currency:string;status:string;due_on:string|null;created_at:string}> = [];
     let payments: Array<{id:string;firm_id:string;invoice_id:string;amount_cents:number;method:string|null;paid_on:string;created_at:string}> = [];
     if (canViewBilling.data) {
-      // Include client-only invoices and legacy matter drafts without a client_id.
-      const clientOnly = `and(client_id.eq.${data.clientId},matter_id.is.null)`;
-      const invoiceResult = await context.supabase.from('invoices')
-        .select('id,firm_id,matter_id,number,amount_cents,currency,status,due_on,created_at', { count: 'exact' })
-        .eq('firm_id', data.firmId)
-        .or(matterIds.length ? `${clientOnly},matter_id.in.(${matterIds.join(',')})` : clientOnly)
-        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200);
+      const invoiceResult = await invoicePage(context.supabase, data, matterIds);
       fail(invoiceResult.error);
       invoices = invoiceResult.data ?? [];
       invoiceCount = invoiceResult.count ?? invoices.length;
@@ -403,7 +397,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         const paymentResult = await context.supabase.from('payments')
           .select('id,firm_id,invoice_id,amount_cents,method,paid_on,created_at', { count: 'exact' })
           .eq('firm_id', data.firmId).in('invoice_id', invoiceIds)
-          .order('paid_on', { ascending: false }).limit(500);
+          .order('paid_on', { ascending: false }).order('id', { ascending: false }).limit(500);
         fail(paymentResult.error);
         payments = paymentResult.data ?? [];
         paymentCount = paymentResult.count ?? payments.length;
