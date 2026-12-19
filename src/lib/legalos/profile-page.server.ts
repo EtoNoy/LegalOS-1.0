@@ -102,3 +102,17 @@ export async function findMatters(db: Db, scope: z.output<typeof finderRequest>)
     throw new Error("Unable to search matters. Try again from the first page.");
   return { records: result.data, total: result.count };
 }
+
+export function upcomingCourtEvent(db: Db, firmId: string, matterId: string, asOf: string) {
+  return db
+    .from("matter_events")
+    .select("id,title,kind,starts_at,court,location,status")
+    .eq("firm_id", firmId)
+    .eq("matter_id", matterId)
+    .eq("status", "scheduled")
+    .gte("starts_at", asOf)
+    .order("starts_at")
+    .order("id")
+    .limit(1)
+    .maybeSingle();
+}

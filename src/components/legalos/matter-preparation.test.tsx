@@ -1,0 +1,41 @@
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { it, vi, afterEach, expect } from "vitest";
+import { MatterPreparation } from "./matter-preparation";
+afterEach(cleanup);
+const props = {
+  matter: {
+    title: "Client matter",
+    reference: null,
+    court: null,
+    charges: null,
+    bail_status: "n/a",
+    legal_aid_status: "none",
+    legal_aid_reference: null,
+    responsible_user_id: null,
+  },
+  tasks: [],
+  disclosures: [],
+  evidence: [],
+  parties: [],
+  documents: [],
+  members: [],
+  events: [],
+  availability: { disclosure: true, evidence: true, custody: true, parties: true },
+  checkedAt: "2026-12-19T15:00:00Z",
+  refreshing: false,
+  refresh: vi.fn(),
+  onNavigate: vi.fn(),
+};
+it("warns when loaded records cannot establish a clear task or disclosure list", () => {
+  render(<MatterPreparation {...props} partial={["tasks", "disclosure"]} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Partial snapshot");
+  expect(screen.queryByText("No open tasks.")).toBeNull();
+  expect(screen.queryByText("No outstanding disclosure requests.")).toBeNull();
+  fireEvent.click(screen.getByText("Refresh"));
+  expect(props.refresh).toHaveBeenCalled();
+});
+it("shows the local date and prevents printing while refreshing", () => {
+  render(<MatterPreparation {...props} refreshing partial={[]} />);
+  expect(screen.getByText(/Checked .*Australia\/Sydney/)).toHaveTextContent(/20 Dec/);
+  expect(screen.getByText("Print snapshot").closest("button")).toBeDisabled();
+});

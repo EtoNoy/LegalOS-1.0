@@ -45,7 +45,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const [location, setLocation] = useState('');
   const [custodyNotes, setCustodyNotes] = useState('');
   const [occurredAt, setOccurredAt] = useState(localDateTimeInput);
-  const refresh = async () => queryClient.invalidateQueries({ queryKey });
+  const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client'] })]);
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, title, exhibitReference: exhibit, evidenceType: type, sourceName: source, sourceReference, obtainedOn: obtainedOn || null, documentId: documentId || null, description } }),
     onSuccess: async () => { toast.success('Evidence item added.'); setAdding(false); setTitle(''); setExhibit(''); setSource(''); setSourceReference(''); setDescription(''); setDocumentId(''); setObtainedOn(''); await refresh(); },

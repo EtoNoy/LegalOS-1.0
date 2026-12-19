@@ -148,7 +148,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     documentOffset: activeMatterId && activeMatterTab === 'documents' ? documentOffset : 0,
     matterId: activeMatterId || undefined, matterOffset: activeMatterId ? 0 : matterOffset, invoiceOffset };
   const profile = useQuery({
-    queryKey: ['crm', firmId, 'client', clientId, scope],
+    queryKey: ['crm', firmId, 'client', clientId, scope, activeMatterTab === 'preparation'],
+    ...(activeMatterTab === 'preparation' ? { staleTime: 0 } : {}),
     queryFn: ({ signal }) => getProfile({ data: { firmId, clientId, ...scope }, signal }),
     enabled: !!firmId && !!clientId,
   });
@@ -475,7 +476,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>{focusedTimeEntries.length ? 'No time entries match these filters.' : 'No time has been recorded for this matter.'}</p>{focusedTimeEntries.length > 0 && <Button size="sm" variant="outline" onClick={() => { setTimeSearch(''); setTimeBillingFilter('all'); setTimeFromDate(''); setTimeToDate(''); }}>Clear filters</Button>}</div>}
         </section>}
-        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)} tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
+        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={profile.data.nextCourtEvent ? [profile.data.nextCourtEvent] : []}
+          checkedAt={profile.data.checkedAt} refreshing={profile.isFetching} refresh={() => void profile.refetch()}
+          partial={[...profile.data.partialRegisters, ...(partialTasks ? ['tasks'] : []), ...(partialDocuments ? ['documents'] : [])]}
+          tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId} onChanged={refresh}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && (preparationAvailability.disclosure ? <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Disclosure register unavailable</h2><p className="muted-copy">Apply the disclosure-register database migration before using this section.</p></div>)}

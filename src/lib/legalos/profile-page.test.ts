@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { it, expect, vi } from "vitest";
 import {
+  upcomingCourtEvent,
   finderRequest,
   findMatters,
   profileRequest,
@@ -123,4 +124,17 @@ it("never turns punctuation into an unfiltered lookup", async () => {
     findMatters(db, finderRequest.parse({ ...base, search: "%,()*", status: "closed" })),
   ).rejects.toThrow("Enter a title");
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("queries the first scheduled event independently of history limits", async () => {
+  const { db, request } = fixture();
+  const asOf = "2026-12-20T10:00:00Z";
+  await upcomingCourtEvent(db, base.firmId, matterId, asOf);
+  const params = new URL(String(request.mock.calls[0]![0])).searchParams;
+  expect(params.get("firm_id")).toBe("eq." + base.firmId);
+  expect(params.get("matter_id")).toBe("eq." + matterId);
+  expect(params.get("status")).toBe("eq.scheduled");
+  expect(params.get("starts_at")).toBe("gte." + asOf);
+  expect(params.get("order")).toBe("starts_at.asc,id.asc");
+  expect(params.get("limit")).toBe("1");
 });

@@ -20,6 +20,10 @@ export async function verifyProfilePages(db, login) {
       assert.equal(ids.size, size + second.length);
       return ids;
     };
+    const search = `select id from matters where firm_id=${firm} and client_id=${client}
+      and status <> 'closed' and (title ilike '%paged%' or reference ilike '%paged%' or practice_area ilike '%paged%')
+      order by created_at desc,id desc limit 20 offset 100`;
+    assert.equal((await db.query(search)).rowCount, 2);
     const directory = await pages("matters", `client_id=${client}`, 100);
     assert.equal(directory.size, 103);
     const focused = `select id from matters where firm_id=${firm} and client_id=${client} and id=${matter}`;
@@ -42,9 +46,15 @@ export async function verifyProfilePages(db, login) {
       );
       assert.equal(records.size, count.rows[0].n);
     }
+    await db.query(`insert into matter_events(firm_id,matter_id,title,starts_at)
+      select ${firm},${matter},'Court date '||i,now()+i*interval '1 day' from generate_series(1,205) i`);
+    const earliest = `select title from matter_events where firm_id=${firm} and matter_id=${matter}
+      and status='scheduled' and starts_at>=now()+interval '2 days' order by starts_at,id limit 1`;
+    assert.equal((await db.query(earliest)).rows[0].title, "Court date 2");
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.equal((await db.query(focused)).rowCount, 0);
+    assert.equal((await db.query(earliest)).rowCount, 0);
     assert.equal((await db.query(`select id from invoices where matter_id=${matter}`)).rowCount, 0);
     assert.ok(!(await pages("matters", `client_id=${client}`, 100)).has(target));
     for (const table of ["tasks", "documents"]) {

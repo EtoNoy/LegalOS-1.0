@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- These legacy table queries use Supabase tables not yet represented in generated database types. */
 
-import { finderRequest, findMatters, profileRequest, matterPage, invoicePage } from './profile-page.server';
+import { upcomingCourtEvent, finderRequest, findMatters, profileRequest, matterPage, invoicePage } from './profile-page.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -305,6 +305,10 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     const matters = mattersResult.data ?? [];
     if (data.matterId && !matters.length) throw new Error('Matter unavailable for this client or your access has changed.');
     const matterIds = matters.map((matter) => matter.id);
+    const checkedAt = new Date().toISOString();
+    const nextEvent = data.matterId ? await upcomingCourtEvent(context.supabase, data.firmId, data.matterId, checkedAt) : null;
+    if (nextEvent?.error) fail(nextEvent.error);
+    const partialRegisters: string[] = [];
     let documentCount = 0;
     let taskCount = 0;
     let eventCount = 0;
@@ -349,26 +353,26 @@ export const getClientProfile = createServerFn({ method: 'GET' })
         recordsDb.from('matter_disclosure_items')
           .select('id,matter_id,title,source,status,requested_on,due_on,received_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
-          .order('created_at', { ascending: false }).limit(300),
+          .order('created_at', { ascending: false }).order('id').limit(301),
         recordsDb.from('matter_evidence_items')
           .select('id,matter_id,title,exhibit_reference,evidence_type,obtained_on,document_id,created_at')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
-          .order('created_at', { ascending: false }).limit(300),
+          .order('created_at', { ascending: false }).order('id').limit(301),
         recordsDb.from('matter_evidence_custody_events')
           .select('id,matter_id,evidence_id,event_type,occurred_at,to_person,location,notes')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
-          .order('occurred_at', { ascending: false }).limit(500),
+          .order('occurred_at', { ascending: false }).order('id').limit(501),
         recordsDb.from('matter_parties')
           .select('id,matter_id,name,role,notes,email,phone')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
-          .order('created_at', { ascending: false }).limit(300),
+          .order('created_at', { ascending: false }).order('id').limit(301),
       ]);
       let availablePartiesResult = partiesResult;
       if (isMissingColumn(partiesResult.error)) {
         availablePartiesResult = await recordsDb.from('matter_parties')
           .select('id,matter_id,name,role,notes')
           .eq('firm_id', data.firmId).in('matter_id', matterIds)
-          .order('created_at', { ascending: false }).limit(300);
+          .order('created_at', { ascending: false }).order('id').limit(301);
       }
       preparationAvailability = {
         disclosure: !isMissingRelation(disclosureResult.error, 'matter_disclosure_items'),
@@ -382,10 +386,14 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       if (custodyResult.error && preparationAvailability.custody) fail(custodyResult.error);
       if (partiesResult.error && preparationAvailability.parties && !isMissingColumn(partiesResult.error)) fail(partiesResult.error);
       if (availablePartiesResult.error && preparationAvailability.parties) fail(availablePartiesResult.error);
-      disclosureItems = disclosureResult.data ?? [];
-      evidenceItems = evidenceResult.data ?? [];
-      evidenceCustodyEvents = custodyResult.data ?? [];
-      matterParties = (availablePartiesResult.data ?? []).map((person: { email?: string | null; phone?: string | null }) => ({ ...person, email: person.email ?? null, phone: person.phone ?? null }));
+      if (disclosureResult.data?.length > 300) partialRegisters.push('disclosure');
+      if (evidenceResult.data?.length > 300) partialRegisters.push('evidence');
+      if (availablePartiesResult.data?.length > 300) partialRegisters.push('people');
+      if (custodyResult.data?.length > 500) partialRegisters.push('custody');
+      disclosureItems = disclosureResult.data?.slice(0, 300) ?? [];
+      evidenceItems = evidenceResult.data?.slice(0, 300) ?? [];
+      evidenceCustodyEvents = custodyResult.data?.slice(0, 500) ?? [];
+      matterParties = (availablePartiesResult.data?.slice(0, 300) ?? []).map((person: { email?: string | null; phone?: string | null }) => ({ ...person, email: person.email ?? null, phone: person.phone ?? null }));
     }
     const canViewBilling = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
     fail(canViewBilling.error);
@@ -416,7 +424,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, eventCount, tasks, taskCount, documents, documentCount, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, invoiceCount, paymentCount, matterCount: mattersResult.count ?? matters.length, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, eventCount, checkedAt, nextCourtEvent: nextEvent?.data ?? null, partialRegisters, tasks, taskCount, documents, documentCount, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, invoiceCount, paymentCount, matterCount: mattersResult.count ?? matters.length, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
