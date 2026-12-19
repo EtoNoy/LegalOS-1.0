@@ -1,3 +1,4 @@
+import { comparePlan, parsePlan, savePlan } from "@/lib/legalos/brief-plan";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,6 +9,16 @@ import { checkSelection, type Entry } from "@/lib/legalos/brief";
 import { createFirmDocumentDownloadUrl } from "@/lib/legalos/firm.functions";
 import { readDocumentDownload } from "@/lib/legalos/document-download";
 
+function download(file: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  try {
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+}
 export function BriefBuilder({
   userId,
   ...scope
@@ -41,6 +52,65 @@ export function BriefBuilder({
     const next = entries.slice();
     next.splice(i + d, 0, ...next.splice(i, 1));
     set(next);
+  }
+  function save() {
+    try {
+      download(savePlan(scope, entries, notes), "confidential-brief-plan.json");
+      report("Plan download requested. Keep this confidential file in approved storage.");
+    } catch {
+      report("Check exhibit titles and plan size before saving.");
+    }
+  }
+  async function restore(file: File) {
+    if (job.current) return;
+    const controller = new AbortController();
+    job.current = controller;
+    setBusy(true);
+    report("Checking plan and current versions…");
+    try {
+      if (file.size > 262144) throw Error();
+      const plan = parsePlan(await file.text(), scope);
+      controller.signal.throwIfAborted();
+      const result = await list({
+        data: { ...scope, offset: 0, ids: plan.entries.map((e) => e.id) },
+        signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
+      const { changes, revised } = comparePlan(plan.entries, result.files);
+      if (
+        (changes.length || entries.length || notes) &&
+        !window.confirm(
+          [
+            ...(changes.length
+              ? [
+                  "Sources have changed. Check page ranges and titles against the new versions.",
+                  ...changes,
+                ]
+              : []),
+            "Replace this draft with the saved plan using current versions?",
+          ].join("\n"),
+        )
+      ) {
+        report("Current draft retained.");
+        return;
+      }
+      set(revised);
+      write(plan.notes);
+      report(
+        changes.length
+          ? "Updated to current versions. Check titles and page ranges before assembly."
+          : "Restored plan. Review instructions and selections before assembly.",
+      );
+    } catch {
+      report(
+        controller.signal.aborted
+          ? "Cancelled."
+          : "Cannot open this plan. Check the matter, file format, size and access to all sources. Your draft is unchanged.",
+      );
+    } finally {
+      job.current = null;
+      setBusy(false);
+    }
   }
   async function build() {
     if (job.current) return;
@@ -87,16 +157,10 @@ export function BriefBuilder({
       stage = "Final access or version check failed. Review your sources.";
       if ((await verify()) !== title) throw Error();
       signal.throwIfAborted();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(
+      download(
         new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+        "confidential-brief.pdf",
       );
-      link.download = "confidential-brief.pdf";
-      try {
-        link.click();
-      } finally {
-        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      }
       report("Download requested. Review every page before sharing.");
     } catch {
       report(signal.aborted ? "Assembly cancelled." : stage);
@@ -116,6 +180,36 @@ export function BriefBuilder({
         Use reviewed, flattened PDFs only. Page selection is not redaction. Hidden data may remain.
         Check the copy against originals, including signatures, before sharing.
       </p>
+      <fieldset disabled={busy} className="space-y-2 rounded-lg border p-4">
+        <h3 className="font-semibold">Save or resume work</h3>
+        <p className="text-sm">
+          The unencrypted plan contains instructions, filenames, version details and selections.
+          Store it securely. Reopening checks access and flags changed sources. Only open plans from
+          trusted colleagues.
+        </p>
+        <div className="flex flex-wrap gap-3 items-center">
+          <Button
+            variant="outline"
+            onClick={save}
+            disabled={!entries.length || entries.some((e) => !e.label.trim())}
+          >
+            Save plan
+          </Button>
+          <label className="text-sm">
+            Open plan{" "}
+            <input
+              className="max-w-full"
+              type="file"
+              accept=".json"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void restore(file);
+              }}
+            />
+          </label>
+        </div>
+      </fieldset>
       <fieldset disabled={busy} className="grid min-w-0 gap-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-3">
           <h3 className="font-semibold">1 · Choose matter documents</h3>
@@ -238,7 +332,7 @@ export function BriefBuilder({
       <p role="status">{status}</p>
       {busy && (
         <Button variant="outline" onClick={() => job.current?.abort()}>
-          Cancel assembly
+          Cancel
         </Button>
       )}
     </section>

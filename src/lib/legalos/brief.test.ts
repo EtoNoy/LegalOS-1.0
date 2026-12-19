@@ -133,3 +133,30 @@ it("checks all scopes and version ownership", async () => {
     expect(f.eq).toHaveBeenCalledWith(key, value);
   await expect(fixture("", "different").load()).rejects.toThrow("Selection changed");
 });
+
+describe("portable brief plans", () => {
+  it("round trips draft instructions and selections without download tickets", async () => {
+    const { parsePlan, savePlan } = await import("./brief-plan");
+    const scope = { firmId: data.firmId, clientId: data.clientId, matterId: data.matterId };
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(savePlan(scope, [entry], "Advice"));
+    });
+    expect(parsePlan(text, scope)).toMatchObject({ entries: [entry], notes: "Advice" });
+    for (const key of Object.keys(scope))
+      expect(() => parsePlan(text, { ...scope, [key]: crypto.randomUUID() })).toThrow();
+    expect(() =>
+      parsePlan(JSON.stringify({ ...JSON.parse(text), signedUrl: "private" }), scope),
+    ).toThrow();
+  });
+  it("reports changes by position, retains ranges and rejects missing documents", async () => {
+    const { comparePlan } = await import("./brief-plan");
+    const other = { ...entry, id: crypto.randomUUID(), name: "Another.pdf" };
+    const next = { ...entry, version: 3, versionId: crypto.randomUUID() };
+    const result = comparePlan([entry, other], [other, next]);
+    expect(result.changes).toEqual(["Exhibit 1 · v2 → v3 · Report.pdf"]);
+    expect(result.revised).toEqual([next, other]);
+    expect(() => comparePlan([entry, other], [entry])).toThrow();
+  });
+});
