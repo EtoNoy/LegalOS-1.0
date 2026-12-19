@@ -1,6 +1,6 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 18 December 2026  
+**Last reviewed:** 19 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
@@ -31,7 +31,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Verify repository and live Supabase migration histories are aligned.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
-- [ ] Document a repeatable local development and end-to-end test setup, including required environment variables by name (never values).
+- [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
 

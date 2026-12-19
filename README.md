@@ -51,17 +51,32 @@ See [Development Handover](docs/DEVELOPMENT-HANDOVER.md) and [Security Review](S
 - Build: Vite.
 - Database/Auth/Storage: Supabase.
 - Tests: Vitest.
-- CI: GitHub Actions (tests, TypeScript check and production build).
+- CI: GitHub Actions covers application checks, migration history, isolated PostgreSQL and recovery tests.
 
-Typical local commands:
+Run from the repository root with Bun and Node 24. These application checks work without live credentials.
 
 ```sh
-bun install
-bun run dev
+bun install --frozen-lockfile
 bun run test
-bun run build
 bun run lint
+bun run build
+bun x tsc --noEmit
 ```
+
+Run the [isolated database suite](tests/database/README.md) with Linux, PostgreSQL and Node. Run the offline restore checks with `python3 -B -m unittest discover -s scripts/recovery` using Python 3.11 or newer. Neither suite needs hosted credentials.
+
+### Connected development
+
+Before using `bun run dev`, verify the target project. The generated browser client in `src/integrations/supabase/client.ts` embeds a project URL and publishable key. The authenticated server middleware separately reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from its runtime environment. Both must target the same approved instance. Changing server variables alone leaves the browser pointed at the original project. Use the supported generator to change targets. Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser or use it for normal user workflows.
+
+For end-to-end checks use isolated staging with the matching migration ledger, private bucket, Auth redirects and synthetic users. Create two firms, grant a solicitor access to one restricted matter and verify the following workflows.
+
+1. Create a firm and confirm one active owner and seven default firm document folders.
+2. Convert an enquiry to a client and matter. Save a task, edit it in a second session and check that an older draft cannot overwrite the deadline.
+3. File a small synthetic PDF and a second version. Verify both downloads, preview, activity, access revocation and failure recovery. Check that the other firm cannot retrieve the document.
+4. Create and issue a draft invoice, record a partial payment, retry with the same request ID and confirm the balance before paying the remainder.
+
+Record the target, commit and results in the handover. The isolated SQL harness covers database behaviour only. Hosted browser checks remain open.
 
 GitHub `main` is the source of truth. Schema changes must be forward-only migrations under `supabase/migrations/`. Never modify a migration already applied to a shared database. Verify live Supabase state after deployment and update the development handover. Follow `AGENTS.md` for coding, security, migration and testing rules.
 

@@ -470,3 +470,28 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 - FirmProvider now pins the selected firm across list reordering and remounts the workspace on identity, role or firm changes. Explicit switches and detected membership loss clear both firm and CRM queries. Unsaved local drafts are discarded. Changes are observed on workspace refresh, with database checks still authoritative for every request.
 - Extended isolated database coverage through concurrent CRM conversion, draft retry, issue retry, partial payment, duplicate payment requests, overpayment, revocation and competing final payments. One client/matter and exactly two receipts were observed. Hosted UI journeys and external payment reconciliation remain unverified.
 - Queue and calendar edits preserve exact updated_at timestamps, reject stale writes, show a reload action on changed drafts and preserve unchanged deadline precision. Bulk reassignment now writes only assignee_id on open tasks. Completion and assignment operate on visible selected rows in batches of ten. The CRM completion endpoint accepts a version when provided, so legacy callers outside queue/calendar still need conversion.
+
+### Register, navigation, recovery and settings
+
+- Document search trusts the firm-scoped RPC for text matching. Previously the browser silently discarded results if a matching related record was absent from the locally loaded picker. Remaining filters and exports still operate on loaded records. Direct selection from global search now reads one document by firm and ID through the authenticated client with no-store headers. Local PostgreSQL checks cover keyset pagination, literal wildcard input, restriction changes and failed-upload cleanup retries.
+- Billing, CRM, matter, calendar and task screens reuse loaded arrays. Document relationship lookups use maps. Calendar and queue roll over at local midnight and on focus. With partial pages, summary counts remain server snapshots until refresh. Account timezone integration is still incomplete.
+- Personal settings protect in-progress changes from late saves and offer Retry sync. React tests cover edits during an outstanding request and explicit recovery from a rejected save.
+- The [recovery runbook](operations/BACKUP-AND-RESTORE.md) now covers the offline verifier in scripts/recovery. Five synthetic tests passed. No live object export, signed manifest, off-site backup, restore drill or infrastructure change was performed.
+- CI compares published migration objects against the push or PR base and requires new versions in this handover. A local repository fixture rejected an edit, a backdated migration and an undocumented addition. This does not compare the hosted ledger. All 90 version strings were independently rechecked against Supabase.
+
+### Next priorities
+
+1. Confirm Actions execution on main and resolve any runner differences. Provision approved Australian staging before hosted identity and Storage tests. Recheck onboarding, role changes, document CORS, audit, failed uploads and restricted historical downloads with synthetic accounts.
+2. Extend the disposable suite to race the remaining matter-bound RPCs with grant changes. Add full UI journeys and interrupted transfers. Test high-volume search and move remaining register counts and filters to bounded queries.
+3. Implement ADR-002 quarantine with server-side verification and approved scanning. Establish independent encrypted backups, authenticate the inventory and rehearse a full restore with RLS and byte validation.
+4. Complete timezone-aware scheduling, cover all CRM completion callers with optimistic checks and assess personal preference sync across devices. Keep real client records off the connected project pending residency and security approval.
+
+### Verification and commit map
+
+Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The following documentation commit contains this section. See [the application diff](https://github.com/EtoNoy/LegalOS-1.0/compare/3931365...fc29a9f) and run `git log -1 -- docs/DEVELOPMENT-HANDOVER.md` for the handover revision.
+
+- Onboarding, migration and initial PostgreSQL checks in 9e83308. Billing, conversion, upload and concurrency checks in 38c444c and 425cb65. CI history guards in 2264008.
+- Download and preview changes in bed26a1. Firm isolation in 3f4c7f3. Task and calendar updates in a2a595f and 3cbfd9b. Search, register and navigation changes in f9222f5, aff4596 and 41282d8.
+- Recovery scripts in f4902a8. Personal settings and retry tests in a1e3655 and a5d76ae. Server validators in fc29a9f across eight LegalOS function modules. The 121 API replacements retained the original validation bodies.
+- Final local application checks passed with 516 tests in 110 files, production build, TypeScript and ESLint. Eight Fast Refresh export warnings remain. Vite also reports path plugin and Nitro bundling notices. The failed intermediate preference copy assertion was updated to match the explicit retry control and rerun.
+- The GitHub connector returned no workflow runs or combined statuses for fc29a9f. Confirm hosted CI independently. No app deployment performed. The README now distinguishes disconnected testing from hosted development and identifies the generated browser configuration that must match server runtime variables.
