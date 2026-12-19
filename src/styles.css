@@ -432,7 +432,7 @@
 .invoice-amount-grid small, .invoice-payment-history span { color: hsl(var(--muted-foreground)); font-size: .72rem; }
 .invoice-amount-grid strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
 .invoice-payment-history { display: grid; gap: .35rem; padding-top: .75rem; }
-.invoice-payment-history > div { display: flex; justify-content: space-between; gap: .75rem; font-size: .78rem; }
+.invoice-payment-history > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: .78rem; }
 .invoice-actions { display: flex; justify-content: flex-end; margin-top: .75rem; }
 @media (max-width: 620px) { .invoice-amount-grid { gap: .35rem; } .invoice-amount-grid strong { font-size: .82rem; } .matter-invoice-heading { flex-direction: column; } }
 
@@ -1345,7 +1345,7 @@
 .billing-payment-history { margin-top: 25px; }
 .billing-payment-history .section-heading { margin-bottom: 8px; }
 .billing-payment-history .section-heading h2 { font-size: 20px; }
-.billing-payment-row { display: flex; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.billing-payment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px solid var(--border); }
 .billing-payment-icon { display: grid; place-items: center; width: 30px; height: 30px; background: var(--secondary); color: var(--success); }
 .billing-payment-row strong, .billing-payment-row small { display: block; }
 .billing-payment-row strong { font: 12px var(--font-mono); }

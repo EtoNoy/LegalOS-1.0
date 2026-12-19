@@ -5,7 +5,7 @@ import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { z } from 'zod';
 import { loadFirmMemberDirectory } from '@/lib/legalos/member-directory';
 
-const paymentHistoryInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
+const paymentHistoryInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid(), offset: z.number().int().min(0).max(2147483597).default(0) });
 
 export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
@@ -18,9 +18,13 @@ export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
     const result = await context.supabase.from('payments')
       .select('id,invoice_id,amount_cents,method,paid_on,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId).eq('invoice_id', data.invoiceId)
-      .order('paid_on', { ascending: false }).order('created_at', { ascending: false }).limit(500);
+      .order('paid_on', { ascending: false }).order('created_at', { ascending: false })
+      .order('id', { ascending: false }).range(data.offset, data.offset + 49);
     if (result.error) throw new Error(result.error.message);
-    return { records: result.data ?? [], total: result.count ?? 0 };
+    const records = result.data ?? [];
+    const total = result.count ?? 0;
+    const next = data.offset + records.length;
+    return { records, total, nextOffset: records.length && next < total ? next : null };
   });
 
 const paymentTotalsInput = z.object({ firmId: z.uuid(), invoiceIds: z.array(z.uuid()).max(10000) });

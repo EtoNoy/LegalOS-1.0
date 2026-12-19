@@ -1,3 +1,4 @@
+import { ReceiptButton } from './payment-receipt';
 import { MatterCorrespondence } from './matter-correspondence';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant } from '@/lib/legalos/scheduling';
@@ -457,7 +458,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         return <article className="matter-invoice-card" key={invoice.id}>
           <div className="matter-invoice-heading"><div><strong>{invoice.number}</strong><span>{workspaceMatters.find(matter => matter.id === invoice.matter_id)?.title ?? 'Matter'} · Due {dateLabel(invoice.due_on)}</span></div><span className={'invoice-status ' + displayStatus}>{displayStatus.replaceAll('_',' ')}</span></div>
           <div className="invoice-amount-grid"><div><small>Invoice total</small><strong>{aud(Number(invoice.amount_cents), invoice.currency)}</strong></div><div><small>Paid</small><strong>{paymentTotalsReady && !paymentTotalsQuery.isError ? aud(paid, invoice.currency) : '—'}</strong></div><div><small>Outstanding</small><strong>{paymentTotalsReady && !paymentTotalsQuery.isError ? aud(balance, invoice.currency) : '—'}</strong></div></div>
-          {payments.filter(payment => payment.invoice_id === invoice.id).length > 0 && <div className="invoice-payment-history">{payments.filter(payment => payment.invoice_id === invoice.id).map(payment => <div key={payment.id}><span>{dateLabel(payment.paid_on)} · {(payment.method ?? 'Payment').replaceAll('_',' ')}</span><strong>{aud(Number(payment.amount_cents), invoice.currency)}</strong></div>)}</div>}
+          {payments.filter(payment => payment.invoice_id === invoice.id).length > 0 && <div className="invoice-payment-history">{payments.filter(payment => payment.invoice_id === invoice.id).map(payment => <div key={payment.id}><span>{dateLabel(payment.paid_on)} · {(payment.method ?? 'Payment').replaceAll('_',' ')}</span><strong>{aud(Number(payment.amount_cents), invoice.currency)}</strong><ReceiptButton firmId={firmId} invoiceId={payment.invoice_id} paymentId={payment.id}/></div>)}</div>}
           {!paymentTotalsReady && <p className="muted-copy" role="status">Loading complete payment totals…</p>}
           {paymentTotalsQuery.isError && <p className="text-sm text-destructive" role="alert">Payment totals could not be verified. Refresh before recording a payment.</p>}
           {paymentTotalsReady && !paymentTotalsQuery.isError && balance > 0 && <div className="invoice-actions"><Button size="sm" variant="outline" onClick={() => { setPaymentInvoice(invoice.id); setPaymentAmount((balance / 100).toFixed(2)); setPaymentOpen(true); }}><Wallet size={14}/> Record payment</Button></div>}
