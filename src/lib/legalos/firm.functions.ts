@@ -1602,7 +1602,7 @@ export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POS
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
     const version = await context.supabase.from('document_versions')
-      .select('document_id,storage_path,original_filename,mime_type,status')
+      .select('document_id,storage_path,original_filename,mime_type,status,file_size,content_sha256')
       .eq('id', data.versionId).eq('firm_id', data.firmId).maybeSingle();
     fail(version.error);
     const supportedTypes = ['application/pdf','image/jpeg','image/png','image/webp','image/gif'];
@@ -1617,7 +1617,7 @@ export const createFirmDocumentVersionPreviewUrl = createServerFn({ method: 'POS
       _firm_id: data.firmId, _document_id: version.data.document_id, _version_id: data.versionId,
     });
     fail(logged.error);
-    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename, mimeType: version.data.mime_type };
+    return { signedUrl: signed.data.signedUrl, name: version.data.original_filename, mimeType: version.data.mime_type, fileSize: version.data.file_size, contentSha256: version.data.content_sha256 };
   });
 
 export const createFirmDocumentVersionDownloadUrl = createServerFn({ method: 'POST' })
