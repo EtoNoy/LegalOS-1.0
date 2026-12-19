@@ -13,3 +13,5 @@ The runner creates a temporary cluster with a private Unix socket and TCP disabl
 The suite checks migration version uniqueness and replays each SQL file in its own transaction. It models auth.uid() using a session setting and simulates Auth users and Storage metadata. PostgreSQL executes the repository's real policies, functions and triggers. Two sessions check revocation by observing the blocking backend before commit. This does not exercise JWT validation, HTTP, object bytes, signed URLs or hosted Supabase defaults.
 
 Use create_firm for provisioning. Direct administrative inserts into firms no longer provision folders. Existing firms are unchanged.
+
+Additional checks cover optimistic task updates, idempotent billing and concurrent final payments, concurrent enquiry conversion and document upload/finalization. Failed-file recovery simulates the Storage service removing a synthetic metadata row. The test verifies that cleanup fails before removal, preserves the previous current version and emits exactly one activity record after retries.

@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+
+export async function verifyDocuments(owner, solicitor, restrict, grant) {
+  const firm = "md5('firm')::uuid";
+  const initial = `select create_document_with_initial_version(${firm},'Advice','Letters','draft',
+    null,md5('matter')::uuid,null,128,null,'{}','application/pdf',$1) result`;
+  await assert.rejects(solicitor.query(initial, ["letter.csv"]), /extension/);
+  const {
+    rows: [{ result: doc }],
+  } = await solicitor.query(initial, ["letter.final.pdf"]);
+  const finalize = `select status from finalize_document_version(${firm},$1)`;
+  const upload = "insert into storage.objects(bucket_id,name) values ('legal-documents',$1)";
+  const visible = "select name from storage.objects where name=$1";
+  await assert.rejects(solicitor.query(finalize, [doc.version_id]), /not present/);
+  await assert.rejects(owner.query(upload, [doc.storage_path]), { code: "42501" });
+  await solicitor.query(upload, [doc.storage_path]);
+  assert.equal((await solicitor.query(visible, [doc.storage_path])).rowCount, 0);
+  await owner.query(restrict);
+  await assert.rejects(solicitor.query(finalize, [doc.version_id]), /restricted/);
+  await owner.query(grant);
+  assert.equal((await solicitor.query(finalize, [doc.version_id])).rows[0].status, "available");
+  assert.equal((await owner.query(visible, [doc.storage_path])).rowCount, 1);
+  const append = `select id,storage_path from create_document_version(${firm},$1,'advice.pdf','application/pdf',128)`;
+  const pending = (await solicitor.query(append, [doc.id])).rows[0];
+  await solicitor.query(upload, [pending.storage_path]);
+  await solicitor.query(`select fail_document_version(${firm},$1)`, [pending.id]);
+  assert.equal((await solicitor.query(visible, [pending.storage_path])).rowCount, 0);
+  const cleanup = `select complete_failed_document_version_cleanup(${firm},$1) cleaned`;
+  await assert.rejects(solicitor.query(cleanup, [pending.id]), /still exists/);
+  // Simulate the storage service deleting the object metadata, not an API user.
+  await owner.query("reset role");
+  try {
+    assert.equal(
+      (await owner.query("delete from storage.objects where name=$1", [pending.storage_path]))
+        .rowCount,
+      1,
+    );
+  } finally {
+    await owner.query("set role authenticated");
+  }
+  for (let i = 0; i < 2; i++)
+    assert.equal((await solicitor.query(cleanup, [pending.id])).rows[0].cleaned, true);
+  const audit = await solicitor.query(
+    "select id from document_activity where version_id=$1 and action='failed_file_removed'",
+    [pending.id],
+  );
+  assert.equal(audit.rowCount, 1);
+  assert.equal(
+    (await solicitor.query("select current_version_id from documents where id=$1", [doc.id]))
+      .rows[0].current_version_id,
+    doc.version_id,
+  );
+  console.log("Passed upload, revocation, finalization, failure recovery and cleanup audit checks");
+}

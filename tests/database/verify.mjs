@@ -1,3 +1,4 @@
+import { verifyDocuments } from "./documents.mjs";
 import { verifyConversion } from "./conversion.mjs";
 import { verifyBilling } from "./billing.mjs";
 import { Client } from "pg";
@@ -111,8 +112,25 @@ try {
       assert.equal((await db.query("select count(*)::int n from " + table)).rows[0].n, 1);
     }
     console.log("Passed concurrent task and time-entry revocation checks");
+    const initial = await db.query("select id, updated_at::text stamp from tasks");
+    const taskRow = initial.rows[0];
+    await db.query("update tasks set title='Revised deadline', due_at=current_date+1 where id=$1", [
+      taskRow.id,
+    ]);
+    const assign =
+      "update tasks set assignee_id=auth.uid() where id=$1 and updated_at=$2 and completed=false returning title, due_at";
+    const stale = await second.query(assign, [taskRow.id, taskRow.stamp]);
+    assert.equal(stale.rowCount, 0);
+    const fresh = await second.query(
+      "select updated_at::text stamp,due_at from tasks where id=$1",
+      [taskRow.id],
+    );
+    const assigned = await second.query(assign, [taskRow.id, fresh.rows[0].stamp]);
+    assert.deepEqual(assigned.rows, [{ title: "Revised deadline", due_at: fresh.rows[0].due_at }]);
+    console.log("Passed stale task assignment and deadline preservation checks");
     await verifyBilling(db, second, restrict, grant);
     await verifyConversion(db, second);
+    await verifyDocuments(db, second, restrict, grant);
   } finally {
     await second.end();
   }
