@@ -1,3 +1,4 @@
+import { parseCents, parseQuantity, invoicePreview } from '@/lib/legalos/billing-decimal';
 import { ReceiptButton } from './payment-receipt';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -252,23 +253,20 @@ export function BillingWorkspace() {
     event.preventDefault();
     const parsedItems = invoiceItems.map(item => ({
       description: item.description.trim(),
-      quantity: Number(item.quantity),
-      unitPriceCents: Math.round(Number(item.unitPrice) * 100),
+      quantity: parseQuantity(item.quantity),
+      unitPriceCents: parseCents(item.unitPrice),
     }));
-    const invalid = parsedItems.some((item, index) => !item.description || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
-      Math.round(item.quantity * 1000) !== item.quantity * 1000 || !Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 0 ||
-      Math.abs(Number(invoiceItems[index]?.unitPrice ?? '') * 100 - item.unitPriceCents) > 0.000001);
-    if (invalid) return;
+    if (!preview || parsedItems.some(item => !item.description)) {
+      toast.error('Check the descriptions, quantities (up to three decimals), prices (up to two decimals) and invoice total.');
+      return;
+    }
     createInvoiceMutation.mutate({
       matterId: invoiceMatterId || null, clientId: invoiceClientId || null,
       issuedOn: invoiceIssuedOn, dueOn: invoiceDueOn || null, notes: invoiceNotes, items: parsedItems,
       idempotencyKey: invoiceCreationKey.current || (invoiceCreationKey.current = crypto.randomUUID()),
     });
   };
-  const invoiceSubtotalPreview = invoiceItems.reduce((sum, item) =>
-    sum + (Number(item.quantity) > 0 && Number(item.unitPrice) >= 0
-      ? Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)) : 0), 0);
-  const invoiceTaxPreview = Math.round(invoiceSubtotalPreview * (billingDefaultsQuery.data?.taxRate ?? 0) / 100);
+  const preview = invoicePreview(invoiceItems, billingDefaultsQuery.data?.taxRate ?? 0);
 
   const selectedInvoiceItemsQuery = useQuery({
     queryKey: ['firm', firmId, 'invoice-items', selected?.id ?? ''],
@@ -397,9 +395,8 @@ export function BillingWorkspace() {
   const submitPayment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selected) return;
-    const parsed = Number(paymentAmount);
-    const cents = Math.round(parsed * 100);
-    if (!Number.isFinite(parsed) || !Number.isSafeInteger(cents) || cents <= 0 || Math.abs(parsed * 100 - cents) > 0.000001) {
+    const cents = parseCents(paymentAmount);
+    if (!(cents > 0)) {
       setPaymentNotice('Enter a valid payment amount to the nearest cent.');
       return;
     }
@@ -500,9 +497,9 @@ export function BillingWorkspace() {
               <div className="flex items-end"><Button type="button" size="icon" variant="ghost" aria-label="Remove line item" disabled={createInvoiceMutation.isPending || invoiceItems.length === 1} onClick={() => { invoiceCreationKey.current = ''; setInvoiceItems(items => items.filter((_, i) => i !== index)); }}><X size={14}/></Button></div>
             </div>)}
             <div className="ml-auto mt-3 max-w-xs space-y-1 text-sm">
-              <div className="flex justify-between"><span>Subtotal</span><strong>{money(invoiceSubtotalPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
-              <div className="flex justify-between"><span>{billingDefaultsQuery.data?.taxLabel ?? 'Tax'} ({billingDefaultsQuery.data?.taxRate ?? 0}%)</span><strong>{money(invoiceTaxPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
-              <div className="flex justify-between border-t border-border pt-2 text-base"><span>Total</span><strong>{money(invoiceSubtotalPreview + invoiceTaxPreview, billingDefaultsQuery.data?.currency ?? 'AUD')}</strong></div>
+              <div className="flex justify-between"><span>Subtotal</span><strong>{preview ? money(preview.subtotal, billingDefaultsQuery.data?.currency ?? 'AUD') : '—'}</strong></div>
+              <div className="flex justify-between"><span>{billingDefaultsQuery.data?.taxLabel ?? 'Tax'} ({billingDefaultsQuery.data?.taxRate ?? 0}%)</span><strong>{preview ? money(preview.tax, billingDefaultsQuery.data?.currency ?? 'AUD') : '—'}</strong></div>
+              <div className="flex justify-between border-t border-border pt-2 text-base"><span>Total</span><strong>{preview ? money(preview.total, billingDefaultsQuery.data?.currency ?? 'AUD') : '—'}</strong></div>
             </div>
           </div>
           <label>Notes / payment instructions<textarea className="field min-h-20" rows={3} maxLength={5000} value={invoiceNotes} disabled={createInvoiceMutation.isPending} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }} placeholder={billingDefaultsQuery.data?.paymentInstructions || 'Optional invoice notes'}/></label>

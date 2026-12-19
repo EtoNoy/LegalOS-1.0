@@ -1,3 +1,4 @@
+import { parseCents } from '@/lib/legalos/billing-decimal';
 import { ReceiptButton } from './payment-receipt';
 import { MatterCorrespondence } from './matter-correspondence';
 import { useScheduleZone } from './schedule-zone';
@@ -224,13 +225,13 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onError: error => toast.error(error.message),
   });
   const invoiceMutation = useMutation({
-    mutationFn: () => createInvoice({ data: { firmId, matterId: invoiceMatter, number: invoiceNumber, amountCents: Math.round(Number(invoiceAmount) * 100), dueOn: invoiceDue } }),
+    mutationFn: () => createInvoice({ data: { firmId, matterId: invoiceMatter, number: invoiceNumber, amountCents: parseCents(invoiceAmount), dueOn: invoiceDue } }),
     onSuccess: async () => { await refresh(); setInvoiceOpen(false); setInvoiceNumber(''); setInvoiceAmount(''); setInvoiceDue(''); toast.success('Invoice created as a draft.'); },
     onError: error => toast.error(error.message),
   });
   const paymentMutation = useMutation({
     mutationFn: () => {
-      const amountCents = Math.round(Number(paymentAmount) * 100);
+      const amountCents = parseCents(paymentAmount);
       const method = paymentMethod as 'bank_transfer' | 'card' | 'cash' | 'cheque' | 'other';
       const signature = JSON.stringify([paymentInvoice, amountCents, method, paymentDate]);
       const previous = paymentRequestKeys.current.get(paymentInvoice);
@@ -277,8 +278,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const openMatterEditor = () => { if (!focusedMatter) return; setEditMatterTitle(focusedMatter.title); setEditMatterReference(focusedMatter.reference ?? ''); setEditMatterPracticeArea(focusedMatter.practice_area ?? ''); setEditMatterStatus(focusedMatter.status as (typeof statuses)[number]); setEditMatterAssignee(focusedMatter.responsible_user_id ?? ''); setEditMatterCourt(focusedMatter.court ?? ''); setEditMatterCharges(focusedMatter.charges ?? ''); setEditMatterBailStatus(focusedMatter.bail_status as typeof editMatterBailStatus); setEditMatterLegalAidStatus(focusedMatter.legal_aid_status as typeof editMatterLegalAidStatus); setEditMatterLegalAidReference(focusedMatter.legal_aid_reference ?? ''); setEditMatterOpen(true); };
   const submitTask = (event: FormEvent) => { event.preventDefault(); taskMutation.mutate(); };
   const submitDocument = (event: FormEvent) => { event.preventDefault(); documentMutation.mutate(); };
-  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(invoiceAmount)) || Number(invoiceAmount) <= 0) { toast.error('Enter a valid invoice amount.'); return; } invoiceMutation.mutate(); };
-  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0) { toast.error('Enter a valid payment amount.'); return; } if (Math.round(Number(paymentAmount) * 100) > selectedPaymentBalanceCents) { toast.error('Payment cannot exceed the outstanding invoice balance.'); return; } paymentMutation.mutate(); };
+  const submitInvoice = (event: FormEvent) => { event.preventDefault(); if (!(parseCents(invoiceAmount) > 0)) { toast.error('Enter a valid invoice amount.'); return; } invoiceMutation.mutate(); };
+  const submitPayment = (event: FormEvent) => { event.preventDefault(); if (!(parseCents(paymentAmount) > 0)) { toast.error('Enter a valid payment amount.'); return; } if (parseCents(paymentAmount) > selectedPaymentBalanceCents) { toast.error('Payment cannot exceed the outstanding invoice balance.'); return; } paymentMutation.mutate(); };
 
   if (profile.isPending) return <div className="notice-band">Loading matter workspace…</div>;
   if (profile.error || !profile.data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Matter workspace unavailable.'}</div>;

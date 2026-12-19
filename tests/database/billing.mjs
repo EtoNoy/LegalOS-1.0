@@ -83,6 +83,17 @@ export async function verifyCurrencyVisibility(db, login) {
     const aud = await issue("matter", 1500);
     await db.query(`insert into firm_settings(firm_id,billing) values(${firm},'{"currency":"NZD","taxRate":10}')
       on conflict(firm_id) do update set billing=excluded.billing`);
+    await db.query("savepoint decimal_check");
+    await db.query(`update firm_settings set billing='{"taxRate":25}' where firm_id=${firm}`);
+    const decimal = await db.query(`select create_firm_invoice(${firm},md5('matter')::uuid,null,current_date,null,null,
+      '[{"description":"First","quantity":1.005,"unitPriceCents":100},
+        {"description":"Second","quantity":1.005,"unitPriceCents":100}]',gen_random_uuid()) id`);
+    const amounts = await db.query(
+      "select subtotal_cents::int subtotal, tax_cents::int tax, amount_cents::int total from invoices where id=$1",
+      [decimal.rows[0].id],
+    );
+    assert.deepEqual(amounts.rows[0], { subtotal: 202, tax: 51, total: 253 });
+    await db.query("rollback to decimal_check");
     const nzd = await issue("second", 3000);
     await db.query(`select set_matter_access(${firm},md5('matter')::uuid,true,'{}')`);
     const totals = `select invoice_id,paid_cents::int paid from get_invoice_payment_totals(${firm},$1::uuid[]) order by paid`;

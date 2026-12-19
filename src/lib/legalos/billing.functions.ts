@@ -1,3 +1,4 @@
+import { parseQuantity } from './billing-decimal';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
@@ -159,7 +160,7 @@ const createInvoiceInput = z.object({
   idempotencyKey: z.uuid(),
   items: z.array(z.object({
     description: z.string().trim().min(1).max(500),
-    quantity: z.number().positive().max(1_000_000).refine(value => Math.round(value * 1000) === value * 1000, 'Use up to three decimal places.'),
+    quantity: z.number().positive().max(1_000_000).refine(value => parseQuantity(String(value)) === value, 'Use up to three decimal places.'),
     unitPriceCents: z.number().int().min(0).max(9_000_000_000_000_000),
   })).min(1).max(100),
 });

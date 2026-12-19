@@ -1,3 +1,4 @@
+import { parseCents, parseQuantity } from '@/lib/legalos/billing-decimal';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -201,12 +202,11 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         if (!canOpenMatters) throw new Error('Billing access is restricted to firm owners and solicitors.');
         if (!invoiceClientId) throw new Error('Choose a client for this invoice.');
         const description = invoiceDescription.trim();
-        const quantity = Number(invoiceQuantity);
-        const unitPrice = Number(invoiceUnitPrice);
-        const unitPriceCents = Math.round(unitPrice * 100);
+        const quantity = parseQuantity(invoiceQuantity);
+        const unitPriceCents = parseCents(invoiceUnitPrice);
         if (!description || description.length > 500) throw new Error('Enter a line-item description of up to 500 characters.');
-        if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000 || Math.round(quantity * 1000) !== quantity * 1000) throw new Error('Enter a quantity greater than zero with up to three decimal places.');
-        if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isSafeInteger(unitPriceCents) || Math.abs(unitPrice * 100 - unitPriceCents) > 0.000001) throw new Error('Enter a valid unit price with up to two decimal places.');
+        if (!Number.isFinite(quantity)) throw new Error('Enter a quantity greater than zero and at most 1,000,000 with up to three decimal places.');
+        if (!Number.isFinite(unitPriceCents)) throw new Error('Enter a valid unit price with up to two decimal places.');
         if (!invoiceIssuedOn) throw new Error('Choose an invoice date.');
         if (invoiceDueOn && invoiceDueOn < invoiceIssuedOn) throw new Error('The due date cannot be earlier than the invoice date.');
         if (!invoiceCreationKey.current) invoiceCreationKey.current = crypto.randomUUID();
