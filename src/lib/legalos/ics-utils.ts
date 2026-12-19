@@ -6,7 +6,7 @@ export type FeedEvent = {
 };
 
 const icsDate = (value: Date) => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-export const icsEscape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+export const icsEscape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|[\r\n]/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
 
 /** Fold a content line at 75 octets (RFC 5545), without splitting a UTF-8 character. */
 export function foldLine(line: string) {
@@ -28,7 +28,7 @@ export function foldLine(line: string) {
 
 function summary(event: FeedEvent) {
   const kind = EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind;
-  const who = event.client_name || event.matter_title || event.title;
+  const who = event.client_name || event.matter_reference || 'Court date';
   return `${kind}: ${who}`;
 }
 
@@ -42,14 +42,14 @@ export function buildIcs(events: FeedEvent[], calendarName = 'Court dates') {
     const parsedEnd = event.ends_at ? new Date(event.ends_at) : null;
     const end = parsedEnd && !Number.isNaN(parsedEnd.getTime()) && parsedEnd > start ? parsedEnd : new Date(start.getTime() + 60 * 60 * 1000);
     const stamp = new Date(event.updated_at);
-    const description = [event.matter_reference, event.matter_title].filter(Boolean).join(' · ');
+    const description = event.matter_reference;
     lines.push('BEGIN:VEVENT', `UID:${event.id}@legalos`, `DTSTAMP:${icsDate(Number.isNaN(stamp.getTime()) ? start : stamp)}`,
       `DTSTART:${icsDate(start)}`, `DTEND:${icsDate(end)}`, `SUMMARY:${icsEscape(summary(event))}`);
     const location = [event.court, event.location].filter(Boolean).join(', ');
     if (location) lines.push(`LOCATION:${icsEscape(location)}`);
     if (description) lines.push(`DESCRIPTION:${icsEscape(description)}`);
     for (const [trigger, text] of [['-P7D', 'In 1 week'], ['-P1D', 'Tomorrow'], ['-PT2H', 'In 2 hours']] as const) {
-      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(`${text}: ${summary(event)}`)}`, `TRIGGER:${trigger}`, 'END:VALARM');
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text}: Court date`, `TRIGGER:${trigger}`, 'END:VALARM');
     }
     lines.push('END:VEVENT');
   }

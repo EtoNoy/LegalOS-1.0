@@ -9,26 +9,49 @@ import { useFirm } from './firm-context';
 import { createCalendarFeedLink, getCalendarFeedStatus, revokeCalendarFeedLink } from '@/lib/legalos/events.functions';
 
 export function CalendarFeedButton() {
-  const { firm } = useFirm();
+  const { firm, userId } = useFirm();
   const firmId = firm?.id ?? '';
+  if (!firmId || !userId) return null;
+  return <FeedControl key={firmId + ':' + userId} firmId={firmId} userId={userId}/>;
+}
+
+type Scope = { firmId: string; userId: string };
+
+function FeedControl({ firmId, userId }: Scope) {
   const [open, setOpen] = useState(false);
-  if (!firmId) return null;
   return <>
     <Button size="sm" variant="outline" onClick={() => setOpen(true)}><BellRing size={14}/> Phone reminders</Button>
-    {open && <CalendarFeedDialog firmId={firmId} onClose={() => setOpen(false)}/>}
+    {open && <CalendarFeedDialog userId={userId} firmId={firmId} onClose={() => setOpen(false)}/>}
   </>;
 }
 
-function CalendarFeedDialog({ firmId, onClose }: { firmId: string; onClose: () => void }) {
+function CalendarFeedDialog({ firmId, userId, onClose }: Scope & { onClose: () => void }) {
   const queryClient = useQueryClient();
   const loadStatus = useServerFn(getCalendarFeedStatus);
   const createLink = useServerFn(createCalendarFeedLink);
   const revokeLink = useServerFn(revokeCalendarFeedLink);
   const [token, setToken] = useState('');
-  const status = useQuery({ queryKey: ['firm', firmId, 'calendar-feed'], queryFn: () => loadStatus({ data: { firmId } }) });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'calendar-feed'] });
-  const create = useMutation({ mutationFn: () => createLink({ data: { firmId } }), onSuccess: async result => { setToken(result.token); await refresh(); }, onError: error => toast.error(error.message) });
-  const revoke = useMutation({ mutationFn: () => revokeLink({ data: { firmId } }), onSuccess: async () => { setToken(''); toast.success('Link turned off.'); await refresh(); }, onError: error => toast.error(error.message) });
+  const queryKey = ['firm', firmId, 'calendar-feed', userId];
+  const status = useQuery({ queryKey, queryFn: () => loadStatus({ data: { firmId } }), retry: false });
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+  const create = useMutation({
+    // Do not put the bearer secret in the mutation result cache.
+    mutationFn: async () => {
+      const result = await createLink({ data: { firmId } });
+      setToken(result.token);
+    },
+    retry: false,
+    onSettled: refresh,
+    onError: () => toast.error('Link creation could not be confirmed. Check link status before trying again.'),
+  });
+  const revoke = useMutation({
+    mutationFn: () => revokeLink({ data: { firmId } }),
+    retry: false,
+    onSuccess: () => { setToken(''); toast.success('Link turned off.'); },
+    onError: () => { setToken(''); toast.error('Could not confirm revocation. Check link status and retry.'); },
+    onSettled: refresh,
+  });
+  const busy = create.isPending || revoke.isPending || status.isFetching;
   const host = typeof window === 'undefined' ? '' : window.location.host;
   const httpsUrl = token ? `${window.location.origin}/api/calendar/${token}.ics` : '';
   const webcalUrl = token ? `webcal://${host}/api/calendar/${token}.ics` : '';
@@ -36,8 +59,12 @@ function CalendarFeedDialog({ firmId, onClose }: { firmId: string; onClose: () =
 
   return <Modal title="Phone reminders" onClose={onClose} wide>
     <p>Add your court dates to your phone&rsquo;s own calendar. Each date arrives with alerts a week before, the day before and two hours before.</p>
-    {status.isPending ? <p role="status">Checking…</p> : <>
-      {token ? <div className="form-stack">
+    {status.isPending ? <p role="status">Checking…</p> : status.isError ? (
+      <div role="alert">Unable to check your private link.
+        <Button type="button" variant="outline" onClick={() => void status.refetch()}>Retry</Button>
+      </div>
+    ) : <>
+      {token && status.data?.active && !create.isPending ? <div className="form-stack">
         <div className="notice-band" role="status">This link is shown once. Anyone with it can see your court dates, so keep it private. You can turn it off or make a new one at any time.</div>
         <label>iPhone (one tap)<input className="field" readOnly value={webcalUrl} onFocus={event => event.currentTarget.select()}/></label>
         <Button type="button" variant="outline" onClick={() => copy(webcalUrl)}><Copy size={14}/> Copy iPhone link</Button>
@@ -51,11 +78,11 @@ function CalendarFeedDialog({ firmId, onClose }: { firmId: string; onClose: () =
         <p className="muted-copy">Phones refresh subscribed calendars every so often, not instantly. A date added in the last hour or so may not have reached the phone yet, so Today in LegalOS stays the source of truth.</p>
       </div> : <div className="form-stack">
         {status.data?.active && <div className="notice-band">A link is already active (created {status.data.createdAt ? new Date(status.data.createdAt).toLocaleDateString('en-AU') : 'earlier'}). For safety it can&rsquo;t be shown again. Make a new one to replace it, or turn it off.</div>}
-        <Button type="button" disabled={create.isPending} onClick={() => create.mutate()}>{create.isPending ? 'Creating…' : status.data?.active ? 'Make a new link' : 'Create my link'}</Button>
-        {status.data?.active && <Button type="button" variant="outline" disabled={revoke.isPending} onClick={() => revoke.mutate()}>Turn off the link</Button>}
+        <Button type="button" disabled={busy} onClick={() => create.mutate()}>{create.isPending ? 'Creating…' : status.data?.active ? 'Make a new link' : 'Create my link'}</Button>
+        {status.data?.active && <Button type="button" variant="outline" disabled={busy} onClick={() => revoke.mutate()}>Turn off the link</Button>}
       </div>}
-      {token && <Button type="button" className="mt-3" variant="ghost" disabled={revoke.isPending} onClick={() => revoke.mutate()}>Turn off this link</Button>}
+      {token && status.data?.active && !create.isPending && <Button type="button" className="mt-3" variant="ghost" disabled={busy} onClick={() => revoke.mutate()}>Turn off this link</Button>}
     </>}
-    <p className="muted-copy mt-3">The calendar shows date, time, court, client name and matter reference only. Notes, charges and outcomes are never included. Matters restricted by an ethical wall only appear for people allowed to see them.</p>
+    <p className="muted-copy mt-3">Use only a calendar approved by your firm. Subscribers can see dates, court locations, client names and matter references. Anyone with the link can also request matter and event titles. Turning off a link stops new requests but cannot erase copies already downloaded. Matters restricted by an ethical wall only appear for people allowed to see them.</p>
   </Modal>;
 }

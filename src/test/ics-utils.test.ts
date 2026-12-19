@@ -36,3 +36,19 @@ describe('ics utils', () => {
     expect(buildIcs([{ ...event, starts_at: 'nope' }])).not.toContain('BEGIN:VEVENT');
   });
 });
+
+it('keeps free-text titles out of subscriptions and client details out of alarm text', () => {
+  const calendar = buildIcs([{ ...event, title: 'Confidential title' }]);
+  expect(calendar).not.toContain('assault');
+  expect(calendar).toContain('DESCRIPTION:M-001');
+  const alarms = calendar.match(/BEGIN:VALARM[\s\S]*?END:VALARM/g);
+  expect(alarms).toHaveLength(3);
+  expect(alarms?.join('')).not.toMatch(/Jo Smith|M-001/);
+  const anonymous = buildIcs([{ ...event, title: 'Confidential title', client_name: null }]);
+  expect(anonymous).toContain('SUMMARY:Mention: M-001');
+  expect(anonymous).not.toMatch(/assault|Confidential title/);
+});
+
+it('normalises each form of line break in a text field', () => {
+  expect(icsEscape('a\rb\r\nc\nd')).toBe('a\\nb\\nc\\nd');
+});
