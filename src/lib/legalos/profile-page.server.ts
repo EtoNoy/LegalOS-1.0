@@ -60,3 +60,45 @@ export function invoicePage(db: Db, scope: Scope, matters: string[]) {
     .order("id", { ascending: false })
     .range(scope.invoiceOffset, scope.invoiceOffset + 199);
 }
+
+export const finderRequest = z
+  .object({
+    firmId: z.uuid(),
+    clientId: z.uuid(),
+    offset,
+    search: z.string().trim().max(100),
+    status: z.enum(["all", "open", "new", "in_progress", "awaiting_client", "in_review", "closed"]),
+  })
+  .strict();
+
+export async function findMatters(db: Db, scope: z.output<typeof finderRequest>) {
+  const client = await db
+    .from("clients")
+    .select("id")
+    .eq("firm_id", scope.firmId)
+    .eq("id", scope.clientId)
+    .maybeSingle();
+  if (client.error || !client.data) throw new Error("Client unavailable.");
+  const query = db
+    .from("matters")
+    .select("id,title,reference,practice_area,status", { count: "exact" })
+    .eq("firm_id", scope.firmId)
+    .eq("client_id", scope.clientId);
+  if (scope.status === "open") query.neq("status", "closed");
+  else if (scope.status !== "all") query.eq("status", scope.status);
+  // Keep the PostgREST grammar fixed. Treat separators as word boundaries.
+  const terms = scope.search.split(/[^\p{L}\p{N}\p{M}-]+/u).filter(Boolean);
+  if (scope.search && !terms.length) throw new Error("Enter a title, reference or practice area.");
+  if (terms.length > 10) throw new Error("Search with up to ten words.");
+  for (const term of terms)
+    query.or(
+      ["title", "reference", "practice_area"].map((key) => key + ".ilike.*" + term + "*").join(","),
+    );
+  const result = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(scope.offset, scope.offset + 19);
+  if (result.error || result.count === null || !result.data)
+    throw new Error("Unable to search matters. Try again from the first page.");
+  return { records: result.data, total: result.count };
+}

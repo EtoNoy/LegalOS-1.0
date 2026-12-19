@@ -1,3 +1,4 @@
+import { RelatedMatter } from './client-matter-finder';
 import { useScheduleZone } from './schedule-zone';
 import { getInvoicePaymentTotals } from '@/lib/legalos/billing.functions';
 import { formatBillingAmount } from '@/lib/legalos/billing-decimal';
@@ -212,14 +213,14 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       {activityOpen && <Modal title="Record client activity" onClose={() => setActivityOpen(false)} wide><form className="form-stack" onSubmit={submitActivity}>
         <label>Activity type<select className="select-field" value={activityType} onChange={(event) => setActivityType(event.target.value)}><option value="internal_note">Internal note (visible to authorised firm members)</option><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
         {activityType !== 'internal_note' && <label>Direction<select className="select-field" value={activityDirection} onChange={(event) => setActivityDirection(event.target.value)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}
-        <label>Related matter (optional)<select className="select-field" value={activityMatter} onChange={(event) => setActivityMatter(event.target.value)}><option value="">General client activity</option>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' — ' : ''}{matter.title}</option>)}</select></label>
+        <RelatedMatter firmId={firmId} clientId={clientId} value={activityMatter} change={setActivityMatter} matters={matters}/>
         <label>Subject (optional)<input className="field" maxLength={200} value={activitySubject} onChange={(event) => setActivitySubject(event.target.value)}/></label>
         <label>Details<textarea className="field" rows={5} required maxLength={10000} value={activityBody} onChange={(event) => setActivityBody(event.target.value)} placeholder="Record what happened, what was discussed and any agreed next steps…"/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setActivityOpen(false)}>Cancel</Button><Button type="submit" disabled={activityMutation.isPending}>{activityMutation.isPending ? 'Saving…' : 'Save activity'}</Button></div>
       </form></Modal>}
 
       {followUpOpen && <Modal title="Schedule follow-up" onClose={() => setFollowUpOpen(false)}><form className="form-stack" onSubmit={submitFollowUp}>
-        <label>Related matter<select required className="select-field" value={followUpMatter} onChange={(event) => setFollowUpMatter(event.target.value)}>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
+        <RelatedMatter required firmId={firmId} clientId={clientId} value={followUpMatter} change={setFollowUpMatter} matters={matters}/>
         <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
         <label>Due date and time ({draftZone})<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? 'Saving…' : 'Schedule follow-up'}</Button></div>

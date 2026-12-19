@@ -564,3 +564,9 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - Tests exercise real Supabase SDK request construction with simulated responses, component page controls and independent PostgreSQL queries in a disposable cluster. Hosted PostgREST and browser navigation across role changes remain unverified. No isolated staging project was available. The connected Tokyo database had 94 migrations through 20261219142018. No migration, live client data change or deployment was needed.
 - Through ee17b98, 611 tests passed in 130 files. Production build and TypeScript passed. Lint passed with eight existing Fast Refresh warnings. Nine recovery tests passed. PostgreSQL replay passed all 94 migrations and 47 security function checks. tests/database/profile-pages.mjs verifies 103 matters, 202 invoices and over 200 tasks and documents, including loss of visibility after restriction. GitHub returned no runs or status entries for dca893c or ee17b98.
 - Next priorities include server-side directory search, complete client aggregates, paging preparation sources, hosted role-change checks and the paired recovery drill.
+
+## 26. Cross-page matter lookup and preparation review
+
+Started on 9f9eea5. The connected Tokyo project was the only project available. The migration ledger still ends at 20261219142018. GitHub returned no workflow runs or status entries for the starting commit.
+
+The shared client matter finder checks active membership and visible client before a scoped POST lookup. It returns 20 matches at a time with an exact count and stable ID tie-breaker. Search accepts up to ten words across title, reference and practice area. Punctuation separates words. The separate directory filter remains page-local. Workspace, client activity, follow-up and client invoice forms can select older matters. SDK tests verify the request shape. Component tests exercise selecting a result without submitting a form and cancellation on client change.

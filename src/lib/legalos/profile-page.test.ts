@@ -1,7 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { it, expect, vi } from "vitest";
-import { profileRequest, matterPage, invoicePage } from "./profile-page.server";
+import {
+  finderRequest,
+  findMatters,
+  profileRequest,
+  matterPage,
+  invoicePage,
+} from "./profile-page.server";
 
 const base = { firmId: crypto.randomUUID(), clientId: crypto.randomUUID() };
 const matterId = crypto.randomUUID();
@@ -15,6 +21,7 @@ function fixture() {
   });
   return {
     db,
+    request,
     query: (index = 0) => {
       const [url, options] = request.mock.calls[index]!;
       const headers = new Headers(options?.headers);
@@ -73,4 +80,47 @@ it("keeps work-list offsets inside a focused matter", () => {
     expect(profileRequest.safeParse({ ...base, ...page }).success).toBe(false);
     expect(profileRequest.parse({ ...base, matterId, ...page })).toMatchObject(page);
   }
+});
+
+it("searches all scoped matters with separate word conditions and a bounded page", async () => {
+  const { db, request, query } = fixture();
+  request.mockResolvedValueOnce(Response.json([{ id: base.clientId }]));
+  const result = await findMatters(
+    db,
+    finderRequest.parse({ ...base, search: "Smith, (F-17)%", status: "open", offset: 20 }),
+  );
+  expect(result.total).toBe(321);
+  const params = query(1);
+  expect(params.get("client_id")).toBe("eq." + base.clientId);
+  expect(params.get("status")).toBe("neq.closed");
+  expect(params.get("limit")).toBe("20");
+  expect(params.get("offset")).toBe("20");
+  expect(params.getAll("or")).toEqual(
+    ["Smith", "F-17"].map(
+      (word) =>
+        "(title.ilike.*" +
+        word +
+        "*,reference.ilike.*" +
+        word +
+        "*,practice_area.ilike.*" +
+        word +
+        "*)",
+    ),
+  );
+  expect(params.get("select")).toBe("id,title,reference,practice_area,status");
+});
+it("stops before matter lookup when the client is hidden", async () => {
+  const { db, request } = fixture();
+  await expect(
+    findMatters(db, finderRequest.parse({ ...base, search: "", status: "all" })),
+  ).rejects.toThrow("Client unavailable");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+it("never turns punctuation into an unfiltered lookup", async () => {
+  const { db, request } = fixture();
+  request.mockResolvedValueOnce(Response.json([{ id: base.clientId }]));
+  await expect(
+    findMatters(db, finderRequest.parse({ ...base, search: "%,()*", status: "closed" })),
+  ).rejects.toThrow("Enter a title");
+  expect(request).toHaveBeenCalledTimes(1);
 });

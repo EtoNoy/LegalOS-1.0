@@ -1,3 +1,4 @@
+import { ClientMatterFinder, RelatedMatter } from './client-matter-finder';
 import { ProfilePages } from './profile-pages';
 import { calculateClientInvoiceBalances } from '@/lib/legalos/billing-utils';
 import { decimalAmount, formatBillingAmount as money, invoicePreview, parseCents } from '@/lib/legalos/billing-decimal';
@@ -360,6 +361,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
       {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
+    {!activeMatterId && <ClientMatterFinder firmId={firmId} clientId={clientId} action="Open workspace" choose={item=>{setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);setOpenedMatterId(item.id);setActiveMatterTab("overview");}}/>}
     {!activeMatterId && <ProfilePages label="Matters" offset={matterOffset} size={100} shown={matters.length} total={profile.data.matterCount}
       change={offset => {setMatterOffset(offset);setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);}}/>}
     {workspaceMatters.length > 0 && !activeMatterId && <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client matters" placeholder="Search this page by title, reference or practice area…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div><select className="select-field" aria-label="Filter matters by status" value={matterStatusFilter} onChange={event => setMatterStatusFilter(event.target.value as ClientMatterStatusFilter)}><option value="all">All statuses</option><option value="open">All open matters</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></div>}
@@ -546,7 +548,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditMatterOpen(false)}>Cancel</Button><Button type="submit" disabled={editMatterMutation.isPending}>{editMatterMutation.isPending ? 'Saving…' : 'Save matter'}</Button></div>
       </form></Modal>}
     {invoiceOpen && <Modal title="Create invoice" onClose={() => setInvoiceOpen(false)}><form className="form-stack" onSubmit={submitInvoice}>
-      <label>Matter<select required className="select-field" value={invoiceMatter} onChange={event => setInvoiceMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
+      {activeMatterId ? <p>Matter · {focusedMatter?.title}</p> : <RelatedMatter required firmId={firmId} clientId={clientId} value={invoiceMatter} change={setInvoiceMatter} matters={workspaceMatters}/>}
       {defaults.isError ? <p role="alert">Could not load billing settings. <button type="button" onClick={() => void defaults.refetch()}>Retry</button></p>
         : !defaults.data ? <p role="status">Loading billing settings…</p> : <>
           <label>Line item<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => setInvoiceDescription(event.target.value)}/></label>

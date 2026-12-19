@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- These legacy table queries use Supabase tables not yet represented in generated database types. */
 
-import { profileRequest, matterPage, invoicePage } from './profile-page.server';
+import { finderRequest, findMatters, profileRequest, matterPage, invoicePage } from './profile-page.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -1147,4 +1147,13 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
       .select('id,pipeline_id,pipeline_stage_id,status').single();
     fail(update.error);
     return update.data;
+  });
+
+export const searchClientMatters = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => finderRequest.parse(input))
+  .handler(async ({data, context}) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    return findMatters(context.supabase, data);
   });
