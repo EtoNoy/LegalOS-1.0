@@ -86,6 +86,8 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Test complete billing workflows with realistic multi-matter and restricted-matter scenarios.
 - [x] Generate individual payment receipt PDFs after a fresh role and record check. Page selected invoice history beyond 500 payments.
 - [x] Apply shared firm numbering, tax and currency defaults to new matter drafts. Match decimal invoice previews to PostgreSQL and separate matter balances by currency.
+- [x] Compare accessible gross payments by received date, currency and method with manually entered statement totals and export the underlying references.
+- [ ] Design durable reconciliation with reviewed exceptions, reversals, settlement dates, fees and audit history.
 - [ ] Test receipt access changes and multilingual device rendering on hosted staging. Verify invoice review, issue, delivery, reminders and payment reconciliation.
 - [ ] Page profile invoices and matters beyond their current limits. Preserve the incomplete-data notices until full totals are available.
 - [ ] Design trust-accounting requirements separately before claiming support.
