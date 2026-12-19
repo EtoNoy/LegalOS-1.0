@@ -113,6 +113,13 @@ export async function verifyProfilePages(db, login) {
     }
     assert.equal(seen.size, 501);
     assert.equal((await db.query(handling, [second.id, 0])).rows[0].event_type, "received");
+    await db.query(`insert into matter_disclosure_items(firm_id,matter_id,title,status,requested_on,due_on)
+      select ${firm},${matter},'Request '||i,case when i=101 then 'part_received' else 'requested' end,
+       current_date-5,case when i=102 then current_date else current_date-1 end from generate_series(1,102) i`);
+    const late = `select id from matter_disclosure_items where firm_id=${firm} and matter_id=${matter}
+      and status in ('requested','part_received') and due_on<current_date
+      order by due_on,requested_on desc,created_at desc,id desc limit 100 offset $1`;
+    assert.equal((await db.query(late, [100])).rowCount, 1);
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.deepEqual((await db.query(fees)).rows, []);
@@ -124,6 +131,7 @@ export async function verifyProfilePages(db, login) {
       await assert.rejects(db.query(fees), { code: "42501" });
       await db.query("rollback to denied");
     }
+    assert.equal((await db.query(late, [0])).rowCount, 0);
     assert.equal((await db.query(people, [0])).rowCount, 0);
     assert.equal((await db.query(change, [target, personId])).rowCount, 0);
     assert.equal((await db.query(focused)).rowCount, 0);

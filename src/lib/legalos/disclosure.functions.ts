@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Disclosure tables are not yet represented in generated Supabase database types. */
 
+import { disclosurePage, disclosurePageInput } from './disclosure-page.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -37,17 +38,11 @@ async function assertDisclosureDocument(supabase: any, firmId: string, matterId:
 
 export const getMatterDisclosure = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => base.parse(input))
+  .validator(input => disclosurePageInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
-    const db = context.supabase as any;
-    const result = await db.from('matter_disclosure_items')
-      .select('id,matter_id,title,description,source,status,requested_on,due_on,received_on,document_id,notes,created_at,updated_at')
-      .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
-      .order('requested_on', { ascending: false }).order('created_at', { ascending: false });
-    fail(result.error);
-    return result.data ?? [];
+    return disclosurePage(context.supabase,data);
   });
 
 export const createMatterDisclosure = createServerFn({ method: 'POST' })
