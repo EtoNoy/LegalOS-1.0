@@ -367,3 +367,9 @@ The comparison field stays in component state and is omitted from requests and C
 The finder uses an authenticated no-store POST. Active membership and client visibility are checked before a caller-scoped query filters by firm and client. Only ID, title, reference, practice area and status are returned. The finder drops responses after a scope change. Search words are allowlisted and combined through fixed PostgREST field names. Existing write handlers recheck the selected matter. Test repeated OR filters and live revocation on hosted PostgREST before release.
 
 The nearest scheduled event query uses the caller’s session, firm and focused matter. The timestamp represents the start of the profile reads. Several queries contribute to a snapshot, so concurrent changes may appear inconsistently. Printed copies may outlive access rights. The app print button waits for refresh, but browser printing remains available. Check original sources before using a court preparation sheet.
+
+### Fee summaries and recovery controls
+
+Migration 20261219211704 uses SECURITY INVOKER with an empty search path. Billing role and client visibility are mandatory. A focused request also requires a visible matter belonging to the specified client. Matter-linked invoices require a visible matching matter even when the invoice contains a client ID. Payments join on firm and invoice under RLS. Results contain per-currency totals and counts only. The caller supplies the reporting date for overdue classification. Verify performance and visibility on hosted role changes.
+
+The paired cold restore rehearsal checks synthetic local copies. Strict revision comparison requires the source inventory to record the expected current_version_id on each object. A manifest regenerated from the restored database cannot independently establish the intended revision. A hosted restore and separate proof of inventory authenticity remain required.

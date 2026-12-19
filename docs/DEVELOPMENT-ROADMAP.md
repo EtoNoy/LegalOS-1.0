@@ -92,7 +92,8 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Page matters and invoices in Matters & work. Query focused matters independently and page focused tasks and documents. Keep partial-data notices for summaries.
 - [x] Find accessible matters across all pages of a client from the directory, activity, follow-up and draft invoice forms.
 - [x] Fetch the next scheduled court event independently of the newest 200 events and flag incomplete preparation registers in the printable snapshot.
-- [ ] Add full client totals independent of page selection and paging for remaining related histories.
+- [x] Show client and focused matter fee balances across all accessible invoices, grouped by currency.
+- [ ] Page remaining related histories and profile large ledgers on staging.
 - [ ] Design trust-accounting requirements separately before claiming support.
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
@@ -109,6 +110,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Confirm the appropriate Australian data-residency arrangement. The connected project currently reports `ap-northeast-1`; do not treat this as Australian residency.
 - [ ] Complete MFA/session configuration review, secret rotation policy, monitoring and incident response.
 - [ ] Perform an independent application security assessment before real client-data use or commercial launch.
+- [x] Exercise a local paired cold restore with synthetic document versions and strict current revision verification.
 - [ ] Verify database backup restore and independent document-object restore.
 
 **Phase 1 exit criteria:** The initial firm can complete real-world workflows in a controlled test environment; tenant and ethical-wall controls have adversarial evidence; document backup/recovery is tested; data-residency and vendor requirements are resolved; outstanding security limitations are explicitly accepted or fixed.
