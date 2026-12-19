@@ -132,7 +132,7 @@ describe('Firm settings workspace', () => {
     expect(styles).toContain(':root.reduce-motion *');
     expect(styles).toContain(':root.high-contrast');
     expect(styles).toContain(':root.dark.high-contrast');
-    expect(source).toContain('Preferences could not be loaded or saved to your account. Change a preference to retry syncing.');
+    expect(source).toContain('Preferences could not be loaded or saved to your account. Choose Retry sync to try again.');
     expect(source).toContain('setSavedPreferencesSnapshot(JSON.stringify(next))');
     expect(source).toContain('JSON.stringify(preferences) === savedPreferencesSnapshot');
     expect(source).toContain('All preferences are saved.');
