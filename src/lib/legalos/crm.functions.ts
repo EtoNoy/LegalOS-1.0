@@ -305,31 +305,37 @@ export const getClientProfile = createServerFn({ method: 'GET' })
     const matters = mattersResult.data ?? [];
     if (data.matterId && !matters.length) throw new Error('Matter unavailable for this client or your access has changed.');
     const matterIds = matters.map((matter) => matter.id);
+    let documentCount = 0;
+    let taskCount = 0;
+    let eventCount = 0;
     let matterEvents: Array<{id:string;matter_id:string;title:string;kind:string;starts_at:string;ends_at:string|null;court:string|null;location:string|null;status:string;outcome:string|null}> = [];
     if (matterIds.length) {
       const eventResult = await context.supabase.from('matter_events')
-        .select('id,matter_id,title,kind,starts_at,ends_at,court,location,status,outcome')
+        .select('id,matter_id,title,kind,starts_at,ends_at,court,location,status,outcome', { count: 'exact' })
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
-        .order('starts_at', { ascending: false }).limit(200);
+        .order('starts_at', { ascending: false }).order('id', { ascending: false }).limit(200);
       fail(eventResult.error);
+      eventCount = eventResult.count ?? eventResult.data?.length ?? 0;
       matterEvents = eventResult.data ?? [];
     }
     let documents: Array<{id:string;firm_id:string;matter_id:string|null;name:string;category:string|null;status:string;storage_path:string|null;created_at:string}> = [];
     if (matterIds.length) {
       const documentsResult = await context.supabase.from('documents')
-        .select('id,firm_id,matter_id,name,category,status,storage_path,created_at')
+        .select('id,firm_id,matter_id,name,category,status,storage_path,created_at', { count: 'exact' })
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
-        .order('created_at', { ascending: false }).limit(200);
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.documentOffset, data.documentOffset + 199);
       fail(documentsResult.error);
+      documentCount = documentsResult.count ?? documentsResult.data?.length ?? 0;
       documents = documentsResult.data ?? [];
     }
     let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;assignee_id:string|null;completed:boolean;completed_at:string|null;updated_at:string;created_at:string}> = [];
     if (matterIds.length) {
       const taskResult = await context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,completed_at,created_at,updated_at')
+        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,completed_at,created_at,updated_at', { count: 'exact' })
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
-        .order('due_at', { ascending: true }).limit(200);
+        .order('due_at', { ascending: true }).order('id', { ascending: false }).range(data.taskOffset, data.taskOffset + 199);
       fail(taskResult.error);
+      taskCount = taskResult.count ?? taskResult.data?.length ?? 0;
       tasks = (taskResult.data ?? []) as unknown as typeof tasks;
     }
     let disclosureItems: Array<{id:string;matter_id:string;title:string;source:string;status:string;requested_on:string;due_on:string|null;received_on:string|null;document_id:string|null;created_at:string}> = [];
@@ -410,7 +416,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(timeResult.error);
       timeEntries = Array.isArray(timeResult.data) ? timeResult.data as typeof timeEntries : [];
     }
-    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, tasks, documents, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, invoiceCount, paymentCount, matterCount: mattersResult.count ?? matters.length, timeEntries };
+    return { client: clientResult.data, matters, communications: communicationsResult.data ?? [], communicationCount: communicationsResult.count ?? 0, matterEvents, eventCount, tasks, taskCount, documents, documentCount, disclosureItems, evidenceItems, evidenceCustodyEvents, matterParties, preparationAvailability, members, invoices, payments, invoiceCount, paymentCount, matterCount: mattersResult.count ?? matters.length, timeEntries };
   });
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })

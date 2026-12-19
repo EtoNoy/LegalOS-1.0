@@ -12,7 +12,7 @@ export async function verifyProfilePages(db, login) {
       from generate_series(1,102) i`);
     const pages = async (table, condition, size) => {
       const sql = `select id from ${table} where firm_id=${firm} and ${condition}
-        order by created_at desc,id desc limit $1 offset $2`;
+        order by ${table === "tasks" ? "due_at asc" : "created_at desc"},id desc limit $1 offset $2`;
       const first = (await db.query(sql, [size, 0])).rows;
       const second = (await db.query(sql, [size, size])).rows;
       const ids = new Set([...first, ...second].map((r) => r.id));
@@ -30,12 +30,30 @@ export async function verifyProfilePages(db, login) {
       from generate_series(1,201)`);
     const invoices = await pages("invoices", `matter_id=${matter}`, 200);
     assert.equal(invoices.size, 202);
+    for (const [table, field] of [
+      ["tasks", "title"],
+      ["documents", "name"],
+    ]) {
+      await db.query(`insert into ${table}(firm_id,matter_id,${field})
+        select ${firm},${matter},'Paged record '||i from generate_series(1,201) i`);
+      const records = await pages(table, `matter_id=${matter}`, 200);
+      const count = await db.query(
+        `select count(*)::int n from ${table} where matter_id=${matter}`,
+      );
+      assert.equal(records.size, count.rows[0].n);
+    }
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.equal((await db.query(focused)).rowCount, 0);
     assert.equal((await db.query(`select id from invoices where matter_id=${matter}`)).rowCount, 0);
     assert.ok(!(await pages("matters", `client_id=${client}`, 100)).has(target));
-    console.log("Passed 103-matter and 202-invoice paging and restricted focus");
+    for (const table of ["tasks", "documents"]) {
+      assert.equal(
+        (await db.query(`select id from ${table} where matter_id=${matter}`)).rowCount,
+        0,
+      );
+    }
+    console.log("Passed matter, invoice, task and document paging and restricted focus");
   } finally {
     await db.query("rollback");
   }

@@ -67,3 +67,10 @@ it("rejects ambiguous, malformed or oversized page requests", () => {
   ])
     expect(profileRequest.safeParse({ ...base, ...extra }).success).toBe(false);
 });
+
+it("keeps work-list offsets inside a focused matter", () => {
+  for (const page of [{ taskOffset: 200 }, { documentOffset: 400 }]) {
+    expect(profileRequest.safeParse({ ...base, ...page }).success).toBe(false);
+    expect(profileRequest.parse({ ...base, matterId, ...page })).toMatchObject(page);
+  }
+});

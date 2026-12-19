@@ -10,10 +10,16 @@ export const profileRequest = z
     matterId: z.uuid().optional(),
     matterOffset: offset,
     invoiceOffset: offset,
+    taskOffset: offset,
+    documentOffset: offset,
   })
   .refine(
     (data) => !data.matterId || data.matterOffset === 0,
     "A focused matter cannot have a page offset.",
+  )
+  .refine(
+    (data) => data.matterId || (!data.taskOffset && !data.documentOffset),
+    "Select a matter before paging tasks or documents.",
   );
 type Scope = z.output<typeof profileRequest>;
 type Db = SupabaseClient<Database>;
