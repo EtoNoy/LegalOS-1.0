@@ -373,3 +373,11 @@ The nearest scheduled event query uses the caller’s session, firm and focused 
 Migration 20261219211704 uses SECURITY INVOKER with an empty search path. Billing role and client visibility are mandatory. A focused request also requires a visible matter belonging to the specified client. Matter-linked invoices require a visible matching matter even when the invoice contains a client ID. Payments join on firm and invoice under RLS. Results contain per-currency totals and counts only. The caller supplies the reporting date for overdue classification. Verify performance and visibility on hosted role changes.
 
 The paired cold restore rehearsal checks synthetic local copies. Strict revision comparison requires the source inventory to record the expected current_version_id on each object. A manifest regenerated from the restored database cannot independently establish the intended revision. A hosted restore and separate proof of inventory authenticity remain required.
+
+### Matter register access and completeness
+
+People lookup uses an authenticated POST, fixed name and role predicates, exact counts and a stable ID tie-breaker. A missing contact column can trigger a legacy projection with the same filters. Permission failures do not trigger that replay. Editing and removal include person, matter and firm IDs.
+
+The evidence preview uses the newest 50 matter-wide handling events. When that list is incomplete, per-exhibit history checks matter access, verifies the exhibit and reads under the caller’s session. Each page includes firm, matter and evidence predicates. No custody mutation privileges changed. Offset pages can shift during concurrent activity. A paged display is unsuitable as an immutable audit export.
+
+Disclosure counts use independent scoped requests. Concurrent changes can cause momentary differences between the register totals and displayed records. The reporting day follows the schedule zone. Missing counts produce an error. Hosted browser checks for revoked access, late responses, date rollover and stale cached pages remain open.

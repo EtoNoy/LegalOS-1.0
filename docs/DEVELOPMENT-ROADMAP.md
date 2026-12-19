@@ -93,7 +93,10 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Find accessible matters across all pages of a client from the directory, activity, follow-up and draft invoice forms.
 - [x] Fetch the next scheduled court event independently of the newest 200 events and flag incomplete preparation registers in the printable snapshot.
 - [x] Show client and focused matter fee balances across all accessible invoices, grouped by currency.
-- [ ] Page remaining related histories and profile large ledgers on staging.
+- [x] Page related people and filter the entire matter by name and role.
+- [x] Page evidence and per-exhibit handling histories. Add matter-wide Disclosure filters and counts.
+- [x] Refresh billing dates at schedule-zone midnight and on browser resume.
+- [ ] Verify hosted paging and role changes, extend evidence search across pages and profile large ledgers on staging.
 - [ ] Design trust-accounting requirements separately before claiming support.
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
