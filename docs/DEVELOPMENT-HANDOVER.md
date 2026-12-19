@@ -601,3 +601,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - 16e287b adds brief-plan and UI tests for local JSON resume, version review, ordering and access loss. 12c29b9 is the final tested source and guide revision including typed selectors, roadmap and SECURITY-REVIEW.md. GitHub returned no workflow runs or combined statuses for that revision.
 - 654 tests passed across 139 files. Production build, TypeScript and lint passed with eight existing Fast Refresh warnings. Inspected a rendered six-page synthetic sample across four orientations. Local replay passed 95 migrations and 47 security function checks, cold restore and 11 recovery tests. No migration or deployment. No hosted browser or live file validation.
 - Next verify mid-build revocation and changed-source resume in isolated staging. Address parser resource limits, multilingual coverage and export controls. Treat the plan and PDF as unencrypted confidential exports. Never use page extraction for redaction.
+
+## 24. Receivables and statement preparation
+
+- Extend the existing billing workspace with a separate open-invoice report independent of the invoice page. Keep the scope to accessible records and the outputs local. Tokyo remains the only connected project, with 95 migrations through 20261219211704.

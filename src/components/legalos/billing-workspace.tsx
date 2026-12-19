@@ -1,3 +1,4 @@
+import { Receivables } from './receivables';
 import { useScheduleDay } from './use-schedule-day';
 import { Reconciliation } from './reconciliation';
 import { decimalAmount, formatBillingAmount, parseCents, parseQuantity, invoicePreview } from '@/lib/legalos/billing-decimal';
@@ -58,7 +59,7 @@ function statusLabel(invoice: Invoice, paid: number, today: string) {
 }
 
 export function BillingWorkspace() {
-  const { firm, role } = useFirm();
+  const { firm, role, userId } = useFirm();
   const get = useServerFn(getFirmRecords);
   const recordPayment = useServerFn(recordInvoicePayment);
   const getPaymentTotals = useServerFn(getInvoicePaymentTotals);
@@ -442,6 +443,7 @@ export function BillingWorkspace() {
       </div>
       <p className="sample-note">{currencyAware ? 'Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.' : 'Currency-separated balances require the latest database migration. The legacy combined amount is hidden to avoid mixing currencies.'}</p>
       </>}
+      {view === 'invoices' && <Receivables key={[firmId,userId,role,today].join('-')} firmId={firmId} userId={userId} today={today} exportCsv={exportCsv}/>}
       <div className="billing-workspace">
         <div className="billing-toolbar">
           <div className="billing-tabs" role="tablist" aria-label="Billing records">
