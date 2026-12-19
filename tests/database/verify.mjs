@@ -33,6 +33,27 @@ try {
   }
   console.log("Replayed", files.length, "migrations");
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
+  const catalogSQL = readFileSync(new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url), "utf8");
+  async function inventory() {
+    const result = await db.query(catalogSQL);
+    return result.rows.map(row => JSON.parse(row.entry));
+  }
+  const [summary, ...entries] = await inventory();
+  assert.deepEqual(summary, {
+    format: "legalos-restore-v1", objects: 4, unlinked: 0, missing_available: 0,
+    invalid_cleanup: 0, absent_transfers: 0, invalid_current: 0,
+  });
+  assert.equal(entries.length, 4);
+  assert.equal(entries.filter(row => row.present && row.linked && row.status === "available").length, 2);
+  await db.query("begin");
+  await db.query("delete from storage.objects where right(name,5) in ('1.pdf','4.pdf')");
+  await db.query("insert into storage.objects(bucket_id,name) values ('legal-documents','orphan')");
+  const [faults] = await inventory();
+  assert.equal(faults.unlinked, 1);
+  assert.equal(faults.missing_available, 1);
+  assert.equal(faults.absent_transfers, 1);
+  await db.query("rollback");
+  console.log("Passed restore catalog and missing, orphaned and pending object checks");
   const second = new Client(config);
   await second.connect();
   try {

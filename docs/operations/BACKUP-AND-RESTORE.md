@@ -169,4 +169,19 @@ Use UTF-8 JSON Lines with one object per expected file. The inventory must cover
 
 The command streams file bytes and holds the manifest index in memory. It emits aggregate JSON and reports missing or damaged records by line number. Exit 0 indicates a complete byte and path match. Exit 1 indicates missing, unexpected or damaged objects. Exit 2 means verification could not complete, including an empty or malformed inventory, links, special files or unreadable data. Stop the drill on any nonzero exit. Investigate in the isolated environment without exposing filenames or identifiers in shared logs.
 
-This check does not create a backup, authenticate the manifest, verify database mappings, compare Storage headers, scan for malware or prove recoverability. Retain the separate controls above. Run synthetic regression tests with `python3 -B -m unittest discover -s scripts/recovery`.
+This check does not create a backup, authenticate the manifest, compare Storage headers, scan for malware or prove recoverability. Retain the separate controls above. Run synthetic regression tests with `python3 -B -m unittest discover -s scripts/recovery`.
+
+### Cross-check restored metadata
+
+For a combined drill use an isolated, restored database with Storage metadata populated. Set PGHOST and PGDATABASE explicitly for the recovery cluster and use a full-read recovery role. Keep the catalog on a private encrypted volume outside the bucket. It contains sensitive identifiers and paths. Run from the repository root.
+
+```sh
+umask 077
+PGOPTIONS='-c default_transaction_read_only=on -c row_security=off' \
+  psql -XqAt -v ON_ERROR_STOP=1 -f scripts/recovery/restored_catalog.sql > "$CATALOG" &&
+python3 -B scripts/recovery/verify_restore.py "$MANIFEST" "$RESTORED_LEGAL_DOCUMENTS" --catalog "$CATALOG"
+```
+
+The query reads one snapshot. PostgreSQL refuses a partial view if policies would filter rows. The combined check compares each object's version, document, firm, transfer status, size, media type and digest. It flags unlinked Storage rows, unavailable current pointers, inconsistent cleanup, missing available files and unfinished transfers without objects. Missing legacy digests and other incomplete metadata also cause a nonzero exit. Investigate expected exceptions individually without changing the independent manifest. A malformed or truncated catalog exits 2. The byte-only command cannot check database mappings.
+
+This drill still needs an independently authenticated manifest and a matching recovery point. Compare headers and permissions separately. A reference to another available version of the same document can be structurally valid. Verify the intended current revision and record counts against a separate snapshot.

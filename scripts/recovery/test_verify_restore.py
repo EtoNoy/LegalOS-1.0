@@ -23,11 +23,16 @@ class RestoreChecks(unittest.TestCase):
                         size=3, content_type="application/pdf", status="available",
                         sha256=hashlib.sha256(b"abc").hexdigest())
 
-    def check_export(self, status, records=None):
+    def check_export(self, status, records=None, catalog=None):
         data = [self.row] if records is None else records
         self.manifest.write_text("".join(json.dumps(item) + "\n" for item in data))
+        extra = []
+        if catalog is not None:
+            path = self.root.parent / "catalog.jsonl"
+            path.write_text("".join(json.dumps(item) + "\n" for item in catalog))
+            extra = ["--catalog", path]
         run = subprocess.run([sys.executable, Path(__file__).with_name("verify_restore.py"),
-                              self.manifest, self.root], capture_output=True, text=True)
+                              self.manifest, self.root, *extra], capture_output=True, text=True)
         self.assertEqual(run.returncode, status, run.stderr)
         self.assertNotIn("confidential", run.stdout + run.stderr)
         self.assertNotIn(self.row["firm_id"], run.stdout + run.stderr)
@@ -55,3 +60,35 @@ class RestoreChecks(unittest.TestCase):
         for records in ([], [self.row, self.row], [dict(self.row, path="../outside")],
                         [dict(self.row, firm_id=str(uuid4()))], [dict(self.row, size=True)]):
             self.check_export(2, records)
+
+    def inventory(self, **changes):
+        header = dict(format="legalos-restore-v1", objects=1, unlinked=0, missing_available=0,
+                      invalid_cleanup=0, absent_transfers=0, invalid_current=0)
+        return [header, dict(self.row, present=True, linked=True, cleaned=False) | changes]
+
+    def test_catalog(self):
+        result = self.check_export(0, catalog=self.inventory())
+        self.assertFalse(any(result["catalog"].values()))
+        for key in ["unlinked", "missing_available", "invalid_cleanup", "absent_transfers", "invalid_current"]:
+            catalog = self.inventory()
+            catalog[0][key] = 1
+            self.assertEqual(self.check_export(1, catalog=catalog)["catalog"][key], 1)
+
+    def test_metadata_mismatch_with_intact_bytes(self):
+        for field, value in [("firm_id", str(uuid4())), ("document_id", str(uuid4())),
+                             ("version_id", str(uuid4())), ("status", "failed"), ("linked", False), ("cleaned", True), ("size", 4),
+                             ("content_type", "text/plain"), ("sha256", "a" * 64)]:
+            result = self.check_export(1, catalog=self.inventory(**{field: value}))
+            self.assertEqual(result["verified"], 1)
+            self.assertEqual(result["catalog"]["different"], 1)
+
+    def test_unmatched_and_legacy_metadata(self):
+        result = self.check_export(1, catalog=self.inventory(sha256=None))
+        self.assertEqual(result["catalog"]["incomplete"], 1)
+        result = self.check_export(1, catalog=self.inventory(path="other"))
+        self.assertEqual(result["catalog"]["unmapped"], 2)
+
+    def test_catalog_truncation_duplicate_and_malformed(self):
+        header, row = self.inventory()
+        for catalog in [[], [header], [header, row, row], [header, {}], [[], row], self.inventory(version_id=None)]:
+            self.check_export(2, catalog=catalog)
