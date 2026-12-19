@@ -29,7 +29,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Add a Claude Code entry point that imports the same instructions.
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
 - [x] Verify repository and live Supabase migration histories are aligned.
-- [ ] Maintain a repeatable non-production migration/testing environment.
+- [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [ ] Add automated checks for migration history drift and required documentation freshness.
 - [ ] Document a repeatable local development and end-to-end test setup, including required environment variables by name (never values).
 

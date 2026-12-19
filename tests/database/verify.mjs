@@ -1,0 +1,117 @@
+import { Client } from "pg";
+import { readFileSync, readdirSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const migrations = new URL("../../supabase/migrations/", import.meta.url);
+const files = readdirSync(migrations)
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
+const versions = files.map((f) => {
+  assert.match(f, /^\d{14}_.+\.sql$/);
+  return f.slice(0, 14);
+});
+assert.equal(new Set(versions).size, files.length, "Duplicate migration versions");
+
+// Only connect through the private Unix socket of the test cluster.
+const config = { host: process.argv[2], user: "postgres", port: 5432, database: "postgres" };
+assert.ok(config.host?.startsWith("/"), "Supply an absolute test socket directory");
+const db = new Client(config);
+await db.connect();
+try {
+  await db.query(readFileSync(new URL("bootstrap.sql", import.meta.url), "utf8"));
+  for (const file of files) {
+    try {
+      await db.query(readFileSync(new URL(file, migrations), "utf8"));
+    } catch (error) {
+      console.error(file);
+      throw error;
+    }
+  }
+  console.log("Replayed", files.length, "migrations");
+  await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
+  const second = new Client(config);
+  await second.connect();
+  try {
+    async function login(client, n) {
+      await client.query("set role authenticated; set statement_timeout='6s'");
+      await client.query("select set_config('request.jwt.claim.sub',md5($1)::uuid::text,false)", [
+        String(n),
+      ]);
+    }
+    async function visibility(client, allowed) {
+      const { rows } = await client.query(`
+        select (select count(*)::int from matters) matters,
+               (select count(*)::int from documents) docs,
+               (select count(*)::int from document_versions) versions,
+               array(select right(name,5) from storage.objects order by name) objects`);
+      assert.deepEqual(
+        rows[0],
+        allowed
+          ? { matters: 1, docs: 1, versions: 4, objects: ["1.pdf", "2.pdf"] }
+          : { matters: 0, docs: 0, versions: 0, objects: [] },
+      );
+    }
+    const ids = "md5('firm')::uuid,md5('matter')::uuid";
+    const restrict = `select set_matter_access(${ids},true,'{}')`;
+    const grant = `select set_matter_access(${ids},true,array[md5('2')::uuid])`;
+    const task = `insert into tasks(firm_id,matter_id,title) values(${ids},'Review brief')`;
+    const time = `select record_matter_time_entry(${ids},'Review',6,current_date-1)`;
+    await login(db, 1);
+    await db.query("begin");
+    const startup = await db.query("select create_firm(' Practice ') id");
+    const { rows } = await db.query(
+      "select count(*)::int n from document_folders f join firm_memberships m using(firm_id) where f.firm_id=$1 and m.user_id=auth.uid() and m.role='owner' and m.status='active' and f.scope='firm'",
+      [startup.rows[0].id],
+    );
+    assert.equal(rows[0].n, 7);
+    await db.query("rollback");
+    console.log("Passed authenticated firm creation and folder provisioning");
+    await visibility(db, true);
+    for (const n of [3, 4, 2]) {
+      await login(second, n);
+      await visibility(second, n === 2);
+      await assert.rejects(second.query(grant), /Only active firm owners/);
+      await assert.rejects(second.query("delete from document_versions"), { code: "42501" });
+    }
+    await db.query(restrict);
+    await visibility(second, false);
+    await visibility(db, true);
+    await db.query(grant);
+    await visibility(second, true);
+    await second.query(task);
+    await second.query(time);
+    console.log("Passed firm, suspension, grant, history and Storage visibility checks");
+
+    // Verify actual lock contention before committing each revocation.
+    for (const write of [task, time]) {
+      await db.query("begin");
+      await db.query(restrict);
+      const pending = second.query(write).then(
+        () => null,
+        (error) => error,
+      );
+      const deadline = Date.now() + 4000;
+      while (true) {
+        const check = await db.query(
+          "select pg_backend_pid() = any(pg_blocking_pids($1)) blocked",
+          [second.processID],
+        );
+        if (check.rows[0].blocked) break;
+        assert.ok(Date.now() < deadline, "Write did not wait for access administration");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await db.query("commit");
+      assert.match((await pending)?.message ?? "", /access is restricted/);
+      await visibility(second, false);
+      await db.query(grant);
+    }
+    for (const table of ["tasks", "matter_time_entries"]) {
+      assert.equal((await db.query("select count(*)::int n from " + table)).rows[0].n, 1);
+    }
+    console.log("Passed concurrent task and time-entry revocation checks");
+  } finally {
+    await second.end();
+  }
+} finally {
+  await db.end();
+}

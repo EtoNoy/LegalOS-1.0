@@ -1,0 +1,15 @@
+# Disposable database tests
+
+On Linux with Node 24 and PostgreSQL 17 (including pg_trgm and server binaries), run as an ordinary user from the repository root.
+
+```sh
+npm ci --prefix tests/database --ignore-scripts
+export PATH="$(pg_config --bindir):$PATH"
+bash tests/database/run.sh
+```
+
+The runner creates a temporary cluster with a private Unix socket and TCP disabled. No project URL, API key or existing database is required. Run the shell entry point only. Never apply the bootstrap or fixture SQL to a shared database.
+
+The suite checks migration version uniqueness and replays each SQL file in its own transaction. It models auth.uid() using a session setting and simulates Auth users and Storage metadata. PostgreSQL executes the repository's real policies, functions and triggers. Two sessions check revocation by observing the blocking backend before commit. This does not exercise JWT validation, HTTP, object bytes, signed URLs or hosted Supabase defaults.
+
+Use create_firm for provisioning. Direct administrative inserts into firms no longer provision folders. Existing firms are unchanged.

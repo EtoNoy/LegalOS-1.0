@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 18 December 2026 (latest continuation — 87-migration parity and final CI verification)  
+**Last updated:** 19 December 2026 (see section 20 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -459,3 +459,10 @@ After the SECURITY DEFINER repair in section 16, the live privilege audit showed
 
 
 - Supabase current published included Storage Size quotas: 1 GB on Free, 100 GB on Pro/Team, Enterprise custom; Pro/Team per-file maximum can be configured up to 500 GB. Terabyte-scale object storage is not included by default and needs an explicit overage/Enterprise cost model. References are recorded in `docs/operations/BACKUP-AND-RESTORE.md`.
+
+## 20. Firm onboarding and database regression suite — 19 December 2026
+
+- Starting main was 3931365. All 89 initial migration versions matched. Applied 20261219085214_seed_folders_after_firm_membership and verified the ledger, function body, removal of the old seed function and authenticated-only API access. No type signature changed.
+- The immediate folder trigger ran before membership existed and failed the direct-write guard. create_firm now provisions the active owner first and seeds all seven folders in the same transaction. No guard exemption or data backfill. Use the RPC for new firms.
+- [Disposable PostgreSQL tests](../tests/database/README.md) replayed 90 migrations locally on PG 17.12. Verified owner onboarding, suspended and foreign users, restricted and granted access, current and historical objects, hidden uploading/failed bytes, and two-session revocation during task and time writes. CI now runs the suite separately.
+- Only the Tokyo project was connected. No live test users or firms created. Hosted Auth, Storage HTTP and UI onboarding still need an approved staging run.

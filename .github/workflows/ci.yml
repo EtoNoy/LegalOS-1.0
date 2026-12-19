@@ -39,3 +39,18 @@ jobs:
 
       - name: Type-check TypeScript
         run: bun x tsc --noEmit
+
+  database:
+    name: PostgreSQL migration and access tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix tests/database --ignore-scripts
+      - name: Replay migrations and exercise real RLS in an isolated cluster
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          bash tests/database/run.sh
