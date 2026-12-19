@@ -56,7 +56,8 @@ describe('criminal matter profile fields', () => {
     expect(parties).toContain('email, phone');
     expect(parties).toContain('updateMatterParty');
     expect(partiesServer).toContain("Only firm owners and solicitors can edit related people.");
-    expect(partiesServer).toContain('isMissingContactColumns(result.error)');
+    expect(partiesServer).toContain('partyPage(context.supabase, data)');
+    expect(partiesServer.match(/\.eq\('matter_id', data.matterId\)/g)).toHaveLength(2);
     expect(component).toContain('mailto:${person.email}');
   });
 

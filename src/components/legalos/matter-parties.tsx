@@ -1,3 +1,4 @@
+import { ProfilePages } from './profile-pages';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -7,8 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useFirm } from './firm-context';
 import { addMatterParty, deleteMatterParty, getMatterParties, updateMatterParty } from '@/lib/legalos/parties.functions';
 import { PARTY_ROLES, PARTY_ROLE_LABELS, partyRoleLabel, type PartyRole } from '@/lib/legalos/party-utils';
-
-type MatterPartyRecord = { id: string; name: string; role: string; email: string | null; phone: string | null; notes: string | null; created_at: string };
 
 export function MatterParties({ matterId, onChanged }: { matterId: string; onChanged?: () => void | Promise<void> }) {
   const { firm, role } = useFirm();
@@ -26,23 +25,32 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
   const [phone, setPhone] = useState('');
   const [editingPerson, setEditingPerson] = useState<{ id: string; name: string; role: PartyRole; email: string; phone: string; notes: string } | null>(null);
   const queryKey = ['firm', firmId, 'matter-parties', matterId];
-  const query = useQuery<MatterPartyRecord[]>({ queryKey, queryFn: () => load({ data: { firmId, matterId } }), enabled: !!firmId });
+  const [offset,setOffset]=useState(0);
+  const [term,setTerm]=useState('');
+  const [filters,setFilters]=useState<{name:string;role:PartyRole|'all'}>({name:'',role:'all'});
+  const filtered=!!filters.name || filters.role!=='all';
+  const query = useQuery({
+    queryKey:[...queryKey,offset,filters],
+    queryFn:({signal})=>load({data:{firmId,matterId,offset,...filters},signal}),
+    enabled:!!firmId && !!matterId,
+  });
+  function resetList(){setEditingPerson(null);setOffset(0);setTerm('');setFilters({name:'',role:'all'});}
   const create = useMutation({
     mutationFn: () => add({ data: { firmId, matterId, name, role: partyRole, notes, email, phone } }),
-    onSuccess: async () => { setName(''); setNotes(''); setEmail(''); setPhone(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
+    onSuccess: async () => { resetList(); setName(''); setNotes(''); setEmail(''); setPhone(''); toast.success('Person added.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const edit = useMutation({
     mutationFn: () => {
       if (!editingPerson) throw new Error('Choose a person to edit.');
-      return update({ data: { firmId, ...editingPerson } });
+      return update({ data: { firmId, matterId, ...editingPerson } });
     },
     onSuccess: async () => { setEditingPerson(null); toast.success('Related person updated.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const del = useMutation({
-    mutationFn: (id: string) => remove({ data: { firmId, id } }),
-    onSuccess: async () => { toast.success('Removed.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
+    mutationFn: (id: string) => remove({ data: { firmId, matterId, id } }),
+    onSuccess: async () => { if(query.data?.records.length===1)setOffset(Math.max(0,offset-50)); toast.success('Removed.'); await queryClient.invalidateQueries({ queryKey }); await onChanged?.(); },
     onError: error => toast.error(error.message),
   });
   const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
@@ -57,9 +65,19 @@ export function MatterParties({ matterId, onChanged }: { matterId: string; onCha
       <input className="field" maxLength={2000} placeholder="Relationship / context (optional)" aria-label="Relationship or context note" value={notes} onChange={event => setNotes(event.target.value)}/>
       <Button type="submit" size="sm" disabled={create.isPending}><UserPlus size={14}/> Add</Button>
     </form>
-    {query.isPending ? <p role="status">Loading…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : query.data.length === 0
-      ? <p className="muted-copy mt-3">No one recorded yet. Add co-accused and witnesses as soon as you know them so conflicts are caught.</p>
-      : <div className="task-list mt-3">{query.data.map(person => <article className="task-item" key={person.id}>
+    <fieldset disabled={!!editingPerson}><form className="filter-bar mt-3" onSubmit={e=>{e.preventDefault();setOffset(0);setFilters({...filters,name:term.trim()});}}>
+      <input aria-label="Find people by name" className="field" maxLength={200} placeholder="Search all people by name" value={term} onChange={e=>setTerm(e.target.value)}/>
+      <select className="select-field" aria-label="Filter by role" value={filters.role} onChange={e=>{setOffset(0);setFilters({name:term.trim(),role:e.target.value as PartyRole|'all'});}}>
+        <option value="all">All roles</option>{PARTY_ROLES.map(value=><option key={value} value={value}>{PARTY_ROLE_LABELS[value]}</option>)}
+      </select>
+      <Button size="sm" type="submit">Search</Button>
+      {(filtered || offset>0) && <Button size="sm" type="button" variant="outline" onClick={resetList}>Reset list</Button>}
+    </form>
+    {query.data && !query.error && <ProfilePages label="People" offset={offset} size={50} shown={query.data.records.length} total={query.data.total} change={setOffset}/>}
+    </fieldset>
+    {query.isPending ? <p role="status">Loading…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message} <button type="button" onClick={()=>void query.refetch()}>Retry</button></div> : query.data.records.length === 0
+      ? <p className="muted-copy mt-3">{filtered?'No people match these filters.':offset?'No records remain on this page.':'No people recorded yet.'}</p>
+      : <div className="task-list mt-3">{query.data.records.map(person => <article className="task-item" key={person.id}>
         {editingPerson?.id === person.id ? <form className="form-stack min-w-0 flex-1" onSubmit={event => { event.preventDefault(); edit.mutate(); }}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label>Name<input className="field" required maxLength={200} value={editingPerson?.name ?? ''} onChange={event => setEditingPerson(current => current ? { ...current, name: event.target.value } : current)}/></label>

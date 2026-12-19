@@ -73,6 +73,25 @@ export async function verifyProfilePages(db, login) {
     const earliest = `select title from matter_events where firm_id=${firm} and matter_id=${matter}
       and status='scheduled' and starts_at>=now()+interval '2 days' order by starts_at,id limit 1`;
     assert.equal((await db.query(earliest)).rows[0].title, "Court date 2");
+    await db.query(`insert into matter_parties(firm_id,matter_id,name,role)
+      select ${firm},${matter},'Person '||i, case when i<=201 then 'witness' else 'expert' end
+      from generate_series(1,205) i`);
+    const people = `select id from matter_parties where firm_id=${firm} and matter_id=${matter}
+      and role='witness' and name ilike '%PERSON%' order by created_at desc,id desc limit 50 offset $1`;
+    const all = new Set();
+    for (const offset of [0, 50, 100, 150, 200]) {
+      const page = await db.query(people, [offset]);
+      assert.equal(page.rowCount, offset === 200 ? 1 : 50);
+      for (const person of page.rows) all.add(person.id);
+    }
+    assert.equal(all.size, 201);
+    const personId = [...all][0];
+    const change = `update matter_parties set notes='test' where firm_id=${firm} and matter_id=$1 and id=$2`;
+    assert.equal((await db.query(change, [target, personId])).rowCount, 1);
+    assert.equal(
+      (await db.query(change, [[...directory].find((id) => id !== target), personId])).rowCount,
+      0,
+    );
     await db.query(`select set_matter_access(${firm},${matter},true,'{}')`);
     await login(db, 2);
     assert.deepEqual((await db.query(fees)).rows, []);
@@ -82,6 +101,8 @@ export async function verifyProfilePages(db, login) {
       await assert.rejects(db.query(fees), { code: "42501" });
       await db.query("rollback to denied");
     }
+    assert.equal((await db.query(people, [0])).rowCount, 0);
+    assert.equal((await db.query(change, [target, personId])).rowCount, 0);
     assert.equal((await db.query(focused)).rowCount, 0);
     assert.equal((await db.query(earliest)).rowCount, 0);
     assert.equal((await db.query(`select id from invoices where matter_id=${matter}`)).rowCount, 0);
