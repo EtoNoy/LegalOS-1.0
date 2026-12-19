@@ -163,7 +163,7 @@ export function TaskWorkspace() {
     setEditAssignee(task.assignee_id ?? '');
     setAdding(false);
   };
-  const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const tasks = useMemo(() => (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[], [query.data]);
   const bulkCompleteMutation = useMutation({
     mutationFn: async () => {
       const selected = visible.filter(task => selectedTaskIds.includes(task.id) && !task.completed);
@@ -229,9 +229,9 @@ export function TaskWorkspace() {
   const latestTask = editingTask ? tasks.find(task => task.id === editingTask.id) : undefined;
   const changedTask = latestTask && latestTask.updated_at !== editingTask?.updated_at ? latestTask : undefined;
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
-  const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
+  const matters = useMemo(() => (query.data?.pages[0]?.matters ?? []) as MatterRow[], [query.data]);
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
-  const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
+  const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'tasks' || query.isPending) return;
     const match = tasks.find(task => task.id === searchRequest.id);

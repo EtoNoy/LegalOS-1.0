@@ -104,7 +104,7 @@ export function MatterDirectoryWorkspace() {
     setCreateClientId(''); setCreateTitle(''); setCreateReference(''); setCreatePracticeArea(''); setCreateStatus(defaultMatterStatus); setDuplicateConfirmed(false);
     setCreateOpen(true);
   };
-  const pages = query.data?.pages ?? [];
+  const pages = useMemo(() => query.data?.pages ?? [], [query.data]);
   const matters = pages.flatMap(page => page.matters) as MatterRecord[];
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'matters' || query.isPending || query.isPlaceholderData) return;

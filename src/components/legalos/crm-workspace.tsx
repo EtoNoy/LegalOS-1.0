@@ -360,8 +360,8 @@ export function CrmWorkspace() {
   });
   const historyEvents = historyQuery.data?.pages.flatMap(page => page.records) ?? [];
   const historyTotal = historyQuery.data?.pages[0]?.total ?? 0;
-  const clients = (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[];
-  const enquiries = (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[];
+  const clients = useMemo(() => (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[], [query.data]);
+  const enquiries = useMemo(() => (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[], [query.data]);
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'clients' || query.isPending) return;
     if (searchRequest.kind === 'Client') {

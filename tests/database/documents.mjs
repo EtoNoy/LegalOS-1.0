@@ -15,7 +15,23 @@ export async function verifyDocuments(owner, solicitor, restrict, grant) {
   await assert.rejects(owner.query(upload, [doc.storage_path]), { code: "42501" });
   await solicitor.query(upload, [doc.storage_path]);
   assert.equal((await solicitor.query(visible, [doc.storage_path])).rowCount, 0);
+  // The register can match a related name even if no local picker has loaded it.
+  const search = async (term, cursor) => {
+    const response = await solicitor.query(
+      `select search_firm_documents(${firm},$1,$2,$3,1) page`,
+      [term, cursor?.createdAt, cursor?.id],
+    );
+    return response.rows[0].page;
+  };
+  const first = await search("Matter");
+  assert.equal(first.total, 2);
+  assert.equal(first.records.length, 1);
+  const next = await search("Matter", first.nextCursor);
+  assert.equal(next.nextCursor, null);
+  assert.notEqual(first.records[0].id, next.records[0].id);
+  assert.equal((await search("%")).total, 0);
   await owner.query(restrict);
+  assert.equal((await search("Matter")).total, 0);
   await assert.rejects(solicitor.query(finalize, [doc.version_id]), /restricted/);
   await owner.query(grant);
   assert.equal((await solicitor.query(finalize, [doc.version_id])).rows[0].status, "available");

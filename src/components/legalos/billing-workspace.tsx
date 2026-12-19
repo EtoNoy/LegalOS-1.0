@@ -148,17 +148,17 @@ export function BillingWorkspace() {
     enabled: !!firmId && permitted && view === 'time',
   });
 
-  const invoices = (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[];
+  const invoices = useMemo(() => (invoicesQuery.data?.pages.flatMap(page => page) ?? []) as Invoice[], [invoicesQuery.data]);
   const invoiceById = useMemo(() => new Map(invoices.map(invoice => [invoice.id, invoice])), [invoices]);
-  const payments = (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[];
+  const payments = useMemo(() => (paymentsQuery.data?.pages.flatMap(page => page) ?? []) as Payment[], [paymentsQuery.data]);
   const invoiceIds = invoices.map(invoice => invoice.id);
   const paymentTotalsQuery = useQuery({
     queryKey: ['firm', firmId, 'invoice-payment-totals', invoiceIds],
     queryFn: () => getPaymentTotals({ data: { firmId, invoiceIds } }),
     enabled: !!firmId && permitted && invoiceIds.length > 0,
   });
-  const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[];
-  const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[];
+  const matters = useMemo(() => (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[], [mattersQuery.data]);
+  const clients = useMemo(() => (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[], [clientsQuery.data]);
   const timeEntries = (timeEntriesQuery.data?.pages.flatMap(page => page.records) ?? []) as FirmTimeEntry[];
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);

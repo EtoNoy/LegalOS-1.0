@@ -140,7 +140,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const members = ((profile.data as { members?: Member[] } | undefined)?.members ?? []) as Member[];
   const invoices = ((profile.data as { invoices?: Invoice[] } | undefined)?.invoices ?? []) as Invoice[];
   const payments = ((profile.data as { payments?: Payment[] } | undefined)?.payments ?? []) as Payment[];
-  const timeEntries = ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[];
+  const timeEntries = useMemo(() => ((profile.data as { timeEntries?: TimeEntry[] } | undefined)?.timeEntries ?? []) as TimeEntry[], [profile.data]);
   const disclosureItems = ((profile.data as { disclosureItems?: DisclosureActivity[] } | undefined)?.disclosureItems ?? []) as DisclosureActivity[];
   const evidenceItems = ((profile.data as { evidenceItems?: EvidenceActivity[] } | undefined)?.evidenceItems ?? []) as EvidenceActivity[];
   const matterParties = ((profile.data as { matterParties?: MatterPartyActivity[] } | undefined)?.matterParties ?? []) as MatterPartyActivity[];
@@ -163,7 +163,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const focusedTasks = activeMatterId ? tasks.filter(task => task.matter_id === activeMatterId) : [];
   const focusedDocuments = activeMatterId ? documents.filter(document => document.matter_id === activeMatterId) : [];
   const focusedInvoices = activeMatterId ? invoices.filter(invoice => invoice.matter_id === activeMatterId) : [];
-  const focusedTimeEntries = activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [];
+  const focusedTimeEntries = useMemo(() => activeMatterId ? timeEntries.filter(entry => entry.matter_id === activeMatterId) : [], [activeMatterId, timeEntries]);
   const visibleTimeEntries = useMemo(() => filterMatterTimeEntries(focusedTimeEntries, { search: timeSearch, billing: timeBillingFilter, from: timeFromDate, to: timeToDate }), [focusedTimeEntries, timeSearch, timeBillingFilter, timeFromDate, timeToDate]);
   const timeEntrySummary = useMemo(() => summarizeMatterTimeEntries(visibleTimeEntries), [visibleTimeEntries]);
   const focusedOutstandingCents = paymentTotalsReady ? focusedInvoices.reduce((total, invoice) => {

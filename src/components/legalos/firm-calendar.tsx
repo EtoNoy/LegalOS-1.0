@@ -237,12 +237,12 @@ export function FirmCalendar() {
     setShowCreate(true);
   };
 
-  const tasks = (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[];
+  const tasks = useMemo(() => (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[], [query.data]);
   const latestTask = selectedTask ? tasks.find(task => task.id === selectedTask.id) : undefined;
   const changedTask = latestTask && latestTask.updated_at !== selectedTask?.updated_at ? latestTask : undefined;
   const totalTasks = query.data?.pages[0]?.totalTasks ?? 0;
-  const matters = (query.data?.pages[0]?.matters ?? []) as MatterRow[];
-  const members = (query.data?.pages[0]?.members ?? []) as MemberRow[];
+  const matters = useMemo(() => (query.data?.pages[0]?.matters ?? []) as MatterRow[], [query.data]);
+  const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const today = new Date();
