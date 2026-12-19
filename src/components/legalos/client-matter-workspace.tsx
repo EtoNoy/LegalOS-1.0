@@ -1,3 +1,4 @@
+import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -19,7 +20,7 @@ import { partyRoleLabel } from '@/lib/legalos/party-utils';
 import { filterMatterTimeEntries, summarizeMatterTimeEntries, type MatterTimeBillingFilter } from '@/lib/legalos/matter-time-utils';
 
 type Matter = { id: string; title: string; reference: string | null; practice_area: string | null; status: string; responsible_user_id: string | null; opened_on: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null };
-type Task = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; completed_at: string | null; created_at: string; assignee_id: string | null };
+type Task = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; completed_at: string | null; created_at: string; assignee_id: string | null };
 type DocumentRecord = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type Member = { user_id: string; role: string; full_name: string | null; email: string | null };
 type Invoice = { id: string; matter_id: string | null; number: string; amount_cents: number; currency: string; status: string; due_on: string | null; created_at: string };
@@ -261,8 +262,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onError: error => toast.error(error.message),
   });
   const taskCompletion = useMutation({
-    mutationFn: (task: Task) => completeTask({ data: { firmId, taskId: task.id, completed: !task.completed } }),
-    onSuccess: refresh,
+    mutationFn: (task: Task) => completeTask({ data: { firmId, taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed } }),
+    onSettled: () => refreshTaskViews(queryClient, firmId),
     onError: error => toast.error(error.message),
   });
   const submitMatter = (event: FormEvent) => { event.preventDefault(); if (matters.length > 0 && !matterDuplicateConfirmed) { toast.error('Review the existing matters and confirm that this is a separate matter.'); return; } matterMutation.mutate(); };

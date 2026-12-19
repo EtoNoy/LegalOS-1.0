@@ -495,3 +495,8 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - Recovery scripts in f4902a8. Personal settings and retry tests in a1e3655 and a5d76ae. Server validators in fc29a9f across eight LegalOS function modules. The 121 API replacements retained the original validation bodies.
 - Final local application checks passed with 516 tests in 110 files, production build, TypeScript and ESLint. Eight Fast Refresh export warnings remain. Vite also reports path plugin and Nitro bundling notices. The failed intermediate preference copy assertion was updated to match the explicit retry control and rerun.
 - The GitHub connector returned no workflow runs or combined statuses for fc29a9f. Confirm hosted CI independently. No app deployment performed. The README now distinguishes disconnected testing from hosted development and identifies the generated browser configuration that must match server runtime variables.
+
+## 21. Continued development — 19 December 2026
+
+- Started at acadbb5 with 90 matching migration versions. Only the Tokyo project was visible. No hosted staging or Actions result was available.
+- Completion and reopening now require the exact task revision from the enquiry, client, matter, calendar and queue. CRM refreshes the related views on success and conflict. Verified 70 focused tests and type checking. Existing task triggers supply the timestamps.

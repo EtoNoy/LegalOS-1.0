@@ -1,3 +1,4 @@
+import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -16,7 +17,7 @@ type Props = { clientId: string; onBack: () => void; onEdit: () => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
 type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
-type FollowUp = { id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
+type FollowUp = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
 const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
@@ -79,8 +80,8 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     onError: (error) => toast.error(error.message),
   });
   const completionMutation = useMutation({
-    mutationFn: (item: FollowUp) => completeFollowUp({ data: { firmId, taskId: item.id, completed: !item.completed } }),
-    onSuccess: refresh,
+    mutationFn: (item: FollowUp) => completeFollowUp({ data: { firmId, taskId: item.id, expectedUpdatedAt: item.updated_at, completed: !item.completed } }),
+    onSettled: () => refreshTaskViews(queryClient, firmId),
     onError: (error) => toast.error(error.message),
   });
 

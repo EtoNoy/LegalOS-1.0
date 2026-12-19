@@ -314,10 +314,10 @@ export const getClientProfile = createServerFn({ method: 'GET' })
       fail(documentsResult.error);
       documents = documentsResult.data ?? [];
     }
-    let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;assignee_id:string|null;completed:boolean;completed_at:string|null;created_at:string}> = [];
+    let tasks: Array<{id:string;firm_id:string;matter_id:string|null;title:string;due_at:string|null;assignee_id:string|null;completed:boolean;completed_at:string|null;updated_at:string;created_at:string}> = [];
     if (matterIds.length) {
       const taskResult = await context.supabase.from('tasks')
-        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,completed_at,created_at')
+        .select('id,firm_id,matter_id,title,due_at,assignee_id,completed,completed_at,created_at,updated_at')
         .eq('firm_id', data.firmId).in('matter_id', matterIds)
         .order('due_at', { ascending: true }).limit(200);
       fail(taskResult.error);
@@ -523,12 +523,12 @@ export const addClientFollowUp = createServerFn({ method: 'POST' })
 
 export const setClientFollowUpCompleted = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
+  .validator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean(), expectedUpdatedAt: z.iso.datetime({ offset: true }) }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    let write = context.supabase.from('tasks').update({ completed: data.completed })
-      .eq('id', data.taskId).eq('firm_id', data.firmId);
-    if (data.expectedUpdatedAt) write = write.eq('updated_at', data.expectedUpdatedAt);
+    const write = context.supabase.from('tasks').update({ completed: data.completed })
+      .eq('id', data.taskId).eq('firm_id', data.firmId)
+      .eq('updated_at', data.expectedUpdatedAt);
     const result = await write.select('id,firm_id,matter_id,title,due_at,completed,created_at,updated_at,assignee_id').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('The task changed or is no longer available. Refresh and review it before retrying.');
@@ -778,7 +778,7 @@ export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
     fail(enquiry.error);
     if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
     const result = await context.supabase.from('tasks')
-      .select('id,title,due_at,assignee_id,completed,created_at')
+      .select('id,title,due_at,assignee_id,completed,created_at,updated_at')
       .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
       .order('completed').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).limit(100);
     fail(result.error);

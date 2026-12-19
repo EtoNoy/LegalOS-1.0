@@ -1,3 +1,4 @@
+import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -323,15 +324,9 @@ export function CrmWorkspace() {
     enabled: !!firmId && !!enquiryEditor?.id,
   });
   const completeEnquiryFollowUpMutation = useMutation({
-    mutationFn: ({ taskId, completed }: { taskId: string; completed: boolean }) =>
-      setFollowUpCompleted({ data: { firmId, taskId, completed } }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'enquiry-follow-ups', enquiryEditor?.id] }),
-        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] }),
-        queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] }),
-      ]);
-    },
+    mutationFn: ({ taskId, completed, expectedUpdatedAt }: { taskId: string; completed: boolean; expectedUpdatedAt: string }) =>
+      setFollowUpCompleted({ data: { firmId, taskId, completed, expectedUpdatedAt } }),
+    onSettled: () => refreshTaskViews(queryClient, firmId),
     onError: error => toast.error(error.message),
   });
   const enquiryNotesQuery = useQuery({
@@ -802,7 +797,7 @@ export function CrmWorkspace() {
             <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Follow-up tasks</h3><Button type="button" size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(enquiryEditor); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + enquiryEditor.name); setFollowUpAssignee(userId ?? ''); }}><Plus size={13}/> Add task</Button></div>
             {enquiryFollowUpsQuery.isPending ? <p className="muted-copy">Loading follow-ups…</p> : enquiryFollowUpsQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryFollowUpsQuery.error.message}</p> : enquiryFollowUpsQuery.data?.length ? <ul className="space-y-2">
               {enquiryFollowUpsQuery.data.map(task => <li key={task.id} className="flex items-start gap-2 rounded-md border border-border p-3">
-                <Button type="button" size="icon" variant="ghost" aria-label={task.completed ? 'Reopen follow-up task' : 'Complete follow-up task'} disabled={completeEnquiryFollowUpMutation.isPending} onClick={() => completeEnquiryFollowUpMutation.mutate({ taskId: task.id, completed: !task.completed })}>{task.completed ? <span aria-hidden="true">✓</span> : <span aria-hidden="true">○</span>}</Button>
+                <Button type="button" size="icon" variant="ghost" aria-label={task.completed ? 'Reopen follow-up task' : 'Complete follow-up task'} disabled={completeEnquiryFollowUpMutation.isPending} onClick={() => completeEnquiryFollowUpMutation.mutate({ taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed })}>{task.completed ? <span aria-hidden="true">✓</span> : <span aria-hidden="true">○</span>}</Button>
                 <div className="min-w-0 flex-1"><p className={task.completed ? 'text-sm line-through text-muted-foreground' : 'text-sm font-medium'}>{task.title}</p><p className="muted-copy mt-1">{task.assignee_name} · {task.due_at ? new Date(task.due_at).toLocaleString('en-AU') : 'No due date'} · {task.completed ? 'Completed' : 'Open'}</p></div>
               </li>)}
             </ul> : <p className="muted-copy">No follow-up tasks linked to this enquiry.</p>}
