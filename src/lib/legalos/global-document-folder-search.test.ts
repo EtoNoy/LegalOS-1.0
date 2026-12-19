@@ -22,3 +22,16 @@ describe('Global workspace search', () => {
     expect(searchHandler).not.toContain("from('document_folders')");
   });
 });
+
+it('rechecks a global selection against the caller and firm without walking register pages', () => {
+  const lookup = source.slice(source.indexOf('export const getFirmDocumentById'), source.indexOf('export const getFirmDocumentPage'));
+  expect(lookup).toContain('attachFirmSession, requireSupabaseAuth');
+  expect(lookup).toContain("context.supabase.from('documents')");
+  expect(lookup).toContain(".eq('firm_id', data.firmId).eq('id', data.documentId)");
+  expect(lookup).toContain('private, no-store');
+  const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/documents-workspace.tsx'), 'utf8');
+  const selection = workspace.slice(workspace.indexOf("searchRequest?.destination !== 'documents'"), workspace.indexOf('  const categories ='));
+  expect(selection).toContain('getDocumentById({ data: { firmId, documentId: searchRequest.id } })');
+  expect(selection).toContain('if (cancelled) return');
+  expect(selection).not.toContain('fetchNextPage');
+});

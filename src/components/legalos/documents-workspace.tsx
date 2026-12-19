@@ -9,7 +9,7 @@ import { PageHeading } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
-import { getFirmDocumentDefaults, createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
+import { getFirmDocumentDefaults, createFirmDocumentDownloadUrl, createFirmDocumentFolder, createFirmDocumentUpload, createFirmDocumentVersion, finalizeFirmDocumentVersion, failFirmDocumentVersion, getFirmDocumentVersions, getFirmDocumentActivity, createFirmDocumentVersionPreviewUrl, createFirmDocumentVersionDownloadUrl, cleanupFailedFirmDocumentVersion, recordFirmDocumentVersionChecksum, findFirmDocumentDuplicates, deleteFirmDocumentFolder, getFirmDocumentFolders, getFirmDocumentById, getFirmDocumentPage, getFirmDocumentSavedViews, saveFirmDocumentSavedView, deleteFirmDocumentSavedView, importFirmDocumentSavedViews, getFirmDocumentLibraryPreferences, saveFirmDocumentLibraryPreferences, getFirmRecords, markFirmDocumentUploadFailed, moveFirmDocumentFolder, renameFirmDocumentFolder, updateFirmDocument } from '@/lib/legalos/firm.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { ResumableUploadPausedError, uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
 import { formatDocumentUploadFailure, parseDocumentTags, buildDocumentCsv, buildDocumentFilingManifestCsv, compareDocumentDates, countDocumentQueueValues, findPotentialDocumentDuplicates, formatDocumentDate, getDocumentQuickViewCounts, matchesDocumentQuickView, paginateItems, uniqueDocumentCategories, matchesDocumentDateRange, formatDocumentFileSize, getDocumentFileExtension, buildDocumentFolderPathMap, countDocumentsInFolderTrees, getDocumentFolderBreadcrumbs, getDocumentFolderDescendantIds, getCompatibleDocumentFolderParents, getVisibleDocumentFolderIds, type DocumentDateRange, type DocumentQuickView } from '@/lib/legalos/document-utils';
@@ -419,7 +419,8 @@ export function DocumentsWorkspace() {
 
   const toggleDocumentColumn = (key: DocumentColumnKey) => setVisibleDocumentColumns(current => ({ ...current, [key]: !current[key] }));
   const resetDocumentColumns = () => setVisibleDocumentColumns(defaultDocumentColumns);
-    const getDocumentPage = useServerFn(getFirmDocumentPage);
+  const getDocumentById = useServerFn(getFirmDocumentById);
+  const getDocumentPage = useServerFn(getFirmDocumentPage);
   const getDocumentLibraryPreferences = useServerFn(getFirmDocumentLibraryPreferences);
   const saveDocumentLibraryPreferences = useServerFn(saveFirmDocumentLibraryPreferences);
   const documentLibraryPreferencesQuery = useQuery({
@@ -483,10 +484,11 @@ export function DocumentsWorkspace() {
     setDocumentPreferencesLoadedFirmId(firmId);
   }, [firmId, documentLibraryPreferencesQuery.isSuccess, documentLibraryPreferencesQuery.data, documentPreferencesLoadedFirmId]);
 
+  const savePreferences = saveDocumentLibraryPreferencesMutation.mutate;
   useEffect(() => {
     if (!firmId || documentPreferencesLoadedFirmId !== firmId) return;
     const timeout = window.setTimeout(() => {
-      saveDocumentLibraryPreferencesMutation.mutate({
+      savePreferences({
         columns: visibleDocumentColumns,
         viewMode: documentViewMode,
         density: documentDensity,
@@ -494,7 +496,7 @@ export function DocumentsWorkspace() {
       });
     }, 450);
     return () => window.clearTimeout(timeout);
-  }, [firmId, documentPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity, expandedPersistentFolderIds]);
+  }, [savePreferences, firmId, documentPreferencesLoadedFirmId, visibleDocumentColumns, documentViewMode, documentDensity, expandedPersistentFolderIds]);
 
   useEffect(() => {
     if (!firmId || !savedDocumentViewsQuery.isSuccess || savedDocumentViews.length > 0 || legacySavedViewsImportStarted.current === firmId) return;
@@ -685,28 +687,25 @@ export function DocumentsWorkspace() {
   const clients = useMemo(() => (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[], [clientsQuery.data]);
   const matters = useMemo(() => (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[], [mattersQuery.data]);
   useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'documents' || docsQuery.isPending) return;
-    if (search || documentSearchQuery) {
-      setSearch('');
-      return;
-    }
-    const match = docs.find(document => document.id === searchRequest.id);
-    if (match) {
-      setFolder('All documents');
-      setQuickView('all');
-      setSearch('');
+    if (!firmId || searchRequest?.destination !== 'documents') return;
+    let cancelled = false;
+    const loading = toast.loading('Opening document…');
+    void getDocumentById({ data: { firmId, documentId: searchRequest.id } }).then(match => {
+      if (cancelled) return;
+      setEditingDocument(false);
       setSelectedDocumentIds([]);
       setPreviewedDocument(null);
       setSelectedDoc(match);
-      clearSearchRequest();
-      return;
-    }
-    if (docsQuery.hasNextPage && !docsQuery.isFetchingNextPage) void docsQuery.fetchNextPage();
-    else if (!docsQuery.hasNextPage) {
-      setSearch(searchRequest.title);
-      clearSearchRequest();
-    }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, search, documentSearchQuery, docsQuery.isPending, docsQuery.hasNextPage, docsQuery.isFetchingNextPage, docs, docsQuery.fetchNextPage, clearSearchRequest]);
+    }).catch(error => {
+      if (!cancelled) toast.error(error instanceof Error ? error.message : 'Could not open the document.');
+    }).finally(() => {
+      if (!cancelled) clearSearchRequest();
+    });
+    return () => {
+      cancelled = true;
+      toast.dismiss(loading);
+    };
+  }, [firmId, searchRequest, getDocumentById, clearSearchRequest]);
   const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
@@ -939,7 +938,7 @@ export function DocumentsWorkspace() {
     if (ancestorIds.length) setExpandedPersistentFolderIds(current => [...new Set([...current, ...ancestorIds])]);
     setSearch(''); setFolder('All documents'); setSelectedFolderId(folderId); setStatusFilter('all'); setCategoryFilter('all'); setQuickView('all'); setRecentOnly(false); setDateRange('all'); setFilingScope('all');
   };
-  const loadAllRelationshipRecords = async (includeMatters: boolean) => {
+  const loadAllRelationshipRecords = useCallback(async (includeMatters: boolean) => {
     setRelationshipReviewLoading(true);
     setRelationshipReviewError('');
     try {
@@ -974,7 +973,7 @@ export function DocumentsWorkspace() {
     } finally {
       setRelationshipReviewLoading(false);
     }
-  };
+  }, [docsQuery, mattersQuery, hasMatterIntegrityMetadata]);
   useEffect(() => {
     const isRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file';
     if (!isRelationshipReview) {
@@ -986,7 +985,7 @@ export function DocumentsWorkspace() {
     if (relationshipReviewComplete || relationshipReviewRequestedFor === reviewKey || relationshipReviewLoading || docsQuery.isPending || (needsMatterRelationshipReview && mattersQuery.isPending) || docsQuery.isFetchingNextPage || (needsMatterRelationshipReview && mattersQuery.isFetchingNextPage)) return;
     setRelationshipReviewRequestedFor(reviewKey);
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
-  }, [quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
+  }, [loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => {
     const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter' : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' : 'firm');
     const destinationClientId = activeFolder?.client_id ?? (destinationScope === 'client' ? clientFilter : destinationScope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');

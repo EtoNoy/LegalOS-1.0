@@ -115,7 +115,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       colour: stage.colour, stage_type: stage.stage_type,
       is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
     })));
-  }, [selected?.id, pipelinesQuery.data, creating]);
+  }, [selected, creating]);
 
   const saveMutation = useMutation({
     mutationFn: () => savePipeline({ data: {
@@ -314,7 +314,7 @@ export function CrmWorkspace() {
     ?? null;
   useEffect(() => {
     if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) setSelectedPipelineId(selectedPipeline.id);
-  }, [selectedPipeline?.id, selectedPipelineId]);
+  }, [selectedPipeline, selectedPipelineId]);
 
 
   const enquiryFollowUpsQuery = useQuery({
@@ -364,6 +364,11 @@ export function CrmWorkspace() {
   const enquiries = useMemo(() => (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[], [query.data]);
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'clients' || query.isPending) return;
+    if (query.isError) {
+      clearSearchRequest();
+      toast.error('Search could not open the record. Refresh the list and try again.');
+      return;
+    }
     if (searchRequest.kind === 'Client') {
       setTab('clients');
       const match = clients.find(client => client.id === searchRequest.id);
@@ -390,7 +395,7 @@ export function CrmWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest?.id, searchRequest?.kind, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, clients, enquiries, query.fetchNextPage, clearSearchRequest]);
+  }, [searchRequest, clearSearchRequest, query, clients, enquiries]);
 
   const visibleClients = useMemo(() => clients.filter((row) => {
     const term = search.trim().toLocaleLowerCase();

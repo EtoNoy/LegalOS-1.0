@@ -109,6 +109,11 @@ export function CommunicationsWorkspace() {
   const totalCommunicationRecords = communicationsQuery.data?.pages[0]?.total ?? 0;
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'communications' || communicationsQuery.isPending) return;
+    if (communicationsQuery.isError) {
+      clearSearchRequest();
+      toast.error('Search could not open the record. Refresh the list and try again.');
+      return;
+    }
     const match = communications.find(record => record.id === searchRequest.id);
     if (match) {
       setSearch('');
@@ -123,7 +128,7 @@ export function CommunicationsWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, communicationsQuery.isPending, communicationsQuery.hasNextPage, communicationsQuery.isFetchingNextPage, communications, communicationsQuery.fetchNextPage, clearSearchRequest]);
+  }, [searchRequest, clearSearchRequest, communicationsQuery, communications]);
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as ClientRow[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as MatterRow[];
   const visible = communications.filter(row => {

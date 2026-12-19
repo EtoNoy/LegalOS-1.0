@@ -235,6 +235,11 @@ export function TaskWorkspace() {
   const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
   useEffect(() => {
     if (!searchRequest || searchRequest.destination !== 'tasks' || query.isPending) return;
+    if (query.isError) {
+      clearSearchRequest();
+      toast.error('Search could not open the record. Refresh the list and try again.');
+      return;
+    }
     const match = tasks.find(task => task.id === searchRequest.id);
     if (match) {
       setFilter('all');
@@ -250,7 +255,7 @@ export function TaskWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest?.id, searchRequest?.destination, searchRequest?.title, query.isPending, query.hasNextPage, query.isFetchingNextPage, tasks, query.fetchNextPage, clearSearchRequest]);
+  }, [searchRequest, clearSearchRequest, query, tasks]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = clockTime;

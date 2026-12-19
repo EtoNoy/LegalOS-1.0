@@ -1152,6 +1152,20 @@ export const deleteFirmDocumentSavedView = createServerFn({ method: 'POST' })
     return result.data.id;
   });
 
+/** Re-authorize a global-search selection without walking earlier library pages. */
+export const getFirmDocumentById = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .inputValidator((input) => firmInput.extend({ documentId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const result = await context.supabase.from('documents')
+      .select('id,name,category,description,tags,status,client_id,matter_id,folder_id,storage_path,file_size,mime_type,current_version_id,created_at')
+      .eq('firm_id', data.firmId).eq('id', data.documentId).maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('This document is no longer available to you.');
+    return result.data;
+  });
+
 export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .inputValidator((input) => firmInput.extend({
