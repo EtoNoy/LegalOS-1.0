@@ -1,3 +1,4 @@
+import { MatterChronology } from './matter-chronology';
 import { BriefBuilder } from './brief-builder';
 import { useScheduleDay } from './use-schedule-day';
 import { ClientMatterFinder, RelatedMatter } from './client-matter-finder';
@@ -51,7 +52,7 @@ const taskDueLabel = (task: Task, zone: string) => {
 };
 
 
-export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
+export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
   const zone = useScheduleZone();
   const today = useScheduleDay();
   const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { timeZone: value.length === 10 ? undefined : zone, day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -87,7 +88,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterLegalAidReference, setEditMatterLegalAidReference] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterDuplicateConfirmed, setMatterDuplicateConfirmed] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
@@ -358,7 +359,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}</>}
     </section>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
+      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
     {!activeMatterId && <ClientMatterFinder firmId={firmId} clientId={clientId} action="Open workspace" choose={item=>{setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);setOpenedMatterId(item.id);setActiveMatterTab("overview");}}/>}
     {!activeMatterId && <ProfilePages label="Matters" offset={matterOffset} size={100} shown={matters.length} total={profile.data.matterCount}
@@ -483,6 +484,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId} onChanged={refresh}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && (preparationAvailability.disclosure ? <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Disclosure register unavailable</h2><p className="muted-copy">Apply the disclosure-register database migration before using this section.</p></div>)}
         {activeMatterId && activeMatterTab === 'evidence' && (preparationAvailability.evidence && preparationAvailability.custody ? <MatterEvidence matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Evidence register unavailable</h2><p className="muted-copy">Apply the evidence-register and custody-history database migrations before using this section.</p></div>)}
+        {activeMatterId && activeMatterTab === 'chronology' && <MatterChronology key={[userId,firmId,clientId,activeMatterId,zone].join('-')} firmId={firmId} clientId={clientId} matterId={activeMatterId} zone={zone}/>}
         {activeMatterId && activeMatterTab === 'activity' &&
           <MatterCorrespondence key={activeMatterId} firmId={firmId} clientId={clientId} matterId={activeMatterId} />}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">

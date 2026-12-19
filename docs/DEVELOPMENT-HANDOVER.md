@@ -609,3 +609,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - f08eeb4 is the final tested feature revision. MatterEvidence now searches via evidence.functions before pagination. RegisterDocument, useRegisterDocuments, register-documents.functions and register-search provide scoped document choices for evidence and disclosure. tests/database/profile-pages.mjs checks matching beyond 100 records, literal punctuation and revocation.
 - Verified 684 tests in 143 files, production build, TypeScript and lint (eight existing Fast Refresh warnings, zero errors). Isolated replay passed 95 migrations and 47 security function checks. All migration files preserved. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for f08eeb4. No schema change or public deployment.
 - [Workflow guide](COLLECTIONS-AND-REGISTERS.md), roadmap and root security review updated. Next test nested PostgREST count responses, quoted search terms, browser printing and mid-session loss of permissions in staging. Additional unblocked work includes large-ledger reporting design, concurrent edit handling and the brief parser isolation described in section 23.
+
+## 25. Matter chronology
+
+- Expand beyond the recent activity preview with a date-bounded register. Reuse existing matter-scoped communications for dated file notes. Only Tokyo is connected, ledger 95 through 20261219211704.
