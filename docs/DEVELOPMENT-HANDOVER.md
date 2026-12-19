@@ -593,3 +593,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - caa9975 adds 100-row disclosure pages with all, outstanding, overdue and received views. Due today stays out of overdue results. Register totals use scoped exact counts and may shift during concurrent writes. The profile fixture covers 102 requests including part-received and due-today cases.
 - Verified 634 tests across 137 files, production build, TypeScript and lint (zero errors, eight existing Fast Refresh warnings). Replayed 95 migrations and 47 security function checks. Migration history preserved all 95 files. The paired cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for caa9975. No database changes or public deployment.
 - Next priorities include cross-page evidence filtering, complete document choices for linking, concurrent update checks and hosted browser tests after revocation. Test regional payment-date policy differences before changing the server rule. Independent encrypted backups, provider recovery and trusted quarantine remain release work.
+
+## 23. Matter brief assembly
+
+- Scope is a temporary working PDF assembled in the browser. Use the existing audited document links and version hashes. No shared draft, storage writes or transmission to counsel. Connected Tokyo ledger remains at 95 through 20261219211704. No separate staging project appeared.

@@ -1,3 +1,4 @@
+import { BriefBuilder } from './brief-builder';
 import { useScheduleDay } from './use-schedule-day';
 import { ClientMatterFinder, RelatedMatter } from './client-matter-finder';
 import { ProfilePages } from './profile-pages';
@@ -50,7 +51,7 @@ const taskDueLabel = (task: Task, zone: string) => {
 };
 
 
-export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
+export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
   const zone = useScheduleZone();
   const today = useScheduleDay();
   const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { timeZone: value.length === 10 ? undefined : zone, day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
@@ -86,7 +87,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterLegalAidReference, setEditMatterLegalAidReference] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterDuplicateConfirmed, setMatterDuplicateConfirmed] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
@@ -357,7 +358,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}</>}
     </section>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
+      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
     {!activeMatterId && <ClientMatterFinder firmId={firmId} clientId={clientId} action="Open workspace" choose={item=>{setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);setOpenedMatterId(item.id);setActiveMatterTab("overview");}}/>}
     {!activeMatterId && <ProfilePages label="Matters" offset={matterOffset} size={100} shown={matters.length} total={profile.data.matterCount}
@@ -477,6 +478,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
           checkedAt={profile.data.checkedAt} refreshing={profile.isFetching} refresh={() => void profile.refetch()}
           partial={[...profile.data.partialRegisters, ...(partialTasks ? ['tasks'] : []), ...(partialDocuments ? ['documents'] : [])]}
           tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
+        {canManage && activeMatterId && activeMatterTab === 'brief' && <BriefBuilder key={[firmId,userId,clientId,activeMatterId].join('-')} userId={userId} firmId={firmId} clientId={clientId} matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'dates' && <MatterDates matterId={activeMatterId}/>}
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId} onChanged={refresh}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && (preparationAvailability.disclosure ? <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Disclosure register unavailable</h2><p className="muted-copy">Apply the disclosure-register database migration before using this section.</p></div>)}
