@@ -1,3 +1,4 @@
+import { PracticeReview } from './practice-review';
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useTaskClock } from '@/hooks/use-task-clock';
@@ -304,6 +305,7 @@ export function TaskWorkspace() {
 
   return <>
     <PageHeading title="Tasks & follow-ups" subtitle={`Times in ${zone}`} />
+    <PracticeReview key={[firmId,userId,zone].join("-")} firmId={firmId} zone={zone}/>
     <div className="stats-row task-stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
       <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
