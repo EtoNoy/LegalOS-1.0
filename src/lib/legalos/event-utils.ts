@@ -1,3 +1,4 @@
+import { dateKeyAt } from './scheduling';
 export const EVENT_KINDS = ['mention', 'hearing', 'sentence', 'bail', 'trial', 'conference', 'filing_deadline', 'disclosure_due', 'other'] as const;
 export const EVENT_STATUSES = ['scheduled', 'adjourned', 'completed', 'vacated'] as const;
 export const BAIL_STATUSES = ['n/a', 'bail', 'remand', 'none'] as const;
@@ -75,16 +76,16 @@ export function nextEventForMatter<T extends EventLike>(events: T[], matterId: s
   return upcomingEvents(events.filter(event => event.matter_id === matterId), now)[0] ?? null;
 }
 
-export function formatEventWhen(startsAt: string, now: Date = new Date()) {
+export function formatEventWhen(startsAt: string, now: Date = new Date(), zone?: string) {
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
-  const time = date.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const time = date.toLocaleTimeString('en-AU', { timeZone: zone, hour: 'numeric', minute: '2-digit' });
+  const startOfDay = (value: Date) => zone ? Date.parse(dateKeyAt(value, zone)) : new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
   const days = Math.round((startOfDay(date) - startOfDay(now)) / (24 * HOUR));
   if (days === 0) return `Today ${time}`;
   if (days === 1) return `Tomorrow ${time}`;
   if (days === -1) return `Yesterday ${time}`;
-  return `${date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
+  return `${date.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
 
 

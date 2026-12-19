@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -12,9 +14,10 @@ type Doc = { id: string; name: string; category: string | null };
 type Evidence = { id: string; exhibit_reference: string | null; title: string; evidence_type: string; source_name: string | null; source_reference: string | null; obtained_on: string | null; document_id: string | null; description: string | null; created_at: string };
 type Custody = { id: string; evidence_id: string; event_type: string; occurred_at: string; from_person: string | null; to_person: string | null; location: string | null; notes: string | null };
 
-const localDateTimeInput = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 export function MatterEvidence({ matterId, documents }: { matterId: string; documents: Doc[] }) {
+  const zone = useScheduleZone();
+  const localDateTimeInput = () => wallInput(new Date().toISOString(), zone);
   const { firm } = useFirm();
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
@@ -53,7 +56,7 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
     onSuccess: refresh, onError: error => toast.error(error.message),
   });
   const custody = useMutation({
-    mutationFn: () => addCustody({ data: { firmId, matterId, evidenceId: custodyFor, eventType: custodyType, occurredAt: new Date(occurredAt).toISOString(), fromPerson, toPerson, location, notes: custodyNotes } }),
+    mutationFn: () => addCustody({ data: { firmId, matterId, evidenceId: custodyFor, eventType: custodyType, occurredAt: new Date(deadlineInstant(occurredAt, zone)).toISOString(), fromPerson, toPerson, location, notes: custodyNotes } }),
     onSuccess: async () => { toast.success('Custody event recorded.'); setCustodyFor(''); setFromPerson(''); setToPerson(''); setLocation(''); setCustodyNotes(''); await refresh(); },
     onError: error => toast.error(error.message),
   });
@@ -91,18 +94,18 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
           <h3>{item.exhibit_reference ? <><strong>{item.exhibit_reference}</strong> · </> : null}{item.title}</h3>
           <p className="muted-copy">{evidenceTypeLabel(item.evidence_type)}{item.source_name ? ' · Source: ' + item.source_name : ''}{item.source_reference ? ' · Ref: ' + item.source_reference : ''}{item.obtained_on ? ' · Obtained ' + item.obtained_on : ''}</p>
           {item.description && <p className="muted-copy">{item.description}</p>}
-          {itemEvents(item.id).slice(0, 1).map(latest => <p className="muted-copy mt-1" key={latest.id}>Latest handling: {custodyEventLabel(latest.event_type)} · {new Date(latest.occurred_at).toLocaleString('en-AU')}{latest.to_person ? ' · With ' + latest.to_person : ''}{latest.location ? ' · ' + latest.location : ''}</p>)}
+          {itemEvents(item.id).slice(0, 1).map(latest => <p className="muted-copy mt-1" key={latest.id}>Latest handling: {custodyEventLabel(latest.event_type)} · {new Date(latest.occurred_at).toLocaleString('en-AU', { timeZone: zone })}{latest.to_person ? ' · With ' + latest.to_person : ''}{latest.location ? ' · ' + latest.location : ''}</p>)}
           <label className="text-xs muted-copy block mt-2">Linked document<select className="select-field mt-1" value={item.document_id ?? ''} disabled={amend.isPending} onChange={event => amend.mutate({ ...item, documentId: event.target.value })}><option value="">Not linked</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
           <div className="mt-3 rounded-md border p-3">
-            <div className="flex items-center justify-between gap-2"><strong className="text-sm"><ShieldCheck size={14} className="inline mr-1"/> Handling history ({itemEvents(item.id).length})</strong><Button size="sm" variant="outline" onClick={() => setCustodyFor(custodyFor === item.id ? '' : item.id)}><Plus size={13}/> Record event</Button></div>
+            <div className="flex items-center justify-between gap-2"><strong className="text-sm"><ShieldCheck size={14} className="inline mr-1"/> Handling history ({itemEvents(item.id).length})</strong><Button size="sm" variant="outline" onClick={() => { setOccurredAt(localDateTimeInput()); setCustodyFor(custodyFor === item.id ? '' : item.id); }}><Plus size={13}/> Record event</Button></div>
             {custodyFor === item.id && <form className="form-stack mt-3" onSubmit={submitCustody}>
               <label>Event<select className="select-field" value={custodyType} onChange={event => setCustodyType(event.target.value as typeof custodyType)}>{CUSTODY_EVENT_TYPES.map(value => <option key={value} value={value}>{custodyEventLabel(value)}</option>)}</select></label>
-              <label>When<input className="field" type="datetime-local" required value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/></label>
+              <label>When ({zone})<input className="field" type="datetime-local" required value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/></label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label>From<input className="field" maxLength={200} value={fromPerson} onChange={event => setFromPerson(event.target.value)}/></label><label>To<input className="field" maxLength={200} value={toPerson} onChange={event => setToPerson(event.target.value)}/></label><label>Location<input className="field" maxLength={300} value={location} onChange={event => setLocation(event.target.value)}/></label></div>
               <label>Details<textarea className="field" rows={2} maxLength={4000} value={custodyNotes} onChange={event => setCustodyNotes(event.target.value)}/></label>
               <div className="heading-actions"><Button type="submit" disabled={custody.isPending}>{custody.isPending ? 'Recording…' : 'Record custody event'}</Button><Button type="button" variant="ghost" onClick={() => setCustodyFor('')}>Cancel</Button></div>
             </form>}
-            {itemEvents(item.id).length ? <ol className="mt-3 space-y-2">{itemEvents(item.id).map(event => <li className="border-l-2 pl-3 text-sm" key={event.id}><strong>{custodyEventLabel(event.event_type)}</strong><p className="muted-copy">{new Date(event.occurred_at).toLocaleString('en-AU')}{event.from_person ? ' · From ' + event.from_person : ''}{event.to_person ? ' · To ' + event.to_person : ''}{event.location ? ' · ' + event.location : ''}</p>{event.notes && <p className="muted-copy">{event.notes}</p>}</li>)}</ol> : <p className="muted-copy mt-2">No handling events recorded yet.</p>}
+            {itemEvents(item.id).length ? <ol className="mt-3 space-y-2">{itemEvents(item.id).map(event => <li className="border-l-2 pl-3 text-sm" key={event.id}><strong>{custodyEventLabel(event.event_type)}</strong><p className="muted-copy">{new Date(event.occurred_at).toLocaleString('en-AU', { timeZone: zone })}{event.from_person ? ' · From ' + event.from_person : ''}{event.to_person ? ' · To ' + event.to_person : ''}{event.location ? ' · ' + event.location : ''}</p>{event.notes && <p className="muted-copy">{event.notes}</p>}</li>)}</ol> : <p className="muted-copy mt-2">No handling events recorded yet.</p>}
           </div>
         </div>
       </article>)}</div> : <div className="empty-state compact"><ClipboardList size={20}/><h3>{items.length ? 'No matching evidence' : 'No evidence recorded'}</h3><p>{items.length ? 'Try a different search or evidence type.' : 'Add evidence as it is received, then record each transfer, inspection or storage event.'}</p></div>}

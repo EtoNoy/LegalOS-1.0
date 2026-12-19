@@ -48,7 +48,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Improve matter correspondence and activity context without duplicating the communications register.
 - [ ] Complete firm onboarding, firm switching and membership lifecycle.
 - [ ] Complete professional profiles, signatures, invitation lifecycle and granular permission presets.
-- [ ] Verify personal timezone handling consistently across deadlines, calendars, notifications and display.
+- [ ] Verify account time zones in hosted browsers and audit remaining device-local reporting, billing and document displays.
 
 ### 1B. Document Centre — highest-priority product subsystem
 - [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.

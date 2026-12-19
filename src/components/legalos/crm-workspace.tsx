@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -46,12 +48,6 @@ type EnquiryRecord = {
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
-const toDateTimeLocal = (value: string | null) => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const pipelineStageDotClass = (colour: string) => ({
   slate: 'bg-slate-400', blue: 'bg-blue-500', violet: 'bg-violet-500',
@@ -219,6 +215,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
 }
 
 export function CrmWorkspace() {
+  const zone = useScheduleZone();
   const { firm, role, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const queryClient = useQueryClient();
@@ -507,7 +504,7 @@ export function CrmWorkspace() {
   const followUpMutation = useMutation({
     mutationFn: () => {
       if (!followUpEnquiry) throw new Error('Choose an enquiry first.');
-      return createTask({ data: { firmId, title: followUpTitle.trim(), matterId: '', enquiryId: followUpEnquiry.id, assigneeId: followUpAssignee || userId || '', dueAt: followUpDue ? new Date(followUpDue).toISOString() : '' } });
+      return createTask({ data: { firmId, title: followUpTitle.trim(), matterId: '', enquiryId: followUpEnquiry.id, assigneeId: followUpAssignee || userId || '', dueAt: followUpDue ? deadlineInstant(followUpDue, zone) : '' } });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
@@ -522,7 +519,7 @@ export function CrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: enquiryConsultationAt ? new Date(enquiryConsultationAt).toISOString() : '', assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
+      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: deadlineInstant(enquiryConsultationAt, zone, enquiryEditor?.consultation_at), assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -573,7 +570,7 @@ export function CrmWorkspace() {
   };
   const openEnquiry = (row: EnquiryRecord) => {
     setEnquiryNoteDraft('');
-    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(toDateTimeLocal(row.consultation_at)); setEnquiryPipelineId(row.pipeline_id); setEnquiryAssigneeId(row.assigned_to ?? ''); setEnquiryEditor(row);
+    setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(wallInput(row.consultation_at, zone)); setEnquiryPipelineId(row.pipeline_id); setEnquiryAssigneeId(row.assigned_to ?? ''); setEnquiryEditor(row);
   };
 
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
@@ -667,7 +664,7 @@ export function CrmWorkspace() {
                     {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
                   </select></label>
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
-                  {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU')}</p>}
+                  {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
                   <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
                   <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
@@ -749,7 +746,7 @@ export function CrmWorkspace() {
           <label>Assign to<select className="select-field" value={followUpAssignee || userId || ''} onChange={event => setFollowUpAssignee(event.target.value)}>
             {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
           </select></label>
-          <label>Due date and time<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
+          <label>Due date and time ({zone})<input className="field" type="datetime-local" value={followUpDue} onChange={event => setFollowUpDue(event.target.value)}/></label>
           <p className="muted-copy">This task will remain linked to this enquiry in the task queue.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpEnquiry(null)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending || !followUpTitle.trim() || assigneesQuery.isPending}>{followUpMutation.isPending ? "Creating…" : "Create follow-up task"}</Button></div>
         </form>
@@ -778,7 +775,7 @@ export function CrmWorkspace() {
             </select>
             <span className="muted-copy">Record the firm's check outcome here. This does not run an automated legal conflict search.</span>
           </label>
-          <label>Consultation date and time (if booked)<input className="field" type="datetime-local" value={enquiryConsultationAt} onChange={event => setEnquiryConsultationAt(event.target.value)}/></label>
+          <label>Consultation date and time (if booked, {zone})<input className="field" type="datetime-local" value={enquiryConsultationAt} onChange={event => setEnquiryConsultationAt(event.target.value)}/></label>
           {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Check for an existing client before converting</strong><p>This enquiry shares an email address or phone number with these client records. Review them before creating a new client.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ` · ${client.email}` : ''}{client.phone ? ` · ${client.phone}` : ''}</li>)}</ul></div>}
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" list="crm-enquiry-practice-area-options" maxLength={120} placeholder="e.g. Criminal defence, family law" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/><datalist id="crm-enquiry-practice-area-options">{knownPracticeAreas.map(area => <option key={area} value={area}/>)}</datalist><span className="muted-copy">Choose a configured area or enter another one. This determines which active enquiry pipeline receives the enquiry.</span></label>
@@ -798,7 +795,7 @@ export function CrmWorkspace() {
             {enquiryFollowUpsQuery.isPending ? <p className="muted-copy">Loading follow-ups…</p> : enquiryFollowUpsQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryFollowUpsQuery.error.message}</p> : enquiryFollowUpsQuery.data?.length ? <ul className="space-y-2">
               {enquiryFollowUpsQuery.data.map(task => <li key={task.id} className="flex items-start gap-2 rounded-md border border-border p-3">
                 <Button type="button" size="icon" variant="ghost" aria-label={task.completed ? 'Reopen follow-up task' : 'Complete follow-up task'} disabled={completeEnquiryFollowUpMutation.isPending} onClick={() => completeEnquiryFollowUpMutation.mutate({ taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed })}>{task.completed ? <span aria-hidden="true">✓</span> : <span aria-hidden="true">○</span>}</Button>
-                <div className="min-w-0 flex-1"><p className={task.completed ? 'text-sm line-through text-muted-foreground' : 'text-sm font-medium'}>{task.title}</p><p className="muted-copy mt-1">{task.assignee_name} · {task.due_at ? new Date(task.due_at).toLocaleString('en-AU') : 'No due date'} · {task.completed ? 'Completed' : 'Open'}</p></div>
+                <div className="min-w-0 flex-1"><p className={task.completed ? 'text-sm line-through text-muted-foreground' : 'text-sm font-medium'}>{task.title}</p><p className="muted-copy mt-1">{task.assignee_name} · {task.due_at ? new Date(task.due_at).toLocaleString('en-AU', { timeZone: zone }) : 'No due date'} · {task.completed ? 'Completed' : 'Open'}</p></div>
               </li>)}
             </ul> : <p className="muted-copy">No follow-up tasks linked to this enquiry.</p>}
           </section>}

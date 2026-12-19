@@ -315,7 +315,7 @@ export function PersonalSettings() {
         <label className="form-stack text-sm">Week starts on<select className="select-field w-full" value={preferences.weekStart} onChange={event=>update('weekStart',event.target.value as PersonalPreferenceState['weekStart'])}><option value="monday">Monday</option><option value="sunday">Sunday</option></select></label>
         <label className="form-stack text-sm">Default calendar view<select className="select-field w-full" value={preferences.calendarView} onChange={event=>update('calendarView',event.target.value as PersonalPreferenceState['calendarView'])}><option value="week">Week</option><option value="month">Month</option><option value="day">Day</option><option value="agenda">Agenda</option></select></label>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Saved for your account in this browser. Calendar now uses your selected week start and default view. Timezone and date format are saved here but are not yet applied to every date and time display.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Calendar now uses your selected week start and default view. Your time zone applies to task deadlines, calendars, consultations, the communications register and custody records. Some other timestamps still use your device settings.</p>
     </section>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Notification preferences" subtitle="Choose which kinds of firm activity you want to be notified about when delivery channels are available."/>

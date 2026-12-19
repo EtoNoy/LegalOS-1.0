@@ -1,6 +1,8 @@
+import { useScheduleZone } from './schedule-zone';
+import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useTaskClock } from '@/hooks/use-task-clock';
 import { TaskChangeNotice } from './task-change-notice';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
@@ -12,7 +14,7 @@ import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { useGlobalSearchRequest } from './global-search-context';
-import { getTaskCountWindow, getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority, toLocalDateTimeInput } from '@/lib/legalos/task-utils';
+import { getTaskCountWindow, getTaskCounts, isTaskOverdue, matchesTaskFilters, sortTasksByPriority } from '@/lib/legalos/task-utils';
 import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
 
@@ -23,18 +25,14 @@ type TaskRow = {
 type MatterRow = { id: string; title: string; reference: string | null; client_id: string };
 type MemberRow = { user_id: string; role: string; full_name: string | null; email: string | null };
 
-function localDateInput(date = new Date()) {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function dueLabel(value: string | null) {
+function dueLabel(value: string | null, zone: string) {
   if (!value) return 'No due date';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Invalid due date' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime()) ? 'Invalid due date' : date.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
 }
 
 export function TaskWorkspace() {
+  const zone = useScheduleZone();
   const { firm, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const client = useQueryClient();
@@ -61,21 +59,22 @@ export function TaskWorkspace() {
   const [selectedTemplateTaskTitles, setSelectedTemplateTaskTitles] = useState<string[]>(() => taskWorkflowTemplates[0]?.tasks.map(task => task.title) ?? []);
   const [templateMatter, setTemplateMatter] = useState('');
   const [templateAssignee, setTemplateAssignee] = useState('');
-  const [templateStartDate, setTemplateStartDate] = useState(() => localDateInput());
+  const [templateStartDate, setTemplateStartDate] = useState(() => dateKeyAt(Date.now(), zone));
   const createTask = useServerFn(createFirmTask);
   const createTasksBatch = useServerFn(createFirmTasksBatch);
   const saveTask = useServerFn(updateFirmTask);
   const firmId = firm?.id ?? '';
-  const { now: clockTime, todayStart } = useTaskClock();
+  const { now: clockTime, todayStart } = useTaskClock(zone);
+  const bounds = getTaskCountWindow(new Date(clockTime), zone);
   const query = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'task-workspace', todayStart],
+    queryKey: ['firm', firmId, 'task-workspace', todayStart, zone],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100, ...getTaskCountWindow() } }),
+    queryFn: ({ pageParam }) => getTasks({ data: { firmId, offset: pageParam, limit: 100, ...getTaskCountWindow(new Date(), zone) } }),
     getNextPageParam: (lastPage, pages) => lastPage.tasks.length === 100 ? pages.length * 100 : undefined,
     enabled: !!firmId,
   });
   const createMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee || userId || '' } }),
+    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: deadlineInstant(taskDue, zone), assigneeId: taskAssignee || userId || '' } }),
     onSuccess: async () => {
       setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setTaskAssignee(''); setAdding(false);
       await Promise.all([
@@ -107,7 +106,7 @@ export function TaskWorkspace() {
       if (!editingTask) throw new Error('Choose a task to edit.');
       return saveTask({ data: {
         firmId, taskId: editingTask.id, action: 'edit', expectedUpdatedAt: editingTask.updated_at, title: editTitle, matterId: editMatter,
-        dueAt: editDue === toLocalDateTimeInput(editingTask.due_at) ? editingTask.due_at ?? '' : editDue ? new Date(editDue).toISOString() : '', assigneeId: editAssignee,
+        dueAt: deadlineInstant(editDue, zone, editingTask.due_at), assigneeId: editAssignee,
       } });
     },
     onSuccess: async () => {
@@ -139,7 +138,7 @@ export function TaskWorkspace() {
         assigneeId: templateAssignee || userId || '',
         tasks: tasksToCreate.map(item => ({
           title: item.title,
-          dueAt: getTaskTemplateDueDate(templateStartDate, item.dueDays),
+          dueAt: getTaskTemplateDueDate(templateStartDate, item.dueDays, zone),
         })),
       } });
       return { created: result.created, templateTitle: template.title };
@@ -156,14 +155,14 @@ export function TaskWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
-  const openTaskEditor = (task: TaskRow) => {
+  const openTaskEditor = useCallback((task: TaskRow) => {
     setEditingTask(task);
     setEditTitle(task.title);
     setEditMatter(task.matter_id ?? '');
-    setEditDue(toLocalDateTimeInput(task.due_at));
+    setEditDue(wallInput(task.due_at, zone));
     setEditAssignee(task.assignee_id ?? '');
     setAdding(false);
-  };
+  }, [zone]);
   const tasks = useMemo(() => (query.data?.pages.flatMap(page => page.tasks) ?? []) as TaskRow[], [query.data]);
   const bulkCompleteMutation = useMutation({
     mutationFn: async () => {
@@ -255,7 +254,7 @@ export function TaskWorkspace() {
       setSearch(searchRequest.title);
       clearSearchRequest();
     }
-  }, [searchRequest, clearSearchRequest, query, tasks]);
+  }, [searchRequest, clearSearchRequest, query, tasks, openTaskEditor]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = clockTime;
@@ -267,7 +266,7 @@ export function TaskWorkspace() {
       due: dueFilter,
       search,
       searchContext: [matter?.title ?? '', matter?.reference ?? '', task.enquiry_name ?? '', task.id].join(' '),
-    }, userId, now);
+    }, userId, now, bounds);
   }), now);
   const visibleOpenTaskIds = visible.filter(task => !task.completed).map(task => task.id);
   const selectedOpenTaskCount = visibleOpenTaskIds.filter(id => selectedTaskIds.includes(id)).length;
@@ -276,7 +275,7 @@ export function TaskWorkspace() {
     ? current.filter(id => !visibleOpenTaskIds.includes(id))
     : [...new Set([...current, ...visibleOpenTaskIds])]);
   useEffect(() => { setSelectedTaskIds([]); }, [filter, assignmentFilter, dueFilter, search]);
-  const loadedTaskCounts = getTaskCounts(tasks, now);
+  const loadedTaskCounts = getTaskCounts(tasks, now, bounds);
   // Once every page is loaded the local clock can update overdue counts
   // between server refreshes without another database request.
   const firmTaskCounts = tasks.length === totalTasks ? loadedTaskCounts : query.data?.pages[0]?.counts;
@@ -303,7 +302,7 @@ export function TaskWorkspace() {
   if (!firm) return <FirmOnboarding/>;
 
   return <>
-    <PageHeading title="Tasks & follow-ups" />
+    <PageHeading title="Tasks & follow-ups" subtitle={`Times in ${zone}`} />
     <div className="stats-row task-stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
       <div className="stat"><div className="stat-label">OVERDUE</div><div className="stat-number">{overdueCount}</div></div>
@@ -314,7 +313,7 @@ export function TaskWorkspace() {
     <section className="mt-8">
       <SectionHeading title="Task queue">
         <Button size="sm" variant="outline" onClick={exportTasks} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
-        <Button size="sm" variant="outline" onClick={() => { setTemplateMatter(matters[0]?.id ?? ''); setTemplateAssignee(userId ?? ''); setTemplateStartDate(localDateInput()); setTemplateOpen(true); }}><ClipboardList size={14}/> Use checklist</Button>
+        <Button size="sm" variant="outline" onClick={() => { setTemplateMatter(matters[0]?.id ?? ''); setTemplateAssignee(userId ?? ''); setTemplateStartDate(dateKeyAt(Date.now(), zone)); setTemplateOpen(true); }}><ClipboardList size={14}/> Use checklist</Button>
         <Button size="sm" onClick={() => { setEditingTask(null); setAdding(value => !value); }}><Plus size={14}/> New task</Button>
       </SectionHeading>
       {adding && <form className="form-stack mb-5" onSubmit={event => { event.preventDefault(); createMutation.mutate(); }}>
@@ -323,7 +322,7 @@ export function TaskWorkspace() {
         <label>Assign to<select className="select-field" value={taskAssignee || userId || ''} onChange={event => setTaskAssignee(event.target.value)}>
           {members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
         </select></label>
-        <label>Due date and time (optional)<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+        <label>Due date and time (optional, {zone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
         
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
       </form>}
@@ -333,7 +332,7 @@ export function TaskWorkspace() {
         <label>Task description<input className="field" required maxLength={200} value={editTitle} onChange={event => setEditTitle(event.target.value)}/></label>
         <label>Related matter (optional)<select className="select-field" value={editMatter} onChange={event => setEditMatter(event.target.value)}><option value="">General firm task</option>{matters.map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <label>Assign to<select className="select-field" value={editAssignee} onChange={event => setEditAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}</select></label>
-        <label>Due date and time (optional)<input className="field" type="datetime-local" value={editDue} onChange={event => setEditDue(event.target.value)}/></label>
+        <label>Due date and time (optional, {zone})<input className="field" type="datetime-local" value={editDue} onChange={event => setEditDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEditingTask(null)}>Cancel</Button><Button type="submit" disabled={editMutation.isPending || !!changedTask}>{editMutation.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form>}
       {templateOpen && <div className="overlay" onClick={() => !applyTemplateMutation.isPending && setTemplateOpen(false)}>
@@ -392,7 +391,7 @@ export function TaskWorkspace() {
             <div className="min-w-0 flex-1">
               <h3>{task.title}</h3>
               <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'}{task.enquiry_name ? ` · Enquiry: ${task.enquiry_name}` : ''} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
-              <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + dueLabel(task.completed_at) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + dueLabel(task.due_at) : dueLabel(task.due_at)}</small>
+              <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + dueLabel(task.completed_at, zone) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + dueLabel(task.due_at, zone) : dueLabel(task.due_at, zone)}</small>
             </div>
             <Button variant="ghost" size="icon" aria-label={`Edit task: ${task.title}`} onClick={() => openTaskEditor(task)}><Pencil size={16}/></Button>
             <Status value={task.completed ? 'Completed' : overdue ? 'Overdue' : 'Open'}/>

@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -32,11 +34,10 @@ type MatterRow = { id: string; client_id: string | null; title: string; referenc
 
 const PAGE_SIZE = 100;
 const channelLabel = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-const dateLabel = (value: string) => {
+const dateLabel = (value: string, zone: string) => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
 };
-const localDateTimeInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function downloadCsv(rows: CommunicationRecord[]) {
   const csv = buildCrmCsv(
@@ -60,6 +61,8 @@ function downloadCsv(rows: CommunicationRecord[]) {
 }
 
 export function CommunicationsWorkspace() {
+  const zone = useScheduleZone();
+  const localDateTimeInput = () => wallInput(new Date().toISOString(), zone);
   const { firm } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
@@ -135,7 +138,7 @@ export function CommunicationsWorkspace() {
     const matchesSearch = [row.subject ?? '', row.body ?? '', row.channel, row.direction, row.client_name ?? '', row.matter_title ?? '', row.matter_reference ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase());
     const matchesChannel = channelFilter === 'all' || row.channel === channelFilter;
     const matchesDirection = directionFilter === 'all' || (directionFilter === 'internal' ? row.channel === 'internal_note' : row.direction === directionFilter && row.channel !== 'internal_note');
-    const matchesDate = isWithinLocalDateRange(row.occurred_at, fromDate || undefined, toDate || undefined);
+    const matchesDate = isWithinLocalDateRange(row.occurred_at, fromDate || undefined, toDate || undefined, zone);
     return matchesSearch && matchesChannel && matchesDirection && matchesDate;
   }).sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime());
   const clientMatters = matters.filter(matter => matter.client_id === clientId);
@@ -145,7 +148,7 @@ export function CommunicationsWorkspace() {
     mutationFn: () => {
       if (!clientId) throw new Error('Choose the client this activity relates to.');
       if (!body.trim()) throw new Error('Enter the communication details.');
-      const occurred = new Date(occurredAt);
+      const occurred = new Date(deadlineInstant(occurredAt, zone));
       if (!Number.isFinite(occurred.getTime())) throw new Error('Enter a valid date and time for this activity.');
       return addActivity({ data: {
         firmId,
@@ -197,7 +200,7 @@ export function CommunicationsWorkspace() {
   const callCount = communications.filter(row => row.channel === 'phone').length;
 
   return <>
-    <PageHeading title="Communications">
+    <PageHeading title="Communications" subtitle={`Times in ${zone}`}>
       <Button size="sm" variant="outline" disabled={!visible.length} onClick={() => downloadCsv(visible)}><Download size={14}/> Export CSV</Button>
       <Button size="sm" onClick={openEditor}><Plus size={14}/> Log activity</Button>
     </PageHeading>
@@ -225,7 +228,7 @@ export function CommunicationsWorkspace() {
         {visible.map(row => {
           const typeIcon = row.channel === 'internal_note' ? <FileText size={15}/> : row.channel === 'email' ? <Mail size={15}/> : row.channel === 'phone' ? <Phone size={15}/> : <MessageSquare size={15}/>;
           return <article className="communication-record" key={row.id}>
-            <div className="communication-record-header"><div className="communication-record-type">{typeIcon}<strong>{channelLabel(row.channel)}</strong><Status value={row.channel === 'internal_note' ? 'Internal' : row.direction}/></div><time>{dateLabel(row.occurred_at)}</time></div>
+            <div className="communication-record-header"><div className="communication-record-type">{typeIcon}<strong>{channelLabel(row.channel)}</strong><Status value={row.channel === 'internal_note' ? 'Internal' : row.direction}/></div><time>{dateLabel(row.occurred_at, zone)}</time></div>
             <h3><button type="button" className="communication-record-open" onClick={() => setSelectedCommunication(row)} aria-label={`Open ${row.subject || channelLabel(row.channel)} details`}>{row.subject || (row.channel === 'internal_note' ? 'Internal note' : channelLabel(row.channel))}<span>View record <span aria-hidden="true">↗</span></span></button></h3>
             <p>{row.body || 'No details recorded.'}</p>
             <div className="communication-record-context"><span>{row.client_name ?? (row.client_id ? 'Client record unavailable' : 'No client linked')}</span><span>{row.matter_id ? `${row.matter_reference ? row.matter_reference + ' · ' : ''}${row.matter_title ?? 'Matter record unavailable'}` : 'General client activity'}</span></div>
@@ -238,7 +241,7 @@ export function CommunicationsWorkspace() {
       <dl className="detail-list">
         <div><dt>Type</dt><dd>{channelLabel(selectedCommunication.channel)}</dd></div>
         <div><dt>Direction</dt><dd>{selectedCommunication.channel === 'internal_note' ? 'Internal' : channelLabel(selectedCommunication.direction)}</dd></div>
-        <div><dt>Date</dt><dd>{dateLabel(selectedCommunication.occurred_at)}</dd></div>
+        <div><dt>Date</dt><dd>{dateLabel(selectedCommunication.occurred_at, zone)}</dd></div>
         <div><dt>Client</dt><dd>{selectedCommunication.client_name ?? 'No client linked'}</dd></div>
         <div><dt>Matter</dt><dd>{selectedCommunication.matter_id ? (selectedCommunication.matter_reference ? selectedCommunication.matter_reference + ' · ' : '') + (selectedCommunication.matter_title ?? 'Matter record unavailable') : 'General client activity'}</dd></div>
       </dl>
@@ -258,7 +261,7 @@ export function CommunicationsWorkspace() {
           {mattersQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
           <label>Activity type<select className="select-field" value={channel} onChange={event => setChannel(event.target.value as Channel)}><option value="internal_note">Internal note</option><option value="email">Email record</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
           {channel !== 'internal_note' && <label>Direction<select className="select-field" value={direction} onChange={event => setDirection(event.target.value as 'inbound' | 'outbound')}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>}
-          <label>Date and time<input className="field" type="datetime-local" required value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/></label>
+          <label>Date and time ({zone})<input className="field" type="datetime-local" required value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/></label>
           <label>Subject (optional)<input className="field" maxLength={200} value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Initial instructions call"/></label>
           <label>Details<textarea className="field" rows={5} required maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Record the discussion, correspondence summary or agreed next steps…"/></label>
           <div className="heading-actions"><Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setShowEditor(false)}>Cancel</Button><Button type="submit" disabled={mutation.isPending || !clientId || !body.trim()}>{mutation.isPending ? 'Saving…' : 'Save activity'}</Button></div>

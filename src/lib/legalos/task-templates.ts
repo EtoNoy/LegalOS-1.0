@@ -1,3 +1,4 @@
+import { checklistDeadline } from './scheduling';
 export type TaskWorkflowTemplateItem = {
   title: string;
   dueDays: number;
@@ -110,10 +111,11 @@ export const taskWorkflowTemplates: TaskWorkflowTemplate[] = [
   },
 ];
 
-export function getTaskTemplateDueDate(startDate: string, dueDays: number): string {
+export function getTaskTemplateDueDate(startDate: string, dueDays: number, zone?: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isInteger(dueDays) || dueDays < 0) {
     throw new Error('Choose a valid start date and non-negative due-day offset.');
   }
+  if (zone) return checklistDeadline(startDate, dueDays, zone);
   const parts = startDate.split('-').map(Number);
   const year = parts[0] ?? Number.NaN;
   const month = parts[1] ?? Number.NaN;

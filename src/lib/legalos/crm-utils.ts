@@ -1,3 +1,4 @@
+import { dateKeyAt } from './scheduling';
 /* eslint-disable no-control-regex -- These patterns intentionally detect control characters in untrusted CSV cells. */
 
 export type DuplicateContactRecord = { id: string; name: string; email: string | null; phone: string | null };
@@ -24,9 +25,16 @@ export function parseLocalDateValue(value: string): Date | null {
 
 
 /** Inclusive date-only filters interpreted in the user's local time zone. */
-export function isWithinLocalDateRange(value: string, from?: string, to?: string): boolean {
+export function isWithinLocalDateRange(value: string, from?: string, to?: string, zone?: string): boolean {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return false;
+  if (!from && !to) return true;
+  if (zone) {
+    const valid = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
+    if ((from && !valid(from)) || (to && !valid(to))) return false;
+    const key = dateKeyAt(timestamp, zone);
+    return (!from || key >= from) && (!to || key <= to);
+  }
   const start = from ? new Date(`${from}T00:00:00`).getTime() : null;
   const end = to ? new Date(`${to}T23:59:59.999`).getTime() : null;
   if ((from && !Number.isFinite(start)) || (to && !Number.isFinite(end))) return false;

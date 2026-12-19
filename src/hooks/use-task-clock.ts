@@ -3,7 +3,7 @@ import { getTaskCountWindow } from "@/lib/legalos/task-utils";
 
 // Align local deadline labels with minute boundaries. Fetch fresh pages on
 // a change of local day, without polling every loaded page every minute.
-export function useTaskClock() {
+export function useTaskClock(zone?: string) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     let timer: number | undefined;
@@ -23,5 +23,5 @@ export function useTaskClock() {
       window.removeEventListener("focus", tick);
     };
   }, []);
-  return { now, todayStart: getTaskCountWindow(new Date(now)).todayStart };
+  return { now, todayStart: getTaskCountWindow(new Date(now), zone).todayStart };
 }

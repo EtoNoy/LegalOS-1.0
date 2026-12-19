@@ -30,7 +30,7 @@ const enquiryFields = {
   referral_details: z.string().trim().max(500).optional(),
   urgency: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
   conflict_check_status: z.enum(['not_started', 'in_progress', 'clear', 'potential_conflict', 'conflict']).default('not_started'),
-  consultation_at: z.union([z.literal(''), z.iso.datetime()]).optional(),
+  consultation_at: z.union([z.literal(''), z.iso.datetime({ offset: true })]).optional(),
   pipeline_id: z.uuid().optional(),
   pipeline_stage_id: z.uuid().optional(),
   assigned_to: z.union([z.uuid(), z.literal('')]).optional(),

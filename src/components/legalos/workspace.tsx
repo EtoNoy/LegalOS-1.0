@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ScheduleZoneContext } from './schedule-zone';
+import { scheduleZone } from '@/lib/legalos/scheduling';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
@@ -122,7 +124,16 @@ export function Workspace({ children }: { children: ReactNode }) {
     else if (result.destination === 'tasks') void navigate({ to: '/tasks' });
     else void navigate({ to: '/communications' });
   };
-  return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+  const zone = useMemo(() => {
+    if (personalPreferencesQuery.data) return scheduleZone(personalPreferencesQuery.data.timezone);
+    try {
+      return scheduleZone(JSON.parse(localStorage.getItem(`legalos-preferences:${userId}`) ?? '{}').timezone);
+    } catch {
+      return scheduleZone(null);
+    }
+  }, [personalPreferencesQuery.data, userId]);
+  if (userId && personalPreferencesQuery.isLoading) return <p role="status">Loading workspace preferences…</p>;
+  return <ScheduleZoneContext.Provider value={zone}><div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
     {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true"/>}
     <aside className="firm-sidebar" aria-label="Main navigation">
       <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
@@ -148,12 +159,12 @@ export function Workspace({ children }: { children: ReactNode }) {
       {pathname === '/sample' ? <p className="notification-empty">Live attention items are available in a connected firm workspace.</p> : dashboardQuery.isPending ? <p role="status">Loading firm attention items…</p> : dashboardQuery.error ? <div className="notice-band" role="alert">{dashboardQuery.error.message}</div> : dashboard && <div className="notification-centre">
         <section>
           <div className="notification-section-heading"><h3>Past court dates · outcome needed <span>{dashboard.counts.unresolvedCourtDates}</span></h3><Link to="/calendar" onClick={() => setNotifications(false)}>Review court dates</Link></div>
-          {!dashboard.courtDatesAvailable ? <p className="notification-empty">Court-date attention is unavailable until the matter-events migration is installed.</p> : pastCourtDateNotifications.length ? <>{pastCourtDateNotifications.map(event => <Link to="/calendar" className="notification-item" key={event.id} onClick={() => setNotifications(false)}><div><strong>{event.title}</strong><small>{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title ?? 'Matter'}{event.court ? ' · ' + event.court : ''}</small></div><time>{new Date(event.starts_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</time></Link>)}{dashboard.counts.unresolvedCourtDates > pastCourtDateNotifications.length && <p className="notification-empty">Showing the oldest {pastCourtDateNotifications.length} unresolved dates of {dashboard.counts.unresolvedCourtDates}. Review the calendar for the complete queue.</p>}</> : <p className="notification-empty">No past court dates are waiting for an outcome.</p>}
+          {!dashboard.courtDatesAvailable ? <p className="notification-empty">Court-date attention is unavailable until the matter-events migration is installed.</p> : pastCourtDateNotifications.length ? <>{pastCourtDateNotifications.map(event => <Link to="/calendar" className="notification-item" key={event.id} onClick={() => setNotifications(false)}><div><strong>{event.title}</strong><small>{event.matter_reference ? event.matter_reference + ' · ' : ''}{event.matter_title ?? 'Matter'}{event.court ? ' · ' + event.court : ''}</small></div><time>{new Date(event.starts_at).toLocaleDateString('en-AU', { timeZone: zone, day: '2-digit', month: 'short' })}</time></Link>)}{dashboard.counts.unresolvedCourtDates > pastCourtDateNotifications.length && <p className="notification-empty">Showing the oldest {pastCourtDateNotifications.length} unresolved dates of {dashboard.counts.unresolvedCourtDates}. Review the calendar for the complete queue.</p>}</> : <p className="notification-empty">No past court dates are waiting for an outcome.</p>}
         </section>
         <section>
           <div className="notification-section-heading"><h3>Overdue tasks <span>{dashboard.counts.overdueTasks}</span></h3><Link to="/tasks" onClick={() => setNotifications(false)}>View task queue</Link></div>
           {overdueNotificationTasks.length ? <>
-            {overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id} onClick={() => setNotifications(false)}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) : ''}</time></Link>)}
+            {overdueNotificationTasks.map(task => <Link to="/tasks" className="notification-item" key={task.id} onClick={() => setNotifications(false)}><div><strong>{task.title}</strong><small>{task.matter_reference ? task.matter_reference + ' · ' : ''}{task.matter_title ?? 'General firm task'} · {task.assignee_name ?? 'Unassigned'}</small></div><time>{task.due_at ? new Date(task.due_at).toLocaleDateString('en-AU', { timeZone: zone, day: '2-digit', month: 'short' }) : ''}</time></Link>)}
             {dashboard.counts.overdueTasks > overdueNotificationTasks.length && <p className="notification-empty">Showing {overdueNotificationTasks.length} recent items of {dashboard.counts.overdueTasks} overdue tasks. Open the task queue to review the full list.</p>}
           </> : <p className="notification-empty">{dashboard.counts.overdueTasks ? 'There are overdue tasks outside the recent preview. Open the task queue to review them.' : 'No overdue tasks.'}</p>}
         </section>
@@ -168,12 +179,12 @@ export function Workspace({ children }: { children: ReactNode }) {
         <section>
           <div className="notification-section-heading"><h3>New enquiries <span>{dashboard.counts.newEnquiries}</span></h3><Link to="/clients" onClick={() => setNotifications(false)}>View clients & enquiries</Link></div>
           {newEnquiryNotifications.length ? <>
-            {newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id} onClick={() => setNotifications(false)}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { day: '2-digit', month: 'short' })}</small></div></Link>)}
+            {newEnquiryNotifications.map(enquiry => <Link to="/clients" className="notification-item" key={enquiry.id} onClick={() => setNotifications(false)}><div><strong>{enquiry.name}</strong><small>{enquiry.practice_area || 'Practice area not set'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { timeZone: zone, day: '2-digit', month: 'short' })}</small></div></Link>)}
             {dashboard.counts.newEnquiries > newEnquiryNotifications.length && <p className="notification-empty">Showing the latest {newEnquiryNotifications.length} of {dashboard.counts.newEnquiries} new enquiries.</p>}
           </> : <p className="notification-empty">No new enquiries in the recent activity preview.</p>}
         </section>
         {notificationCount === 0 && dashboard.counts.staleEnquiries === 0 && <div className="empty-state"><Bell size={22}/><h2>All caught up</h2><p>There are no overdue tasks, overdue invoices or recent new enquiries requiring attention.</p></div>}
       </div>}
     </Modal>}
-  </div>;
+  </div></ScheduleZoneContext.Provider>;
 }

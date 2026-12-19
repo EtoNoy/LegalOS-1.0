@@ -6,7 +6,7 @@ const workspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/co
 
 describe('Communications register filters', () => {
   it('applies inclusive local-date range filters alongside search, channel and direction filters', () => {
-    expect(workspace).toContain('isWithinLocalDateRange(row.occurred_at, fromDate || undefined, toDate || undefined)');
+    expect(workspace).toContain('isWithinLocalDateRange(row.occurred_at, fromDate || undefined, toDate || undefined, zone)');
     expect(workspace).toContain('aria-label="Communications from date"');
     expect(workspace).toContain('aria-label="Communications to date"');
     expect(workspace).toContain('max={toDate || undefined}');
@@ -27,7 +27,7 @@ describe('Communications register filters', () => {
 
   it('allows historical communication entries to be logged at their actual local date and time', () => {
     expect(workspace).toContain('type="datetime-local" required value={occurredAt}');
-    expect(workspace).toContain('const occurred = new Date(occurredAt)');
+    expect(workspace).toContain('const occurred = new Date(deadlineInstant(occurredAt, zone))');
     expect(workspace).toContain('occurredAt: occurred.toISOString()');
     expect(workspace).toContain('localDateTimeInput()');
   });

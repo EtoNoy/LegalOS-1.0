@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,16 +36,17 @@ type MatterPartyActivity = { id: string; matter_id: string; name: string; role: 
 type PreparationAvailability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean; partyContactDetails: boolean };
 type CustodyActivity = { id: string; matter_id: string; evidence_id: string; event_type: string; occurred_at: string; to_person: string | null; location: string | null; notes: string | null };
 const statuses = ['new', 'in_progress', 'awaiting_client', 'in_review', 'closed'] as const;
-const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
-const taskDueLabel = (task: Task) => {
+const taskDueLabel = (task: Task, zone: string) => {
   if (!task.due_at) return 'No due date';
   const due = new Date(task.due_at);
-  return Number.isFinite(due.getTime()) ? due.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Invalid due date';
+  return Number.isFinite(due.getTime()) ? due.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' }) : 'Invalid due date';
 };
 const aud = (cents: number, currency = 'AUD') => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
 const localDateInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
+  const zone = useScheduleZone();
+  const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { timeZone: value.length === 10 ? undefined : zone, day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
   const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -208,7 +211,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onError: error => toast.error(error.message),
   });
   const taskMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? new Date(taskDue).toISOString() : '', assigneeId: taskAssignee } }),
+    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? deadlineInstant(taskDue, zone) : '', assigneeId: taskAssignee } }),
     onSuccess: async () => { await refresh(); setTaskOpen(false); setTaskTitle(''); setTaskDue(''); setTaskAssignee(''); toast.success('Matter task created.'); },
     onError: error => toast.error(error.message),
   });
@@ -351,7 +354,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
                         const overdue = isTaskOverdue(task);
                         return <label className={'task-item ' + (task.completed ? 'completed' : '')} key={task.id}>
                           <input type="checkbox" checked={task.completed} disabled={taskCompletion.isPending} onChange={() => taskCompletion.mutate(task)}/>
-                          <span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + new Date(task.completed_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + taskDueLabel(task) : taskDueLabel(task)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span>
+                          <span><strong>{task.title}</strong><small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + new Date(task.completed_at).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' }) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + taskDueLabel(task, zone) : taskDueLabel(task, zone)} · {task.assignee_id ? memberLabel(task.assignee_id) : 'Unassigned'}</small></span>
                         </label>;
                       }) : <p className="muted-copy">No tasks for this matter.</p>}
                     </div>}
@@ -519,7 +522,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {taskOpen && <Modal title="Add matter task" onClose={() => setTaskOpen(false)}><form className="form-stack" onSubmit={submitTask}>
       <label>Matter<select required className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
       <label>Task<input className="field" required maxLength={200} value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="e.g. Prepare and send draft contract"/></label>
-      <label>Due date and time<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+      <label>Due date and time ({zone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
       <label>Assign to<select className="select-field" value={taskAssignee} onChange={event => setTaskAssignee(event.target.value)}><option value="">Me</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTaskOpen(false)}>Cancel</Button><Button type="submit" disabled={taskMutation.isPending || !taskMatter}>{taskMutation.isPending ? 'Saving…' : 'Create task'}</Button></div>
     </form></Modal>}

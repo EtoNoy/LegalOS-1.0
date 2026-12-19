@@ -32,7 +32,7 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     const from = data.from ?? new Date(now - 31 * 24 * 3600 * 1000).toISOString();
     const to = data.to ?? new Date(now + 92 * 24 * 3600 * 1000).toISOString();
     const events = await context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
-      .eq('firm_id', data.firmId).gte('starts_at', from).lte('starts_at', to)
+      .eq('firm_id', data.firmId).gte('starts_at', from).lt('starts_at', to)
       .order('starts_at', { ascending: true }).order('id', { ascending: true })
       .range(data.offset, data.offset + data.limit - 1);
     fail(events.error);

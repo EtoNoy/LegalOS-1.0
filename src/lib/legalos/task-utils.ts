@@ -1,17 +1,23 @@
+import { civilDayWindow } from './scheduling';
 export type TaskCountWindow = { now: string; todayStart: string; tomorrowStart: string; next7End: string };
 
 /** Build the date boundaries required by the firm task summary, using the user's local day. */
-export function getTaskCountWindow(date = new Date()): TaskCountWindow {
-  const todayStart = new Date(date);
-  todayStart.setHours(0, 0, 0, 0);
-  const tomorrowStart = new Date(todayStart);
-  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+export function getTaskCountWindow(date = new Date(), zone?: string): TaskCountWindow {
+  const { todayStart, tomorrowStart } = zone ? civilDayWindow(date, zone) : deviceWindow(date);
   return {
     now: date.toISOString(),
     todayStart: todayStart.toISOString(),
     tomorrowStart: tomorrowStart.toISOString(),
     next7End: new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   };
+}
+
+function deviceWindow(date: Date) {
+  const todayStart = new Date(date);
+  todayStart.setHours(0, 0, 0, 0);
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  return { todayStart, tomorrowStart };
 }
 
 export type TaskStatusFilter = 'open' | 'all' | 'completed';
@@ -46,6 +52,7 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
   filters: TaskFilters,
   userId: string | null | undefined,
   now = Date.now(),
+  bounds = getTaskCountWindow(new Date(now)),
 ): boolean {
   const matchesStatus = filters.status === 'all'
     || (filters.status === 'open' ? !task.completed : task.completed);
@@ -53,10 +60,8 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
     || (filters.assignment === 'mine' ? !!userId && task.assignee_id === userId : !task.assignee_id);
   const due = task.due_at ? new Date(task.due_at).getTime() : Number.NaN;
   const validDue = Number.isFinite(due);
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(startOfToday);
-  endOfToday.setDate(endOfToday.getDate() + 1);
+  const startOfToday = new Date(bounds.todayStart);
+  const endOfToday = new Date(bounds.tomorrowStart);
   const matchesDue = filters.due === 'all'
     || (filters.due === 'overdue' && isTaskOverdue(task, now))
     || (filters.due === 'today' && !task.completed && validDue && due >= startOfToday.getTime() && due < endOfToday.getTime())
@@ -67,11 +72,9 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
   return matchesStatus && matchesAssignment && matchesDue && matchesSearch;
 }
 
-export function getTaskCounts<T extends TaskFilterRecord>(tasks: T[], now = Date.now()) {
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(startOfToday);
-  endOfToday.setDate(endOfToday.getDate() + 1);
+export function getTaskCounts<T extends TaskFilterRecord>(tasks: T[], now = Date.now(), bounds = getTaskCountWindow(new Date(now))) {
+  const startOfToday = new Date(bounds.todayStart);
+  const endOfToday = new Date(bounds.tomorrowStart);
   return tasks.reduce((counts, task) => {
     if (task.completed) {
       counts.completed += 1;

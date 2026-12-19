@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,10 +20,11 @@ type Matter = { id: string; reference: string | null; title: string; practice_ar
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
 type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type FollowUp = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
-const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
 export function ClientProfile({ clientId, onBack, onEdit }: Props) {
+  const zone = useScheduleZone();
+  const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
   const { firm } = useFirm();
   const firmId = firm?.id ?? '';
   const queryClient = useQueryClient();
@@ -75,7 +78,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     onError: (error) => toast.error(error.message),
   });
   const followUpMutation = useMutation({
-    mutationFn: () => addFollowUp({ data: { firmId, clientId, matterId: followUpMatter, title: followUpTitle, dueAt: new Date(followUpDue).toISOString() } }),
+    mutationFn: () => addFollowUp({ data: { firmId, clientId, matterId: followUpMatter, title: followUpTitle, dueAt: deadlineInstant(followUpDue, zone) } }),
     onSuccess: async () => { await refresh(); setFollowUpOpen(false); setFollowUpTitle(''); setFollowUpDue(''); setFollowUpMatter(''); toast.success('Follow-up created.'); },
     onError: (error) => toast.error(error.message),
   });
@@ -120,7 +123,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     if (!item.due_at) return 'No due date';
     const due = new Date(item.due_at);
     if (!Number.isFinite(due.getTime())) return 'Invalid due date';
-    return `${isTaskOverdue(item) ? 'Overdue · ' : ''}${due.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}`;
+    return `${isTaskOverdue(item) ? 'Overdue · ' : ''}${due.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' })}`;
   };
 
   return (
@@ -204,7 +207,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       {followUpOpen && <Modal title="Schedule follow-up" onClose={() => setFollowUpOpen(false)}><form className="form-stack" onSubmit={submitFollowUp}>
         <label>Related matter<select required className="select-field" value={followUpMatter} onChange={(event) => setFollowUpMatter(event.target.value)}>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
         <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
-        <label>Due date and time<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
+        <label>Due date and time ({zone})<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? 'Saving…' : 'Schedule follow-up'}</Button></div>
       </form></Modal>}
     </div>

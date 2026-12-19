@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -19,10 +21,6 @@ type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | '
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
-const localDateTime = () => {
-  const date = new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
 const localDate = () => {
   const date = new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -82,6 +80,7 @@ export function QuickAdd() {
 }
 
 function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClose }: { firmId: string; canOpenMatters: boolean; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
+  const zone = useScheduleZone();
   const queryClient = useQueryClient();
   const invalidateDates = useInvalidateDates();
   const loadMatters = useServerFn(getFirmMatterDirectory);
@@ -126,7 +125,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [communicationDirection, setCommunicationDirection] = useState<'inbound' | 'outbound'>('outbound');
   const [communicationSubject, setCommunicationSubject] = useState('');
   const [communicationBody, setCommunicationBody] = useState('');
-  const [communicationOccurredAt, setCommunicationOccurredAt] = useState(localDateTime());
+  const [communicationOccurredAt, setCommunicationOccurredAt] = useState(() => wallInput(new Date().toISOString(), zone));
   const [matterClientId, setMatterClientId] = useState('');
   const [newMatterTitle, setNewMatterTitle] = useState('');
   const [newMatterReference, setNewMatterReference] = useState('');
@@ -171,14 +170,14 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     mutationFn: async () => {
       if (mode === 'date') {
         if (!matterId) throw new Error('Choose a matter first.');
-        const start = new Date(startsAt);
+        const start = new Date(deadlineInstant(startsAt, zone));
         if (Number.isNaN(start.getTime())) throw new Error('Enter the date and time.');
         await addEvent({ data: { firmId, matterId, kind, title: EVENT_KIND_LABELS[kind], startsAt: start.toISOString(), court } });
         return 'Date added.';
       }
       if (mode === 'task') {
         if (!taskTitle.trim()) throw new Error('Enter what needs doing.');
-        const due = dueAt ? new Date(dueAt) : null;
+        const due = dueAt ? new Date(deadlineInstant(dueAt, zone)) : null;
         if (due && Number.isNaN(due.getTime())) throw new Error('Enter a valid due time.');
         await addTask({ data: { firmId, title: taskTitle.trim(), matterId, dueAt: due ? due.toISOString() : '' } });
         return 'Task added.';
@@ -231,7 +230,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       if (mode === 'communication') {
         if (!communicationClientId) throw new Error('Choose the client this communication relates to.');
         if (!communicationBody.trim()) throw new Error('Enter the communication details.');
-        const occurred = new Date(communicationOccurredAt);
+        const occurred = new Date(deadlineInstant(communicationOccurredAt, zone));
         if (!Number.isFinite(occurred.getTime())) throw new Error('Enter a valid date and time.');
         await addNote({ data: {
           firmId, clientId: communicationClientId, matterId: communicationMatterId,
@@ -341,13 +340,13 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       </>}
       {mode === 'date' && <>
         <label>What is it<select className="select-field" value={kind} onChange={event => setKind(event.target.value as EventKind)}>{EVENT_KINDS.map(value => <option key={value} value={value}>{EVENT_KIND_LABELS[value]}</option>)}</select></label>
-        <label>Date and time<input className="field" type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)}/></label>
+        <label>Date and time ({zone})<input className="field" type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)}/></label>
         <label>Court (optional)<input className="field" maxLength={200} value={court} onChange={event => setCourt(event.target.value)}/></label>
       </>}
       {mode === 'task' && <>
         <label>What needs doing<input className="field" required maxLength={200} autoFocus value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
         <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">General task</option>{matterOptions}</select></label>
-        <label>Due (optional)<input className="field" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)}/></label>
+        <label>Due (optional, {zone})<input className="field" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)}/></label>
       </>}
       {mode === 'time' && <>
         <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
@@ -402,7 +401,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
           <label>Channel<select className="select-field" value={communicationChannel} onChange={event => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
           <label>Direction<select className="select-field" value={communicationDirection} onChange={event => setCommunicationDirection(event.target.value as typeof communicationDirection)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>
         </div>
-        <label>Date and time<input className="field" type="datetime-local" required value={communicationOccurredAt} onChange={event => setCommunicationOccurredAt(event.target.value)}/></label>
+        <label>Date and time ({zone})<input className="field" type="datetime-local" required value={communicationOccurredAt} onChange={event => setCommunicationOccurredAt(event.target.value)}/></label>
         <label>Subject (optional)<input className="field" maxLength={200} value={communicationSubject} onChange={event => setCommunicationSubject(event.target.value)} placeholder="e.g. Follow-up on settlement documents"/></label>
         <label>Communication details<textarea className="field" required rows={4} maxLength={10000} value={communicationBody} onChange={event => setCommunicationBody(event.target.value)} placeholder="Summarise the discussion, advice or correspondence…"/></label>
         <p className="muted-copy">Saved to the client communication history. LegalOS does not send an email or place a call from this form.</p>

@@ -1,3 +1,5 @@
+import { useScheduleZone } from './schedule-zone';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -14,13 +16,6 @@ import {
 
 type Draft = { kind: EventKind; title: string; startsAt: string; endsAt: string; court: string; location: string; notes: string };
 const emptyDraft = (court = ''): Draft => ({ kind: 'mention', title: '', startsAt: '', endsAt: '', court, location: '', notes: '' });
-const toLocalInput = (value: string | null) => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-
 export function useInvalidateDates(matterId?: string) {
   const queryClient = useQueryClient();
   const { firm } = useFirm();
@@ -33,6 +28,7 @@ export function useInvalidateDates(matterId?: string) {
 }
 
 export function MatterDates({ matterId }: { matterId: string }) {
+  const zone = useScheduleZone();
   const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -62,9 +58,10 @@ export function MatterDates({ matterId }: { matterId: string }) {
 
   const create = useMutation({
     mutationFn: async () => {
-      const startsAt = new Date(draft.startsAt);
+      const previous = events.find(event => event.id === editingId);
+      const startsAt = new Date(deadlineInstant(draft.startsAt, zone, previous?.starts_at));
       if (Number.isNaN(startsAt.getTime())) throw new Error('Enter the date and time.');
-      const endsAt = draft.endsAt ? new Date(draft.endsAt) : null;
+      const endsAt = draft.endsAt ? new Date(deadlineInstant(draft.endsAt, zone, previous?.ends_at)) : null;
       if (endsAt && Number.isNaN(endsAt.getTime())) throw new Error('Enter a valid end date and time.');
       if (!isValidEventInterval(startsAt.toISOString(), endsAt?.toISOString() ?? null)) throw new Error('The end time must be later than the start time.');
       const eventData = { firmId, kind: draft.kind, title: draft.title.trim() || EVENT_KIND_LABELS[draft.kind], startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null, court: draft.court, location: draft.location, notes: draft.notes };
@@ -97,7 +94,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const open = events.filter(event => isActiveEvent(event));
   const history = events.filter(event => !isActiveEvent(event));
   const openDraft = (seed?: Partial<Draft>, adjourned?: string) => { setDraft({ ...emptyDraft(matter.court ?? ''), ...seed }); setAdjournedId(adjourned ?? null); setEditingId(null); setAddOpen(true); };
-  const openEdit = (event: (typeof events)[number]) => { setDraft({ kind: event.kind as EventKind, title: event.title, startsAt: toLocalInput(event.starts_at), endsAt: toLocalInput(event.ends_at), court: event.court ?? '', location: event.location ?? '', notes: event.notes ?? '' }); setEditingId(event.id); setAdjournedId(null); setAddOpen(true); };
+  const openEdit = (event: (typeof events)[number]) => { setDraft({ kind: event.kind as EventKind, title: event.title, startsAt: wallInput(event.starts_at, zone), endsAt: wallInput(event.ends_at, zone), court: event.court ?? '', location: event.location ?? '', notes: event.notes ?? '' }); setEditingId(event.id); setAdjournedId(null); setAddOpen(true); };
   const startEditDetails = () => { setDetails({ court: matter.court ?? '', charges: matter.charges ?? '', bailStatus: matter.bail_status, legalAidStatus: matter.legal_aid_status, legalAidReference: matter.legal_aid_reference ?? '', disclosureStatus: matter.disclosure_status }); setDetailsOpen(true); };
   const submitDraft = (event: FormEvent) => { event.preventDefault(); create.mutate(); };
   const label = (map: Record<string, string>, key: string) => map[key] ?? key;
@@ -123,7 +120,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
           <div className="min-w-0 flex-1">
             <h3>{event.title} <small className="muted-copy">· {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></h3>
             <p>{[event.court, event.location].filter(Boolean).join(' · ') || 'Location not set'}</p>
-            <small className={urgency === 'urgent' || overdue ? 'text-destructive font-medium' : 'muted-copy'}>{formatEventWhen(event.starts_at, now)}{urgency === 'urgent' ? ' · Within 48 hours' : ''}{overdue ? ' · Outcome not recorded' : ''}{event.status === 'adjourned' ? ' · Adjourned' : ''}</small>
+            <small className={urgency === 'urgent' || overdue ? 'text-destructive font-medium' : 'muted-copy'}>{formatEventWhen(event.starts_at, now, zone)}{urgency === 'urgent' ? ' · Within 48 hours' : ''}{overdue ? ' · Outcome not recorded' : ''}{event.status === 'adjourned' ? ' · Adjourned' : ''}</small>
             {event.notes && <p className="muted-copy mt-1">{event.notes}</p>}
             <div className="flex flex-wrap gap-2 mt-2">
               {canManage && <Button size="sm" variant="outline" onClick={() => openEdit(event)}><Pencil size={13}/> Edit date</Button>}
@@ -145,7 +142,7 @@ export function MatterDates({ matterId }: { matterId: string }) {
         {history.map(event => <article className="task-item" key={event.id}>
           <div className="min-w-0 flex-1">
             <h3>{event.title} <small className="muted-copy">· {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></h3>
-            <p>{formatEventWhen(event.starts_at, now)} · {event.status}</p>
+            <p>{formatEventWhen(event.starts_at, now, zone)} · {event.status}</p>
             {event.outcome && <p className="muted-copy">{event.outcome}</p>}
           </div>
         </article>)}
@@ -156,8 +153,8 @@ export function MatterDates({ matterId }: { matterId: string }) {
       <form className="form-stack" onSubmit={submitDraft}>
         <label>What is it<select className="select-field" value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as EventKind })}>{EVENT_KINDS.map(kind => <option key={kind} value={kind}>{EVENT_KIND_LABELS[kind]}</option>)}</select></label>
         <label>Title (optional)<input className="field" maxLength={200} placeholder={EVENT_KIND_LABELS[draft.kind]} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })}/></label>
-        <label>Start date and time<input className="field" type="datetime-local" required value={draft.startsAt} onChange={e => setDraft({ ...draft, startsAt: e.target.value })}/></label>
-        <label>End date and time (optional)<input className="field" type="datetime-local" value={draft.endsAt} min={draft.startsAt} onChange={e => setDraft({ ...draft, endsAt: e.target.value })}/></label>
+        <label>Start date and time ({zone})<input className="field" type="datetime-local" required value={draft.startsAt} onChange={e => setDraft({ ...draft, startsAt: e.target.value })}/></label>
+        <label>End date and time (optional, {zone})<input className="field" type="datetime-local" value={draft.endsAt} min={draft.startsAt} onChange={e => setDraft({ ...draft, endsAt: e.target.value })}/></label>
         <label>Court<input className="field" maxLength={200} placeholder="e.g. Murwillumbah Local Court" value={draft.court} onChange={e => setDraft({ ...draft, court: e.target.value })}/></label>
         <label>Courtroom or location<input className="field" maxLength={200} value={draft.location} onChange={e => setDraft({ ...draft, location: e.target.value })}/></label>
         <label>Notes<textarea className="field" maxLength={4000} rows={3} value={draft.notes} onChange={e => setDraft({ ...draft, notes: e.target.value })}/></label>

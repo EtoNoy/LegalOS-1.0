@@ -23,7 +23,7 @@ describe('task completion timestamps', () => {
   it('shows and exports the recorded completion timestamp', () => {
     expect(functions).toContain('completed_at,created_at');
     expect(workspace).toContain('Completed at');
-    expect(workspace).toContain("'Completed ' + dueLabel(task.completed_at)");
+    expect(workspace).toContain("'Completed ' + dueLabel(task.completed_at, zone)");
     expect(crmFunctions).toContain('completed_at,created_at');
     expect(matterWorkspace).toContain('Completed · date not recorded');
   });
