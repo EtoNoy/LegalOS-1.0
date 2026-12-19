@@ -60,3 +60,43 @@ export function audit(rows: Work[]) {
     changed: !!r.link && r.updated !== r.link.updated,
   }));
 }
+
+export type Allocation = {
+  time_id: string;
+  matter_id: string;
+  minutes: number;
+  hourly_cents: number;
+  position: number;
+  source_updated_at: string;
+};
+export function reconcileTime(
+  links: Allocation[],
+  logs: {
+    id: string;
+    matter_id: string;
+    updated_at: string;
+    billable: boolean;
+    duration_minutes: number;
+    work_date: string;
+  }[],
+) {
+  return links.map((link) => {
+    const current = logs.find((log) => log.id === link.time_id && log.matter_id === link.matter_id);
+    return {
+      line: link.position + 1,
+      minutes: link.minutes,
+      rate: link.hourly_cents,
+      amount: Math.floor((link.minutes * link.hourly_cents + 30) / 60),
+      status: !current
+        ? "Source unavailable"
+        : !current.billable
+          ? "Now non-billable"
+          : current.updated_at !== link.source_updated_at ||
+              current.duration_minutes !== link.minutes
+            ? "Source changed"
+            : "Matches work log",
+      date: current?.work_date ?? null,
+      currentMinutes: current?.duration_minutes ?? null,
+    };
+  });
+}

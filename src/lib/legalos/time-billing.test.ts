@@ -1,3 +1,4 @@
+import { reconcileTime } from "./time-billing";
 import { expect, it } from "vitest";
 import { audit, price, estimate, draftRequest, type Work } from "./time-billing";
 const row: Work = {
@@ -69,4 +70,35 @@ it("rejects repeated ids and submitted totals", () => {
   expect(draftRequest.safeParse({ ...request, lines: [{ ...line, minutes: 100 }] }).success).toBe(
     false,
   );
+});
+it("retains original fees when a log changes, moves or disappears", () => {
+  const link = {
+    position: 0,
+    time_id: "a",
+    matter_id: "m",
+    source_updated_at: "1",
+    minutes: 6,
+    hourly_cents: 12345,
+  };
+  const log = {
+    id: "a",
+    matter_id: "m",
+    updated_at: "1",
+    duration_minutes: 6,
+    billable: true,
+    work_date: "2026-01-01",
+  };
+  const check = (patch: Partial<typeof log>) => reconcileTime([link], [{ ...log, ...patch }])[0];
+  expect(check({})).toMatchObject({ status: "Matches work log", amount: 1235 });
+  expect(check({ duration_minutes: 55 })).toMatchObject({
+    status: "Source changed",
+    amount: 1235,
+    currentMinutes: 55,
+  });
+  expect(check({ billable: false })?.status).toBe("Now non-billable");
+  expect(check({ matter_id: "another" })).toMatchObject({
+    status: "Source unavailable",
+    date: null,
+  });
+  expect(reconcileTime([link], [])[0]?.status).toBe("Source unavailable");
 });

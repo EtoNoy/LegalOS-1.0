@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { attachFirmSession } from "./auth-attachment";
 import { loadFirmMemberDirectory } from "./member-directory";
-import { draftRequest } from "./time-billing";
+import { draftRequest, reconcileTime } from "./time-billing";
 
 export const reviewTime = createServerFn({ method: "POST" })
   .middleware([attachFirmSession, requireSupabaseAuth])
@@ -111,4 +111,34 @@ export const draftTimeInvoice = createServerFn({ method: "POST" })
     });
     if (result.error || !result.data) throw Error("Draft could not be confirmed.");
     return result.data;
+  });
+
+export const checkTimeSources = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => z.strictObject({ firmId: z.uuid(), invoiceId: z.uuid() }).parse(input))
+  .handler(async ({ data: { firmId, invoiceId }, context: { supabase: db } }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const role = await db.rpc("has_firm_role", { _firm: firmId, _roles: ["owner", "solicitor"] });
+    if (role.error || !role.data) throw Error("Billing access required.");
+    const links = await db
+      .from("time_invoice_links")
+      .select("position,matter_id,time_id,source_updated_at,minutes,hourly_cents", {
+        count: "exact",
+      })
+      .eq("firm_id", firmId)
+      .eq("invoice_id", invoiceId)
+      .order("position");
+    if (links.error || links.data.length !== links.count) throw Error("Invoice links unavailable.");
+    if (!links.data.length) return [];
+    const logs = await db
+      .from("matter_time_entries")
+      .select("id,matter_id,updated_at,billable,duration_minutes,work_date")
+      .eq("firm_id", firmId)
+      .eq("matter_id", links.data[0]!.matter_id)
+      .in(
+        "id",
+        links.data.map((link) => link.time_id),
+      );
+    if (logs.error) throw Error("Time unavailable.");
+    return reconcileTime(links.data, logs.data);
   });

@@ -1,3 +1,4 @@
+import { checkTimeSources } from "@/lib/legalos/time-billing.functions";
 import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -423,6 +424,63 @@ export function TimeBilling({ firmId, today, defaults }: Props) {
           )}
         </fieldset>
       )}
+    </section>
+  );
+}
+export function TimeSources({
+  firmId,
+  invoiceId,
+  currency,
+}: {
+  firmId: string;
+  invoiceId: string;
+  currency: string;
+}) {
+  const load = useServerFn(checkTimeSources);
+  const query = useQuery({
+    queryKey: ["firm", firmId, "time-register", "sources", invoiceId],
+    queryFn: ({ signal }) => load({ data: { firmId, invoiceId }, signal }),
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+  if (query.isError)
+    return (
+      <p role="alert">
+        Time links could not be checked.{" "}
+        <Button variant="outline" onClick={() => query.refetch()}>
+          Retry
+        </Button>
+      </p>
+    );
+  if (query.isPending || query.isFetching) return <p role="status">Checking linked time…</p>;
+  if (!query.data.length) return null;
+  const changed = query.data.filter((item) => item.status !== "Matches work log");
+  return (
+    <section className="billing-payment-history">
+      <h2>Time allocation check</h2>
+      <p>Original minutes and rates are retained separately from the work log.</p>
+      {!!changed.length && (
+        <p role="alert" className="notice-band">
+          Review {changed.length} source discrepancies before relying on this invoice. No amounts
+          have been adjusted.
+        </p>
+      )}
+      {query.data.map((item) => (
+        <div key={item.line} className="border-b py-2 text-sm">
+          <strong>
+            Line {item.line} · {item.minutes} min at {money(item.rate, currency)}/hr ·{" "}
+            {money(item.amount, currency)}
+          </strong>
+          <p>
+            {item.status}{" "}
+            {item.date && "· Current log " + item.date + " · " + item.currentMinutes + " min"}
+          </p>
+        </div>
+      ))}
+      <Button size="sm" variant="outline" onClick={() => query.refetch()}>
+        Recheck sources
+      </Button>
     </section>
   );
 }

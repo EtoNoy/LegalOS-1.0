@@ -1,4 +1,4 @@
-import { TimeBilling } from "./time-billing";
+import { TimeBilling, TimeSources } from "./time-billing";
 import { Receivables } from './receivables';
 import { useScheduleDay } from './use-schedule-day';
 import { Reconciliation } from './reconciliation';
@@ -535,6 +535,7 @@ export function BillingWorkspace() {
             </div>
           </> : <p className="sample-note">This invoice predates structured line items. Its stored total remains available above.</p>}
         </div>
+        <TimeSources firmId={firmId} invoiceId={selected.id} currency={selected.currency}/>
         {selected.status === 'draft' && <section className="billing-payment-history">
           <div className="section-heading"><div><h2>Issue invoice</h2><p className="muted-copy">Issuing changes the invoice to awaiting payment. It does not email the client or process a payment.</p></div></div>
           {!issueConfirmOpen ? <Button size="sm" onClick={() => { setIssueConfirmOpen(true); issueInvoiceMutation.reset(); }}>Mark as issued</Button> : <div className="space-y-3">
