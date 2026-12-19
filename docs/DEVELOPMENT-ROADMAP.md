@@ -199,3 +199,7 @@ These priorities should be re-evaluated against the live code and current handov
 ### Matter workspace · Brief builder
 
 Implemented in source for owners and solicitors. Arrange current matter PDFs, select page ranges, customise exhibit titles, add cover instructions and assemble a linked working PDF. Local plans support resuming work with version review. Next test with synthetic accounts on two sides of an ethical wall, including mid-build revocation. Prioritise isolated processing, multilingual cover fonts and controlled retention before shared plans or external distribution.
+
+### Collections and matter registers
+
+Implemented in source and covered by local tests. See [the workflow guide](COLLECTIONS-AND-REGISTERS.md) for receivables, statements, reminder drafts, cross-page evidence search and matter document linking. Next validate the hosted PostgREST relationships, nested payment counts, literal filter quoting and browser print output in an isolated environment. Larger ledgers need a paged or aggregate snapshot before lifting the current report limit.

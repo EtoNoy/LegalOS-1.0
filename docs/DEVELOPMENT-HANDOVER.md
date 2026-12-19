@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 23 for current checks)
+**Last updated:** 19 December 2026 (see section 24 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -605,3 +605,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 ## 24. Receivables and statement preparation
 
 - Extend the existing billing workspace with a separate open-invoice report independent of the invoice page. Keep the scope to accessible records and the outputs local. Tokyo remains the only connected project, with 95 migrations through 20261219211704.
+- c4a076a adds the Receivables component to BillingWorkspace and receivables domain and server functions. Owners and solicitors can filter aged debt, export matching rows, print scoped client statements and prepare local reminder drafts. Reports reject incomplete or inconsistent responses and cover up to 1,000 candidate invoices.
+- f08eeb4 is the final tested feature revision. MatterEvidence now searches via evidence.functions before pagination. RegisterDocument, useRegisterDocuments, register-documents.functions and register-search provide scoped document choices for evidence and disclosure. tests/database/profile-pages.mjs checks matching beyond 100 records, literal punctuation and revocation.
+- Verified 684 tests in 143 files, production build, TypeScript and lint (eight existing Fast Refresh warnings, zero errors). Isolated replay passed 95 migrations and 47 security function checks. All migration files preserved. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for f08eeb4. No schema change or public deployment.
+- [Workflow guide](COLLECTIONS-AND-REGISTERS.md), roadmap and root security review updated. Next test nested PostgREST count responses, quoted search terms, browser printing and mid-session loss of permissions in staging. Additional unblocked work includes large-ledger reporting design, concurrent edit handling and the brief parser isolation described in section 23.
