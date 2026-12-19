@@ -8,7 +8,8 @@ insert into firm_memberships(firm_id,user_id,role,status) values
 (md5('other')::uuid,md5('3')::uuid,'owner','active'),
 (md5('firm')::uuid,md5('4')::uuid,'staff','suspended');
 select set_config('request.jwt.claim.sub',md5('1')::uuid::text,false);
-insert into matters(id,firm_id,title) values (md5('matter')::uuid,md5('firm')::uuid,'Matter');
+insert into clients(id,firm_id,name) values (md5('client')::uuid,md5('firm')::uuid,'Client');
+insert into matters(id,firm_id,title,client_id) values (md5('matter')::uuid,md5('firm')::uuid,'Matter',md5('client')::uuid);
 insert into documents(id,firm_id,matter_id,name) values
 (md5('doc')::uuid,md5('firm')::uuid,md5('matter')::uuid,'Brief.pdf');
 insert into document_versions(firm_id,document_id,version_number,storage_path,original_filename,uploaded_by,status)

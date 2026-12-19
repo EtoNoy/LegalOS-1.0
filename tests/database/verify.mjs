@@ -1,3 +1,5 @@
+import { verifyConversion } from "./conversion.mjs";
+import { verifyBilling } from "./billing.mjs";
 import { Client } from "pg";
 import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -109,6 +111,8 @@ try {
       assert.equal((await db.query("select count(*)::int n from " + table)).rows[0].n, 1);
     }
     console.log("Passed concurrent task and time-entry revocation checks");
+    await verifyBilling(db, second, restrict, grant);
+    await verifyConversion(db, second);
   } finally {
     await second.end();
   }
