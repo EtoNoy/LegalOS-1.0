@@ -89,7 +89,8 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Compare accessible gross payments by received date, currency and method with manually entered statement totals and export the underlying references.
 - [ ] Design durable reconciliation with reviewed exceptions, reversals, settlement dates, fees and audit history.
 - [ ] Test receipt access changes and multilingual device rendering on hosted staging. Verify invoice review, issue, delivery, reminders and payment reconciliation.
-- [ ] Page profile invoices and matters beyond their current limits. Preserve the incomplete-data notices until full totals are available.
+- [x] Page matters and invoices in Matters & work. Query focused matters independently and page focused tasks and documents. Keep partial-data notices for summaries.
+- [ ] Add client-wide search across all matter pages, full client totals independent of page selection and paging for remaining related histories.
 - [ ] Design trust-accounting requirements separately before claiming support.
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
