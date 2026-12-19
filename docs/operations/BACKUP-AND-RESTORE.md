@@ -185,3 +185,21 @@ python3 -B scripts/recovery/verify_restore.py "$MANIFEST" "$RESTORED_LEGAL_DOCUM
 The query reads one snapshot. PostgreSQL refuses a partial view if policies would filter rows. The combined check compares each object's version, document, firm, transfer status, size, media type and digest. It flags unlinked Storage rows, unavailable current pointers, inconsistent cleanup, missing available files and unfinished transfers without objects. Missing legacy digests and other incomplete metadata also cause a nonzero exit. Investigate expected exceptions individually without changing the independent manifest. A malformed or truncated catalog exits 2. The byte-only command cannot check database mappings.
 
 This drill still needs an independently authenticated manifest and a matching recovery point. Compare headers and permissions separately. A reference to another available version of the same document can be structurally valid. Verify the intended current revision and record counts against a separate snapshot.
+
+### Verify the intended revision
+
+For new inventories, record the source document’s current_version_id on **every** object row at the same recovery point. Use the canonical UUID of the current available version, or JSON null when the document has no current version. Repeat the same value across all historical versions of that document. Protect the manifest independently before restoring. Never generate the expected pointers from the restored system.
+
+Run the catalog query above and require pointer coverage during release checks.
+
+```sh
+python3 -B scripts/recovery/verify_restore.py "$MANIFEST" "$RESTORED_LEGAL_DOCUMENTS" --catalog "$CATALOG" --require-current
+```
+
+The strict check rejects missing pointers, conflicting entries, references outside the document’s available versions and an unexpected earlier revision. A mismatch is counted per affected object row. Older manifests without pointers still work without the flag but cannot verify intended revision selection. Documents without objects require a separate document-level inventory.
+
+### Rehearse with synthetic records
+
+Run `bash tests/database/restore-drill.sh` with the same prerequisites as the database suite. It creates a private Unix-socket cluster, replays migrations and writes two synthetic version files. After a clean shutdown it copies database and bucket separately, starts the restored cluster in a new directory, checks the current revision and invokes the strict verifier. The drill changes a restored file without changing its size, substitutes an unrelated version ID in the catalog, then points the catalog at the earlier valid revision. Each negative control must fail before a final clean check passes.
+
+This rehearsal uses local filesystem copies and synthetic Supabase contracts. It does not establish provider recovery, independent manifest authenticity, encryption, point-in-time recovery, regional residency or recovery time objectives.

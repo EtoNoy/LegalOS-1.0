@@ -1,7 +1,7 @@
 -- Run with row_security=off and a full-read role on the isolated restore.
 -- One statement gives consistent metadata even during a long export.
 with inventory as (
-  select v.firm_id, v.document_id, v.id version_id, v.status,
+  select v.firm_id, v.document_id, v.id version_id, d.current_version_id, v.status,
          v.storage_path path, v.file_size size, v.mime_type content_type,
          v.content_sha256 sha256, v.storage_cleaned_at is not null cleaned,
          o.id is not null present, d.id is not null linked

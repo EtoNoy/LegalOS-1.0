@@ -23,7 +23,9 @@ def unique_fields(pairs):
     return result
 
 
-def load_manifest(source):
+def load_manifest(source, require_current=False):
+    pointers = {}
+    available = set()
     objects = {}
     versions = set()
     for line, raw in enumerate(source, 1):
@@ -43,11 +45,22 @@ def load_manifest(source):
             require(re.fullmatch("[a-f0-9]{64}", row["sha256"]), "invalid digest")
             require(row["status"] in ("available", "failed", "uploading"), "invalid status")
             require(isinstance(row["content_type"], str) and row["content_type"].strip(), "invalid type")
+            scope = (row["firm_id"], row["document_id"])
+            if row["status"] == "available":
+                available.add((*scope, row["version_id"]))
+            if require_current or "current_version_id" in row:
+                pointer = row["current_version_id"]
+                require(pointer is None or str(UUID(str(pointer))) == pointer, "invalid pointer")
+                require(pointers.setdefault(scope, pointer) == pointer, "conflicting pointers")
             objects[path] = (line, row)
             versions.add(row["version_id"])
         except (KeyError, ValueError, TypeError) as error:
             raise ValueError(f"Invalid manifest at line {line}") from error
     require(objects, "Empty manifest")
+    if pointers:
+        require(all("current_version_id" in row for _, row in objects.values()), "Partial pointers")
+        for scope, pointer in pointers.items():
+            require(pointer is None or (*scope, pointer) in available, "Unlinked current version")
     return objects
 
 
@@ -86,6 +99,9 @@ def reconcile(expected, source):
             summary["incomplete"] += 1
         mismatch = any(row[key] is not None and (type(row[key]) is not type(original[key])
                                                   or row[key] != original[key]) for key in fields)
+        if "current_version_id" in original:
+            require("current_version_id" in row, "Missing catalog pointer")
+            mismatch |= row["current_version_id"] != original["current_version_id"]
         if mismatch or not row["linked"] or row["cleaned"]:
             summary["different"] += 1
             print(f"Catalog mismatch at manifest line {line}", file=sys.stderr)
@@ -94,8 +110,9 @@ def reconcile(expected, source):
     return summary
 
 
-def verify(root, source, catalog=None):
-    expected = load_manifest(source)
+def verify(root, source, catalog=None, require_current=False):
+    require(not require_current or catalog is not None, "Catalog required")
+    expected = load_manifest(source, require_current)
     require(stat.S_ISDIR(os.lstat(root).st_mode), "Expected a directory")
     summary = dict(expected=len(expected), verified=0, missing=0, unexpected=0, damaged=0)
     if catalog is not None:
@@ -138,12 +155,16 @@ def main():
     parser.add_argument("manifest")
     parser.add_argument("bucket_directory")
     parser.add_argument("--catalog", help="JSON Lines from restored_catalog.sql")
+    parser.add_argument("--require-current", action="store_true",
+                        help="Require a catalog and expected current_version_id for every object")
     args = parser.parse_args()
+    if args.require_current and not args.catalog:
+        parser.error("--require-current needs --catalog")
     try:
         with open(args.manifest, encoding="utf-8") as source:
             if args.catalog:
                 with open(args.catalog, encoding="utf-8") as catalog:
-                    result = verify(args.bucket_directory, source, catalog)
+                    result = verify(args.bucket_directory, source, catalog, args.require_current)
             else:
                 result = verify(args.bucket_directory, source)
     except (OSError, ValueError):
