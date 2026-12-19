@@ -124,7 +124,7 @@ export function getDocumentFolderDescendantIds<T extends DocumentFolderDestinati
 
 export function countDocumentsInFolderTrees<T extends DocumentFolderDestination>(
   folders: T[],
-  documents: Array<{ folder_id: string | null }>,
+  documents: Array<{ folder_id: string | null; count?: number }>,
 ): Map<string, number> {
   const byId = new Map(folders.map(folder => [folder.id, folder]));
   const counts = new Map(folders.map(folder => [folder.id, 0]));
@@ -134,7 +134,7 @@ export function countDocumentsInFolderTrees<T extends DocumentFolderDestination>
     let current = byId.get(document.folder_id);
     while (current && !visited.has(current.id)) {
       visited.add(current.id);
-      counts.set(current.id, (counts.get(current.id) ?? 0) + 1);
+      counts.set(current.id, (counts.get(current.id) ?? 0) + (document.count ?? 1));
       current = current.parent_id ? byId.get(current.parent_id) : undefined;
     }
   }

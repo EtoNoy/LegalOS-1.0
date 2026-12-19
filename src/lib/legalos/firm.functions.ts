@@ -1,3 +1,4 @@
+import { registerCounts, registerFilters } from './document-register';
 import { taskChanges, taskEditSchema } from './task-edit';
 /* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
 
@@ -1169,12 +1170,39 @@ export const getFirmDocumentById = createServerFn({ method: 'POST' })
 export const getFirmDocumentPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmInput.extend({
-    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
+    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid(), legacy: z.boolean().optional() }).optional(),
     limit: z.number().int().min(1).max(100).default(100),
     search: z.string().trim().max(100).optional(),
+    filters: registerFilters.optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
+    if (data.filters && !data.before?.legacy) {
+      const result = await context.supabase.rpc('document_register_page', {
+        _firm_id: data.firmId,
+        _search: data.search?.trim() ?? '',
+        ...(data.before ? { _before_created_at: data.before.createdAt, _before_id: data.before.id } : {}),
+        _limit: data.limit,
+        _filters: data.filters,
+      });
+      // Restrict compatibility fallback to older installations missing this RPC.
+      if (data.before || result.error?.code !== 'PGRST202') {
+        fail(result.error);
+        const payload = z.object({
+          total: z.number().int().nonnegative(),
+          records: z.array(z.object({ id: z.uuid(), matter_exists: z.boolean() }).passthrough()),
+          nextCursor: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).nullable(),
+          libraryCounts: data.before ? registerCounts.nullable() : registerCounts,
+        }).parse(result.data);
+        return {
+          records: payload.records as unknown as Tables<'documents'>[],
+          total: payload.total,
+          nextCursor: payload.nextCursor,
+          libraryCounts: payload.libraryCounts,
+          matterIntegrityMetadataAvailable: true,
+        };
+      }
+    }
     const searchRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
       functionName: string,
       args: Record<string, unknown>,
@@ -1188,10 +1216,12 @@ export const getFirmDocumentPage = createServerFn({ method: 'GET' })
     });
     fail(result.error);
     const payload = result.data ?? { records: [], total: 0, nextCursor: null };
+    if (payload.nextCursor) Object.assign(payload.nextCursor, { legacy: true });
     return {
       records: (payload.records ?? []) as unknown as Tables<'documents'>[],
       total: Number(payload.total ?? 0),
       nextCursor: payload.nextCursor ?? null,
+      libraryCounts: null,
       matterIntegrityMetadataAvailable: payload.matterIntegrityMetadataAvailable === true,
     };
   });

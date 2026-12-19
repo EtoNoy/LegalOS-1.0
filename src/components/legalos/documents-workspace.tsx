@@ -1,3 +1,4 @@
+import { categoryCounts, registerDays } from '@/lib/legalos/document-register';
 import { saveDocumentDownload } from '@/lib/legalos/document-download';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -585,10 +586,16 @@ export function DocumentsWorkspace() {
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: !!firmId && !!selectedDoc?.id,
   });
+  const registerFilter = {
+    quickView, filingScope, folderId: selectedFolderId, status: statusFilter,
+    category: categoryFilter, categoryGroup: folder, clientId: clientFilter,
+    matterId: matterFilter === 'all' ? '' : matterFilter,
+    days: registerDays(recentOnly, dateRange),
+  };
   const docsQuery = useInfiniteQuery({
-    queryKey: ['firm', firmId, 'documents-library', documentSearchQuery],
+    queryKey: ['firm', firmId, 'documents-library', documentSearchQuery, registerFilter],
     initialPageParam: null as { createdAt: string; id: string } | null,
-    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, before: pageParam ?? undefined, limit: 100, search: documentSearchQuery || undefined } }),
+    queryFn: ({ pageParam }) => getDocumentPage({ data: { firmId, before: pageParam ?? undefined, limit: 100, search: documentSearchQuery || undefined, filters: registerFilter } }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: !!firmId,
   });
@@ -599,7 +606,12 @@ export function DocumentsWorkspace() {
   const docs = useMemo(() => (docsQuery.data?.pages.flatMap(page => page.records) ?? []) as Doc[], [docsQuery.data]);
   const documentFolders = useMemo(() => (foldersQuery.data ?? []) as DocumentFolder[], [foldersQuery.data]);
   const folderPathById = useMemo(() => buildDocumentFolderPathMap(documentFolders), [documentFolders]);
-  const folderDocumentCounts = useMemo(() => countDocumentsInFolderTrees(documentFolders, docs), [documentFolders, docs]);
+  const libraryCounts = docsQuery.data?.pages[0]?.libraryCounts;
+  const categoryTotals = useMemo(() => categoryCounts(libraryCounts?.categories), [libraryCounts]);
+  const folderDocumentCounts = useMemo(() => countDocumentsInFolderTrees(documentFolders,
+    libraryCounts?.folders
+      ? Object.entries(libraryCounts.folders).map(([folder_id, count]) => ({ folder_id, count }))
+      : docs), [documentFolders, libraryCounts, docs]);
   const selectedDocumentsForBulk = docs.filter(document => selectedDocumentIds.includes(document.id));
   const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document => {
     const nextMatterId = bulkMatter !== '__unchanged__'
@@ -706,7 +718,11 @@ export function DocumentsWorkspace() {
       toast.dismiss(loading);
     };
   }, [firmId, searchRequest, getDocumentById, clearSearchRequest]);
-  const categories = [...new Set(docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value))].sort();
+  const categories = [...new Set([
+    ...Object.keys(libraryCounts?.categories ?? {}).filter(label => label !== 'Uncategorised'),
+    ...(categoryFilter === 'all' ? [] : [categoryFilter]),
+    ...docs.map(doc => doc.category?.trim()).filter((value): value is string => !!value),
+  ])].sort();
   const categoryFolders = uniqueDocumentCategories(categories, folders);
   const configuredDefaultCategory = documentDefaultsQuery.data?.defaultDocumentCategory?.trim() ?? '';
   const configuredFolderTemplate = (documentDefaultsQuery.data?.folderTemplate ?? '').split(/\r?\n/).map(item => item.trim()).filter(Boolean);
@@ -756,8 +772,8 @@ export function DocumentsWorkspace() {
   const selectedFolderDescendantIds = useMemo(() => selectedFolderId ? getDocumentFolderDescendantIds(documentFolders, selectedFolderId) : new Set<string>(), [documentFolders, selectedFolderId]);
   // Counts derived from the infinite-query pages are only authoritative once the
   // full, unfiltered library has loaded. Never display a partial count as a total.
-  const documentCountsComplete = !documentSearchQuery && !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
-  const folderDocumentCount = (folderId: string) => documentCountsComplete ? folderDocumentCounts.get(folderId) ?? 0 : null;
+  const documentCountsComplete = !documentSearchQuery && !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError && (!libraryCounts || docs.length === libraryCounts.all);
+  const folderDocumentCount = (folderId: string) => documentCountsComplete || libraryCounts?.folders ? folderDocumentCounts.get(folderId) ?? 0 : null;
   const folderDeleteTitle = (folderId: string) => {
     const count = folderDocumentCount(folderId);
     if (count === null) return 'Document count is still loading; the server will verify before deletion';
@@ -785,14 +801,16 @@ export function DocumentsWorkspace() {
   const getClientMatters = (clientId: string) => mattersByClient.get(clientId) ?? [];
   const uploadClients = clients.filter(client => client.name.toLowerCase().includes(uploadClientSearch.trim().toLowerCase()));
   const needsMatterRelationshipReview = quickView === 'missing-client' || quickView === 'orphaned-matter';
-  const documentIntegrityReviewComplete = !docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError;
+  const documentIntegrityReviewComplete = !!libraryCounts || (!docsQuery.isPending && !docsQuery.hasNextPage && !docsQuery.isError);
   const hasMatterIntegrityMetadata = docsQuery.data?.pages.every(page => page.matterIntegrityMetadataAvailable) ?? false;
   const matterRelationshipReviewComplete = documentIntegrityReviewComplete && (hasMatterIntegrityMetadata || (!mattersQuery.isPending && !mattersQuery.hasNextPage && !mattersQuery.isError));
   const relationshipReviewComplete = needsMatterRelationshipReview ? matterRelationshipReviewComplete : documentIntegrityReviewComplete;
   const searchPending = search.trim() !== documentSearchQuery;
   const visible = useMemo(() => {
     if (searchPending) return [];
-    const filtered = docs.filter(doc => {
+    // Server pages are already filtered against all authorised rows. Rechecking
+    // against partial local picker data can discard valid results.
+    const filtered = libraryCounts ? [...docs] : docs.filter(doc => {
       const matter = getMatter(doc.matter_id);
       // search_firm_documents already matched related names across all pages.
       // Unloaded relationship pickers must not hide those matches.
@@ -825,7 +843,7 @@ export function DocumentsWorkspace() {
       }
       return compareDocumentDates(a.created_at, b.created_at, 'desc');
     });
-  }, [docs, getClient, getMatter, selectedFolderDescendantIds, relationshipReviewComplete, searchPending, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
+  }, [docs, libraryCounts, getClient, getMatter, selectedFolderDescendantIds, relationshipReviewComplete, searchPending, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
   const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
@@ -845,7 +863,7 @@ export function DocumentsWorkspace() {
     });
     return matches.length ? [{ file, matches }] : [];
   });
-  const quickViewCounts = getDocumentQuickViewCounts(docs.map(doc => {
+  const quickViewCounts = libraryCounts ?? getDocumentQuickViewCounts(docs.map(doc => {
     const matter = getMatter(doc.matter_id);
     const hasServerMatterMetadata = typeof doc.matter_exists === 'boolean';
     return {
@@ -982,7 +1000,7 @@ export function DocumentsWorkspace() {
       return;
     }
     const reviewKey = needsMatterRelationshipReview ? 'matter-relationships' : 'document-files';
-    if (relationshipReviewComplete || relationshipReviewRequestedFor === reviewKey || relationshipReviewLoading || docsQuery.isPending || (needsMatterRelationshipReview && mattersQuery.isPending) || docsQuery.isFetchingNextPage || (needsMatterRelationshipReview && mattersQuery.isFetchingNextPage)) return;
+    if (docsQuery.isError || relationshipReviewComplete || relationshipReviewRequestedFor === reviewKey || relationshipReviewLoading || docsQuery.isPending || (needsMatterRelationshipReview && mattersQuery.isPending) || docsQuery.isFetchingNextPage || (needsMatterRelationshipReview && mattersQuery.isFetchingNextPage)) return;
     setRelationshipReviewRequestedFor(reviewKey);
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
   }, [loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
@@ -1158,28 +1176,28 @@ export function DocumentsWorkspace() {
           <div className="documents-column-menu-content">
             {documentColumnOptions.map(option => <label key={option.key}><input type="checkbox" checked={visibleDocumentColumns[option.key]} onChange={() => toggleDocumentColumn(option.key)}/>{option.label}</label>)}
             <button type="button" onClick={resetDocumentColumns}>Reset columns</button>
-            <small>Display preferences saved on this device.</small>
+            <small>Display preferences sync with your account.</small>
           </div>
         </details>}
       </div>
     </div>}
-    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor('matter-relationships'); void loadAllRelationshipRecords(true); }}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
+    {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !docsQuery.isPending && !docsQuery.isError && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor('matter-relationships'); void loadAllRelationshipRecords(true); }}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
     <div className="documents-layout">
       <aside className="documents-sidebar">
         <div className="documents-side-title">LIBRARY</div>
-        <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search} onClick={resetLibraryFilters}><FolderOpen size={16}/> All documents <span>{totalDocuments}</span></button>
-        <button className={recentOnly ? 'document-folder active' : 'document-folder'} aria-pressed={recentOnly} onClick={selectRecentDocuments}><History size={15}/> Recently added <span>{docs.filter(doc => matchesDocumentDateRange(doc.created_at, '30')).length}</span></button>
-        <button className={quickView === 'unfiled' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'unfiled'} onClick={() => selectLibraryView('unfiled')}><Folder size={15}/> No folder assigned <span>{quickViewCounts.unfiled}</span></button>
-        <button className={quickView === 'needs-filing' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'needs-filing'} onClick={() => selectLibraryView('needs-filing')}><Archive size={15}/> Needs filing <span>{quickViewCounts.needsFiling}</span></button>
-        <button className={quickView === 'review' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'review'} onClick={() => selectLibraryView('review')}><Eye size={15}/> Needs review <span>{quickViewCounts.review}</span></button>
-        <button className={quickView === 'final' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'final'} onClick={() => selectLibraryView('final')}><FileText size={15}/> Final <span>{quickViewCounts.final}</span></button>
-        <button className={quickView === 'archived' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'archived'} onClick={() => selectLibraryView('archived')}><Archive size={15}/> Archived <span>{quickViewCounts.archived}</span></button>
-        <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{docs.filter(doc => !doc.matter_id).length}</span></button>
+        <button className={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search ? 'document-folder active' : 'document-folder'} aria-pressed={folder === 'All documents' && quickView === 'all' && filingScope === 'all' && clientFilter === 'all' && matterFilter === 'all' && !recentOnly && statusFilter === 'all' && categoryFilter === 'all' && dateRange === 'all' && !search} onClick={resetLibraryFilters}><FolderOpen size={16}/> All documents <span>{libraryCounts?.all ?? (documentCountsComplete ? totalDocuments : '…')}</span></button>
+        <button className={recentOnly ? 'document-folder active' : 'document-folder'} aria-pressed={recentOnly} onClick={selectRecentDocuments}><History size={15}/> Recently added <span>{libraryCounts?.recent ?? (documentCountsComplete ? docs.filter(doc => matchesDocumentDateRange(doc.created_at, '30')).length : '…')}</span></button>
+        <button className={quickView === 'unfiled' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'unfiled'} onClick={() => selectLibraryView('unfiled')}><Folder size={15}/> No folder assigned <span>{libraryCounts || documentCountsComplete ? quickViewCounts.unfiled : '…'}</span></button>
+        <button className={quickView === 'needs-filing' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'needs-filing'} onClick={() => selectLibraryView('needs-filing')}><Archive size={15}/> Needs filing <span>{libraryCounts || documentCountsComplete ? quickViewCounts.needsFiling : '…'}</span></button>
+        <button className={quickView === 'review' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'review'} onClick={() => selectLibraryView('review')}><Eye size={15}/> Needs review <span>{libraryCounts || documentCountsComplete ? quickViewCounts.review : '…'}</span></button>
+        <button className={quickView === 'final' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'final'} onClick={() => selectLibraryView('final')}><FileText size={15}/> Final <span>{libraryCounts || documentCountsComplete ? quickViewCounts.final : '…'}</span></button>
+        <button className={quickView === 'archived' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'archived'} onClick={() => selectLibraryView('archived')}><Archive size={15}/> Archived <span>{libraryCounts || documentCountsComplete ? quickViewCounts.archived : '…'}</span></button>
+        <button className={filingScope === 'unlinked' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={filingScope === 'unlinked' && clientFilter === 'all'} onClick={selectNoMatterDocuments}><Folder size={15}/> No matter linked <span>{libraryCounts?.noMatter ?? (documentCountsComplete ? quickViewCounts.noMatter : '…')}</span></button>
          <div className="documents-side-title documents-side-subtitle">RECORD CHECKS</div>
-         {(quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file') && !relationshipReviewComplete && <div className="documents-client-empty" role={relationshipReviewError ? 'alert' : 'status'}>
+         {(quickView === 'missing-client' || quickView === 'orphaned-matter' || quickView === 'no-file') && !docsQuery.isPending && !docsQuery.isError && !relationshipReviewComplete && <div className="documents-client-empty" role={relationshipReviewError ? 'alert' : 'status'}>
            {relationshipReviewLoading ? <span>Checking all accessible {needsMatterRelationshipReview && !hasMatterIntegrityMetadata ? 'matters and documents' : 'documents and their matter links'}… {docs.length.toLocaleString('en-AU')} documents loaded so far.</span> : relationshipReviewError ? <><span>Integrity review could not finish: {relationshipReviewError}</span><Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor(needsMatterRelationshipReview ? 'matter-relationships' : 'document-files'); void loadAllRelationshipRecords(needsMatterRelationshipReview); }}>Retry review</Button></> : <span>Preparing the complete integrity review…</span>}
          </div>}
-         <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{quickViewCounts.uncategorised}</span></button>
+         <button className={quickView === 'uncategorised' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'uncategorised'} onClick={() => selectLibraryView('uncategorised')}><Tag size={15}/> Uncategorised <span>{libraryCounts || documentCountsComplete ? quickViewCounts.uncategorised : '…'}</span></button>
          <button className={quickView === 'no-file' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'no-file'} onClick={() => selectLibraryView('no-file')}><FileText size={15}/> No stored file <span>{documentIntegrityReviewComplete ? quickViewCounts.noFile : '…'}</span></button>
          <button className={quickView === 'missing-client' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'missing-client'} onClick={() => selectLibraryView('missing-client')}><UserRound size={15}/> Matter missing client <span>{matterRelationshipReviewComplete ? quickViewCounts.missingClient : '…'}</span></button>
          <button className={quickView === 'orphaned-matter' ? 'document-folder active' : 'document-folder'} aria-pressed={quickView === 'orphaned-matter'} onClick={() => selectLibraryView('orphaned-matter')}><BriefcaseBusiness size={15}/> Orphaned matter <span>{matterRelationshipReviewComplete ? quickViewCounts.orphanedMatter : '…'}</span></button>
@@ -1190,7 +1208,7 @@ export function DocumentsWorkspace() {
         {visiblePersistentFolders.map(item => <div className="document-client-tree-row" key={item.id}>{renamingFolderId === item.id ? <div className="documents-client-controls document-folder-actions"><form onSubmit={event => { event.preventDefault(); renameFolderMutation.mutate(); }}><input className="field" aria-label="Renamed folder" maxLength={120} value={renamedFolderName} onChange={event => setRenamedFolderName(event.target.value)}/><Button size="sm" type="submit" disabled={!renamedFolderName.trim() || renameFolderMutation.isPending}>Rename</Button></form><form onSubmit={event => { event.preventDefault(); moveFolderMutation.mutate(); }}><select className="select-field" aria-label="Move folder under" value={moveFolderParentId} onChange={event => setMoveFolderParentId(event.target.value)}><option value="">Root level</option>{compatibleFolderParents(item.id).map(candidate => <option key={candidate.id} value={candidate.id}>{getFolderPath(candidate.id)}</option>)}</select><Button size="sm" type="submit" disabled={moveFolderMutation.isPending}>Move</Button></form><Button size="sm" type="button" variant="ghost" onClick={() => setRenamingFolderId('')}>Cancel</Button></div> : <><>{documentFolders.some(candidate => candidate.parent_id === item.id && availableFolders.some(available => available.id === candidate.id)) ? <button type="button" className="document-client-expand" aria-label={(expandedPersistentFolderIds.includes(item.id) ? 'Collapse ' : 'Expand ') + item.name} aria-expanded={expandedPersistentFolderIds.includes(item.id)} title={expandedPersistentFolderIds.includes(item.id) ? 'Collapse subfolders' : 'Expand subfolders'} onClick={() => setExpandedPersistentFolderIds(current => current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])}>{expandedPersistentFolderIds.includes(item.id) ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}</button> : <span className="document-client-expand-spacer"/>}<button key={item.id + '-select'} className={selectedFolderId === item.id ? 'document-folder active' : 'document-folder'} aria-pressed={selectedFolderId === item.id} style={{ paddingLeft: 10 + getFolderPath(item.id).split(' / ').length * 12 }} onClick={() => selectPersistentFolder(item.id)}><Folder size={14}/><span className="document-client-name">{item.name}</span><span>{folderDocumentCount(item.id) ?? '…'}</span></button></><button type="button" className="document-client-expand" aria-label={'Manage ' + item.name} title="Rename or move folder" onClick={() => { setRenamingFolderId(item.id); setRenamedFolderName(item.name); setMoveFolderParentId(item.parent_id ?? ''); }}><Pencil size={12}/></button><button type="button" className="document-client-expand" aria-label={'Delete empty folder ' + item.name} title={folderDeleteTitle(item.id)} disabled={folderHasDocuments(item.id) || documentFolders.some(candidate => candidate.parent_id === item.id) || deleteFolderMutation.isPending} onClick={() => { if (window.confirm('Delete the empty folder "' + item.name + '"?')) deleteFolderMutation.mutate(item.id); }}><Trash2 size={12}/></button></>}</div>)}
         {!availableFolders.length && <p className="documents-client-empty">No folders in this filing destination.</p>}
         <div className="documents-side-title documents-side-subtitle">CATEGORIES</div>
-        {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{documentCountsComplete ? docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length : '…'}</span></button>)}</div>) }
+        {folderGroups.map(group => <div className="document-folder-group" key={group.name}><button className="document-folder-group-toggle" aria-expanded={expandedFolderGroups.includes(group.name)} onClick={() => setExpandedFolderGroups(current => current.includes(group.name) ? current.filter(name => name !== group.name) : [...current, group.name])}><span>{group.name}</span><ChevronDown size={14} className={expandedFolderGroups.includes(group.name) ? 'is-expanded' : ''}/></button>{expandedFolderGroups.includes(group.name) && group.items.map(item => <button key={item} className={folder === item ? 'document-folder active' : 'document-folder'} onClick={() => selectCategoryView(item)}><Folder size={15}/><span className="document-client-name">{item}</span><span>{categoryTotals ? categoryTotals.get(item.replaceAll('_',' ').toLowerCase()) ?? 0 : documentCountsComplete ? docs.filter(doc => getFolder(doc).toLowerCase() === item.toLowerCase()).length : '…'}</span></button>)}</div>) }
         <div className="documents-side-title client-folder-title">CLIENT FILES</div>
         <button className={clientFilter === 'all' && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={clientFilter === 'all' && matterFilter === 'all'} onClick={resetLibraryFilters}><UserRound size={15}/> All clients <span>{clients.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search clients" placeholder="Find a client…" value={clientSearch} onChange={event => setClientSearch(event.target.value)}/><select className="select-field" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event => setClientStatusFilter(event.target.value)}><option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option></select></div>
@@ -1200,7 +1218,7 @@ export function DocumentsWorkspace() {
   return <div className="document-client-tree-node" key={client.id}>
     <div className="document-client-tree-row">
       <button className={clientFilter === client.id && matterFilter === 'all' ? 'document-folder active' : 'document-folder'} aria-pressed={clientFilter === client.id && matterFilter === 'all'} onClick={() => selectClientWorkspace(client.id)}>
-        <UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span><span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span>
+        <UserRound size={15}/><span className="document-client-name"><span>{client.name}</span><small>{pretty(client.status)}</small></span>{documentCountsComplete && <span>{docs.filter(doc => getClient(doc)?.id === client.id).length}</span>}
       </button>
       <button type="button" className="document-client-expand" aria-label={expanded ? `Collapse matters for ${client.name}` : `Expand matters for ${client.name}`} aria-expanded={expanded} onClick={() => setExpandedClientIds(current => expanded ? current.filter(id => id !== client.id) : [...current, client.id])}>
         <ChevronDown size={13} className={expanded ? 'is-expanded' : ''}/>
@@ -1208,7 +1226,7 @@ export function DocumentsWorkspace() {
     </div>
     {expanded && <div className="document-client-matter-tree">
       {clientMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-client-matter active' : 'document-client-matter'} aria-pressed={matterFilter === matter.id} onClick={() => selectMatterWorkspace(matter)}>
-        <BriefcaseBusiness size={12}/><span><span>{matter.title}</span><small>{matter.reference || 'Matter'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span>
+        <BriefcaseBusiness size={12}/><span><span>{matter.title}</span><small>{matter.reference || 'Matter'}</small></span>{documentCountsComplete && <span>{docs.filter(doc => doc.matter_id === matter.id).length}</span>}
       </button>)}
       {!clientMatters.length && <span className="document-client-no-matters">{mattersQuery.hasNextPage ? 'Load more matters to check this client' : 'No matters'}</span>}
     </div>}
@@ -1219,12 +1237,12 @@ export function DocumentsWorkspace() {
         <div className="documents-side-title client-folder-title">MATTER FILES</div>
         <button className={matterFilter === 'all' && clientFilter === 'all' ? 'document-folder active' : 'document-folder'} onClick={resetLibraryFilters}><BriefcaseBusiness size={15}/> All matters <span>{matters.length}</span></button>
         <div className="documents-client-controls"><input className="field" aria-label="Search matters" placeholder="Find a matter or client…" value={matterSearch} onChange={event => setMatterSearch(event.target.value)}/></div>
-        {sidebarMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-folder active' : 'document-folder'} aria-pressed={matterFilter === matter.id} onClick={() => selectMatterWorkspace(matter)}><BriefcaseBusiness size={15}/><span className="document-client-name"><span>{matter.title}</span><small>{matter.reference || clientIndex.get(matter.client_id ?? '')?.name || 'No client linked'}</small></span><span>{docs.filter(doc => doc.matter_id === matter.id).length}</span></button>)}
+        {sidebarMatters.map(matter => <button key={matter.id} className={matterFilter === matter.id ? 'document-folder active' : 'document-folder'} aria-pressed={matterFilter === matter.id} onClick={() => selectMatterWorkspace(matter)}><BriefcaseBusiness size={15}/><span className="document-client-name"><span>{matter.title}</span><small>{matter.reference || clientIndex.get(matter.client_id ?? '')?.name || 'No client linked'}</small></span>{documentCountsComplete && <span>{docs.filter(doc => doc.matter_id === matter.id).length}</span>}</button>)}
         {mattersQuery.hasNextPage && <Button size="sm" variant="outline" disabled={mattersQuery.isFetchingNextPage} onClick={() => mattersQuery.fetchNextPage()}>{mattersQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
         {!sidebarMatters.length && <p className="documents-client-empty">No matters match this search.</p>}
        </aside>
       <section className="documents-main">
-        <div className="documents-toolbar"><div><h2>{activeFolder?.name ?? (recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder)}</h2><p>{activeFolder && <><span className="documents-folder-breadcrumbs" role="navigation" aria-label="Folder path">{activeFolderBreadcrumbs.map((crumb, index) => <span key={crumb.id}>{index > 0 && <span aria-hidden="true">›</span>}<button type="button" aria-current={index === activeFolderBreadcrumbs.length - 1 ? 'location' : undefined} onClick={() => selectPersistentFolder(crumb.id)}>{crumb.name}</button></span>)}</span><span aria-hidden="true"> · </span></>}{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} matching loaded records · ${totalDocuments} ${documentSearchQuery ? 'search results' : 'total firm records'}` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, folder, client, matter, category or record ID…" aria-label="Search documents" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
+        <div className="documents-toolbar"><div><h2>{activeFolder?.name ?? (recentOnly ? 'Recently added' : matterFilter !== 'all' ? matters.find(item => item.id === matterFilter)?.title ?? folder : clientFilter !== 'all' && clientFilter !== 'unassigned' ? clients.find(item => item.id === clientFilter)?.name ?? folder : clientFilter === 'unassigned' ? 'No matter linked' : folder)}</h2><p>{activeFolder && <><span className="documents-folder-breadcrumbs" role="navigation" aria-label="Folder path">{activeFolderBreadcrumbs.map((crumb, index) => <span key={crumb.id}>{index > 0 && <span aria-hidden="true">›</span>}<button type="button" aria-current={index === activeFolderBreadcrumbs.length - 1 ? 'location' : undefined} onClick={() => selectPersistentFolder(crumb.id)}>{crumb.name}</button></span>)}</span><span aria-hidden="true"> · </span></>}{visible.length ? `Showing ${page.start}–${page.end} of ${visible.length} loaded · ${totalDocuments} ${libraryCounts ? 'matching records' : documentSearchQuery ? 'search results' : 'total firm records'}` : `0 of ${docs.length} loaded records`}</p></div><div className="documents-toolbar-actions"><div className="directory-search"><Search size={14}/><input className="field" placeholder="Search name, folder, client, matter, category or record ID…" aria-label="Search documents" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></div><Button size="sm" variant="outline" onClick={exportDocuments} disabled={!visible.length} title="Export the currently filtered, loaded records"><Download size={14}/> Export CSV</Button></div></div>
         {(activeMatter || activeClientContext) && <section className="documents-context-header" aria-label="Selected filing context">
   <div className="documents-context-breadcrumb">
     {activeClientContext && <div className="documents-context-node"><span>CLIENT</span><strong>{activeClientContext.name}</strong>{!activeMatter && <small>Client-level and matter-level records</small>}</div>}
@@ -1333,9 +1351,9 @@ export function DocumentsWorkspace() {
         ) : (
           <div className="empty-state">
             <FolderOpen size={28}/>
-            <h2>{docs.length || documentSearchQuery ? 'No matching documents' : 'No documents in this view'}</h2>
-            <p>{docsQuery.hasNextPage ? 'No loaded records match. Load older records to continue checking.' : documentSearchQuery ? 'Try a different search or clear your filters.' : docs.length ? 'No records match the current filters.' : 'No document records.'}</p>
-            {docs.length || documentSearchQuery ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> Prepare filing</Button>}
+            <h2>{docs.length || documentSearchQuery || libraryCounts?.all ? 'No matching documents' : 'No documents in this view'}</h2>
+            <p>{docsQuery.hasNextPage ? 'No loaded records match. Load older records to continue checking.' : documentSearchQuery || libraryCounts?.all ? 'Try a different search or clear your filters.' : docs.length ? 'No records match the current filters.' : 'No document records.'}</p>
+            {docs.length || documentSearchQuery || libraryCounts?.all ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openUpload}><UploadCloud size={14}/> Prepare filing</Button>}
             {docsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={docsQuery.isFetchingNextPage} onClick={() => docsQuery.fetchNextPage()}>{docsQuery.isFetchingNextPage ? 'Loading…' : 'Load older records'}</Button>}
           </div>
         )}
