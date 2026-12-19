@@ -28,7 +28,8 @@ export function useInvalidateDates(matterId?: string) {
 }
 
 export function MatterDates({ matterId }: { matterId: string }) {
-  const zone = useScheduleZone();
+  const [addOpen, setAddOpen] = useState(false);
+  const zone = useScheduleZone(addOpen);
   const { firm, role } = useFirm();
   const firmId = firm?.id ?? '';
   const canManage = role === 'owner' || role === 'solicitor';
@@ -39,7 +40,6 @@ export function MatterDates({ matterId }: { matterId: string }) {
   const updateEvent = useServerFn(updateMatterEvent);
   const removeEvent = useServerFn(deleteMatterEvent);
   const saveDetails = useServerFn(updateMatterDefenceDetails);
-  const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [adjournedId, setAdjournedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);

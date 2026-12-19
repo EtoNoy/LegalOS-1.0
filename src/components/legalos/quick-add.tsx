@@ -80,7 +80,7 @@ export function QuickAdd() {
 }
 
 function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClose }: { firmId: string; canOpenMatters: boolean; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
-  const zone = useScheduleZone();
+  const zone = useScheduleZone(true);
   const queryClient = useQueryClient();
   const invalidateDates = useInvalidateDates();
   const loadMatters = useServerFn(getFirmMatterDirectory);

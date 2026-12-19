@@ -61,7 +61,8 @@ function downloadCsv(rows: CommunicationRecord[]) {
 }
 
 export function CommunicationsWorkspace() {
-  const zone = useScheduleZone();
+  const [showEditor, setShowEditor] = useState(false);
+  const zone = useScheduleZone(showEditor);
   const localDateTimeInput = () => wallInput(new Date().toISOString(), zone);
   const { firm } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
@@ -75,7 +76,6 @@ export function CommunicationsWorkspace() {
   const [directionFilter, setDirectionFilter] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const [showEditor, setShowEditor] = useState(false);
   const [selectedCommunication, setSelectedCommunication] = useState<CommunicationRecord | null>(null);
   const [clientSearch, setClientSearch] = useState('');
   const [clientId, setClientId] = useState('');

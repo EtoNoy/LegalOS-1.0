@@ -16,7 +16,8 @@ type Custody = { id: string; evidence_id: string; event_type: string; occurred_a
 
 
 export function MatterEvidence({ matterId, documents }: { matterId: string; documents: Doc[] }) {
-  const zone = useScheduleZone();
+  const [custodyFor, setCustodyFor] = useState('');
+  const zone = useScheduleZone(!!custodyFor);
   const localDateTimeInput = () => wallInput(new Date().toISOString(), zone);
   const { firm } = useFirm();
   const firmId = firm?.id ?? '';
@@ -38,7 +39,6 @@ export function MatterEvidence({ matterId, documents }: { matterId: string; docu
   const [obtainedOn, setObtainedOn] = useState('');
   const [documentId, setDocumentId] = useState('');
   const [description, setDescription] = useState('');
-  const [custodyFor, setCustodyFor] = useState('');
   const [custodyType, setCustodyType] = useState<(typeof CUSTODY_EVENT_TYPES)[number]>('received');
   const [fromPerson, setFromPerson] = useState('');
   const [toPerson, setToPerson] = useState('');

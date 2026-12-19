@@ -37,7 +37,9 @@ type MemberRow = { user_id: string; role: string; full_name: string | null; emai
 
 const PAGE_SIZE = 100;
 export function FirmCalendar() {
-  const zone = useScheduleZone();
+  const [editingTask, setEditingTask] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const zone = useScheduleZone(editingTask || showCreate);
   const time = useMemo(() => new Intl.DateTimeFormat('en-AU', { timeZone: zone, hour: '2-digit', minute: '2-digit' }), [zone]);
   const taskTime = (value: string | null) => value ? time.format(new Date(value)) : 'No time';
   // Grid utilities use local Date fields as civil coordinates only.
@@ -106,12 +108,10 @@ export function FirmCalendar() {
   const [eventKindFilter, setEventKindFilter] = useState<EventKindFilter>('all');
   const [showCompleted, setShowCompleted] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskRow | null>(null);
-  const [editingTask, setEditingTask] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editMatterId, setEditMatterId] = useState('');
   const [editAssigneeId, setEditAssigneeId] = useState('');
   const [editDueAt, setEditDueAt] = useState('');
-  const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newMatterId, setNewMatterId] = useState('');
   const [newAssigneeId, setNewAssigneeId] = useState('');

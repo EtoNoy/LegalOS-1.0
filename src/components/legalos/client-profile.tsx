@@ -46,6 +46,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const [followUpTitle, setFollowUpTitle] = useState('');
   const [followUpMatter, setFollowUpMatter] = useState('');
   const [followUpDue, setFollowUpDue] = useState('');
+  const draftZone = useScheduleZone(!!followUpDue);
 
   const profile = useQuery({
     queryKey: ['crm', firmId, 'client', clientId],
@@ -78,7 +79,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     onError: (error) => toast.error(error.message),
   });
   const followUpMutation = useMutation({
-    mutationFn: () => addFollowUp({ data: { firmId, clientId, matterId: followUpMatter, title: followUpTitle, dueAt: deadlineInstant(followUpDue, zone) } }),
+    mutationFn: () => addFollowUp({ data: { firmId, clientId, matterId: followUpMatter, title: followUpTitle, dueAt: deadlineInstant(followUpDue, draftZone) } }),
     onSuccess: async () => { await refresh(); setFollowUpOpen(false); setFollowUpTitle(''); setFollowUpDue(''); setFollowUpMatter(''); toast.success('Follow-up created.'); },
     onError: (error) => toast.error(error.message),
   });
@@ -207,7 +208,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
       {followUpOpen && <Modal title="Schedule follow-up" onClose={() => setFollowUpOpen(false)}><form className="form-stack" onSubmit={submitFollowUp}>
         <label>Related matter<select required className="select-field" value={followUpMatter} onChange={(event) => setFollowUpMatter(event.target.value)}>{matters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
         <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
-        <label>Due date and time ({zone})<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
+        <label>Due date and time ({draftZone})<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button><Button type="submit" disabled={followUpMutation.isPending}>{followUpMutation.isPending ? 'Saving…' : 'Schedule follow-up'}</Button></div>
       </form></Modal>}
     </div>

@@ -32,7 +32,9 @@ function dueLabel(value: string | null, zone: string) {
 }
 
 export function TaskWorkspace() {
-  const zone = useScheduleZone();
+  const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const zone = useScheduleZone(!!editingTask || templateOpen);
   const { firm, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const client = useQueryClient();
@@ -48,13 +50,12 @@ export function TaskWorkspace() {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskMatter, setTaskMatter] = useState('');
   const [taskDue, setTaskDue] = useState('');
+  const draftZone = useScheduleZone(!!taskDue);
   const [taskAssignee, setTaskAssignee] = useState('');
-  const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editMatter, setEditMatter] = useState('');
   const [editDue, setEditDue] = useState('');
   const [editAssignee, setEditAssignee] = useState('');
-  const [templateOpen, setTemplateOpen] = useState(false);
   const [templateId, setTemplateId] = useState(taskWorkflowTemplates[0]?.id ?? '');
   const [selectedTemplateTaskTitles, setSelectedTemplateTaskTitles] = useState<string[]>(() => taskWorkflowTemplates[0]?.tasks.map(task => task.title) ?? []);
   const [templateMatter, setTemplateMatter] = useState('');
@@ -74,7 +75,7 @@ export function TaskWorkspace() {
     enabled: !!firmId,
   });
   const createMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: deadlineInstant(taskDue, zone), assigneeId: taskAssignee || userId || '' } }),
+    mutationFn: () => createTask({ data: { firmId, title: taskTitle, matterId: taskMatter, dueAt: deadlineInstant(taskDue, draftZone), assigneeId: taskAssignee || userId || '' } }),
     onSuccess: async () => {
       setTaskTitle(''); setTaskMatter(''); setTaskDue(''); setTaskAssignee(''); setAdding(false);
       await Promise.all([
@@ -322,7 +323,7 @@ export function TaskWorkspace() {
         <label>Assign to<select className="select-field" value={taskAssignee || userId || ''} onChange={event => setTaskAssignee(event.target.value)}>
           {members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
         </select></label>
-        <label>Due date and time (optional, {zone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+        <label>Due date and time (optional, {draftZone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
         
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create task'}</Button></div>
       </form>}

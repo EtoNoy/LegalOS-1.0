@@ -215,7 +215,9 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
 }
 
 export function CrmWorkspace() {
-  const zone = useScheduleZone();
+  const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
+  const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
+  const zone = useScheduleZone(enquiryEditor !== undefined || !!followUpEnquiry);
   const { firm, role, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const queryClient = useQueryClient();
@@ -243,7 +245,6 @@ export function CrmWorkspace() {
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
   const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
-  const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -263,7 +264,6 @@ export function CrmWorkspace() {
   const [enquiryPipelineId, setEnquiryPipelineId] = useState('');
   const [enquiryAssigneeId, setEnquiryAssigneeId] = useState('');
   const [selectedPipelineId, setSelectedPipelineId] = useState('');
-  const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const [followUpDue, setFollowUpDue] = useState('');
   const [followUpTitle, setFollowUpTitle] = useState('');
   const [followUpAssignee, setFollowUpAssignee] = useState('');

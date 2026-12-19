@@ -96,6 +96,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [taskMatter, setTaskMatter] = useState('');
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDue, setTaskDue] = useState('');
+  const draftZone = useScheduleZone(!!taskDue);
   const [taskAssignee, setTaskAssignee] = useState('');
   const [documentOpen, setDocumentOpen] = useState(false);
   const [documentMatter, setDocumentMatter] = useState('');
@@ -212,7 +213,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     onError: error => toast.error(error.message),
   });
   const taskMutation = useMutation({
-    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? deadlineInstant(taskDue, zone) : '', assigneeId: taskAssignee } }),
+    mutationFn: () => createTask({ data: { firmId, matterId: taskMatter, title: taskTitle, dueAt: taskDue ? deadlineInstant(taskDue, draftZone) : '', assigneeId: taskAssignee } }),
     onSuccess: async () => { await refresh(); setTaskOpen(false); setTaskTitle(''); setTaskDue(''); setTaskAssignee(''); toast.success('Matter task created.'); },
     onError: error => toast.error(error.message),
   });
@@ -525,7 +526,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {taskOpen && <Modal title="Add matter task" onClose={() => setTaskOpen(false)}><form className="form-stack" onSubmit={submitTask}>
       <label>Matter<select required className="select-field" value={taskMatter} onChange={event => setTaskMatter(event.target.value)}><option value="">Choose a matter</option>{workspaceMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></label>
       <label>Task<input className="field" required maxLength={200} value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="e.g. Prepare and send draft contract"/></label>
-      <label>Due date and time ({zone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
+      <label>Due date and time ({draftZone})<input className="field" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)}/></label>
       <label>Assign to<select className="select-field" value={taskAssignee} onChange={event => setTaskAssignee(event.target.value)}><option value="">Me</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel(member.user_id)} ({member.role})</option>)}</select></label>
       <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTaskOpen(false)}>Cancel</Button><Button type="submit" disabled={taskMutation.isPending || !taskMatter}>{taskMutation.isPending ? 'Saving…' : 'Create task'}</Button></div>
     </form></Modal>}
