@@ -4,7 +4,7 @@ import { verifyDefiners } from "./definers.mjs";
 import { verifyRegister } from "./register.mjs";
 import { verifyDocuments } from "./documents.mjs";
 import { verifyConversion } from "./conversion.mjs";
-import { verifyBilling } from "./billing.mjs";
+import { verifyBilling, verifyCurrencyVisibility } from "./billing.mjs";
 import { Client } from "pg";
 import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -180,6 +180,7 @@ try {
     console.log("Passed stale task assignment and deadline preservation checks");
     await verifyRegister(db, second, restrict, grant, login);
     await verifyBilling(db, second, restrict, grant, revokeDuring);
+    await verifyCurrencyVisibility(db, login);
     await verifyConversion(db, second);
     await verifyDocuments(db, second, restrict, grant, revokeDuring);
   } finally {

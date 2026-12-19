@@ -54,3 +54,72 @@ export async function verifyBilling(owner, solicitor, restrict, grant, revokeDur
     "Passed invoice retry, concurrent payment, overpayment and restricted billing checks",
   );
 }
+
+// Same client, different matters. Restrict only the AUD matter and verify
+// every balance and collection projection, including the paid invoice above.
+export async function verifyCurrencyVisibility(db, login) {
+  const firm = "md5('firm')::uuid";
+  const issue = async (matter, partial) => {
+    const {
+      rows: [{ id }],
+    } = await db.query(
+      `
+      select create_firm_invoice(${firm},md5($1)::uuid,null,current_date-10,current_date-4,null,
+      '[{"description":"Advice","quantity":2,"unitPriceCents":5000}]',gen_random_uuid()) id`,
+      [matter],
+    );
+    await db.query(`select issue_firm_invoice(${firm},$1)`, [id]);
+    await db.query(
+      `select record_invoice_payment(${firm},$1,$2,'bank_transfer',current_date-1,gen_random_uuid())`,
+      [id, partial],
+    );
+    return id;
+  };
+  await db.query("begin");
+  try {
+    await login(db, 1);
+    await db.query(`insert into matters(id,firm_id,title,client_id)
+      values(md5('second')::uuid,${firm},'Separate engagement',md5('client')::uuid)`);
+    const aud = await issue("matter", 1500);
+    await db.query(`insert into firm_settings(firm_id,billing) values(${firm},'{"currency":"NZD","taxRate":10}')
+      on conflict(firm_id) do update set billing=excluded.billing`);
+    const nzd = await issue("second", 3000);
+    await db.query(`select set_matter_access(${firm},md5('matter')::uuid,true,'{}')`);
+    const totals = `select invoice_id,paid_cents::int paid from get_invoice_payment_totals(${firm},$1::uuid[]) order by paid`;
+    const report = `select get_firm_analytics(${firm},current_date-7,current_date)->'overview' data`;
+    const outstanding = (currency, amountCents) => ({
+      currency,
+      invoiceCount: 1,
+      amountCents,
+      overdueInvoiceCount: 1,
+      overdueCents: amountCents,
+    });
+    const full = (await db.query(report)).rows[0].data;
+    assert.deepEqual(full.outstandingByCurrency, [
+      outstanding("AUD", 8500),
+      outstanding("NZD", 8000),
+    ]);
+    assert.deepEqual(full.collectedByCurrency, [
+      { currency: "AUD", amountCents: 16500 },
+      { currency: "NZD", amountCents: 3000 },
+    ]);
+    const visible = { invoice_id: nzd, paid: 3000 };
+    assert.deepEqual((await db.query(totals, [[aud, nzd]])).rows, [
+      { invoice_id: aud, paid: 1500 },
+      visible,
+    ]);
+    await login(db, 2);
+    const scoped = (await db.query(report)).rows[0].data;
+    assert.deepEqual(scoped.outstandingByCurrency, [outstanding("NZD", 8000)]);
+    assert.deepEqual(scoped.collectedByCurrency, [{ currency: "NZD", amountCents: 3000 }]);
+    assert.deepEqual((await db.query(totals, [[aud, nzd, nzd]])).rows, [visible]);
+    const items = `select description from get_firm_invoice_items(${firm},$1)`;
+    assert.deepEqual((await db.query(items, [nzd])).rows, [{ description: "Advice" }]);
+    await assert.rejects(db.query(items, [aud]), { code: "42501" });
+    console.log(
+      "Passed mixed-currency tax, partial payments, line items and ethical-wall analytics",
+    );
+  } finally {
+    await db.query("rollback");
+  }
+}
