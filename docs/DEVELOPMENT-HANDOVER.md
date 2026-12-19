@@ -78,11 +78,11 @@ Known future or incomplete areas include OCR/full-text document content search, 
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
 - Organisation plan: Free (latest known).
-- Live migration versions: 93.
-- Repository migration files: 93.
+- Live migration versions: 94.
+- Repository migration files: 94.
 - Version lists: identical, verified by comparing all version prefixes against the live migration ledger.
 
-Latest applied version `20261219141614` adds a register export. Version `20261219135957` serializes calendar feed replacement and revocation. Section 21 covers the register and calendar changes. The earlier numbered sessions below document their own historical checkpoints.
+Latest applied version `20261219142018` requires upload extensions. Version `20261219141614` adds a register export. Version `20261219135957` serializes calendar feed replacement and revocation. Section 21 covers the register and calendar changes. The earlier numbered sessions below document their own historical checkpoints.
 
 The exact migration history is in `supabase/migrations/`; do not rename or modify deployed migrations. Add forward-only migrations.
 
@@ -531,3 +531,5 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - The result is ephemeral. A match confirms agreement with the recorded size and upload fingerprint at check time. It grants no permissions, cannot change version status and cannot establish safety, authenticity or a trusted original. Missing metadata prevents a full match. The production build placed the verifier in the server bundle only. Tested the actual Supabase SDK with synthetic Storage and PostgREST responses, including cancellation, interrupted access and changes during verification. Hosted Storage and worker limits still require staging.
 - 978689e routes inline previews through the same bounded byte reader as downloads. It compares any recorded size and fingerprint, checks a supported file header and presents a temporary local URL that expires after 60 seconds. Header checks are not full parsing or malware detection. Test native PDF viewers and large files in hosted browsers.
 - Applied 20261219141614_export_document_register after replay. All 93 versions aligned. Verified exact live body, STABLE, SECURITY INVOKER, empty path and authenticated-only access among API roles. Regenerated types. tests/database/register.mjs exercises cross-firm, suspended and restricted visibility, field allowlisting, a 551-record nested search, the exact 1,000-record limit and refusal above it. This read-only function reuses document_register_page with up to ten page calls per snapshot. Profile large libraries on staging. The 4 MiB JSON cap and 64-level folder limit can also prevent a complete export.
+- 06a3899 adds the CSV control for a complete filtered snapshot. It checks the expected count, sorts all returned rows, applies the existing CSV escaping, and cancels downloads when scope changes. Older installations without document_register_page retain a labelled loaded-only export. Main register sorting still operates on loaded pages.
+- Applied 20261219142018_require_document_file_extensions after a failed local rejection test. SQL now handles NULL extensions directly and rejects names with no stem for both initial versions and revisions. Verified both live bodies and grants, unchanged function signatures, and 94 identical ordered migration versions. Browser checks run before allocating new records. Server and browser use the same extension mapping. Existing files were untouched.

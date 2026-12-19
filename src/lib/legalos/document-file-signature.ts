@@ -10,6 +10,28 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   tif: 'image/tiff', tiff: 'image/tiff', webp: 'image/webp',
 };
 
+function extensionOf(filename: string): string {
+  const name = filename.trim().normalize('NFKC');
+  const dot = name.lastIndexOf('.');
+  if (name.length > 255 || dot <= 0 || !name.slice(0, dot).replaceAll('.', '').trim()) return '';
+  return name.slice(dot + 1).toLowerCase();
+}
+
+export function documentMimeType(filename: string) {
+  const extension = extensionOf(filename);
+  return Object.hasOwn(MIME_BY_EXTENSION, extension) ? MIME_BY_EXTENSION[extension] : undefined;
+}
+
+/** Catch invalid selections before reserving a new version or a filing record. */
+export async function validateNewUpload(file: File) {
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > 52428800) {
+    throw new Error('Select a nonempty file up to 50 MiB.');
+  }
+  const mime = documentMimeType(file.name);
+  if (!mime) throw new Error('Choose a filename with a supported file extension.');
+  await validateDocumentFileSignature(file, mime);
+}
+
 function startsWithBytes(bytes: Uint8Array, signature: number[]): boolean {
   return signature.every((value, index) => bytes[index] === value);
 }
@@ -23,8 +45,8 @@ function containsAscii(bytes: Uint8Array, value: string): boolean {
 
 /** Content-signature validation is a format check, not malware scanning. */
 export async function validateDocumentFileSignature(file: File, expectedMimeType: string): Promise<void> {
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  if (!MIME_BY_EXTENSION[extension] || MIME_BY_EXTENSION[extension] !== expectedMimeType) {
+  const extension = extensionOf(file.name);
+  if (!Object.hasOwn(MIME_BY_EXTENSION, extension) || MIME_BY_EXTENSION[extension] !== expectedMimeType) {
     throw new Error('This file extension is not supported for secure document storage.');
   }
   const header = await readFileBytes(file);

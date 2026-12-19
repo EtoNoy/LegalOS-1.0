@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateDocumentFileSignature } from './document-file-signature';
+import { documentMimeType, validateNewUpload, validateDocumentFileSignature } from './document-file-signature';
 
 // Bun's DOM File shim does not consistently expose Blob.arrayBuffer(). Keep
 // the fixture explicit so these tests exercise our parser, not the test DOM.
@@ -29,5 +29,22 @@ describe('validateDocumentFileSignature', () => {
   });
   it('rejects binary content presented as text', async () => {
     await expect(validateDocumentFileSignature(file('notes.txt', [0x00,0xff,0x00], 'text/plain'), 'text/plain')).rejects.toThrow('file contents do not match');
+  });
+});
+
+describe('document reservation preflight', () => {
+  it.each(['letter', 'pdf', 'letter.', '.pdf', '..pdf', '   .pdf', 'a.constructor', 'a.__proto__'])('rejects %s', async name => {
+    expect(documentMimeType(name)).toBeUndefined();
+    await expect(validateNewUpload(file(name, [1], 'text/plain'))).rejects.toThrow('extension');
+  });
+  it('normalises valid multipart extensions and validates the bytes', async () => {
+    expect(documentMimeType('Letter.final.PDF')).toBe('application/pdf');
+    await expect(validateNewUpload(file('Letter.final.PDF', [37,80,68,70,45], ''))).resolves.toBeUndefined();
+    await expect(validateNewUpload(file('Letter.final.PDF', [1,2,3], 'application/pdf'))).rejects.toThrow('contents');
+  });
+  it('rejects empty and oversized files before any read', async () => {
+    for (const size of [0, -1, 52428801]) {
+      await expect(validateNewUpload({ name: 'Note.txt', size } as File)).rejects.toThrow('50 MiB');
+    }
   });
 });

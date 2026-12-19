@@ -5,7 +5,10 @@ export async function verifyDocuments(owner, solicitor, restrict, grant, revokeD
   const initial = `select create_document_with_initial_version(${firm},'Advice','Letters','draft',
     null,md5('matter')::uuid,null,128,null,'{}','application/pdf',$1) result`;
   await revokeDuring(initial, ["letter.pdf"], /do not have access/);
-  await assert.rejects(solicitor.query(initial, ["letter.csv"]), /extension/);
+  const badNames = ["letter.csv", "letter", "pdf", "letter.", ".pdf", "...pdf", "   .pdf"];
+  const existing = (await owner.query("select count(*) n from documents")).rows;
+  for (const name of badNames) await assert.rejects(solicitor.query(initial, [name]), /extension/);
+  assert.deepEqual((await owner.query("select count(*) n from documents")).rows, existing);
   const {
     rows: [{ result: doc }],
   } = await solicitor.query(initial, ["letter.final.pdf"]);
@@ -55,6 +58,16 @@ export async function verifyDocuments(owner, solicitor, restrict, grant, revokeD
   assert.equal((await solicitor.query(finalize, [doc.version_id])).rows[0].status, "available");
   assert.equal((await owner.query(visible, [doc.storage_path])).rowCount, 1);
   const append = `select id,storage_path from create_document_version(${firm},$1,'advice.pdf','application/pdf',128)`;
+  for (const name of badNames) {
+    await assert.rejects(
+      solicitor.query(append.replace("'advice.pdf'", "$2"), [doc.id, name]),
+      /extension/,
+    );
+  }
+  assert.equal(
+    (await owner.query("select id from document_versions where document_id=$1", [doc.id])).rowCount,
+    1,
+  );
   await revokeDuring(append, [doc.id], /do not have access/);
   const pending = (await solicitor.query(append, [doc.id])).rows[0];
   await solicitor.query(upload, [pending.storage_path]);

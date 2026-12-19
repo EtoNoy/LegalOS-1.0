@@ -1,3 +1,4 @@
+import { documentMimeType } from './document-file-signature';
 import { registerCounts, registerFilters } from './document-register';
 import { taskChanges, taskEditSchema } from './task-edit';
 /* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
@@ -743,26 +744,6 @@ export const updateFirmTask = createServerFn({ method: 'POST' })
   });
 
 
-const legalDocumentMimeTypes: Record<string, string> = {
-  pdf: 'application/pdf',
-  doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xls: 'application/vnd.ms-excel',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ppt: 'application/vnd.ms-powerpoint',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  rtf: 'application/rtf',
-  txt: 'text/plain',
-  csv: 'text/csv',
-  eml: 'message/rfc822',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  tif: 'image/tiff',
-  tiff: 'image/tiff',
-  webp: 'image/webp',
-};
-
 export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmInput.extend({
@@ -781,8 +762,7 @@ export const createFirmDocumentUpload = createServerFn({ method: 'POST' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const extension = data.name.split('.').pop()?.toLowerCase() ?? '';
-    const mimeType = legalDocumentMimeTypes[extension];
+    const mimeType = documentMimeType(data.name);
     if (!mimeType) throw new Error('This file type is not permitted for secure document storage.');
     const safeName = data.name.normalize('NFKC').replace(/[\\/]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\.{2,}/g, '.').trim();
 
@@ -1453,8 +1433,7 @@ export const createFirmDocumentVersion = createServerFn({ method: 'POST' })
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
-    const extension = data.fileName.split('.').pop()?.toLowerCase() ?? '';
-    const mimeType = legalDocumentMimeTypes[extension];
+    const mimeType = documentMimeType(data.fileName);
     if (!mimeType) throw new Error('This file type is not permitted for secure document storage.');
     const result = await context.supabase.rpc('create_document_version', {
       _firm_id: data.firmId,

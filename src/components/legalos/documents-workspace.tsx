@@ -1,3 +1,4 @@
+import { validateNewUpload } from '@/lib/legalos/document-file-signature';
 import { DocumentExport } from './document-export';
 import { DocumentPreview } from './document-preview';
 import { readDocumentPreview } from '@/lib/legalos/document-preview';
@@ -213,6 +214,7 @@ export function DocumentsWorkspace() {
     const existing = pendingVersionUploads[pendingKey];
     let versionId = existing?.versionId ?? '';
     try {
+      if (!existing) await validateNewUpload(file);
       const createdVersion = existing ? null : await createDocumentVersion({ data: {
         firmId, documentId: selectedDoc.id, fileName: file.name, fileSize: file.size,
       } });
@@ -342,6 +344,7 @@ export function DocumentsWorkspace() {
         try {
           setUploadProgress('Preparing ' + file.name);
           const queueKey = fileQueueKey(file);
+          if (!pendingDocumentUploads[queueKey]) await validateNewUpload(file);
           const record = pendingDocumentUploads[queueKey] ?? await createDocumentUpload({ data: {
             firmId,
             name: file.name,
