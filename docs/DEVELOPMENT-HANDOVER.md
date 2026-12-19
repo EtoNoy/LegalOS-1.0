@@ -624,3 +624,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Tested feature revision 93ad363d6af8e58dd69cf5ab2a6dfcc4f8b784aa adds PracticeReview to TaskWorkspace plus practice-review domain logic, server function and tests. Existing task queue, overlap indicators and checklist RPC remain in use. [Workflow guide](PRACTICE-REVIEW.md) covers review categories, time windows, workload projections, task creation and handover CSV.
 - Verified 718 tests in 148 files, production build, TypeScript and lint with eight existing warnings. Isolated replay passed 95 migrations and 47 security function checks, cold restore and 11 recovery tests. GitHub returned no hosted runs or combined statuses for the feature revision. Tokyo ledger unchanged at 95 through 20261219211704. No live writes or public deployment.
 - Next verify hosted PostgREST joins and revocation, introduce idempotent batch retries, then support consistent paging beyond 1,000 records per source. Separate reads cannot guarantee a single snapshot or prevent simultaneous duplicate submissions. See SECURITY-REVIEW.md for remaining controls.
+
+## 27. Time billing
+
+- Connect reviewed time to draft invoice lines through a dedicated allocation register. Existing manual invoices cannot reliably identify their source entries. Label pre-existing work as unlinked and require explicit prior-billing review.

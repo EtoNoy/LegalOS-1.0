@@ -1849,6 +1849,58 @@ export type Database = {
           },
         ]
       }
+      time_invoice_links: {
+        Row: {
+          created_at: string
+          firm_id: string
+          hourly_cents: number
+          invoice_id: string
+          matter_id: string
+          minutes: number
+          position: number
+          source_updated_at: string
+          time_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          firm_id: string
+          hourly_cents: number
+          invoice_id: string
+          matter_id: string
+          minutes: number
+          position: number
+          source_updated_at: string
+          time_id: string
+        }
+        Update: {
+          created_at?: string
+          firm_id?: string
+          hourly_cents?: number
+          invoice_id?: string
+          matter_id?: string
+          minutes?: number
+          position?: number
+          source_updated_at?: string
+          time_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_invoice_links_invoice_id_firm_id_fkey"
+            columns: ["invoice_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "time_invoice_links_matter_id_firm_id_fkey"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
       user_preferences: {
         Row: {
           preferences: NonNullable<Json>
@@ -2074,6 +2126,19 @@ export type Database = {
           _search?: string
         }
         Returns: Json
+      }
+      draft_time_invoice: {
+        Args: {
+          _client: string
+          _currency: string
+          _firm: string
+          _issued: string
+          _lines: Json
+          _matter: string
+          _notes: string
+          _tax: number
+        }
+        Returns: string
       }
       export_document_register: {
         Args: { _filters: Json; _firm_id: string; _search: string }

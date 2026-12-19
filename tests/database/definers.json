@@ -11,6 +11,7 @@
     "create_document_with_initial_version(uuid, text, text, text, uuid, uuid, uuid, bigint, text, text[], text, text)",
     "create_firm(text, text, text)",
     "create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid)",
+    "draft_time_invoice(uuid, uuid, uuid, date, text, numeric, jsonb, text)",
     "fail_document_version(uuid, uuid)",
     "finalize_document_version(uuid, uuid)",
     "find_accessible_document_duplicates(uuid, text, uuid)",
