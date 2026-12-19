@@ -46,9 +46,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check existing migrations and handover for new versions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git merge-base HEAD origin/main)"
+          fi
+          node tests/database/history.mjs "$BASE_SHA"
       - run: npm ci --prefix tests/database --ignore-scripts
       - name: Replay migrations and exercise real RLS in an isolated cluster
         run: |

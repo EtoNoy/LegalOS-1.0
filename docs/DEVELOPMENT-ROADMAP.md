@@ -30,7 +30,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
 - [x] Verify repository and live Supabase migration histories are aligned.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
-- [ ] Add automated checks for migration history drift and required documentation freshness.
+- [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [ ] Document a repeatable local development and end-to-end test setup, including required environment variables by name (never values).
 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
@@ -89,7 +89,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 89 repository migrations match the connected project's 89 applied migration versions (verified 18 December 2026).
+- [x] 90 repository migrations match the connected project’s 90 applied migration versions (verified 19 December 2026).
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
