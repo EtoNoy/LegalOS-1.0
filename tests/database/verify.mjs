@@ -45,14 +45,15 @@ try {
     async function visibility(client, allowed) {
       const { rows } = await client.query(`
         select (select count(*)::int from matters) matters,
+               (select count(*)::int from communications) correspondence,
                (select count(*)::int from documents) docs,
                (select count(*)::int from document_versions) versions,
                array(select right(name,5) from storage.objects order by name) objects`);
       assert.deepEqual(
         rows[0],
         allowed
-          ? { matters: 1, docs: 1, versions: 4, objects: ["1.pdf", "2.pdf"] }
-          : { matters: 0, docs: 0, versions: 0, objects: [] },
+          ? { matters: 1, correspondence: 1, docs: 1, versions: 4, objects: ["1.pdf", "2.pdf"] }
+          : { matters: 0, correspondence: 0, docs: 0, versions: 0, objects: [] },
       );
     }
     const ids = "md5('firm')::uuid,md5('matter')::uuid";
@@ -84,7 +85,7 @@ try {
     await visibility(second, true);
     await second.query(task);
     await second.query(time);
-    console.log("Passed firm, suspension, grant, history and Storage visibility checks");
+    console.log("Passed firm, suspension, grant, correspondence, history and Storage visibility checks");
 
     // Verify actual lock contention before committing each revocation.
     async function revokeDuring(write, values = [], denied = /access is restricted/) {

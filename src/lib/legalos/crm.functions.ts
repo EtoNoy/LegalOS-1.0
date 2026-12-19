@@ -246,6 +246,7 @@ const clientProfileInput = firmIdSchema.extend({ clientId: z.uuid() });
 
 const clientActivityPageInput = firmIdSchema.extend({
   clientId: z.uuid(),
+  matterId: z.uuid().optional(),
   offset: z.number().int().min(0).max(10000000).default(0),
   limit: z.number().int().min(1).max(100).default(100),
 });
@@ -260,9 +261,17 @@ export const getClientActivityPage = createServerFn({ method: 'GET' })
       .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
     fail(client.error);
     if (!client.data) throw new Error('Client not found or you do not have permission to view it.');
-    const result = await context.supabase.from('communications')
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('firm_id', data.firmId).eq('client_id', data.clientId).eq('id', data.matterId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Matter not found or you do not have permission to view it.');
+    }
+    const records = context.supabase.from('communications')
       .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
-      .eq('firm_id', data.firmId).eq('client_id', data.clientId)
+      .eq('firm_id', data.firmId).eq('client_id', data.clientId);
+    if (data.matterId) records.eq('matter_id', data.matterId);
+    const result = await records
       .order('occurred_at', { ascending: false }).order('id', { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
     fail(result.error);

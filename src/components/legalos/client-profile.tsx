@@ -56,7 +56,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     queryKey: ['crm', firmId, 'client-activity', clientId],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getActivityPage({ data: { firmId, clientId, offset: pageParam, limit: 100 } }),
-    getNextPageParam: lastPage => lastPage.records.length === 100 ? lastPage.offset + lastPage.records.length : undefined,
+    getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
     enabled: !!firmId && !!clientId && activeTab === 'activity',
   });
   const data = profile.data;
@@ -64,7 +64,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const activities = (data?.communications ?? []) as Activity[];
   const activityRecords = (activityPagesQuery.data?.pages.flatMap(page => page.records) ?? []) as Activity[];
   const visibleActivities = filterClientActivities(activityRecords, activitySearch, activityFilter);
-  const activityTotal = data?.communicationCount ?? activities.length;
+  const activityTotal = activityPagesQuery.data?.pages[0]?.total ?? data?.communicationCount ?? activities.length;
   const followUps = (data?.tasks ?? []) as FollowUp[];
   const documents = (data?.documents ?? []) as ClientDocument[];
   const refresh = async () => {
@@ -74,7 +74,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
   const activityMutation = useMutation({
     mutationFn: () => addActivity({ data: { firmId, clientId, matterId: activityMatter, channel: activityType as 'internal_note' | 'email' | 'phone' | 'meeting' | 'other', direction: activityDirection as 'inbound' | 'outbound', subject: activitySubject, body: activityBody } }),
-    onSuccess: async () => { await refresh(); setActivityOpen(false); setActivitySubject(''); setActivityBody(''); setActivityMatter(''); toast.success(activityType === 'internal_note' ? 'Internal note saved.' : 'Activity recorded.'); },
+    onSuccess: async () => { await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'communications'] })]); setActivityOpen(false); setActivitySubject(''); setActivityBody(''); setActivityMatter(''); toast.success(activityType === 'internal_note' ? 'Internal note saved.' : 'Activity recorded.'); },
     onError: (error) => toast.error(error.message),
   });
   const followUpMutation = useMutation({

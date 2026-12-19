@@ -34,3 +34,10 @@ describe('Client activity history pagination', () => {
     expect(ui).toContain('{activityRecords.length} of {activityTotal} activities loaded');
   });
 });
+
+it('checks the matter against the selected client and scopes the count and records before paging', () => {
+  expect(pageInput).toContain('matterId: z.uuid().optional()');
+  expect(handler).toContain(".eq('firm_id', data.firmId).eq('client_id', data.clientId).eq('id', data.matterId).maybeSingle()");
+  expect(handler).toContain("if (data.matterId) records.eq('matter_id', data.matterId)");
+  expect(handler.indexOf("records.eq('matter_id'")).toBeLessThan(handler.indexOf('.range('));
+});

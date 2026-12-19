@@ -1,3 +1,4 @@
+import { MatterCorrespondence } from './matter-correspondence';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
@@ -425,9 +426,11 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         {activeMatterId && activeMatterTab === 'people' && <MatterParties matterId={activeMatterId} onChanged={refresh}/>}
         {activeMatterId && activeMatterTab === 'disclosure' && (preparationAvailability.disclosure ? <MatterDisclosure matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Disclosure register unavailable</h2><p className="muted-copy">Apply the disclosure-register database migration before using this section.</p></div>)}
         {activeMatterId && activeMatterTab === 'evidence' && (preparationAvailability.evidence && preparationAvailability.custody ? <MatterEvidence matterId={activeMatterId} documents={focusedDocuments}/> : <div role="status" className="profile-section"><h2>Evidence register unavailable</h2><p className="muted-copy">Apply the evidence-register and custody-history database migrations before using this section.</p></div>)}
+        {activeMatterId && activeMatterTab === 'activity' &&
+          <MatterCorrespondence key={activeMatterId} firmId={firmId} clientId={clientId} matterId={activeMatterId} />}
         {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'activity') && <section className="profile-section matter-activity-section">
           <div className="section-heading">
-            <div><h2>{activeMatterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{activeMatterId ? 'A chronological record of activity associated with this matter.' : 'Court events, communications, tasks, document records and billing events across this client’s matters.'}</p></div>
+            <div><h2>{activeMatterId ? 'Matter activity' : 'Recent matter activity'}</h2><p>{activeMatterId ? 'Up to 15 entries from the loaded matter records. The correspondence list in Activity pages through linked records.' : 'Up to 15 entries from the loaded records across this client’s matters.'}</p></div>
           </div>
           {matterActivity.length ? (
             <div className="activity-timeline">
