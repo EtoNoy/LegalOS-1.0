@@ -33,7 +33,10 @@ describe('account-level personal preferences', () => {
 
   it('loads and debounces saves through the authenticated account', () => {
     expect(settings).toContain("['user-preferences', userId]");
-    expect(settings).toContain('preferencesMutation.mutate(preferences)');
+    expect(settings).toContain('const persistPreferences = preferencesMutation.mutate');
+    expect(settings).toContain('persistPreferences(preferences)');
+    expect(settings).toContain('if (loaded && JSON.stringify(preferences) !== savedPreferencesSnapshot) return');
+    expect(settings).toContain('Retry sync');
     expect(settings).toContain('Preferences saved to your account.');
     expect(settings).toContain("client.setQueryData(['user-preferences', userId], value)");
     expect(settings).toContain('These preferences follow your account across browsers and devices.');

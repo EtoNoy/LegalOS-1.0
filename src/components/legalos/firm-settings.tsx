@@ -142,7 +142,7 @@ const defaultPersonalPreferences: PersonalPreferenceState = {
   reducedMotion: false,
   highContrast: false,
 };
-function PersonalSettings() {
+export function PersonalSettings() {
   const { profile, userId } = useFirm();
   const client = useQueryClient();
   const saveProfile = useServerFn(updateProfile);
@@ -170,11 +170,15 @@ function PersonalSettings() {
     enabled: !!userId,
   });
   const preferencesMutation = useMutation({
+    scope: { id: `personal-preferences:${userId}` },
     mutationFn: (value: PersonalPreferenceState) => savePreferences({ data: value }),
     onSuccess: (_result, value) => { setSaved(true); setSaveError(false); setSavedPreferencesSnapshot(JSON.stringify(value)); client.setQueryData(['user-preferences', userId], value); },
     onError: () => { setSaved(false); setSaveError(true); },
   });
   useEffect(() => {
+    // A successful earlier save updates the query cache while the user may
+    // already be editing a newer draft. Only hydrate a clean form.
+    if (loaded && JSON.stringify(preferences) !== savedPreferencesSnapshot) return;
     if (!userId || (!preferencesQuery.isSuccess && !preferencesQuery.isError)) return;
     let next: PersonalPreferenceState = defaultPersonalPreferences;
     if (preferencesQuery.data) {
@@ -211,11 +215,11 @@ function PersonalSettings() {
         next = defaultPersonalPreferences;
       }
     }
-    setPreferences(next);
+    if (!loaded || JSON.stringify(next) !== savedPreferencesSnapshot) setPreferences(next);
     setSavedPreferencesSnapshot(JSON.stringify(next));
     setLoaded(true);
     if (preferencesQuery.isError) setSaveError(true);
-  }, [userId, preferencesQuery.isSuccess, preferencesQuery.isError, preferencesQuery.data, storageKey]);
+  }, [userId, preferencesQuery.isSuccess, preferencesQuery.isError, preferencesQuery.data, storageKey, loaded, preferences, savedPreferencesSnapshot]);
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -223,11 +227,13 @@ function PersonalSettings() {
       localStorage.setItem('legalos-theme', preferences.theme);
     } catch { /* The database remains the primary preference store. */ }
   }, [loaded, preferences, storageKey]);
+  const persistPreferences = preferencesMutation.mutate;
+  const savingPreferences = preferencesMutation.isPending;
   useEffect(() => {
-    if (!loaded || !userId || JSON.stringify(preferences) === savedPreferencesSnapshot) return;
-    const timeout = window.setTimeout(() => preferencesMutation.mutate(preferences), 500);
+    if (!loaded || !userId || savingPreferences || saveError || JSON.stringify(preferences) === savedPreferencesSnapshot) return;
+    const timeout = window.setTimeout(() => persistPreferences(preferences), 500);
     return () => window.clearTimeout(timeout);
-  }, [loaded, userId, preferences, savedPreferencesSnapshot]);
+  }, [loaded, userId, preferences, savedPreferencesSnapshot, savingPreferences, saveError, persistPreferences]);
   useEffect(() => {
     if (!loaded) return;
     const apply = (dark: boolean) => {
@@ -283,6 +289,8 @@ function PersonalSettings() {
       </form>
       <p className="mt-4 text-xs leading-5 text-muted-foreground">Your display name is saved to your authenticated LegalOS profile and follows you between firms. Email changes must be completed through the account authentication provider; professional signatures and qualifications will be added separately.</p>
     </section>
+    <fieldset className="min-w-0 space-y-5" disabled={!loaded}>
+    <legend className="sr-only">Personal preferences</legend>
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Appearance & personalisation" subtitle="These preferences follow your account across browsers and devices. They do not change other members' workspaces."/>
       <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
@@ -291,7 +299,11 @@ function PersonalSettings() {
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{preferencesMutation.isPending?'Saving your preferences…':saveError?'Preferences could not be loaded or saved to your account. Change a preference to retry syncing.':saved?'Preferences saved to your account.':JSON.stringify(preferences)===savedPreferencesSnapshot?'All preferences are saved.':'Saving your preferences shortly…'} Changes are personal and do not alter other members' workspaces.</p>
+        <p role="status" className="text-xs text-muted-foreground">{!loaded?'Loading preferences…':preferencesMutation.isPending?'Saving your preferences…':saveError?'Preferences could not be loaded or saved to your account. Choose Retry sync to try again.':saved && JSON.stringify(preferences) === savedPreferencesSnapshot?'Preferences saved to your account.':JSON.stringify(preferences)===savedPreferencesSnapshot?'All preferences are saved.':'Saving your preferences shortly…'} Changes are personal and do not alter other members' workspaces.</p>
+        {saveError && <Button type="button" size="sm" variant="outline" disabled={preferencesMutation.isPending || preferencesQuery.isFetching} onClick={() => {
+          if (JSON.stringify(preferences) === savedPreferencesSnapshot) void preferencesQuery.refetch().then(result => setSaveError(result.isError));
+          else persistPreferences(preferences);
+        }}>Retry sync</Button>}
         <Button type="button" size="sm" variant="outline" disabled={preferencesMutation.isPending || JSON.stringify(preferences) === JSON.stringify(defaultPersonalPreferences)} onClick={() => { setPreferences(defaultPersonalPreferences); setSaved(false); setSaveError(false); }}>Restore personal defaults</Button>
       </div>
     </section>
@@ -310,5 +322,6 @@ function PersonalSettings() {
       <div className="divide-y divide-border">{([{key:'tasks',label:'Tasks & deadlines',description:'Assignments, due dates and overdue work'},{key:'court',label:'Court dates',description:'Upcoming hearings, changes and outcome reminders'},{key:'enquiries',label:'Client enquiries',description:'New enquiries and follow-up reminders'},{key:'billing',label:'Billing & payments',description:'Overdue invoices and payment updates'},{key:'documents',label:'Documents',description:'Uploads, filing activity and document requests'}] as const).map(item=><label key={item.key} className="flex items-center justify-between gap-4 py-3"><span><strong className="block text-sm font-medium">{item.label}</strong><small className="text-xs text-muted-foreground">{item.description}</small></span><input type="checkbox" checked={preferences.notifications[item.key]} onChange={event=>toggleNotification(item.key,event.target.checked)} aria-label={item.label}/></label>)}</div>
       <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">These are saved notification preferences only. Email, browser push, SMS, quiet hours and scheduled delivery are not connected yet, so changing these options does not send or suppress notifications today.</div>
     </section>
+    </fieldset>
   </div>;
 }
