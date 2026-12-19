@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 20 for current checks)
+**Last updated:** 19 December 2026 (see section 21 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -501,3 +501,5 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 - Started at acadbb5 with 90 matching migration versions. Only the Tokyo project was visible. No hosted staging or Actions result was available.
 - Completion and reopening now require the exact task revision from the enquiry, client, matter, calendar and queue. CRM refreshes the related views on success and conflict. Verified 70 focused tests and type checking. Existing task triggers supply the timestamps.
 - Applied 20261219101613_document_register_page after local replay. Verified the live function body, ledger version, SECURITY INVOKER, empty search path, authenticated EXECUTE and denied anonymous EXECUTE. Regenerated public types with the Supabase generator. Existing search_firm_documents remains available for global search. tests/database/register.mjs covers a rolled-back 1,103-document fixture, same-time pagination, nested folders, literal searches, filter combinations and revoked, foreign and suspended access.
+- Confirmed all 91 ordered migration versions match. Register saved views now send filters to the paged query. First-page counts cover the accessible library, with breakdowns limited to 500 categories and 2,000 direct folders. Sorting, selection, export and integrity review still operate on loaded records. Only a missing RPC (PGRST202) enables legacy behaviour. Check hosted query plans and the browser experience on staging when available.
+- Extended the two-session PostgreSQL lock tests to cover checklist creation, adjournment, invoice creation, issue and payment, document creation, reservation, checksum, finalisation and failure. The fixture waits for demonstrated blocking before committing revocation.

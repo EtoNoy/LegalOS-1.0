@@ -62,7 +62,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Implement server-verified checksums/integrity rather than relying only on client-calculated digests. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
 - [ ] Implement malware scanning and quarantine before files become available, following ADR-002; vendor, region and processing terms must be approved before integration.
 - [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
-- [ ] Move remaining client-side register filtering/counting to bounded server-side queries without breaking saved views, selection or integrity review.
+- [ ] Verify server-filtered document views on staging, then extend sorting and exports beyond loaded pages with explicit limits.
 - [ ] Implement retention schedules, legal holds, defensible deletion and restoration workflows.
 - [ ] Implement independent object backup/replication and prove restoration of both object bytes and Postgres metadata.
 - [ ] Implement firm storage quotas, usage reporting, lifecycle monitoring and operational alerts.
@@ -89,7 +89,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 90 repository migrations match the connected project’s 90 applied migration versions (verified 19 December 2026).
+- [x] 91 repository migrations match the connected project’s 91 applied migration versions (verified 19 December 2026).
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
