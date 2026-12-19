@@ -1,3 +1,6 @@
+import { contend } from "./contention.mjs";
+import { verifyPublic } from "./public.mjs";
+import { verifyDefiners } from "./definers.mjs";
 import { verifyRegister } from "./register.mjs";
 import { verifyDocuments } from "./documents.mjs";
 import { verifyConversion } from "./conversion.mjs";
@@ -32,19 +35,31 @@ try {
     }
   }
   console.log("Replayed", files.length, "migrations");
+  await verifyDefiners(db);
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
-  const catalogSQL = readFileSync(new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url), "utf8");
+  const catalogSQL = readFileSync(
+    new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url),
+    "utf8",
+  );
   async function inventory() {
     const result = await db.query(catalogSQL);
-    return result.rows.map(row => JSON.parse(row.entry));
+    return result.rows.map((row) => JSON.parse(row.entry));
   }
   const [summary, ...entries] = await inventory();
   assert.deepEqual(summary, {
-    format: "legalos-restore-v1", objects: 4, unlinked: 0, missing_available: 0,
-    invalid_cleanup: 0, absent_transfers: 0, invalid_current: 0,
+    format: "legalos-restore-v1",
+    objects: 4,
+    unlinked: 0,
+    missing_available: 0,
+    invalid_cleanup: 0,
+    absent_transfers: 0,
+    invalid_current: 0,
   });
   assert.equal(entries.length, 4);
-  assert.equal(entries.filter(row => row.present && row.linked && row.status === "available").length, 2);
+  assert.equal(
+    entries.filter((row) => row.present && row.linked && row.status === "available").length,
+    2,
+  );
   await db.query("begin");
   await db.query("delete from storage.objects where right(name,5) in ('1.pdf','4.pdf')");
   await db.query("insert into storage.objects(bucket_id,name) values ('legal-documents','orphan')");
@@ -77,6 +92,7 @@ try {
           : { matters: 0, correspondence: 0, docs: 0, versions: 0, objects: [] },
       );
     }
+    await verifyPublic(db, second, login);
     const ids = "md5('firm')::uuid,md5('matter')::uuid";
     const restrict = `select set_matter_access(${ids},true,'{}')`;
     const grant = `select set_matter_access(${ids},true,array[md5('2')::uuid])`;
@@ -106,41 +122,14 @@ try {
     await visibility(second, true);
     await second.query(task);
     await second.query(time);
-    console.log("Passed firm, suspension, grant, correspondence, history and Storage visibility checks");
+    console.log(
+      "Passed firm, suspension, grant, correspondence, history and Storage visibility checks",
+    );
 
     // Verify actual lock contention before committing each revocation.
     async function revokeDuring(write, values = [], denied = /access is restricted/) {
-      await db.query("begin");
-      try {
-        await db.query(restrict);
-        let completed = false;
-        const pending = second
-          .query(write, values)
-          .then(
-            () => null,
-            (error) => error,
-          )
-          .finally(() => {
-            completed = true;
-          });
-        const deadline = Date.now() + 4000;
-        while (true) {
-          const result = await db.query(
-            "select pg_backend_pid() = any(pg_blocking_pids($1)) blocked",
-            [second.processID],
-          );
-          if (result.rows[0].blocked) break;
-          if (completed)
-            throw new Error("Write did not wait for revocation", { cause: await pending });
-          assert.ok(Date.now() < deadline, "Timed out waiting for lock contention");
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        await db.query("commit");
-        assert.match((await pending)?.message ?? "", denied);
-      } catch (error) {
-        await db.query("rollback");
-        throw error;
-      }
+      const { error } = await contend(db, second, restrict, write, values);
+      assert.match(error?.message ?? "", denied);
       await db.query(grant);
     }
     await revokeDuring(task);

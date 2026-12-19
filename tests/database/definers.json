@@ -1,0 +1,57 @@
+{
+  "authenticated": [
+    "add_firm_member(uuid, text, firm_role)",
+    "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
+    "can_access_document(uuid, uuid)",
+    "can_access_matter(uuid)",
+    "complete_failed_document_version_cleanup(uuid, uuid)",
+    "convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text)",
+    "create_calendar_feed_token(uuid)",
+    "create_document_version(uuid, uuid, text, text, bigint, text)",
+    "create_document_with_initial_version(uuid, text, text, text, uuid, uuid, uuid, bigint, text, text[], text, text)",
+    "create_firm(text, text, text)",
+    "create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid)",
+    "fail_document_version(uuid, uuid)",
+    "finalize_document_version(uuid, uuid)",
+    "find_accessible_document_duplicates(uuid, text, uuid)",
+    "get_firm_analytics(uuid, date, date)",
+    "get_firm_billing_defaults(uuid)",
+    "get_firm_billing_summary(uuid)",
+    "get_firm_billing_summary_by_currency(uuid)",
+    "get_firm_document_defaults(uuid)",
+    "get_firm_invoice_items(uuid, uuid)",
+    "get_firm_member_directory(uuid)",
+    "get_invoice_payment_totals(uuid, uuid[])",
+    "has_firm_role(uuid, firm_role[])",
+    "is_firm_member(uuid)",
+    "issue_firm_invoice(uuid, uuid)",
+    "record_document_download_link(uuid, uuid, uuid)",
+    "record_document_preview_link(uuid, uuid, uuid)",
+    "record_document_version_checksum(uuid, uuid, text)",
+    "record_invoice_payment(uuid, uuid, bigint, text, date, uuid)",
+    "record_matter_time_entry(uuid, uuid, text, integer, date, boolean)",
+    "record_sign_in()",
+    "revoke_calendar_feed_token(uuid)",
+    "set_matter_access(uuid, uuid, boolean, uuid[])"
+  ],
+  "anon": [
+    "calendar_feed_events(text)",
+    "public_intake_firm(uuid)",
+    "submit_public_enquiry(uuid, text, text, text, text, boolean, text)"
+  ],
+  "trigger": [
+    "capture_document_details_activity()",
+    "capture_document_version_activity()",
+    "capture_matter_time_entry_activity()",
+    "create_default_crm_pipeline_for_firm()",
+    "handle_new_user()",
+    "lock_matter_access_for_write()",
+    "seed_matter_document_folders()",
+    "write_audit_event()"
+  ],
+  "internal": [
+    "mark_failed_document_version_cleaned(uuid, uuid)",
+    "record_failed_document_file_removal(uuid, uuid)",
+    "record_invoice_payment(uuid, uuid, bigint, text, date)"
+  ]
+}
