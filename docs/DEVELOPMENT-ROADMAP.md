@@ -59,7 +59,7 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Document metadata search, keyset pagination, saved views and folder hierarchy foundations.
 - [x] Failed-upload cleanup verification against the actual Storage object row.
 - [ ] Complete end-to-end adversarial testing for cross-firm, restricted-matter, pending, failed, deleted and historical versions.
-- [ ] Implement server-verified checksums/integrity rather than relying only on client-calculated digests. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
+- [ ] Move the on-demand server byte comparison into a trusted ingestion worker with immutable evidence and release controls. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
 - [ ] Implement malware scanning and quarantine before files become available, following ADR-002; vendor, region and processing terms must be approved before integration.
 - [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
 - [ ] Verify server-filtered document views on staging, then extend sorting and exports beyond loaded pages with explicit limits.

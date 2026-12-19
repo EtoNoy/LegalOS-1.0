@@ -16,7 +16,7 @@ describe('Document version integrity fingerprints', () => {
 
   it('labels the digest as client-calculated and does not imply server verification', () => {
     expect(workspace).toContain('version.content_sha256');
-    expect(workspace).toContain('client-calculated, not server-verified');
+    expect(workspace).toContain('Upload SHA-256 · client-calculated');
     expect(workspace).toContain('<code>{version.content_sha256}</code>');
   });
 });

@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 21 for current checks)
+**Last updated:** 19 December 2026 (see section 22 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -523,3 +523,9 @@ Final application commit `fc29a9fc0966d4a5e123ea77836935fa5bc1b4fa`. The followi
 3. Implement ADR-002 with private server-side byte verification and approved quarantine/scanning before releasing files. Verify both metadata and object restoration against an authenticated inventory.
 4. Test mobile subscriptions and calendar privacy end to end. Review raw feed titles, URL redaction, provider caching and stale device copies. Audit remaining device-local timestamps.
 5. Exercise enquiry conversion, matter correspondence and payment reconciliation through hosted browser sessions with distinct roles. Extend security review beyond the grant inventory.
+
+## 22. Document integrity and access — 19 December 2026
+
+- Started on 4ddc5e4. All 92 ordered migrations aligned. Only the connected Tokyo project was visible. No hosted Actions runs or combined statuses were returned for that SHA.
+- Version history now offers an explicit server comparison of available file bytes with the upload record. document-integrity.functions.ts accepts only firm, document and version IDs. The server-only module uses caller-scoped Storage, streams SHA-256 via @noble/hashes, enforces 50 MiB and a 30-second signal, and repeats the scoped version read after hashing. One concurrent check per user and three per process limit local work. These limits are per instance and do not provide distributed rate controls. Each check incurs a Storage read.
+- The result is ephemeral. A match confirms agreement with the recorded size and upload fingerprint at check time. It grants no permissions, cannot change version status and cannot establish safety, authenticity or a trusted original. Missing metadata prevents a full match. The production build placed the verifier in the server bundle only. Tested the actual Supabase SDK with synthetic Storage and PostgREST responses, including cancellation, interrupted access and changes during verification. Hosted Storage and worker limits still require staging.
