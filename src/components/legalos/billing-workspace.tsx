@@ -1,5 +1,4 @@
-import { dateKeyAt } from '@/lib/legalos/scheduling';
-import { useScheduleZone } from './schedule-zone';
+import { useScheduleDay } from './use-schedule-day';
 import { Reconciliation } from './reconciliation';
 import { decimalAmount, formatBillingAmount, parseCents, parseQuantity, invoicePreview } from '@/lib/legalos/billing-decimal';
 import { ReceiptButton } from './payment-receipt';
@@ -74,7 +73,7 @@ export function BillingWorkspace() {
   const queryClient = useQueryClient();
   const firmId = firm?.id ?? '';
   const permitted = role === 'owner' || role === 'solicitor';
-  const today = dateKeyAt(new Date(), useScheduleZone());
+  const today = useScheduleDay();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [view, setView] = useState<'invoices' | 'payments' | 'time'>('invoices');
@@ -95,7 +94,7 @@ export function BillingWorkspace() {
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [invoiceMatterId, setInvoiceMatterId] = useState('');
   const [invoiceClientId, setInvoiceClientId] = useState('');
-  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(today);
+  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState('');
   const [invoiceDueOn, setInvoiceDueOn] = useState('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
   const [invoiceItems, setInvoiceItems] = useState([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
@@ -109,7 +108,7 @@ export function BillingWorkspace() {
     staleTime: 60_000,
   });
   const billingSummaryQuery = useQuery({
-    queryKey: ['firm', firmId, 'billing-summary'],
+    queryKey: ['firm', firmId, 'billing-summary', today],
     queryFn: () => getBillingSummary({ data: { firmId } }),
     enabled: !!firmId && permitted,
   });
@@ -241,6 +240,7 @@ export function BillingWorkspace() {
     onSuccess: async () => {
       setInvoiceCreateOpen(false);
       invoiceCreationKey.current = '';
+      setInvoiceIssuedOn('');
       setInvoiceMatterId(''); setInvoiceClientId(''); setInvoiceDueOn(''); setInvoiceNotes('');
       setInvoiceItems([{ description: 'Professional services', quantity: '1', unitPrice: '' }]);
       await Promise.all([
@@ -395,6 +395,10 @@ export function BillingWorkspace() {
     setTimeEntryCreateOpen(true);
   };
 
+  const openInvoice = (invoice: Invoice) => {
+    setPaymentDate(today);
+    setSelected(invoice);
+  };
   const submitPayment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selected) return;
@@ -418,7 +422,7 @@ export function BillingWorkspace() {
 
   return <>
     <PageHeading title="Billing">
-      {permitted && view === 'invoices' && <Button size="sm" onClick={() => { setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
+      {permitted && view === 'invoices' && <Button size="sm" onClick={() => { if (!invoiceIssuedOn) setInvoiceIssuedOn(today); setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
       {permitted && view === 'time' && <Button size="sm" onClick={openTimeEntryCreate} disabled={!matters.length}><Plus size={14}/>Record time</Button>}
       <Button size="sm" variant="outline" disabled={!permitted || (view === 'invoices' ? !visibleInvoices.length : view === 'payments' ? !visiblePayments.length : !visibleTimeEntries.length)} onClick={() => view === 'invoices'
         ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
@@ -449,10 +453,10 @@ export function BillingWorkspace() {
         </div>
         {view === "payments" && permitted && <Reconciliation key={firmId} firmId={firmId} exportCsv={exportCsv}/>}
         {view === 'invoices' ? invoicesQuery.isPending || (invoiceIds.length > 0 && paymentTotalsQuery.isPending) ? <p className="billing-loading" role="status">Loading invoices and payment totals…</p> : invoicesQuery.error || paymentTotalsQuery.error ? <div className="notice-band" role="alert">{(invoicesQuery.error || paymentTotalsQuery.error)?.message}</div> : visibleInvoices.length ? <>
-          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => setSelected(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(invoice); } }}><td><strong>{invoice.number}</strong><small>Issued {dateLabel(invoice.issued_on ?? invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => openInvoice(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openInvoice(invoice); } }}><td><strong>{invoice.number}</strong><small>Issued {dateLabel(invoice.issued_on ?? invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
           <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
         </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}{invoicesQuery.hasNextPage && <Button variant="outline" disabled={invoicesQuery.isFetching} onClick={() => void invoicesQuery.fetchNextPage()}>Load older invoices</Button>}</div> : view === 'payments' ? (paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : visiblePayments.length ? <>
-          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th><th>Receipt</th></tr></thead><tbody>{visiblePayments.map(payment => { const invoice = invoiceById.get(payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && setSelected(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{paymentMethodLabel(payment.method)}</td><td className="numeric mono">{invoice ? money(payment.amount_cents, invoice.currency) : `${decimalAmount(Number(payment.amount_cents))} · currency unknown`}</td><td><ReceiptButton firmId={firmId} invoiceId={payment.invoice_id} paymentId={payment.id}/></td></tr>; })}</tbody></table></div>
+          <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Payment</th><th>Invoice</th><th>Paid on</th><th>Method</th><th className="numeric">Amount</th><th>Receipt</th></tr></thead><tbody>{visiblePayments.map(payment => { const invoice = invoiceById.get(payment.invoice_id); return <tr key={payment.id} onClick={() => invoice && openInvoice(invoice)}><td><strong>Payment received</strong><small>{payment.id.slice(0, 8)}</small></td><td><strong>{invoice?.number ?? 'Invoice not loaded'}</strong><small>{invoice ? getClientName(invoice) : 'Associated invoice is outside the loaded set'}</small></td><td>{dateLabel(payment.paid_on)}</td><td>{paymentMethodLabel(payment.method)}</td><td className="numeric mono">{invoice ? money(payment.amount_cents, invoice.currency) : `${decimalAmount(Number(payment.amount_cents))} · currency unknown`}</td><td><ReceiptButton firmId={firmId} invoiceId={payment.invoice_id} paymentId={payment.id}/></td></tr>; })}</tbody></table></div>
           <div className="live-records-pagination"><span>{payments.length} payment records loaded{paymentsQuery.hasNextPage ? ' · more available' : ''}</span>{paymentsQuery.hasNextPage && <Button size="sm" variant="outline" disabled={paymentsQuery.isFetchingNextPage} onClick={() => paymentsQuery.fetchNextPage()}>{paymentsQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 payments'}</Button>}</div>
         </> : <div className="empty-state"><CreditCard size={25}/><h2>{payments.length ? 'No matching payments' : 'No payments recorded yet'}</h2>{paymentsQuery.hasNextPage && <Button variant="outline" disabled={paymentsQuery.isFetching} onClick={() => void paymentsQuery.fetchNextPage()}>Load older payments</Button>}</div>) : timeEntriesQuery.isPending ? <p className="billing-loading" role="status">Loading firm time entries…</p> : timeEntriesQuery.error ? <div className="notice-band" role="alert">{timeEntriesQuery.error.message}</div> : visibleTimeEntries.length ? <>
           <div className="billing-metrics mt-4">

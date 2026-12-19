@@ -1,3 +1,4 @@
+import { useScheduleDay } from './use-schedule-day';
 import { ClientMatterFinder, RelatedMatter } from './client-matter-finder';
 import { ProfilePages } from './profile-pages';
 import { ClientFees } from './client-fees';
@@ -5,7 +6,7 @@ import { decimalAmount, formatBillingAmount as money, invoicePreview, parseCents
 import { ReceiptButton } from './payment-receipt';
 import { MatterCorrespondence } from './matter-correspondence';
 import { useScheduleZone } from './schedule-zone';
-import { deadlineInstant, dateKeyAt } from '@/lib/legalos/scheduling';
+import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +52,7 @@ const taskDueLabel = (task: Task, zone: string) => {
 
 export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
   const zone = useScheduleZone();
+  const today = useScheduleDay();
   const dateLabel = (value: string | null) => value ? new Date(value + (value.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { timeZone: value.length === 10 ? undefined : zone, day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date';
   const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? '';
@@ -125,13 +127,13 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentInvoice, setPaymentInvoice] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [paymentDate, setPaymentDate] = useState(dateKeyAt(new Date(), zone));
+  const [paymentDate, setPaymentDate] = useState(today);
   const paymentRequestKeys = useRef(new Map<string, { signature: string; key: string }>());
   const [timeEntryOpen, setTimeEntryOpen] = useState(false);
   const [editingTimeEntryId, setEditingTimeEntryId] = useState('');
   const [timeDescription, setTimeDescription] = useState('');
   const [timeDuration, setTimeDuration] = useState('30');
-  const [timeDate, setTimeDate] = useState(dateKeyAt(new Date(), zone));
+  const [timeDate, setTimeDate] = useState(today);
   const [timeBillable, setTimeBillable] = useState(true);
   const [timeSearch, setTimeSearch] = useState('');
   const [timeBillingFilter, setTimeBillingFilter] = useState<MatterTimeBillingFilter>('all');
@@ -287,7 +289,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     },
     onSuccess: async () => {
       await refresh();
-      setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(dateKeyAt(new Date(), zone)); setTimeBillable(true);
+      setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(today); setTimeBillable(true);
       toast.success(editingTimeEntryId ? 'Time entry corrected.' : 'Time entry recorded.');
     },
     onError: error => toast.error(error.message),
@@ -501,21 +503,21 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {workspaceMatters.length > 0 && (!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'tasks' || activeMatterTab === 'documents') && <div className="heading-actions matter-work-actions">{(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'tasks') && <Button size="sm" variant="outline" onClick={() => { setTaskMatter(activeMatterId || ''); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button>}{(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'documents') && <Button size="sm" variant="outline" onClick={() => { setDocumentMatter(activeMatterId || ''); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button>}</div>}
     {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'documents') && <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>}
     {canManage && (!activeMatterId || activeMatterTab === 'billing') && <section className="profile-section matter-billing-section">
-      <div className="section-heading"><div><h2>{activeMatterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{activeMatterId ? 'Invoices and payments associated with this matter.' : 'Invoices for this client and their matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(activeMatterId || ''); setIssuedOn(dateKeyAt(new Date(), zone)); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
+      <div className="section-heading"><div><h2>{activeMatterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{activeMatterId ? 'Invoices and payments associated with this matter.' : 'Invoices for this client and their matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(activeMatterId || ''); setIssuedOn(today); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {!activeMatterId && (profile.data?.matterCount ?? 0) > workspaceMatters.length && <p role="status">This list includes invoices for this page of matters and all client-only invoices. Client-only invoices repeat across matter pages.</p>}
       <ProfilePages label="Invoices" offset={invoiceOffset} size={200} shown={invoices.length} total={profile.data.invoiceCount} change={setInvoiceOffset}/>
       {(profile.data?.paymentCount ?? 0) > payments.length && <p role="status">Recent payments only. Open the invoice in Billing for its full payment history.</p>}
       {invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).length ? <div className="profile-list">{invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).map(invoice => {
         const paid = paidByInvoice.get(invoice.id) ?? 0;
         const balance = ['paid','draft','void'].includes(invoice.status) ? 0 : Math.max(0, Number(invoice.amount_cents) - paid);
-        const displayStatus = paymentTotalsReady && balance > 0 && invoice.due_on && invoice.due_on < dateKeyAt(new Date(), zone) ? 'overdue' : invoice.status;
+        const displayStatus = paymentTotalsReady && balance > 0 && invoice.due_on && invoice.due_on < today ? 'overdue' : invoice.status;
         return <article className="matter-invoice-card" key={invoice.id}>
           <div className="matter-invoice-heading"><div><strong>{invoice.number}</strong><span>{workspaceMatters.find(matter => matter.id === invoice.matter_id)?.title ?? (invoice.matter_id ? 'Matter' : 'Client invoice')} · Due {dateLabel(invoice.due_on)}</span></div><span className={'invoice-status ' + displayStatus}>{displayStatus.replaceAll('_',' ')}</span></div>
           <div className="invoice-amount-grid"><div><small>Invoice total</small><strong>{money(Number(invoice.amount_cents), invoice.currency)}</strong></div><div><small>Paid</small><strong>{paymentTotalsReady && !paymentTotalsQuery.isError ? money(paid, invoice.currency) : '—'}</strong></div><div><small>Outstanding</small><strong>{paymentTotalsReady && !paymentTotalsQuery.isError ? money(balance, invoice.currency) : '—'}</strong></div></div>
           {payments.filter(payment => payment.invoice_id === invoice.id).length > 0 && <div className="invoice-payment-history">{payments.filter(payment => payment.invoice_id === invoice.id).map(payment => <div key={payment.id}><span>{dateLabel(payment.paid_on)} · {(payment.method ?? 'Payment').replaceAll('_',' ')}</span><strong>{money(Number(payment.amount_cents), invoice.currency)}</strong><ReceiptButton firmId={firmId} invoiceId={payment.invoice_id} paymentId={payment.id}/></div>)}</div>}
           {!paymentTotalsReady && <p className="muted-copy" role="status">Loading complete payment totals…</p>}
           {paymentTotalsQuery.isError && <p className="text-sm text-destructive" role="alert">Payment totals could not be verified. Refresh before recording a payment.</p>}
-          {paymentTotalsReady && !paymentTotalsQuery.isError && balance > 0 && !['paid','draft','void'].includes(invoice.status) && <div className="invoice-actions"><Button size="sm" variant="outline" onClick={() => { setPaymentInvoice(invoice.id); setPaymentAmount(decimalAmount(balance)); setPaymentOpen(true); }}><Wallet size={14}/> Record payment</Button></div>}
+          {paymentTotalsReady && !paymentTotalsQuery.isError && balance > 0 && !['paid','draft','void'].includes(invoice.status) && <div className="invoice-actions"><Button size="sm" variant="outline" onClick={() => { setPaymentInvoice(invoice.id); setPaymentAmount(decimalAmount(balance)); setPaymentDate(today); setPaymentOpen(true); }}><Wallet size={14}/> Record payment</Button></div>}
         </article>;
       })}</div> : <div className="empty-state compact"><Receipt size={20}/><p>No invoices have been created for these matters.</p></div>}
       <p className="sample-note">This records invoices and payments inside LegalOS. It does not yet send invoices, take card payments or connect to accounting software.</p>
@@ -527,7 +529,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <form className="form-stack" onSubmit={event => { event.preventDefault(); timeEntryMutation.mutate(); }}>
         <label>Work description<textarea className="field" required maxLength={1000} rows={3} value={timeDescription} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work completed"/></label>
         <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} onChange={event => setTimeDuration(event.target.value)}/></label>
-        <label>Work date<input className="field" type="date" required max={dateKeyAt(new Date(), zone)} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+        <label>Work date<input className="field" type="date" required max={today} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="inline-check"><input type="checkbox" checked={timeBillable} onChange={event => setTimeBillable(event.target.checked)}/> Billable work</label>
         <p className="sample-note">Corrections are permission-checked and added to the matter audit history. Time is not automatically added to an invoice.</p>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTimeEntryOpen(false)}>Cancel</Button><Button type="submit" disabled={timeEntryMutation.isPending}>{timeEntryMutation.isPending ? 'Saving…' : editingTimeEntryId ? 'Save correction' : 'Save time entry'}</Button></div>

@@ -1,9 +1,8 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getClientFees } from "@/lib/legalos/client-fees.functions";
-import { dateKeyAt } from "@/lib/legalos/scheduling";
 import { useFirm } from "./firm-context";
-import { useScheduleZone } from "./schedule-zone";
+import { useScheduleDay } from "./use-schedule-day";
 
 function amount(currency: string, cents: string) {
   const value = BigInt(cents);
@@ -19,7 +18,7 @@ function amount(currency: string, cents: string) {
 export function ClientFees({ clientId, matterId }: { clientId: string; matterId?: string }) {
   const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? "";
-  const today = dateKeyAt(new Date(), useScheduleZone());
+  const today = useScheduleDay();
   const load = useServerFn(getClientFees);
   const permitted = role === "owner" || role === "solicitor";
   const balances = useQuery({
