@@ -9,7 +9,7 @@ const paymentHistoryInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
 
 export const getInvoicePaymentHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => paymentHistoryInput.parse(input))
+  .validator((input) => paymentHistoryInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
@@ -27,7 +27,7 @@ const paymentTotalsInput = z.object({ firmId: z.uuid(), invoiceIds: z.array(z.uu
 
 export const getInvoicePaymentTotals = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => paymentTotalsInput.parse(input))
+  .validator((input) => paymentTotalsInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     if (!data.invoiceIds.length) return [];
@@ -50,7 +50,7 @@ const paymentInput = z.object({
 
 export const recordInvoicePayment = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => paymentInput.parse(input))
+  .validator((input) => paymentInput.parse(input))
   .handler(async ({ data, context }) => {
     // The idempotent overload is introduced by a forward migration; keep this
     // cast local until the generated database types are refreshed.
@@ -73,7 +73,7 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
 
 export const getFirmBillingSummary = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => z.object({ firmId: z.uuid() }).parse(input))
+  .validator((input) => z.object({ firmId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const summaryRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -122,7 +122,7 @@ const invoiceDefaultsInput = z.object({ firmId: z.uuid() });
 
 export const getFirmBillingDefaults = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => invoiceDefaultsInput.parse(input))
+  .validator((input) => invoiceDefaultsInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const billingRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -162,7 +162,7 @@ const createInvoiceInput = z.object({
 
 export const createFirmInvoice = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => createInvoiceInput.parse(input))
+  .validator((input) => createInvoiceInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const invoiceRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -193,7 +193,7 @@ const invoiceItemsInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
 
 export const getFirmInvoiceItems = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => invoiceItemsInput.parse(input))
+  .validator((input) => invoiceItemsInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner', 'solicitor'] });
@@ -216,7 +216,7 @@ const issueInvoiceInput = z.object({ firmId: z.uuid(), invoiceId: z.uuid() });
 
 export const issueFirmInvoice = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => issueInvoiceInput.parse(input))
+  .validator((input) => issueInvoiceInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const issueRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -239,7 +239,7 @@ const firmTimeEntriesInput = z.object({
 /** Firm-wide time register. The table's RLS keeps matter ethical walls in force. */
 export const getFirmTimeEntries = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmTimeEntriesInput.parse(input))
+  .validator(input => firmTimeEntriesInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const permission = await context.supabase.rpc('has_firm_role', {

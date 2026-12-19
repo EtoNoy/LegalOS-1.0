@@ -18,7 +18,7 @@ const eventColumns = 'id,matter_id,kind,title,starts_at,ends_at,court,location,n
 /** Court dates for the whole firm in a window (defaults to a month back to three months ahead). */
 export const getFirmEvents = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     from: isoDate.optional(), to: isoDate.optional(),
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(100),
@@ -65,7 +65,7 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
 /** Active matters that have no future court date or deadline, so nothing is left without a next date. */
 export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -79,7 +79,7 @@ export const getMattersWithoutFutureDate = createServerFn({ method: 'GET' })
 /** Dates and defence details for one matter. */
 export const getMatterDates = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ matterId: z.uuid(), offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
+  .validator((input) => firmInput.extend({ matterId: z.uuid(), offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const [events, matter] = await Promise.all([
@@ -107,7 +107,7 @@ const eventFields = z.object({
 
 export const createMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).extend(eventFields.shape).parse(input))
+  .validator((input) => firmInput.extend({ matterId: z.uuid() }).extend(eventFields.shape).parse(input))
   .handler(async ({ data, context }) => {
     if (!isValidEventInterval(data.startsAt, data.endsAt ?? null)) {
       throw new Error('The end time must be later than the start time.');
@@ -123,7 +123,7 @@ export const createMatterEvent = createServerFn({ method: 'POST' })
 /** Atomically preserves an old date as adjourned and creates its replacement. */
 export const adjournMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     id: z.uuid(),
     kind: z.enum(EVENT_KINDS),
     title: text(200).min(1),
@@ -154,7 +154,7 @@ export const adjournMatterEvent = createServerFn({ method: 'POST' })
 
 export const updateMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     id: z.uuid(),
     status: z.enum(EVENT_STATUSES).optional(),
     outcome: optionalText(4000).optional(),
@@ -199,7 +199,7 @@ export const updateMatterEvent = createServerFn({ method: 'POST' })
 
 export const deleteMatterEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ id: z.uuid() }).parse(input))
+  .validator((input) => firmInput.extend({ id: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const result = await context.supabase.from('matter_events').delete().eq('id', data.id).eq('firm_id', data.firmId).select('id');
     fail(result.error);
@@ -209,7 +209,7 @@ export const deleteMatterEvent = createServerFn({ method: 'POST' })
 
 export const updateMatterDefenceDetails = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     matterId: z.uuid(),
     court: optionalText(200),
     charges: optionalText(2000),
@@ -230,7 +230,7 @@ export const updateMatterDefenceDetails = createServerFn({ method: 'POST' })
 /** Whether the signed-in member already has an active private calendar link (the link itself is never retrievable). */
 export const getCalendarFeedStatus = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const result = await context.supabase.from('calendar_feed_tokens').select('created_at')
@@ -242,7 +242,7 @@ export const getCalendarFeedStatus = createServerFn({ method: 'GET' })
 /** Creates a new private link and revokes any previous one. The secret is returned once. */
 export const createCalendarFeedLink = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const result = await context.supabase.rpc('create_calendar_feed_token', { _firm: data.firmId });
@@ -252,7 +252,7 @@ export const createCalendarFeedLink = createServerFn({ method: 'POST' })
 
 export const revokeCalendarFeedLink = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     const result = await context.supabase.rpc('revoke_calendar_feed_token', { _firm: data.firmId });
     fail(result.error);
@@ -266,7 +266,7 @@ export const revokeCalendarFeedLink = createServerFn({ method: 'POST' })
  */
 export const getOverdueFirmEvents = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     before: isoDate.optional(),
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(100),

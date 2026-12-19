@@ -32,7 +32,7 @@ async function assertEvidenceDocument(supabase: any, firmId: string, matterId: s
 
 export const getMatterEvidence = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => base.parse(input))
+  .validator(input => base.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
@@ -49,7 +49,7 @@ export const getMatterEvidence = createServerFn({ method: 'GET' })
 
 export const createMatterEvidence = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => base.extend({
+  .validator(input => base.extend({
     title: z.string().trim().min(1).max(200), exhibitReference: clean(100),
     evidenceType: z.enum(evidenceTypes), sourceName: clean(200), sourceReference: clean(200),
     obtainedOn: z.string().date().nullable().optional(), documentId: z.uuid().nullable().optional(),
@@ -81,7 +81,7 @@ export const createMatterEvidence = createServerFn({ method: 'POST' })
 
 export const updateMatterEvidence = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => z.object({
+  .validator(input => z.object({
     firmId: z.uuid(), matterId: z.uuid(), evidenceId: z.uuid(),
     exhibitReference: clean(100).optional(), title: z.string().trim().min(1).max(200).optional(),
     evidenceType: z.enum(evidenceTypes).optional(), sourceName: clean(200).optional(),
@@ -107,7 +107,7 @@ export const updateMatterEvidence = createServerFn({ method: 'POST' })
 
 export const addEvidenceCustodyEvent = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => base.extend({
+  .validator(input => base.extend({
     evidenceId: z.uuid(), eventType: z.enum(custodyTypes), occurredAt: z.string().datetime(),
     fromPerson: clean(200), toPerson: clean(200), location: clean(300), notes: clean(4000),
   }).parse(input))

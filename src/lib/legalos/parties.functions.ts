@@ -16,7 +16,7 @@ function isMissingContactColumns(error: { code?: string; message: string } | nul
 
 export const getMatterParties = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
+  .validator((input) => firmInput.extend({ matterId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const recordsDb = context.supabase as any;
@@ -32,7 +32,7 @@ export const getMatterParties = createServerFn({ method: 'GET' })
 
 export const addMatterParty = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     matterId: z.uuid(),
     name: z.string().trim().min(1, 'Enter a name.').max(200),
     role: z.enum(PARTY_ROLES),
@@ -51,7 +51,7 @@ export const addMatterParty = createServerFn({ method: 'POST' })
 
 export const updateMatterParty = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({
+  .validator((input) => firmInput.extend({
     id: z.uuid(),
     name: z.string().trim().min(1, 'Enter a name.').max(200),
     role: z.enum(PARTY_ROLES),
@@ -77,7 +77,7 @@ export const updateMatterParty = createServerFn({ method: 'POST' })
 
 export const deleteMatterParty = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ id: z.uuid() }).parse(input))
+  .validator((input) => firmInput.extend({ id: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const result = await context.supabase.from('matter_parties').delete().eq('id', data.id).eq('firm_id', data.firmId).select('id');
     fail(result.error);

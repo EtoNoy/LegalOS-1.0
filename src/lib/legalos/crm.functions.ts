@@ -58,7 +58,7 @@ async function requireActiveFirm(context: { supabase: SupabaseClient<Database> }
 
 export const getCrmWorkspace = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional() }).parse(input))
+  .validator((input) => firmIdSchema.extend({ offset: z.number().int().min(0).max(10000000).default(0), limit: z.number().int().min(1).max(100).default(100), search: z.string().max(200).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -79,7 +79,7 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
 
 export const createCrmClient = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend(clientFields).parse(input))
+  .validator((input) => firmIdSchema.extend(clientFields).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const result = await context.supabase.from('clients').insert({
@@ -97,7 +97,7 @@ export const createCrmClient = createServerFn({ method: 'POST' })
 
 export const updateCrmClient = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ id: z.uuid(), ...clientFields }).parse(input))
+  .validator((input) => firmIdSchema.extend({ id: z.uuid(), ...clientFields }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const result = await context.supabase.from('clients').update({
@@ -115,7 +115,7 @@ export const updateCrmClient = createServerFn({ method: 'POST' })
 
 export const createCrmEnquiry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend(enquiryFields).parse(input))
+  .validator((input) => firmIdSchema.extend(enquiryFields).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     if (data.status === 'converted') throw new Error('Create the enquiry first, then use the conversion workflow to link a client.');
@@ -164,7 +164,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
 
 export const updateCrmEnquiry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ id: z.uuid(), ...enquiryFields }).parse(input))
+  .validator((input) => firmIdSchema.extend({ id: z.uuid(), ...enquiryFields }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     if (data.status === 'converted') {
@@ -217,7 +217,7 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
 
 export const getMatterCreationClients = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.parse(input))
+  .validator(input => firmIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -252,7 +252,7 @@ const clientActivityPageInput = firmIdSchema.extend({
 
 export const getClientActivityPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => clientActivityPageInput.parse(input))
+  .validator(input => clientActivityPageInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -271,7 +271,7 @@ export const getClientActivityPage = createServerFn({ method: 'GET' })
 
 export const getClientProfile = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => clientProfileInput.parse(input))
+  .validator((input) => clientProfileInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -405,7 +405,7 @@ export const getClientProfile = createServerFn({ method: 'GET' })
 
 export const addMatterTimeEntry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({
+  .validator(input => firmIdSchema.extend({
     matterId: z.uuid(),
     description: z.string().trim().min(1).max(1000),
     durationMinutes: z.number().int().min(1).max(1440),
@@ -425,7 +425,7 @@ export const addMatterTimeEntry = createServerFn({ method: 'POST' })
 
 export const updateMatterTimeEntry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({
+  .validator(input => firmIdSchema.extend({
     entryId: z.uuid(),
     matterId: z.uuid(),
     description: z.string().trim().min(1).max(1000),
@@ -447,7 +447,7 @@ export const updateMatterTimeEntry = createServerFn({ method: 'POST' })
 
 export const deleteMatterTimeEntry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({ entryId: z.uuid(), matterId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ entryId: z.uuid(), matterId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -470,7 +470,7 @@ const activityInput = firmIdSchema.extend({
 
 export const addClientActivity = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => activityInput.parse(input))
+  .validator((input) => activityInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const client = await context.supabase.from('clients').select('id')
@@ -506,7 +506,7 @@ const followUpInput = firmIdSchema.extend({
 
 export const addClientFollowUp = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => followUpInput.parse(input))
+  .validator((input) => followUpInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const matter = await context.supabase.from('matters').select('id')
@@ -523,7 +523,7 @@ export const addClientFollowUp = createServerFn({ method: 'POST' })
 
 export const setClientFollowUpCompleted = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
+  .validator((input) => firmIdSchema.extend({ taskId: z.uuid(), completed: z.boolean(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     let write = context.supabase.from('tasks').update({ completed: data.completed })
@@ -554,7 +554,7 @@ const matterInput = firmIdSchema.extend({
 
 export const createClientMatter = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => matterInput.parse(input))
+  .validator((input) => matterInput.parse(input))
   .handler(async ({ data, context }) => {
     const permission = await context.supabase.rpc('has_firm_role', {
       _firm: data.firmId, _roles: ['owner', 'solicitor'],
@@ -607,7 +607,7 @@ export const createClientMatter = createServerFn({ method: 'POST' })
 
 export const updateClientMatter = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({
+  .validator((input) => firmIdSchema.extend({
     matterId: z.uuid(),
     title: z.string().trim().min(1).max(200),
     reference: z.string().trim().max(80).optional(),
@@ -654,7 +654,7 @@ export const updateClientMatter = createServerFn({ method: 'POST' })
 
 export const addMatterTask = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({
+  .validator((input) => firmIdSchema.extend({
     matterId: z.uuid(), title: z.string().trim().min(1).max(200),
     dueAt: z.union([z.iso.datetime(), z.literal('')]).optional(),
     assigneeId: z.union([z.uuid(), z.literal('')]).optional(),
@@ -679,7 +679,7 @@ export const addMatterTask = createServerFn({ method: 'POST' })
 
 export const addMatterDocumentRecord = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({
+  .validator((input) => firmIdSchema.extend({
     matterId: z.uuid(), name: z.string().trim().min(1).max(240),
     category: z.string().trim().max(120).optional(),
     status: z.enum(['draft', 'received', 'reviewed', 'final', 'archived']),
@@ -707,7 +707,7 @@ const invoiceInput = firmIdSchema.extend({
 
 export const createMatterInvoice = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => invoiceInput.parse(input))
+  .validator((input) => invoiceInput.parse(input))
   .handler(async ({ data, context }) => {
     const permission = await context.supabase.rpc('has_firm_role', {
       _firm: data.firmId, _roles: ['owner', 'solicitor'],
@@ -729,7 +729,7 @@ export const createMatterInvoice = createServerFn({ method: 'POST' })
 
 export const recordInvoicePayment = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({
+  .validator((input) => firmIdSchema.extend({
     invoiceId: z.uuid(),
     amountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     method: z.enum(['bank_transfer', 'card', 'cash', 'cheque', 'other']),
@@ -756,7 +756,7 @@ export const recordInvoicePayment = createServerFn({ method: 'POST' })
 
 export const getCrmAssignees = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.parse(input))
+  .validator(input => firmIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -769,7 +769,7 @@ export const getCrmAssignees = createServerFn({ method: 'GET' })
 
 export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -792,7 +792,7 @@ export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
 
 export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -812,7 +812,7 @@ export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
 
 export const addCrmEnquiryNote = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({
+  .validator(input => firmIdSchema.extend({
     enquiryId: z.uuid(),
     body: z.string().trim().min(1, 'Enter a note before saving.').max(10000),
   }).parse(input))
@@ -831,7 +831,7 @@ export const addCrmEnquiryNote = createServerFn({ method: 'POST' })
 
 export const getEnquiryAuditHistory = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({
+  .validator((input) => firmIdSchema.extend({
     enquiryId: z.uuid(),
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(50),
@@ -866,7 +866,7 @@ const searchTermSchema = z.string().trim().min(2, 'Enter at least two characters
 
 export const runConflictSearch = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ term: searchTermSchema }).parse(input))
+  .validator((input) => firmIdSchema.extend({ term: searchTermSchema }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -941,7 +941,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
 
 export const findContactMatches = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.extend({ email: z.string().trim().max(254).optional(), phone: z.string().trim().max(50).optional() }).parse(input))
+  .validator((input) => firmIdSchema.extend({ email: z.string().trim().max(254).optional(), phone: z.string().trim().max(50).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const email = (data.email ?? '').toLowerCase();
@@ -974,7 +974,7 @@ const conversionInput = firmIdSchema.extend({
  */
 export const convertEnquiryToClient = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => conversionInput.parse(input))
+  .validator((input) => conversionInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
@@ -999,7 +999,7 @@ export const convertEnquiryToClient = createServerFn({ method: 'POST' })
 
 export const suggestMatterReference = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmIdSchema.parse(input))
+  .validator((input) => firmIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const year = new Date().getFullYear();
@@ -1021,7 +1021,7 @@ const crmPipelineStageInput = z.object({
 
 export const getCrmPipelines = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.parse(input))
+  .validator(input => firmIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
@@ -1037,7 +1037,7 @@ export const getCrmPipelines = createServerFn({ method: 'GET' })
 
 export const saveCrmPipeline = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({
+  .validator(input => firmIdSchema.extend({
     id: z.uuid().optional(),
     name: z.string().trim().min(1).max(120),
     description: z.string().trim().max(500).optional(),
@@ -1128,7 +1128,7 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
 
 export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const [enquiry, stage] = await Promise.all([

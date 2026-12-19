@@ -10,7 +10,7 @@ function fail(error: { message: string } | null) { if (error) throw new Error(er
 /** Open enquiries marked high or urgent, newest first, so they cannot sit unseen behind routine ones. */
 export const getUrgentEnquiries = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const result = await context.supabase.from('enquiries').select('id,name,email,phone,message,urgency,lead_source,created_at,status')
@@ -22,7 +22,7 @@ export const getUrgentEnquiries = createServerFn({ method: 'GET' })
 
 export const getPublicIntakeSettings = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const result = await context.supabase.from('firms').select('public_intake_enabled').eq('id', data.firmId).maybeSingle();
@@ -33,7 +33,7 @@ export const getPublicIntakeSettings = createServerFn({ method: 'GET' })
 /** Owners only: RLS on firms enforces this, and zero updated rows is reported as a permission problem. */
 export const setPublicIntakeEnabled = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator((input) => firmInput.extend({ enabled: z.boolean() }).parse(input))
+  .validator((input) => firmInput.extend({ enabled: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     const result = await context.supabase.from('firms').update({ public_intake_enabled: data.enabled }).eq('id', data.firmId).select('id');
     fail(result.error);

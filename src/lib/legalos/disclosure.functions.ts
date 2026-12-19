@@ -37,7 +37,7 @@ async function assertDisclosureDocument(supabase: any, firmId: string, matterId:
 
 export const getMatterDisclosure = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => base.parse(input))
+  .validator(input => base.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
@@ -52,7 +52,7 @@ export const getMatterDisclosure = createServerFn({ method: 'GET' })
 
 export const createMatterDisclosure = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => base.extend({
+  .validator(input => base.extend({
     title: z.string().trim().min(1).max(200),
     description: clean(2000),
     source: z.enum(sources),
@@ -80,7 +80,7 @@ export const createMatterDisclosure = createServerFn({ method: 'POST' })
 
 export const updateMatterDisclosure = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => z.object({
+  .validator(input => z.object({
     firmId: z.uuid(), id: z.uuid(), matterId: z.uuid(),
     status: z.enum(statuses).optional(), dueOn: optionalDate.optional(),
     receivedOn: optionalDate.optional(), documentId: z.uuid().nullable().optional(),
@@ -111,7 +111,7 @@ export const updateMatterDisclosure = createServerFn({ method: 'POST' })
 
 export const deleteMatterDisclosure = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .inputValidator(input => z.object({ firmId: z.uuid(), matterId: z.uuid(), id: z.uuid() }).parse(input))
+  .validator(input => z.object({ firmId: z.uuid(), matterId: z.uuid(), id: z.uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertMatterAccess(context.supabase, data.firmId, data.matterId);
     const db = context.supabase as any;
