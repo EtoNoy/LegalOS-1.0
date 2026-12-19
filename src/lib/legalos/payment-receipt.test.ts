@@ -1,3 +1,4 @@
+import { getReconciliation } from "./reconciliation.functions";
 import { expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { buildPaymentReceipt, receiptAmount } from "./payment-receipt";
@@ -137,4 +138,35 @@ it("passes exact thousandths and the original retry key through the invoice hand
   draft.items[0]!.quantity = 1.0001;
   expect(() => createFirmInvoice(args)).toThrow(/three decimal/);
   expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it("checks billing membership before accessing a reconciliation period", async () => {
+  const { db } = setup(row, false);
+  const args = {
+    context: { supabase: db },
+    data: { firmId: data.firmId, from: "2026-12-01", to: "2026-12-31" },
+  };
+  await expect(getReconciliation(args)).rejects.toThrow("Billing access");
+  expect(db.from).not.toHaveBeenCalled();
+});
+it("scopes reports to firm and inclusive dates and refuses truncated results", async () => {
+  const db = {
+    ...setup().db,
+    gte: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue({ data: [row], count: 2 }),
+  };
+  const args = {
+    context: { supabase: db },
+    data: { firmId: data.firmId, from: "2026-12-01", to: "2026-12-31" },
+  };
+  await expect(getReconciliation(args)).rejects.toThrow("Incomplete report");
+  expect(db.eq).toHaveBeenCalledWith("firm_id", data.firmId);
+  expect(db.gte).toHaveBeenCalledWith("paid_on", args.data.from);
+  expect(db.lte).toHaveBeenCalledWith("paid_on", args.data.to);
+  expect(db.limit).toHaveBeenCalledWith(1000);
+  expect(db.select).toHaveBeenCalledWith(
+    "id,paid_on,method,amount_cents,invoices(number,currency)",
+    { count: "exact" },
+  );
 });

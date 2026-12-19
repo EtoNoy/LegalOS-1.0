@@ -45,7 +45,7 @@ const taskDueLabel = (task: Task, zone: string) => {
   const due = new Date(task.due_at);
   return Number.isFinite(due.getTime()) ? due.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' }) : 'Invalid due date';
 };
-const localDateInput = (date = new Date()) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
 
 export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, initialTab = 'overview' }: { clientId: string; matterId?: string; initialTab?: 'overview' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time' }) {
   const zone = useScheduleZone();
@@ -123,13 +123,13 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [paymentInvoice, setPaymentInvoice] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
-  const [paymentDate, setPaymentDate] = useState(localDateInput());
+  const [paymentDate, setPaymentDate] = useState(dateKeyAt(new Date(), zone));
   const paymentRequestKeys = useRef(new Map<string, { signature: string; key: string }>());
   const [timeEntryOpen, setTimeEntryOpen] = useState(false);
   const [editingTimeEntryId, setEditingTimeEntryId] = useState('');
   const [timeDescription, setTimeDescription] = useState('');
   const [timeDuration, setTimeDuration] = useState('30');
-  const [timeDate, setTimeDate] = useState(localDateInput());
+  const [timeDate, setTimeDate] = useState(dateKeyAt(new Date(), zone));
   const [timeBillable, setTimeBillable] = useState(true);
   const [timeSearch, setTimeSearch] = useState('');
   const [timeBillingFilter, setTimeBillingFilter] = useState<MatterTimeBillingFilter>('all');
@@ -278,7 +278,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     },
     onSuccess: async () => {
       await refresh();
-      setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(localDateInput()); setTimeBillable(true);
+      setTimeEntryOpen(false); setEditingTimeEntryId(''); setTimeDescription(''); setTimeDuration('30'); setTimeDate(dateKeyAt(new Date(), zone)); setTimeBillable(true);
       toast.success(editingTimeEntryId ? 'Time entry corrected.' : 'Time entry recorded.');
     },
     onError: error => toast.error(error.message),
@@ -500,7 +500,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <form className="form-stack" onSubmit={event => { event.preventDefault(); timeEntryMutation.mutate(); }}>
         <label>Work description<textarea className="field" required maxLength={1000} rows={3} value={timeDescription} onChange={event => setTimeDescription(event.target.value)} placeholder="Describe the work completed"/></label>
         <label>Duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" required value={timeDuration} onChange={event => setTimeDuration(event.target.value)}/></label>
-        <label>Work date<input className="field" type="date" required max={localDateInput()} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+        <label>Work date<input className="field" type="date" required max={dateKeyAt(new Date(), zone)} value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="inline-check"><input type="checkbox" checked={timeBillable} onChange={event => setTimeBillable(event.target.checked)}/> Billable work</label>
         <p className="sample-note">Corrections are permission-checked and added to the matter audit history. Time is not automatically added to an invoice.</p>
         <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setTimeEntryOpen(false)}>Cancel</Button><Button type="submit" disabled={timeEntryMutation.isPending}>{timeEntryMutation.isPending ? 'Saving…' : editingTimeEntryId ? 'Save correction' : 'Save time entry'}</Button></div>

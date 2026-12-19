@@ -105,6 +105,15 @@ export async function verifyCurrencyVisibility(db, login) {
       overdueInvoiceCount: 1,
       overdueCents: amountCents,
     });
+    const reconcileDay = `select i.currency, p.method, sum(p.amount_cents)::int cents
+      from payments p left join invoices i on i.id=p.invoice_id and i.firm_id=p.firm_id
+      where p.firm_id=${firm} and p.paid_on between current_date-1 and current_date-1
+      group by i.currency,p.method order by i.currency`;
+    const bank = { currency: "NZD", method: "bank_transfer", cents: 3000 };
+    assert.deepEqual((await db.query(reconcileDay)).rows, [
+      { currency: "AUD", method: "bank_transfer", cents: 16500 },
+      bank,
+    ]);
     const full = (await db.query(report)).rows[0].data;
     assert.deepEqual(full.outstandingByCurrency, [
       outstanding("AUD", 8500),
@@ -120,6 +129,7 @@ export async function verifyCurrencyVisibility(db, login) {
       visible,
     ]);
     await login(db, 2);
+    assert.deepEqual((await db.query(reconcileDay)).rows, [bank]);
     const scoped = (await db.query(report)).rows[0].data;
     assert.deepEqual(scoped.outstandingByCurrency, [outstanding("NZD", 8000)]);
     assert.deepEqual(scoped.collectedByCurrency, [{ currency: "NZD", amountCents: 3000 }]);

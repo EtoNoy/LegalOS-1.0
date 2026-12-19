@@ -1,6 +1,6 @@
 import { parseCents, parseQuantity } from '@/lib/legalos/billing-decimal';
 import { useScheduleZone } from './schedule-zone';
-import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
+import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -22,10 +22,6 @@ type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | '
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
-const localDate = () => {
-  const date = new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 const emptyTimer: TimerState = { matterId: '', description: '', accumulatedSeconds: 0, startedAt: null };
 
 const formatTimerElapsed = (seconds: number) => {
@@ -111,7 +107,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [scanLabel, setScanLabel] = useState('');
   const [timeDescription, setTimeDescription] = useState('');
   const [timeMinutes, setTimeMinutes] = useState('15');
-  const [timeDate, setTimeDate] = useState(localDate());
+  const [timeDate, setTimeDate] = useState(dateKeyAt(new Date(), zone));
   const [billable, setBillable] = useState(true);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
@@ -136,7 +132,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [invoiceDescription, setInvoiceDescription] = useState('Professional services');
   const [invoiceQuantity, setInvoiceQuantity] = useState('1');
   const [invoiceUnitPrice, setInvoiceUnitPrice] = useState('');
-  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(localDate());
+  const [invoiceIssuedOn, setInvoiceIssuedOn] = useState(dateKeyAt(new Date(), zone));
   const [invoiceDueOn, setInvoiceDueOn] = useState('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
 
@@ -361,7 +357,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
           <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS. Its duration survives a refresh; for privacy, matter details and work descriptions are not stored in browser storage, so reselect them after a full reload.</p>
         </div>
         {!timer.startedAt && <label>Manual duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" value={timeMinutes} onChange={event => setTimeMinutes(event.target.value)}/></label>}
-        <label>Work date<input className="field" type="date" max={localDate()} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+        <label>Work date<input className="field" type="date" max={dateKeyAt(new Date(), zone)} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
       </>}
       {mode === 'invoice' && <>
