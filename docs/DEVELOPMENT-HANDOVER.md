@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 26 for current checks)
+**Last updated:** 19 December 2026 (see section 27 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -629,3 +629,6 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 - Connect reviewed time to draft invoice lines through a dedicated allocation register. Existing manual invoices cannot reliably identify their source entries. Label pre-existing work as unlinked and require explicit prior-billing review.
 - Applied migration 20261219234341_time_invoice_links.sql to the connected Tokyo project after clean replay and concurrent allocation tests. Verified live function body, restricted grants, RLS and exact ordered parity of 96 versions. Regenerated Supabase types. No staging project was connected.
+- 88cf807 adds the allocation table and draft_time_invoice RPC, generated types, definer allowlist and tests/database/time-billing.mjs. d519d1c connects BillingWorkspace to TimeBilling, time-billing domain and server functions with tests. Final feature revision ab63702af4824f29514fe5ba6c008d26b4e90e5e adds invoice-side source reconciliation. See [Time billing](TIME-BILLING.md) and the root security review.
+- Passed 730 tests in 150 files, production build, TypeScript and lint (zero errors, eight existing warnings). Local PostgreSQL replay passed 96 migrations, 48 definer checks, concurrent draft protection, exact rounding, stale entry and currency rollback checks, restricted access and suspended/cross-firm rejection. Migration history preserved all 95 earlier files. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for the final feature revision.
+- No public deployment or live invoice creation. Next validate the hosted review and invoice joins with synthetic accounts on isolated staging, define an audited void/correction workflow, and add reconciliation against historical manual invoices. Unlinked work is not proof that a fee is outstanding. The review is limited to 1,000 billable entries per period.

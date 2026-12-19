@@ -211,3 +211,7 @@ Implemented [matter chronology](MATTER-CHRONOLOGY.md), dated notes, cross-page s
 ### Practice supervision
 
 Implemented the [practice review](PRACTICE-REVIEW.md) inside Tasks with cross-matter follow-up planning, member workload, shared due-time projections and checked CSV handovers. Next validate hosted embedded joins and ethical-wall changes, add a transactional retry key for checklist creation and support larger registers through consistent paged reports.
+
+### Recorded time to draft invoice
+
+Implemented [time billing review](TIME-BILLING.md), rate estimates, possible duplicate detection, atomic time allocations and source reconciliation. Prioritise hosted role and revocation tests, review of manual invoice history and an audited correction policy for voids and written-off time. Larger ledgers require server-side paging of allocations.
