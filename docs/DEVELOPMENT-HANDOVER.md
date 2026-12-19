@@ -628,3 +628,4 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 ## 27. Time billing
 
 - Connect reviewed time to draft invoice lines through a dedicated allocation register. Existing manual invoices cannot reliably identify their source entries. Label pre-existing work as unlinked and require explicit prior-billing review.
+- Applied migration 20261219234341_time_invoice_links.sql to the connected Tokyo project after clean replay and concurrent allocation tests. Verified live function body, restricted grants, RLS and exact ordered parity of 96 versions. Regenerated Supabase types. No staging project was connected.
