@@ -90,7 +90,9 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [ ] Design durable reconciliation with reviewed exceptions, reversals, settlement dates, fees and audit history.
 - [ ] Test receipt access changes and multilingual device rendering on hosted staging. Verify invoice review, issue, delivery, reminders and payment reconciliation.
 - [x] Page matters and invoices in Matters & work. Query focused matters independently and page focused tasks and documents. Keep partial-data notices for summaries.
-- [ ] Add client-wide search across all matter pages, full client totals independent of page selection and paging for remaining related histories.
+- [x] Find accessible matters across all pages of a client from the directory, activity, follow-up and draft invoice forms.
+- [x] Fetch the next scheduled court event independently of the newest 200 events and flag incomplete preparation registers in the printable snapshot.
+- [ ] Add full client totals independent of page selection and paging for remaining related histories.
 - [ ] Design trust-accounting requirements separately before claiming support.
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 

@@ -361,3 +361,9 @@ The app's calendar route now sends private no-store and no-referrer headers for 
 The POST report checks owner or solicitor membership before querying the selected firm's payments under caller RLS. A left invoice join allows the report to detect a missing currency and refuse the entire result. One ordered request with an exact count limits the export to 1,000 payments. The endpoint rejects duplicate references, incomplete results and unsupported data. The browser requests a new report on export. Previously viewed records and downloaded copies cannot be revoked.
 
 The comparison field stays in component state and is omitted from requests and CSV. Only gross receipts visible to the caller contribute to a match. Restricted matters, bank fees, refunds or different settlement dates may cause differences. A match has no authority to change a ledger or certify settlement. Test hosted role changes, resource limits and export retention before release.
+
+### Client matter finder and court preparation
+
+The finder uses an authenticated no-store POST. Active membership and client visibility are checked before a caller-scoped query filters by firm and client. Only ID, title, reference, practice area and status are returned. The finder drops responses after a scope change. Search words are allowlisted and combined through fixed PostgREST field names. Existing write handlers recheck the selected matter. Test repeated OR filters and live revocation on hosted PostgREST before release.
+
+The nearest scheduled event query uses the caller’s session, firm and focused matter. The timestamp represents the start of the profile reads. Several queries contribute to a snapshot, so concurrent changes may appear inconsistently. Printed copies may outlive access rights. The app print button waits for refresh, but browser printing remains available. Check original sources before using a court preparation sheet.
