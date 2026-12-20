@@ -5,13 +5,19 @@ import { resolve } from 'node:path';
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/quick-add.tsx'), 'utf8');
 
 describe('Quick Add workflows', () => {
-  it('offers fast entry points for dates, tasks, matter time, clients and document scans', () => {
-    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'note'", "'matter'", "'scan'", "'communication'"]) {
+  it('offers fast entry points for dates, tasks, matter time, clients, enquiries and document scans', () => {
+    for (const mode of ["'date'", "'task'", "'time'", "'client'", "'enquiry'", "'note'", "'matter'", "'scan'", "'communication'"]) {
       expect(source).toContain(`id: ${mode}`);
     }
     expect(source).toContain('createMatterEvent');
     expect(source).toContain('createFirmTask');
     expect(source).toContain('createCrmClient');
+    expect(source).toContain('createCrmEnquiry');
+    expect(source).toContain('findContactMatches');
+    expect(source).toContain("conflict_check_status: 'not_started'");
+    expect(source).toContain('Possible existing client');
+    expect(source).toContain('Possible duplicate enquiry');
+    expect(source).toContain('configured practice-area or default pipeline');
     expect(source).toContain('createClientMatter');
     expect(source).toContain('canOpenMatters ?');
     expect(source).toContain('confirmExistingMatter: confirmSeparateMatter');

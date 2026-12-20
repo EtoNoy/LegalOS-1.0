@@ -4,7 +4,7 @@ import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling'
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt } from 'lucide-react';
+import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
@@ -13,12 +13,12 @@ import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed, recordFirmDocumentVersionChecksum } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
 import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions';
-import { addClientActivity, addMatterTimeEntry, createClientMatter, createCrmClient, getCrmWorkspace } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addMatterTimeEntry, createClientMatter, createCrmClient, createCrmEnquiry, findContactMatches, getCrmWorkspace } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
 
-type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication' | 'invoice';
+type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'enquiry' | 'note' | 'matter' | 'communication' | 'invoice';
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
 
 const timerStorageKey = (firmId: string) => `legalos:quick-add-timer:${firmId}`;
@@ -85,6 +85,8 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const addTask = useServerFn(createFirmTask);
   const addTimeEntry = useServerFn(addMatterTimeEntry);
   const addClient = useServerFn(createCrmClient);
+  const addEnquiry = useServerFn(createCrmEnquiry);
+  const loadContactMatches = useServerFn(findContactMatches);
   const createMatter = useServerFn(createClientMatter);
   const addNote = useServerFn(addClientActivity);
   const loadClients = useServerFn(getCrmWorkspace);
@@ -113,6 +115,15 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientType, setClientType] = useState<'individual' | 'business'>('individual');
+  const [enquiryName, setEnquiryName] = useState('');
+  const [enquiryEmail, setEnquiryEmail] = useState('');
+  const [enquiryPhone, setEnquiryPhone] = useState('');
+  const [enquiryPracticeArea, setEnquiryPracticeArea] = useState('');
+  const [enquiryMessage, setEnquiryMessage] = useState('');
+  const [enquiryLeadSource, setEnquiryLeadSource] = useState<'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other'>('phone');
+  const [enquiryReferralDetails, setEnquiryReferralDetails] = useState('');
+  const [enquiryUrgency, setEnquiryUrgency] = useState<'low' | 'normal' | 'high' | 'urgent'>('normal');
+  const [enquiryMatchInput, setEnquiryMatchInput] = useState({ email: '', phone: '' });
   const [noteClientId, setNoteClientId] = useState('');
   const [noteMatterId, setNoteMatterId] = useState('');
   const [noteBody, setNoteBody] = useState('');
@@ -154,6 +165,21 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setEnquiryMatchInput({ email: enquiryEmail.trim(), phone: enquiryPhone.trim() }), 400);
+    return () => window.clearTimeout(timeout);
+  }, [enquiryEmail, enquiryPhone]);
+  const enquiryMatches = useQuery({
+    queryKey: ['firm', firmId, 'quick-add-enquiry-matches', enquiryMatchInput.email, enquiryMatchInput.phone],
+    queryFn: () => loadContactMatches({ data: { firmId, email: enquiryMatchInput.email, phone: enquiryMatchInput.phone } }),
+    enabled: mode === 'enquiry' && (!!enquiryMatchInput.email || !!enquiryMatchInput.phone),
+    staleTime: 30_000,
+  });
+  const enquiryMatchesCurrentInput = enquiryMatchInput.email === enquiryEmail.trim() && enquiryMatchInput.phone === enquiryPhone.trim();
+  const possibleExistingClientsForEnquiry = enquiryMatchesCurrentInput ? enquiryMatches.data?.clients ?? [] : [];
+  const possibleExistingEnquiries = enquiryMatchesCurrentInput
+    ? (enquiryMatches.data?.enquiries ?? []).filter(item => !['converted', 'declined'].includes(item.status))
+    : [];
   const invoiceClientRows: Array<{ id: string; name: string }> = (clientsQuery.data?.clients ?? []).map(client => ({ id: client.id, name: client.name }));
   if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
     const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
@@ -242,6 +268,16 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         await addNote({ data: { firmId, clientId: noteClientId, matterId: noteMatterId, channel: 'internal_note', body: noteBody.trim(), occurredAt: new Date().toISOString() } });
         return 'Note saved to the client activity history.';
       }
+      if (mode === 'enquiry') {
+        if (!enquiryName.trim()) throw new Error("Enter the enquirer's name.");
+        await addEnquiry({ data: {
+          firmId, name: enquiryName.trim(), email: enquiryEmail.trim(), phone: enquiryPhone.trim(),
+          practice_area: enquiryPracticeArea.trim(), message: enquiryMessage.trim(), status: 'new',
+          lead_source: enquiryLeadSource, referral_details: enquiryLeadSource === 'referral' ? enquiryReferralDetails.trim() : '',
+          urgency: enquiryUrgency, conflict_check_status: 'not_started',
+        } });
+        return 'Enquiry recorded. Complete the conflict check in Clients & enquiries before proceeding.';
+      }
       if (mode === 'client') {
         if (!clientName.trim()) throw new Error('Enter the client name.');
         await addClient({ data: { firmId, name: clientName.trim(), email: clientEmail.trim(), phone: clientPhone.trim(), client_type: clientType, status: 'active' } });
@@ -306,6 +342,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     { id: 'task' as const, label: 'Task', icon: ListPlus },
     { id: 'time' as const, label: 'Time', icon: Clock3 },
     { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
+    { id: 'enquiry' as const, label: 'Enquiry', icon: Inbox },
     { id: 'note' as const, label: 'Note', icon: ListPlus },
     { id: 'communication' as const, label: 'Communication', icon: MessageSquare },
     ...(canOpenMatters ? [{ id: 'matter' as const, label: 'Matter', icon: BriefcaseBusiness }, { id: 'invoice' as const, label: 'Invoice', icon: Receipt }] : []),
@@ -409,6 +446,32 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
         <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>
       </>}
+      {mode === 'enquiry' && <>
+        <label>Enquirer name<input className="field" required maxLength={200} autoFocus value={enquiryName} onChange={event => setEnquiryName(event.target.value)}/></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Email (optional)<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={event => setEnquiryEmail(event.target.value)}/></label>
+          <label>Phone (optional)<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={event => setEnquiryPhone(event.target.value)}/></label>
+        </div>
+        {(enquiryEmail.trim() || enquiryPhone.trim()) && enquiryMatchesCurrentInput && enquiryMatches.isPending && <p className="muted-copy" role="status">Checking for matching clients and enquiries…</p>}
+        {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Possible existing client</strong><p>These client records share this email address or phone number. Check the CRM before creating another record.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}{client.phone ? ' · ' + client.phone : ''}</li>)}</ul></div>}
+        {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before adding another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {item.status.replaceAll('_', ' ')}</li>)}</ul></div>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>How did they contact the firm?
+            <select className="select-field" value={enquiryLeadSource} onChange={event => setEnquiryLeadSource(event.target.value as typeof enquiryLeadSource)}>
+              <option value="phone">Phone call</option><option value="email">Email</option><option value="website">Website</option><option value="referral">Referral</option><option value="repeat_client">Existing client / repeat contact</option><option value="walk_in">Walk-in</option><option value="other">Other / unknown</option>
+            </select>
+          </label>
+          <label>Priority
+            <select className="select-field" value={enquiryUrgency} onChange={event => setEnquiryUrgency(event.target.value as typeof enquiryUrgency)}>
+              <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
+            </select>
+          </label>
+        </div>
+        {enquiryLeadSource === 'referral' && <label>Who referred them? (optional)<input className="field" maxLength={500} value={enquiryReferralDetails} onChange={event => setEnquiryReferralDetails(event.target.value)}/></label>}
+        <label>Practice area (optional)<input className="field" maxLength={120} placeholder="e.g. Criminal defence" value={enquiryPracticeArea} onChange={event => setEnquiryPracticeArea(event.target.value)}/></label>
+        <label>Brief enquiry notes (optional)<textarea className="field" rows={3} maxLength={5000} value={enquiryMessage} onChange={event => setEnquiryMessage(event.target.value)}/></label>
+        <p className="muted-copy">This records a new enquiry, not a client or matter. Conflict check starts as Not started; LegalOS does not run an automated conflict search. The enquiry is assigned to you and placed in the configured practice-area or default pipeline. Review it in Clients & enquiries before proceeding.</p>
+      </>}
       {mode === 'client' && <>
         <label>Client name<input className="field" required maxLength={200} autoFocus value={clientName} onChange={event => setClientName(event.target.value)}/></label>
         <label>Client type<select className="select-field" value={clientType} onChange={event => setClientType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business / organisation</option></select></label>
@@ -421,7 +484,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'enquiry' ? 'Record enquiry' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
     </form>
   </Modal>;
 }
