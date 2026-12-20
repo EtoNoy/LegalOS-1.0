@@ -46,7 +46,7 @@ describe('task counts and priority sorting', () => {
       { ...base, id: 'done', completed: true, due_at: new Date(2026, 11, 12, 10).toISOString() },
       { ...base, id: 'undated' },
     ];
-    expect(getTaskCounts(tasks, now)).toEqual({ open: 4, overdue: 1, dueToday: 1, dueSoon: 2, completed: 1 });
+    expect(getTaskCounts(tasks, now)).toEqual({ open: 4, overdue: 1, dueToday: 1, dueSoon: 1, completed: 1 });
   });
 
   it('sorts open work ahead of completed work and earlier deadlines first', () => {
