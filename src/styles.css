@@ -2329,7 +2329,7 @@
   .today-panel-heading p,.today-side-description { font-size: 10px; }
   .today-panel-link { font-size: 9px; }
   .today-agenda-item { flex-wrap: wrap; }
-  .today-agenda-item > button { margin-left: 54px; }
+  .today-agenda-item > .today-record-open { margin-left: 54px; }
   .today-agenda-item,.today-task-item,.today-enquiry-item { gap: 9px; }
   .today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { font-size: 10px; }
   .today-agenda-detail small,.today-task-detail small,.today-enquiry-detail small { font-size: 9px; }

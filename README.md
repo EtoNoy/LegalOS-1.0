@@ -40,7 +40,7 @@ Some areas remain sample-data previews or incomplete. Consult the handover and r
 
 **Do not treat the current connected environment as approved for unrestricted real client or matter data.**
 
-The connected Supabase project is healthy and its 84 live migration versions match the 84 repository migration files (verified 18 December 2026). However, its reported region is `ap-northeast-1`, not Australia. Australian data residency and contractual processing requirements have not been resolved. The Document Centre also has important remaining operational work, including malware scanning, OCR/content indexing, server-verified integrity, retention/legal holds and independently tested object backup/restore. Cross-firm and matter ethical-wall controls require continued adversarial testing and independent security review.
+The latest connected-project snapshot and exact migration ledger are recorded in the [Development Handover](docs/DEVELOPMENT-HANDOVER.md); verify the live project before relying on any snapshot. Its reported region is `ap-northeast-1`, not Australia. Australian data residency and contractual processing requirements have not been resolved. The Document Centre also has important remaining operational work, including malware scanning, OCR/content indexing, server-verified integrity, retention/legal holds and independently tested object backup/restore. Cross-firm and matter ethical-wall controls require continued adversarial testing and independent security review.
 
 See [Development Handover](docs/DEVELOPMENT-HANDOVER.md) and [Security Review](SECURITY-REVIEW.md) before using sensitive data.
 

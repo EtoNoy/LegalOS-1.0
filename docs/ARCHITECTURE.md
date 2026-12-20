@@ -1,7 +1,7 @@
 # LegalOS System Architecture
 
 **Status:** Current architecture and approved direction  
-**Last verified:** 18 December 2026  
+**Last verified:** 20 December 2026  
 **Repository:** `EtoNoy/LegalOS-1.0`  
 **Primary branch:** `main`
 
@@ -68,9 +68,9 @@ Supabase is the current backend platform. The application uses its PostgreSQL da
 - Status: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
-- Applied migrations: 84.
-- Repository migrations: 84.
-- Live and repository migration version lists were checked and matched exactly.
+- Applied migrations: 97 (latest recorded live ledger version `20261220001543`).
+- Repository migrations: 97.
+- Live and repository migration version lists were checked and matched exactly in the 20 December handover verification.
 
 **Data-residency warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change generally requires a deliberate migration/redeployment plan; it is not a simple settings toggle.
 
