@@ -57,6 +57,7 @@ describe('firm dashboard attention centre', () => {
     expect(dashboard).toContain('getTaskCountWindow(new Date(), scheduleZone(data.zone))');
     expect(dashboard).toContain(".gte('due_at', taskWindow.todayStart).lt('due_at', taskWindow.tomorrowStart)");
     expect(overview).toContain('loadDashboard({ data: { firmId, zone } })');
+    expect(overview).toContain("queryKey: ['firm', firmId, 'dashboard', zone]");
   });
 
   it('surfaces overdue and due-today tasks alongside enquiries and unresolved dates', () => {
