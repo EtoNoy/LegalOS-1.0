@@ -200,7 +200,7 @@ export function CommunicationsWorkspace() {
   const callCount = communications.filter(row => row.channel === 'phone').length;
 
   return <>
-    <PageHeading title="Communications" subtitle={`Times in ${zone}`}>
+    <PageHeading eyebrow="CLIENT COMMUNICATIONS" title="Communications" subtitle={`Times in ${zone}`}>
       <Button size="sm" variant="outline" disabled={!visible.length} onClick={() => downloadCsv(visible)}><Download size={14}/> Export CSV</Button>
       <Button size="sm" onClick={openEditor}><Plus size={14}/> Log activity</Button>
     </PageHeading>
