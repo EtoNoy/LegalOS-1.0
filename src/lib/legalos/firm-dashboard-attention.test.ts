@@ -51,6 +51,14 @@ describe('firm dashboard attention centre', () => {
     expect(dashboard).not.toContain('outstandingCents = Number(legacyRow');
   });
 
+  it('calculates dashboard due-today counts in the selected schedule timezone', () => {
+    const dashboard = server.slice(server.indexOf('export const getFirmDashboard'), server.indexOf('export const updateFirmTask'));
+    expect(dashboard).toContain("firmInput.extend({ zone: z.string().max(100).optional() })");
+    expect(dashboard).toContain('getTaskCountWindow(new Date(), scheduleZone(data.zone))');
+    expect(dashboard).toContain(".gte('due_at', taskWindow.todayStart).lt('due_at', taskWindow.tomorrowStart)");
+    expect(overview).toContain('loadDashboard({ data: { firmId, zone } })');
+  });
+
   it('surfaces overdue and due-today tasks alongside enquiries and unresolved dates', () => {
     expect(server).toContain('dueToday: dueTodayResult.count ?? 0');
     expect(overview).toContain('Review task priorities');
