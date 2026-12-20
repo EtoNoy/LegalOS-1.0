@@ -617,7 +617,7 @@
 
 
 /* Local file-selection metadata preview */
-.document-selected-file { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.7rem .8rem; margin-top:-.35rem; border:1px solid var(--border); border-radius:8px; background:hsl(var(--muted) / .35); }
+.document-selected-file { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.7rem .8rem; margin-top:-.35rem; border:1px solid var(--border); border-radius:8px; background:color-mix(in oklab, var(--muted) 35.00%, transparent); }
 .document-selected-file > div { display:grid; gap:.2rem; min-width:0; }
 .document-selected-file strong { font-size:.72rem; }
 .document-selected-file span { color:var(--muted-foreground); font-size:.67rem; }
@@ -2214,7 +2214,7 @@
   padding:.45rem .55rem;
   border:1px solid var(--border);
   border-radius:6px;
-  background:hsl(var(--muted) / .35);
+  background:color-mix(in oklab, var(--muted) 35.00%, transparent);
 }
 .document-version-checksum > span {
   color:var(--muted-foreground);
