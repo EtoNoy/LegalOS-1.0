@@ -123,6 +123,17 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Verify database backup restore and independent document-object restore.
 
 ### 1F. Everyday usability and connected workflows — immediate product focus
+### Implemented source-level improvements (user validation still open)
+
+- [x] Separate exact total counts from short previews for urgent enquiries and upcoming scheduled dates on Today.
+- [x] Show an unknown/loading state rather than a false zero when dashboard attention queries fail.
+- [x] Use the selected workspace timezone for the daily greeting.
+- [x] Add tablet/mobile reflow for Today, clearer attention labels, and overdue invoice/fee totals for users with billing access.
+- [x] Add a Quick Add enquiry workflow with email/phone duplicate hints, automatic practice-area/default pipeline routing, current-user assignment and conflict status left at **Not started**.
+- [x] Make Quick Add mode controls accessible pressed buttons and wrap them rather than requiring horizontal scrolling.
+
+These changes are source-level improvements, not evidence of a completed visual audit or lawyer usability study. The live authenticated browser walkthrough and representative-user testing below remain open.
+
 
 **Objective:** Make the existing product feel clear, calm and efficient for a 1–3 lawyer firm before expanding its feature set.
 

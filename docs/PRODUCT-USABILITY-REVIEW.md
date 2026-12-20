@@ -69,3 +69,19 @@ The existing product contains foundations for enquiry conversion, matter workspa
 The source review identified two preview-versus-total count problems in the Today dashboard. The urgent-enquiry query displayed only five rows and the UI treated that preview length as the total. The upcoming-dates metric used the eight displayed agenda rows as its count. Both now use exact server-side counts while keeping the visible previews deliberately short. The upcoming-dates query explicitly counts scheduled dates only. The greeting now follows the selected workspace timezone, with a safe fallback if a saved timezone is invalid.
 
 The dashboard now also has consolidated tablet and mobile breakpoints: the welcome panel stacks, metric cards reduce columns, the main and side columns reflow, and small-screen supporting text becomes more readable. The firm snapshot exposes overdue invoice and fee totals to users with billing access. Dashboard labels were tightened to avoid unexplained or awkward wording. These are source-level correctness and responsive-layout fixes covered by regression tests; actual rendered visual hierarchy and real-lawyer usability still require browser and user validation.
+
+
+## Quick Add workflow review
+
+Quick Add previously covered clients, matters, tasks, dates, time, notes, communications, invoice drafts and document scans, but it did not provide a direct way to record a new enquiry. A small practice often needs to capture a phone or email enquiry while working elsewhere in the system.
+
+A new **Enquiry** action has been added. It:
+- Captures the enquirer's name and optional contact details, practice area, brief notes, lead source, referral details and priority.
+- Creates an enquiry only; it does not create a client or matter.
+- Uses the firm's configured practice-area pipeline or default pipeline and assigns the enquiry to the current user.
+- Leaves conflict status at **Not started**. It does not perform an automated conflict search; the user must complete the firm's conflict-check workflow before proceeding.
+- Checks email and phone against existing client/enquiry records and shows possible-match warnings. If the match check fails, the user is explicitly told to search the CRM before recording the enquiry.
+
+**Known limitation:** the duplicate hint checks email/phone matches, not name-only matches. It is advisory, like the existing CRM form; it is not a substitute for a deliberate conflict check.
+
+The Quick Add mode selector now uses a labelled group of pressed buttons rather than a tablist without associated tab panels, and its choices wrap at narrow widths rather than requiring horizontal scrolling.
