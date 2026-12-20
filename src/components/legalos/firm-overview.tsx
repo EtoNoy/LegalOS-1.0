@@ -14,6 +14,7 @@ import { PageHeading, Status } from './primitives';
 import { LiveRecords } from './live-records';
 import { useGlobalSearchRequest } from './global-search-context';
 import { getDailyGreeting } from '@/lib/legalos/dashboard-utils';
+import { formatBillingAmount } from '@/lib/legalos/billing-decimal';
 
 function dueLabel(value: string | null, zone: string) {
   if (!value) return 'No due date';
@@ -56,7 +57,7 @@ export function FirmOverview() {
   const tasks = dashboard.data?.tasks ?? [];
   const enquiries = dashboard.data?.enquiries ?? [];
   const mattersWithoutAction = dashboard.data?.mattersWithoutNextAction ?? [];
-  const money = (cents: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+  const money = (cents: number, currency: string) => formatBillingAmount(cents, currency);
   const billingSummary = dashboard.data?.billingSummary;
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
