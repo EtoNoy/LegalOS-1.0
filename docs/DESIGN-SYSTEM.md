@@ -2,7 +2,7 @@
 
 **Status:** Initial implementation direction  
 **Last updated:** 20 December 2026  
-**Scope:** Shared application shell and the Today dashboard  
+**Scope:** Shared application shell, workspace page headings, record/status primitives and primary modules  
 **Product context:** Australian small firms with 1–3 practising lawyers
 
 > This document records the visual system being implemented, not a completed usability or accessibility audit. Validate the rendered interface in authenticated desktop, tablet and mobile sessions before declaring the design validated.
@@ -108,5 +108,5 @@ Still required:
 - Inspect the actual authenticated UI at desktop, tablet and mobile sizes.
 - Check computed contrast in both themes and with every accent choice.
 - Validate compact density and high-contrast preference interactions.
-- Apply and review shared patterns across Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing.
+- Continue page-specific visual refinement across Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing, then review every module in the rendered app.
 - Run the small-firm usability script with a lawyer using synthetic data and record observed issues.
