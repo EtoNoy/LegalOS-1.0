@@ -168,3 +168,9 @@ it('scopes the editorial page heading treatment to Today only', () => {
   expect(styles).toContain('.today-page>.page-heading{');
   expect(styles).toContain('.today-page .today-side-panel-quiet{background:transparent}');
 });
+
+it('keeps the experimental editorial typography expressive but readable', () => {
+  expect(styles).toContain('font-family:Georgia,"Times New Roman",serif;');
+  expect(styles).toContain('.today-page .today-metric-label{font-size:11px;line-height:1.4}');
+  expect(styles).toContain('.today-page .today-side-record span,.today-page .today-side-record small{font-size:11px;');
+});
