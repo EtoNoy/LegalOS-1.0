@@ -165,7 +165,7 @@ export function MatterDirectoryWorkspace() {
   }
 
   return <>
-    <PageHeading title="Matters" subtitle={firm.name}>
+    <PageHeading eyebrow="MATTER MANAGEMENT" title="Matters" subtitle={firm.name}>
       {canCreateMatter && <Button size="sm" onClick={openCreateModal}><Plus size={14}/> Create matter</Button>}
       <Button size="sm" variant="outline" onClick={exportVisible} disabled={!visible.length}><Download size={14}/> Export CSV</Button>
     </PageHeading>
