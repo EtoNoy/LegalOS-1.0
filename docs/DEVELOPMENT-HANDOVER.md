@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 20 December 2026 (see section 30 for current checks)
+**Last updated:** 20 December 2026 (see section 32 for the latest product and verification update)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -674,4 +674,37 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 3. Review the shared sidebar/header and standardise page headings, primary actions, filters, tables, empty states, loading and error feedback.
 4. Trace enquiry → client → matter → task/date → document → time → invoice/payment with synthetic firm data and remove avoidable repetition.
 5. Complete the Document Centre security/integrity, staging, residency and backup/restore gates before real client-data use.
-6. Recheck GitHub Actions for the latest main commit b2f8565d77fbe031090e6f523b1dffb8ab3c788e before further application changes.
+6. See section 32 for the latest dashboard/Quick Add changes and CI result; continue with authenticated browser review before claiming usability validation.
+## 32. Today dashboard and Quick Add clarity work — 20 December 2026
+
+### Product and application changes
+
+- Reworked Today dashboard data so urgent-enquiry totals are exact even though only five records are fetched for preview. Upcoming scheduled-date totals are exact and independent of the eight-item agenda preview; `getFirmEvents` now supports an optional status filter, used here to count scheduled dates only.
+- The Today greeting now follows the selected workspace timezone, with a safe local-time fallback if the saved timezone is invalid.
+- Dashboard query failures no longer appear as zero urgent enquiries, zero upcoming dates or no unresolved past dates. The page shows an unavailable/check-again message instead.
+- Added responsive Today layouts for tablet and mobile widths, clearer metric labels, readable supporting text and a more useful small-screen agenda layout. Past scheduled events are labelled as dates, not all as court dates, because the event model also includes filing and disclosure deadlines.
+- Corrected the billing summary used by Today. It now calls the ethical-wall-aware `get_firm_billing_summary_by_currency` RPC, displays fee balances separately by currency, and sums invoice counts only. It never adds unlike currencies into one amount. If the currency-aware RPC is unavailable, the legacy aggregate amounts are hidden and the user is told why; only safe invoice counts are retained. This uses existing deployed migrations and makes no database changes.
+- Reused `formatBillingAmount` for consistent currency-code formatting.
+- Added a Quick Add **Enquiry** workflow. It records an enquiry only, assigns it to the current user and uses the configured practice-area/default pipeline. It checks email/phone for possible matching clients or open enquiries, shows an explicit error if that check fails, and waits for the check to finish before allowing save. It does not create a client/matter or perform an automated conflict check; conflict status remains **Not started** and must be completed separately.
+- Renamed the Quick Add date action to **Date or deadline** and hides the court/location field for filing and disclosure deadlines.
+- Replaced the Quick Add tablist semantics with a labelled group of pressed buttons, and wrapped the mode choices at narrow widths so users do not have to horizontally scroll to discover an action.
+- Added regression coverage for exact dashboard counts, timezone greetings, error states, responsive layout, currency separation, Quick Add enquiry capture, duplicate-check handling and accessible mode controls.
+- Added `docs/SMALL-FIRM-USABILITY-TEST.md`, a synthetic-data usability script covering the start-of-day review, enquiry capture/conversion, matter creation, document filing, dates/deadlines, tasks, time, draft billing and return-to-matter orientation. The script has not yet been run with a lawyer.
+- Updated the current Supabase migration snapshots in README, Development Status, Architecture and Roadmap to the latest recorded 97-version match (verified 20 December 2026). The reported region remains `ap-northeast-1`, not Australia.
+
+### Verification and limitations
+
+- GitHub Actions run 50590520048 passed: 154 test files, 781 tests, TypeScript check, production build, lint with 0 errors and 8 warnings, plus isolated PostgreSQL migration replay and RLS/access tests.
+- GitHub Actions run 50590603347 passed after the dashboard terminology changes: 154 test files, 781 tests, TypeScript check, production build, and isolated PostgreSQL migration/RLS tests.
+- The final shared-currency-formatter change and documentation updates were pushed after those runs; check the latest main-commit Actions run before treating the final commit as verified.
+- No local runtime or authenticated browser session was available in this continuation. No manual visual walkthrough or lawyer usability session was performed. Source review and automated tests do not establish that the dashboard is visually clear or easy to use.
+- No Supabase migration, Auth, Storage, project setting or live data change was made. No production data was used.
+- The dashboard's currency summary uses the existing currency-aware RPC, which includes owner/solicitor checks and matter ethical-wall filtering. No new access boundary or financial aggregation was introduced.
+
+### Next actions
+
+1. Verify GitHub Actions for the latest `main` commit, including tests, TypeScript, build and isolated PostgreSQL/RLS tests.
+2. Open the authenticated application in a connected browser at desktop, tablet and mobile sizes; inspect Today and Quick Add in the rendered UI.
+3. Run the new small-firm usability script with a representative lawyer using synthetic data only. Record time, confusion, wrong turns and duplicate entry; do not coach the participant through tasks.
+4. Fix the three highest-impact observed usability problems and repeat the same tasks.
+5. Continue the Document Centre security/integrity, staging, residency, backup/restore and adversarial ethical-wall work before any real client-data use.

@@ -71,6 +71,8 @@ The source review identified two preview-versus-total count problems in the Toda
 The dashboard now also has consolidated tablet and mobile breakpoints: the welcome panel stacks, metric cards reduce columns, the main and side columns reflow, and small-screen supporting text becomes more readable. The firm snapshot exposes overdue invoice counts and separate outstanding/overdue fee balances by currency to users with billing access. The dashboard now uses the ethical-wall-aware currency summary and hides legacy combined amounts if that RPC is unavailable, rather than adding unlike currencies together. Dashboard labels were tightened to avoid unexplained or awkward wording. These are source-level correctness and responsive-layout fixes covered by regression tests; actual rendered visual hierarchy and real-lawyer usability still require browser and user validation.
 
 
+The next validation step is the [Small-firm usability test](SMALL-FIRM-USABILITY-TEST.md), which provides a synthetic-data task script for observing the real workflows described above. It has not yet been run with lawyers.
+
 ## Quick Add workflow review
 
 Quick Add previously covered clients, matters, tasks, dates, time, notes, communications, invoice drafts and document scans, but it did not provide a direct way to record a new enquiry. A small practice often needs to capture a phone or email enquiry while working elsewhere in the system.

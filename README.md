@@ -32,7 +32,8 @@ The repository contains working foundations for:
 - Matter time capture and audited corrections.
 - Draft invoices, invoice items and idempotent payment recording.
 - Firm settings, personal preferences, membership roles and audit foundations.
-- Quick Add workflows, including existing time recording and draft invoice creation.
+- Quick Add workflows for new enquiries, clients, matters, tasks, dates/deadlines, time, communications, document scans and draft invoices.
+- [Small-firm usability test](docs/SMALL-FIRM-USABILITY-TEST.md) — a practical synthetic-data test script for 1–3 lawyer firms.
 
 Some areas remain sample-data previews or incomplete. Consult the handover and roadmap before treating any capability as complete or production-ready.
 

@@ -128,7 +128,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Separate exact total counts from short previews for urgent enquiries and upcoming scheduled dates on Today.
 - [x] Show an unknown/loading state rather than a false zero when dashboard attention queries fail.
 - [x] Use the selected workspace timezone for the daily greeting.
-- [x] Add tablet/mobile reflow for Today, clearer attention labels, and overdue invoice/fee totals for users with billing access.
+- [x] Add tablet/mobile reflow for Today, clearer attention labels, and per-currency overdue invoice/fee balances for users with billing access.
 - [x] Add a Quick Add enquiry workflow with email/phone duplicate hints, automatic practice-area/default pipeline routing, current-user assignment and conflict status left at **Not started**.
 - [x] Make Quick Add mode controls accessible pressed buttons and wrap them rather than requiring horizontal scrolling.
 
