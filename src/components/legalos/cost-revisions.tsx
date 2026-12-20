@@ -7,7 +7,7 @@ import { restorePlan, revisionScope, type CostPlan } from "@/lib/legalos/cost-re
 import { phaseFee } from "@/lib/legalos/cost-review";
 import { formatBillingAmount } from "@/lib/legalos/billing-decimal";
 import { ProfilePages } from "./profile-pages";
-type Row = Awaited<ReturnType<typeof listRevisions>>[number];
+type Row = Awaited<ReturnType<typeof listRevisions>>["rows"][number];
 type Props = {
   firmId: string;
   matterId: string;
@@ -47,6 +47,8 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
   const cache = useQueryClient();
   const [offset, page] = useState(0),
     [message, say] = useState(""),
+    [age, setAge] = useState<"0" | "2" | "7" | "14">("0"),
+    [currency, setCurrency] = useState<"" | "AUD" | "GBP" | "USD" | "NZD">(""),
     [mine, setMine] = useState(false);
   const scope = editor
     ? revisionScope.parse({
@@ -55,7 +57,7 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
         clientId: editor.clientId,
         currency: editor.currency,
       })
-    : { firmId, pending: true as const };
+    : { firmId, pending: true as const, excludeMine: mine, offset, age, currency };
   const query = useQuery({
     queryKey: ["firm", firmId, "cost-versions", scope],
     queryFn: ({ signal }) => load({ data: scope, signal }),
@@ -71,15 +73,15 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
   if (query.isError)
     return (
       <p role="alert">
-        History unavailable. Check access or the 1,000-version limit.{" "}
+        Review unavailable. Check access and retry.{" "}
         <Button onClick={() => query.refetch()}>Retry</Button>
       </p>
     );
   if (query.isPending || query.isFetching) return <p role="status">Checking submissions…</p>;
-  const all = query.data;
+  const all = query.data.rows;
   const latest = editor ? all[0] : undefined;
   const approved = all.find((r) => r.status === "approved");
-  const rows = mine ? all.filter((r) => !r.mine) : all;
+  const rows = editor ? all.slice(offset, offset + 10) : all;
   const pending = latest?.status === "pending";
   return (
     <div className="mt-3 space-y-3 rounded-md border p-3">
@@ -92,20 +94,64 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
           Refresh versions
         </Button>
         {!editor && (
-          <label>
-            <input
-              type="checkbox"
-              checked={mine}
-              onChange={(e) => {
-                setMine(e.target.checked);
-                page(0);
-              }}
-            />{" "}
-            Exclude my submissions
-          </label>
+          <>
+            <label>
+              Waiting time{" "}
+              <select
+                className="rounded border bg-background p-1"
+                value={age}
+                onChange={(e) => {
+                  setAge(e.target.value as typeof age);
+                  page(0);
+                  say("");
+                }}
+              >
+                <option value="0">Any age</option>
+                {[2, 7, 14].map((n) => (
+                  <option key={n} value={n}>
+                    At least {n} days
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Currency{" "}
+              <select
+                className="rounded border bg-background p-1"
+                value={currency}
+                onChange={(e) => {
+                  setCurrency(e.target.value as typeof currency);
+                  page(0);
+                  say("");
+                }}
+              >
+                <option value="">All currencies</option>
+                {revisionScope.shape.currency.options.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={mine}
+                onChange={(e) => {
+                  setMine(e.target.checked);
+                  page(0);
+                }}
+              />{" "}
+              Exclude my submissions
+            </label>
+          </>
         )}
       </div>
       <p role="status">{message}</p>
+      {!editor && (
+        <p className="text-sm text-muted-foreground">
+          {query.data.count} pending · Oldest first · Updated{" "}
+          {new Date(query.data.asOf).toUTCString()}
+        </p>
+      )}
       {editor && approved && (
         <p className="notice-band">
           Latest internal approval · v{approved.revision} ·{" "}
@@ -130,7 +176,7 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
           <p>Enter a positive estimate and valid costs above to submit a version.</p>
         ))}
       {!rows.length && <p>No matching revisions.</p>}
-      {rows.slice(offset, offset + 10).map((r) => {
+      {rows.map((r) => {
         const money = (v: number) => formatBillingAmount(v, r.scope.currency);
         const restored = restorePlan(r.plan);
         const prior = editor ? all.find((v) => v.revision === r.revision - 1) : undefined;
@@ -141,6 +187,23 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
           <details key={r.id} className="border-t py-2">
             <summary className="cursor-pointer break-words">
               {r.matter} · v{r.revision} · {r.status} · {money(r.plan.budget)} · {r.submitted}
+              {!editor && (
+                <span className="block text-sm">
+                  Waiting{" "}
+                  {Math.max(
+                    0,
+                    Math.floor((query.data.asOf - Date.parse(r.submittedAt)) / 86400000),
+                  )}
+                  d · {r.scope.currency} ·{" "}
+                  {r.total > r.plan.budget ? (
+                    <strong className="text-destructive">
+                      {money(r.total - r.plan.budget)} over estimate
+                    </strong>
+                  ) : (
+                    money(r.plan.budget - r.total) + " remaining"
+                  )}
+                </span>
+              )}
             </summary>
             <div className="space-y-2 py-3 text-sm">
               <p>
@@ -211,8 +274,8 @@ function Register({ firmId, editor }: { firmId: string; editor?: Props }) {
         label="Estimates"
         offset={offset}
         size={10}
-        shown={rows.slice(offset, offset + 10).length}
-        total={rows.length}
+        shown={rows.length}
+        total={query.data.count}
         change={page}
       />
     </div>

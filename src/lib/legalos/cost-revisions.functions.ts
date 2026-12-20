@@ -10,7 +10,17 @@ export const listRevisions = createServerFn({ method: "POST" })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) =>
     z
-      .union([revisionScope, z.strictObject({ firmId: z.uuid(), pending: z.literal(true) })])
+      .union([
+        revisionScope,
+        z.strictObject({
+          firmId: z.uuid(),
+          pending: z.literal(true),
+          offset: z.int().min(0).max(2147483600),
+          excludeMine: z.boolean(),
+          age: z.enum(["0", "2", "7", "14"]),
+          currency: revisionScope.shape.currency.or(z.literal("")),
+        }),
+      ])
       .parse(input),
   )
   .handler(async ({ data, context: { userId, supabase: db } }) => {
@@ -27,47 +37,66 @@ export const listRevisions = createServerFn({ method: "POST" })
         { count: "exact" },
       )
       .eq("firm_id", data.firmId);
-    if ("pending" in data) query = query.eq("status", "pending").order("submitted_at").order("id");
-    else
+    const asOf = Date.now();
+    if ("pending" in data) {
+      query = query.eq("status", "pending").order("submitted_at").order("id");
+      if (data.excludeMine) query = query.neq("submitted_by", userId);
+      if (data.currency) query = query.eq("currency", data.currency);
+      if (data.age !== "0")
+        query = query.lte(
+          "submitted_at",
+          new Date(asOf - Number(data.age) * 86400000).toISOString(),
+        );
+      query = query.range(data.offset, data.offset + 9);
+    } else
       query = query
         .eq("matter_id", data.matterId)
         .eq("client_id", data.clientId)
         .eq("currency", data.currency)
         .order("revision", { ascending: false });
     const [result, members] = await Promise.all([
-      query.limit(1000),
+      "pending" in data ? query : query.limit(1000),
       loadFirmMemberDirectory(db, data.firmId),
     ]);
-    if (result.error || result.count !== result.data.length)
+    if (
+      result.error ||
+      result.count === null ||
+      result.data.length !==
+        ("pending" in data ? Math.max(0, Math.min(10, result.count - data.offset)) : result.count)
+    )
       throw Error("Incomplete revision list.");
     const names = new Map(members.map((m) => [m.user_id, m.full_name || m.email || m.role]));
     const label = (id: string) => (names.get(id) ?? "Former member") + " · " + id.slice(0, 8);
-    return result.data.map((r) => ({
-      id: r.id,
-      revision: r.revision,
-      scope: {
-        firmId: data.firmId,
-        matterId: r.matter_id,
-        clientId: r.client_id,
-        currency: revisionScope.shape.currency.parse(r.currency),
-      },
-      matter: [r.matters.reference, r.matters.title].filter(Boolean).join(" / "),
-      plan: {
-        budget: r.budget_cents,
-        billed: r.billed_cents,
-        extra: r.extra_cents,
-        phases: savedPhases.parse(r.phases),
-      },
-      total: r.projected_cents,
-      status: r.status,
-      mine: r.submitted_by === userId,
-      submitted: label(r.submitted_by),
-      submittedAt: r.submitted_at,
-      note: r.rationale,
-      reviewed: r.reviewed_by ? label(r.reviewed_by) : null,
-      reviewedAt: r.reviewed_at,
-      reviewNote: r.review_note,
-    }));
+    return {
+      asOf,
+      count: result.count,
+      rows: result.data.map((r) => ({
+        id: r.id,
+        revision: r.revision,
+        scope: {
+          firmId: data.firmId,
+          matterId: r.matter_id,
+          clientId: r.client_id,
+          currency: revisionScope.shape.currency.parse(r.currency),
+        },
+        matter: [r.matters.reference, r.matters.title].filter(Boolean).join(" / "),
+        plan: {
+          budget: r.budget_cents,
+          billed: r.billed_cents,
+          extra: r.extra_cents,
+          phases: savedPhases.parse(r.phases),
+        },
+        total: r.projected_cents,
+        status: r.status,
+        mine: r.submitted_by === userId,
+        submitted: label(r.submitted_by),
+        submittedAt: r.submitted_at,
+        note: r.rationale,
+        reviewed: r.reviewed_by ? label(r.reviewed_by) : null,
+        reviewedAt: r.reviewed_at,
+        reviewNote: r.review_note,
+      })),
+    };
   });
 
 export const recordRevision = createServerFn({ method: "POST" })

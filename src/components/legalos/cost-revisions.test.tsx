@@ -35,7 +35,7 @@ afterEach(() => {
 });
 async function start(rows: unknown[], inbox = false, billed = 0) {
   const restore = vi.fn();
-  load.mockResolvedValue(rows);
+  load.mockResolvedValue({ rows, count: rows.length, asOf: Date.parse("2026-01-09T10:00:00Z") });
   render(
     <QueryClientProvider client={new QueryClient()}>
       {inbox ? (
@@ -87,4 +87,30 @@ it("keeps return available when invoices changed and restores a previous plan on
   expect(screen.getByText("Return for changes")).toBeEnabled();
   fireEvent.click(screen.getByText("Load v1 into planner"));
   expect(restore).toHaveBeenCalledWith({ budget: "200.00", extra: "10.00", phases: [] });
+});
+it("shows waiting time and budget exceptions, then resets pagination for filters", async () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ ...row, id: String(i), total: 21000 }));
+  load.mockResolvedValueOnce({ rows, count: 1032, asOf: Date.parse("2026-01-09T10:00:00Z") });
+  await start([], true);
+  expect(screen.getAllByText(/Waiting 8d/)).toHaveLength(10);
+  expect(
+    screen.getAllByText(/over estimate/, { selector: "strong.text-destructive" }),
+  ).toHaveLength(10);
+  fireEvent.click(screen.getByText("Next"));
+  await screen.findByText("No matching revisions.");
+  expect(load.mock.lastCall?.[0].data.offset).toBe(10);
+  fireEvent.change(screen.getByLabelText(/Waiting time/), { target: { value: "7" } });
+  await screen.findByText("No matching revisions.");
+  fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: "AUD" } });
+  await screen.findByText("No matching revisions.");
+  fireEvent.click(screen.getByLabelText(/Exclude my/));
+  await screen.findByText("No matching revisions.");
+  expect(load.mock.lastCall?.[0].data).toEqual({
+    firmId: scope.firmId,
+    pending: true,
+    offset: 0,
+    age: "7",
+    currency: "AUD",
+    excludeMine: true,
+  });
 });

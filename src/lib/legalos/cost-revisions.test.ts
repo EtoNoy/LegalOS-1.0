@@ -67,3 +67,56 @@ it("passes the expected revision and database-calculated plan inputs only", asyn
     _plan: plan,
   });
 });
+vi.mock("./member-directory", () => ({ loadFirmMemberDirectory: async () => [] }));
+const filters = {
+  firmId: scope.firmId,
+  pending: true,
+  age: "7",
+  currency: "USD",
+  excludeMine: true,
+  offset: 1000,
+};
+function queueRead(count: number) {
+  const chain = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    neq: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    range: vi.fn().mockReturnThis(),
+    count,
+    data: [],
+  };
+  const read = listRevisions({
+    data: filters,
+    context: { userId: "current", supabase: { rpc: () => ({ data: true }), from: () => chain } },
+  } as never);
+  return { chain, read };
+}
+it("filters accessible submissions on the server before paging beyond 1000", async () => {
+  const { chain, read } = queueRead(1000);
+  const page = await read;
+  expect(page.rows).toEqual([]);
+  expect(page.count).toBe(1000);
+  expect(chain.eq.mock.calls).toEqual([
+    ["firm_id", scope.firmId],
+    ["status", "pending"],
+    ["currency", "USD"],
+  ]);
+  expect(chain.neq).toHaveBeenCalledWith("submitted_by", "current");
+  expect(chain.lte).toHaveBeenCalledWith(
+    "submitted_at",
+    new Date(page.asOf - 7 * 86400000).toISOString(),
+  );
+  expect(chain.order.mock.calls).toEqual([["submitted_at"], ["id"]]);
+  expect(chain.range).toHaveBeenCalledWith(1000, 1009);
+});
+it("fails closed on partial results", async () => {
+  await expect(queueRead(1001).read).rejects.toThrow("Incomplete");
+});
+it.each([{ offset: -1 }, { age: "365" }, { currency: "EUR" }, { userId: "other" }])(
+  "rejects invalid queue input %o",
+  (patch) => {
+    expect(() => listRevisions({ data: { ...filters, ...patch } } as never)).toThrow();
+  },
+);
