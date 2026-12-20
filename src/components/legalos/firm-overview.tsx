@@ -78,7 +78,7 @@ export function FirmOverview() {
             <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.isError ? 'Could not check enquiries — verify in CRM' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
           </Link>
           <Link to="/court-list" className={overdueQuery.isError || overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
-            <span className="today-priority-icon"><Scale size={19}/></span><span className="today-priority-copy"><strong>Resolve past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueQuery.isError ? 'Could not check past dates — verify in court list' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={17}/>
+            <span className="today-priority-icon"><Scale size={19}/></span><span className="today-priority-copy"><strong>Resolve past dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueQuery.isError ? 'Could not check past dates — verify in court list' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={17}/>
           </Link>
         </div>
       </section>
@@ -155,7 +155,7 @@ export function FirmOverview() {
           </section>
 
           {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">
-            <div className="today-side-heading"><div><span className="eyebrow">Court administration</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
+            <div className="today-side-heading"><div><span className="eyebrow">Schedule review</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
             <p className="today-side-description">Record an outcome, adjournment or other resolution.</p>
             {missed.slice(0, 3).map(event => <Link to="/matters" className="today-side-record" key={event.id} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}><strong>{event.matter_reference || event.title}</strong><span>{event.matter_title || event.client_name || 'Matter'} · {formatEventWhen(event.starts_at, now, zone)}</span><small>Outcome not recorded</small></Link>)}
             <Link to="/court-list" className="today-side-link">Review court list <ArrowRight size={13}/></Link>

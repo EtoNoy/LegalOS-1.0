@@ -31,7 +31,7 @@ These capabilities should be improved and connected, not rebuilt as parallel mod
 
 ### 2. Today is a strong operational starting point, but density needs validation
 
-The live dashboard already surfaces urgent enquiries, past court dates without outcomes, upcoming dates, tasks, enquiries to follow up, matters needing a next step, matters without a future date and a firm snapshot.
+The live dashboard already surfaces urgent enquiries, past scheduled dates without outcomes, upcoming dates, tasks, enquiries to follow up, matters needing a next step, matters without a future date and a firm snapshot.
 
 This is valuable coverage for a small practice. However, the screen contains several priority cards, five metric cards, multiple work queues and a side column. Some information may compete for attention or repeat the same underlying issue. Do not remove useful controls based on source inspection alone. Review the rendered page with a lawyer and determine:
 - What must be visible immediately?

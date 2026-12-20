@@ -66,7 +66,7 @@ describe('firm dashboard attention centre', () => {
   });
 
   it('shows unresolved court dates and uses exact enquiry counts in the notification badge', () => {
-    expect(workspace).toContain('Past court dates · outcome needed');
+    expect(workspace).toContain('Past dates · outcome needed');
     expect(workspace).toContain('dashboard.counts.unresolvedCourtDates');
     expect(workspace).toContain('pastCourtDateNotifications.map');
     expect(workspace).toContain('Enquiries needing follow-up');
