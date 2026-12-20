@@ -3048,3 +3048,42 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .data-table tbody tr, .field, .select-field, .directory-search { transition: none; }
 }
+
+
+/* Refined application chrome and record surfaces. */
+.utility-header {
+  min-width: 0;
+  gap: 16px;
+  border-bottom-color: color-mix(in oklab, var(--border) 78%, transparent);
+}
+.breadcrumb { font-size: 12px; gap: 10px; }
+.global-search {
+  flex: 0 1 280px;
+  min-width: 170px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+}
+.global-search:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 12%, transparent);
+}
+.global-search input { font-size: 12px; }
+.firm-sidebar { box-shadow: 1px 0 0 color-mix(in oklab, var(--border) 35%, transparent); }
+.nav-caption { font-size: 10px; letter-spacing: .08em; }
+.nav-link { border-radius: 8px; }
+.nav-link.active { background: color-mix(in oklab, var(--primary) 9%, var(--sidebar)); }
+.nav-link.active::before { border-radius: 999px; }
+.user-profile { padding-top: 15px; }
+.footer { font-size: 10px; }
+
+@media (max-width: 900px) {
+  .utility-header { padding-inline: 22px; gap: 12px; }
+  .global-search { flex-basis: 220px; min-width: 140px; }
+}
+@media (max-width: 640px) {
+  .utility-header { padding-inline: 14px; gap: 8px; }
+  .breadcrumb { min-width: 0; font-size: 11px; }
+  .global-search { flex: 1 1 100%; min-width: 0; }
+  .utility-divider, .sample-label { display: none; }
+  .page-content { padding-inline: 18px; }
+}
