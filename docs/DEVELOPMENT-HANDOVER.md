@@ -709,3 +709,32 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 3. Run the new small-firm usability script with a representative lawyer using synthetic data only. Record time, confusion, wrong turns and duplicate entry; do not coach the participant through tasks.
 4. Fix the three highest-impact observed usability problems and repeat the same tasks.
 5. Continue the Document Centre security/integrity, staging, residency, backup/restore and adversarial ethical-wall work before any real client-data use.
+
+
+## 33. Visual design system and Today dashboard design pass — 20 December 2026
+
+### Design direction and implementation
+
+- Established `docs/DESIGN-SYSTEM.md` as the visual reference for the product: warm neutral surfaces, Forest as the default brand accent, editorial serif headings, readable sans-serif body text, monospaced dates/counts, restrained elevation and semantic status colours.
+- Changed the default theme accent to Forest for new/default preferences in the shared workspace and personal appearance settings. Added explicit Terracotta light/dark selectors so existing accounts with a saved Terracotta preference retain it. Slate and Ocean choices remain available.
+- Refined the shared application shell: calmer sidebar surface, clearer active navigation marker, improved navigation sizing, visible global-search field, more consistent page gutters and heading hierarchy.
+- Reworked the Today dashboard styling around native OKLCH design tokens. The previous Today CSS used legacy `hsl(var(--token))` wrappers around OKLCH variables; those declarations are invalid CSS and can be discarded by the browser. The new styles use native variables and `color-mix()`, define light/dark warning and destructive tokens, and improve the daily greeting, attention cards, metrics, schedule, task/enquiry rows and supporting panels.
+- Increased key Today supporting text to 11–12px or above, improved focus visibility and hover states, and respected `prefers-reduced-motion`. Existing dashboard query logic, exact counts, billing access checks, per-currency totals and responsive breakpoints were preserved.
+- Added regression tests for native token use, readable supporting text, semantic light/dark tokens, Forest defaults and preservation of existing Terracotta preferences.
+- Added `docs/DESIGN-SYSTEM.md` and indexed it in `docs/README.md`. Updated the usability roadmap to distinguish implemented source-level styling from the still-open visual walkthrough and lawyer validation.
+
+### Verification and limitations
+
+- The prior dashboard/Quick Add application-code commit `52144b75773b8970cf79be0c58cc681ded2dc7cc` passed run [50590656635](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50590656635): 154 test files, 781 tests, TypeScript, production build, lint (0 errors; 8 existing warnings) and isolated PostgreSQL migration/RLS tests.
+- New visual-system regression tests are committed. The latest CI run for the combined design/documentation state is run [50592338323](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50592338323), which was pending when this handover update was prepared. Verify the run for the final handover commit before declaring the new design pass CI-green.
+- Attempted to connect the authenticated browser for a rendered review, but the browser connection requires the originating browser context and was unavailable in this session. No live screenshot review, computed-colour contrast audit or lawyer usability session was performed. Do not claim visual or accessibility validation is complete.
+- No Supabase migration, schema, Auth, Storage, project setting or live data changes were made. No production or real-client data was used.
+
+### Next priorities
+
+1. Verify CI for the exact final commit, including the new visual-system tests, typecheck, build, lint and PostgreSQL/RLS checks.
+2. Inspect the authenticated Today page in a connected browser at desktop, tablet and mobile widths; review light/dark mode and all accent choices.
+3. Measure rendered WCAG contrast, especially muted text, warning surfaces, focus indicators and navigation states. Source tokens are not a substitute for computed-colour checks.
+4. Apply the documented visual language to Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing without changing their domain workflows or access boundaries.
+5. Run `docs/SMALL-FIRM-USABILITY-TEST.md` with a representative lawyer using synthetic data only, then fix the highest-impact observed friction.
+6. Continue the Document Centre security/integrity, staging, Australian data-residency and backup/restore gates before any real client-data use.
