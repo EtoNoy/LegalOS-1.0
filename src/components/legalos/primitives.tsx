@@ -4,8 +4,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import type { Department, DirectoryRow } from '@/lib/legalos/data';
 
-export function PageHeading({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
-  return <header className="page-heading"><div><h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</div>{children ? <div className="heading-actions">{children}</div> : null}</header>;
+export function PageHeading({ title, subtitle, eyebrow, children }: { title: string; subtitle?: string; eyebrow?: string; children?: ReactNode }) {
+  return <header className="page-heading"><div className="page-heading-copy">{eyebrow ? <span className="page-eyebrow">{eyebrow}</span> : null}<h1>{title}</h1>{subtitle ? <p>{subtitle}</p> : null}</div>{children ? <div className="heading-actions">{children}</div> : null}</header>;
 }
 export function SectionHeading({ title, subtitle, to, action = 'View all', children }: { title: string; subtitle?: string; to?: Department; action?: string; children?: ReactNode }) {
   return <div className="section-heading"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{to && <Link to={to} className="text-link">{action}<ChevronRight size={12}/></Link>}{children}</div>;
