@@ -97,3 +97,16 @@ it('keeps global search results readable and contained on narrow screens', () =>
   expect(styles).toContain('@media (max-width: 640px)');
   expect(styles).toContain('.search-results { top: 57px; right: 12px;');
 });
+
+it('gives Today a distinct daily-briefing hierarchy without hiding empty schedule states', () => {
+  expect(styles).toContain('.today-welcome-copy h2 {');
+  expect(styles).toContain('border-left: 3px solid var(--primary);');
+  expect(styles).toContain('.today-priority-card {');
+  expect(styles).toContain('min-height: 72px;');
+  expect(styles).toContain('.today-metric-card::before {');
+  expect(styles).toContain('.today-metric-card.is-warning::before');
+  expect(styles).toContain('.today-main-column > .today-panel:first-child .today-empty-state');
+  expect(styles).toContain('@media (max-width: 820px)');
+  expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0, 1fr); }');
+  expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
+});
