@@ -304,7 +304,7 @@ export function TaskWorkspace() {
   if (!firm) return <FirmOnboarding/>;
 
   return <>
-    <PageHeading title="Tasks" subtitle={`Times in ${zone}`} />
+    <PageHeading eyebrow="WORK QUEUE" title="Tasks" subtitle={`Times in ${zone}`} />
     <PracticeReview key={[firmId,userId,zone].join("-")} firmId={firmId} zone={zone}/>
     <div className="stats-row task-stats-row">
       <div className="stat"><div className="stat-label">OPEN TASKS</div><div className="stat-number">{openCount}</div></div>
