@@ -12,7 +12,7 @@ Owners and solicitors can choose **Review costs** in a matter's **Billing** tab 
 
 For example, AUD 1,100 in issued invoices, a saved draft of AUD 220, two planned hours at AUD 330 including tax and AUD 20 in other costs give a projection of AUD 2,000. Against an estimate of AUD 2,500 that leaves AUD 500.
 
-**Export cost forecast CSV** rechecks the invoice history and proposed draft before downloading. The file includes invoice numbers, amounts, phase labels and the assumptions used. Keep it confidential. It excludes internal time descriptions and invoice line wording. The scenario is temporary. Closing the review, leaving the page or changing currency clears inputs.
+**Export cost forecast CSV** rechecks the invoice history and proposed draft before downloading. The file includes invoice numbers, amounts, phase labels and the assumptions used. Keep it confidential. It excludes internal time descriptions and invoice line wording. Unsaved scenarios are temporary. Closing the review, leaving the page or changing currency clears inputs.
 
 ## Compare proposed fees with earlier charges
 
@@ -21,3 +21,12 @@ In a time draft, choose each proposed entry in **Prior charge comparison**. The 
 Review line numbers, invoice status, descriptions, pre-tax fees and whether an allocation exists. Search the invoice history independently if the earlier wording differs. Older invoices may have no line details. Search narrows the displayed list only. It does not change the totals or export.
 
 **Remove this entry from proposed draft** removes only the unsaved line. The original time entry and previous invoices are unchanged. No historical link is created. The review cannot establish that an entry is safe to bill. Check client-only invoices, prior systems, disbursements and manual bills separately.
+
+## Submit an estimate for internal review
+
+1. Open the matter’s **Billing → Review costs → Save or review estimate versions**. Choose the currency, enter a positive tax-inclusive estimate, add up to 20 phases and other costs, and explain the scope and reason for the proposal. Save any time invoice you intend to include first. The time editor’s unsaved proposal stays outside version history.
+2. Submit the version. Each matter can have one pending version per currency. Compare the estimate, projected cost and saved invoice total with the preceding version. Check the amount remaining against the latest approved estimate after current saved invoices.
+3. A different authorised owner or solicitor opens **Billing → Invoices → Pending cost estimates → Review submissions**. Use **Exclude my submissions** to focus on decisions you can make. The queue shows accessible records, ten per page, up to 1,000. Review the phases, costs and scope before approving internally or returning with a note. Only the author can withdraw. A sole reviewer cannot approve their own submission.
+4. If the invoice total changed, refresh before submitting. For a stale pending estimate, return or withdraw it, reload the matter and load the earlier assumptions into the planner. Confirm replacement of unsaved inputs and check the recalculated projection before resubmitting. Earlier versions and decision notes remain available.
+
+Approval records internal review only. Obtain and record any required client consent separately. The workflow sends no notifications and does not issue or block invoices.

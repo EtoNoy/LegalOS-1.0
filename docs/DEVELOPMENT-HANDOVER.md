@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 20 December 2026 (see section 28 for current checks)
+**Last updated:** 20 December 2026 (see section 29 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -644,3 +644,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 - Add protected matter and currency-specific estimate versions with a separate reviewer. A decision is internal only. Save from matter billing, excluding any unsaved time invoice.
 - Applied migration 20261220001543_cost_revisions.sql to the connected Tokyo project after local replay. Verified the function body and grants, RLS and policy count, and regenerated types. No separate staging project connected.
+- Tested feature commit afb8d4d6a65ec7799efdb7826acca8bf769bf2b2 includes database commit 25d3486. See src/components/legalos/cost-revisions.tsx, billing-workspace.tsx, cost-review.tsx, src/lib/legalos/cost-revisions*, generated database types and tests/database. [Operator guide](COST-REVIEW.md).
+- All 765 tests in 154 files passed. Build and TypeScript passed. Lint reported eight existing Fast Refresh warnings and zero errors. Local database replay, 49 definer signatures, cold restore and 11 recovery tests passed. Preserved 96 earlier migrations and matched all 97 ledger versions. No workflow runs or statuses returned for the feature commit. No public deployment.
+- Decisions require another authorised reviewer. An unchanged aggregate can mask invoice substitutions. No client consent, notification or billing enforcement is implied.
+- Next priorities are hosted synthetic revocation and simultaneous decision tests, server pagination beyond 1,000 pending records, reviewer reminders and separately versioned client consent evidence.

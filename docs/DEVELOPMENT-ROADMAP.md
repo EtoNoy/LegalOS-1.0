@@ -219,3 +219,7 @@ Implemented [time billing review](TIME-BILLING.md), rate estimates, possible dup
 ### Cost estimates and previous charges
 
 Implemented [cost review](COST-REVIEW.md) with per-currency estimates, phase modelling, invoice search and proposed time comparisons. Next validate hosted invoice embeds under access changes, design versioned estimates with approval history and establish a controlled workflow for reconciling verified historical allocations.
+
+## Internal estimate review
+
+Implemented matter estimate history, version comparisons, reuse of assumptions and a pending review queue with independent decisions. See [Review costs](COST-REVIEW.md). Next, verify hosted role changes and competing decisions, paginate beyond the current query limit and design separate evidence of client consent.

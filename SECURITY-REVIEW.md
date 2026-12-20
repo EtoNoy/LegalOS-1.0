@@ -419,3 +419,9 @@ Work logs remain editable. Original minutes, source revision and rate are retain
 The POST reader checks the billing role, ethical wall and firm/client/matter relationship before and after a caller-RLS invoice query. The query scopes invoices by firm and matter and embeds line details and allocation positions under their existing read policies. It does not request notes, payment details or time descriptions. It rejects missing parent counts, over 1,000 invoices, unsupported currencies and inconsistent structured totals. A legacy invoice with no visible lines contributes its stored total. The absence of visible details is not evidence that the work was never billed.
 
 Comparison uses local draft wording and descriptions. No automatic linkage, historical adjustment or sending occurs. CSV generation rechecks the report before exporting. Neither the export nor the comparison locks the ledger. The CSV excludes invoice line descriptions but contains matter identifiers, invoice numbers, amounts and user-supplied phase labels. Existing spreadsheet escaping applies. No new schema or permissions.
+
+## Estimate review controls
+
+Migration 20261220001543 restricts reads to authorised owners and solicitors within the firm, matter and client scope. Authenticated users cannot write directly. The restricted record_cost_revision function locks the matter, checks access and expected revision, recomputes costs and enforces independent decisions. Only the submitter can withdraw. Approval and submission check the non-void invoice aggregate in the selected currency. Offsetting changes with the same total go undetected. Review source invoices separately.
+
+Isolated database tests covered concurrent saves, cross-firm scope, revoked access, self-approval, replay, changed invoice totals and rollback. Connected checks inspected metadata only. Repeat with synthetic users in hosted staging before relying on the workflow operationally.
