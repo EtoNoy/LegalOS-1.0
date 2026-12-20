@@ -83,6 +83,13 @@ it('keeps the document register readable in comfortable and compact density', ()
   expect(styles).toContain('.documents-filters label { gap:6px; font-size:11px; }');
 });
 
+it('uses clear semantic warning and readable typography in Billing', () => {
+  expect(styles).toContain('.billing-metric-alert > span svg, .billing-metric-alert strong { color: var(--destructive); }');
+  expect(styles).toContain('.billing-metric > span { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 11px; }');
+  expect(styles).toContain('.billing-table td { padding: 16px 15px; border-bottom: 1px solid var(--border); font-size: 11px;');
+  expect(styles).toContain('overflow-wrap:anywhere; font:clamp(16px,2vw,25px)/1.3 var(--font-mono);');
+});
+
 it('keeps global search results readable and contained on narrow screens', () => {
   expect(styles).toContain('max-height: min(68vh, 560px)');
   expect(styles).toContain('.search-results .search-result strong { font-size: 13px;');
