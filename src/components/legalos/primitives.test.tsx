@@ -124,3 +124,7 @@ it('keeps the compact application frame and sticky utility bar', () => {
   expect(styles).toContain('.main-workspace{margin-left:236px;min-width:0}');
   expect(styles).toContain('.utility-header{position:sticky;top:0;');
 });
+
+it('uses one contemporary sans-serif hierarchy for application headings', () => {
+  expect(styles).toContain("@theme inline{--font-serif:'DM Sans',sans-serif;");
+});
