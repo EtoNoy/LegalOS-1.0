@@ -136,7 +136,7 @@ type PersonalPreferenceState = {
   highContrast: boolean;
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
-  theme: 'system', accent: 'terracotta', density: 'comfortable', timezone: 'Australia/Sydney',
+  theme: 'system', accent: 'forest', density: 'comfortable', timezone: 'Australia/Sydney',
   weekStart: 'monday', calendarView: 'week', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
   reducedMotion: false,
