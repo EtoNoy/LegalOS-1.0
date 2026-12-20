@@ -59,10 +59,10 @@ export function FirmOverview() {
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
-    { label: 'Court dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
+    { label: 'Upcoming dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
     { label: 'Urgent enquiries', value: urgent.isPending || urgent.isError ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: urgent.isError || !!urgent.data?.total },
-    { label: 'Matters needing action', value: counts?.mattersWithoutNextAction ?? '—', note: 'No incomplete task linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
-    { label: 'New enquiries', value: counts?.newEnquiries ?? '—', note: countLabel(counts?.staleEnquiries, 'waiting 48h+'), icon: FileText, to: '/clients' as const, warning: !!counts?.staleEnquiries },
+    { label: 'Matters without a next task', value: counts?.mattersWithoutNextAction ?? '—', note: 'No open task is linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
+    { label: 'New enquiries', value: counts?.newEnquiries ?? '—', note: countLabel(counts?.staleEnquiries, 'enquiry waiting 48+ hours', 'enquiries waiting 48+ hours'), icon: FileText, to: '/clients' as const, warning: !!counts?.staleEnquiries },
   ];
 
   return <>
@@ -123,7 +123,7 @@ export function FirmOverview() {
         <aside className="today-side-column" aria-label="Matter attention">
           <section className="today-side-panel">
             <div className="today-side-heading"><div><span className="eyebrow">Matter health</span><h2>Needs a next step</h2></div><span className="today-side-count">{counts?.mattersWithoutNextAction ?? '—'}</span></div>
-            <p className="today-side-description">Open matters without an incomplete task linked to them.</p>
+            <p className="today-side-description">Open matters with no outstanding task linked.</p>
             {mattersWithoutAction.length ? <div className="today-side-list">{mattersWithoutAction.map(matter => <Link to="/matters" className="today-side-record" key={matter.id} onClick={() => openRecord({ id: matter.id, kind: 'Matter', title: matter.title, destination: 'matters' })}><strong>{matter.title}</strong><span>{[matter.reference, matter.client_name || 'No client linked'].filter(Boolean).join(' · ')}</span><small>{matter.status.replaceAll('_', ' ')}</small></Link>)}{counts && counts.mattersWithoutNextAction > mattersWithoutAction.length && <p className="today-side-footnote">Showing {mattersWithoutAction.length} of {counts.mattersWithoutNextAction}. Open matters to review all.</p>}</div> : <p className="today-side-empty">Every open matter has an incomplete task linked.</p>}
             <Link to="/matters" className="today-side-link">Review matters <ArrowRight size={13}/></Link>
           </section>
@@ -141,7 +141,9 @@ export function FirmOverview() {
             <div className="today-snapshot-row"><span>Matters</span><strong>{counts?.matters ?? '—'}</strong></div>
             <div className="today-snapshot-row"><span>Awaiting client</span><strong>{counts?.awaitingClientMatters ?? '—'}</strong></div>
             {counts?.canViewBilling && <div className="today-snapshot-row"><span>Outstanding invoices</span><strong>{counts.outstandingInvoices}</strong></div>}
+            {counts?.canViewBilling && <div className={'today-snapshot-row' + (counts.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue invoices</span><strong>{counts.overdueInvoices}</strong></div>}
             {counts?.canViewBilling && <div className="today-snapshot-row"><span>Outstanding fees</span><strong>{money(counts.outstandingCents)}</strong></div>}
+            {counts?.canViewBilling && <div className={'today-snapshot-row' + (counts.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue fees</span><strong>{money(counts.overdueCents)}</strong></div>}
           </section>
 
           {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">

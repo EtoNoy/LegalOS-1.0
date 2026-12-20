@@ -2304,9 +2304,39 @@
 .today-snapshot-row:first-of-type { margin-top:10px; }
 .today-snapshot-row strong { color:hsl(var(--foreground)); font-size:10px; font-weight:650; font-variant-numeric:tabular-nums; }
 .today-side-panel-alert { border-color:hsl(var(--destructive)/.3); }
-@media(max-width:1100px) { .today-welcome { grid-template-columns:1fr; } .today-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
-@media(max-width:850px) { .today-content-grid { grid-template-columns:minmax(0,1fr); } .today-side-column { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } .today-side-panel-quiet,.today-side-panel-alert { grid-column:span 2; } }
-@media(max-width:600px) { .today-welcome { padding:15px; } .today-priority-links { grid-template-columns:1fr; } .today-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; } .today-metric-card { padding:11px; } .today-content-grid { gap:11px; } .today-panel { padding:13px; } .today-panel-heading { align-items:flex-start; } .today-panel-heading h2 { font-size:12px; } .today-panel-link { font-size:8px; } .today-agenda-item { flex-wrap:wrap; } .today-agenda-item > button { margin-left:54px; } .today-side-column { grid-template-columns:1fr; } .today-side-panel-quiet,.today-side-panel-alert { grid-column:auto; } }
+@media (max-width: 1100px) {
+  .today-welcome { grid-template-columns: minmax(0,1fr); align-items: start; }
+  .today-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 900px) {
+  .today-content-grid { grid-template-columns: minmax(0,1fr); }
+  .today-side-column { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+  .today-side-panel-quiet,.today-side-panel-alert { grid-column: span 2; }
+}
+@media (max-width: 700px) {
+  .today-welcome { gap: 16px; padding: 16px; }
+  .today-priority-links { grid-template-columns: minmax(0,1fr); }
+  .today-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+  .today-metric-card { gap: 7px; padding: 12px; }
+  .today-metric-label,.today-metric-card > small { font-size: 10px; }
+  .today-content-grid { gap: 11px; }
+  .today-side-column { grid-template-columns: minmax(0,1fr); }
+  .today-side-panel-quiet,.today-side-panel-alert { grid-column: auto; }
+  .today-panel,.today-side-panel { padding: 14px; }
+  .today-panel-heading { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .today-panel-heading h2 { font-size: 13px; }
+  .today-panel-heading p,.today-side-description { font-size: 10px; }
+  .today-panel-link { font-size: 9px; }
+  .today-agenda-item { flex-wrap: wrap; }
+  .today-agenda-item > button { margin-left: 54px; }
+  .today-agenda-item,.today-task-item,.today-enquiry-item { gap: 9px; }
+  .today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { font-size: 10px; }
+  .today-agenda-detail small,.today-task-detail small,.today-enquiry-detail small { font-size: 9px; }
+}
+@media (max-width: 380px) {
+  .today-metrics { grid-template-columns: minmax(0,1fr); }
+  .today-task-item .status { display: none; }
+}
 
 
 /* Today page record actions: visible, keyboard-reachable routes into the underlying record. */
@@ -2392,34 +2422,4 @@
 :root.high-contrast :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
-}
-
-
-/* Today dashboard responsive layout and readable small-screen content. */
-@media (max-width: 1100px) {
-  .today-welcome { grid-template-columns: minmax(0,1fr); align-items: start; }
-  .today-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
-}
-@media (max-width: 900px) {
-  .today-content-grid { grid-template-columns: minmax(0,1fr); }
-  .today-side-column { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-@media (max-width: 700px) {
-  .today-welcome { gap: 16px; padding: 16px; }
-  .today-priority-links { grid-template-columns: minmax(0,1fr); }
-  .today-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
-  .today-metric-card { gap: 7px; padding: 12px; }
-  .today-metric-label { font-size: 10px; }
-  .today-metric-card > small { font-size: 10px; }
-  .today-side-column { grid-template-columns: minmax(0,1fr); }
-  .today-panel,.today-side-panel { padding: 14px; }
-  .today-panel-heading { align-items: flex-start; flex-direction: column; gap: 7px; }
-  .today-panel-heading p,.today-side-description { font-size: 10px; }
-  .today-agenda-item,.today-task-item,.today-enquiry-item { gap: 9px; }
-  .today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { font-size: 10px; }
-  .today-agenda-detail small,.today-task-detail small,.today-enquiry-detail small { font-size: 9px; }
-}
-@media (max-width: 380px) {
-  .today-metrics { grid-template-columns: minmax(0,1fr); }
-  .today-task-item .status { display: none; }
 }

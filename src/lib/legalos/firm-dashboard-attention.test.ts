@@ -30,6 +30,9 @@ describe('firm dashboard attention centre', () => {
     expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0,1fr); }');
     expect(styles).toContain('@media (max-width: 700px)');
     expect(styles).toContain('.today-side-column { grid-template-columns: minmax(0,1fr); }');
+    expect(overview).toContain('Overdue invoices');
+    expect(overview).toContain('Overdue fees');
+    expect(styles).toContain('.today-snapshot-row.is-warning strong');
   });
 
   it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
