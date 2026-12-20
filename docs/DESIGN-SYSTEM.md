@@ -103,6 +103,7 @@ Implemented in the initial visual pass:
 - Shared shell navigation, search and page heading spacing have been refined.
 - The focused matter summary now uses a clear record-title hierarchy, semantic matter status, and a compact metadata grid; duplicated court/bail/legal-aid fields are kept in the case snapshot rather than repeated in the summary.
 - The Document Centre's default register, filters, folder navigation, readiness banner and pagination now use more legible type and controls. Compact density remains denser without shrinking document names and metadata to unreadable sizes.
+- Billing uses the destructive semantic treatment for overdue balances, more legible invoice/payment tables and responsive multi-currency totals that can wrap without clipping.
 - Today dashboard surfaces, hierarchy, typography, semantic warning states and reduced-motion handling have been refined.
 - Dashboard styles use native OKLCH tokens rather than invalid legacy HSL wrappers.
 
