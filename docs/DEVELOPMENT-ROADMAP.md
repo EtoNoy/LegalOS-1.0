@@ -128,7 +128,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Establish the initial LegalOS visual design system: warm neutral surfaces, Forest default accent, editorial typography, semantic states and shared shell refinements; preserve explicit existing Terracotta preferences.
 - [x] Refine Today dashboard hierarchy, surfaces, readability, dark-mode tokens and reduced-motion behaviour. The authenticated visual walkthrough and contrast audit remain open.
 - [x] Extend the visual system across all primary workspace headings, semantic status labels, tables, filters, empty states, dialogs, buttons and cards; add regression tests for shared heading and status primitives.
-- [x] Apply legal-practice dashboard research to Today: surface overdue and due-today tasks beside urgent enquiries and unresolved dates as first-screen priority actions.
+- [x] Apply legal-practice dashboard research to Today: surface overdue and due-today tasks beside urgent enquiries and unresolved dates as first-screen priority actions; calculate due-today counts using the selected schedule timezone and isolate the corresponding query cache.
 
 - [x] Separate exact total counts from short previews for urgent enquiries and upcoming scheduled dates on Today.
 - [x] Show an unknown/loading state rather than a false zero when dashboard attention queries fail.
