@@ -51,6 +51,15 @@ describe('firm dashboard attention centre', () => {
     expect(dashboard).not.toContain('outstandingCents = Number(legacyRow');
   });
 
+  it('surfaces overdue and due-today tasks alongside enquiries and unresolved dates', () => {
+    expect(server).toContain('dueToday: dueTodayResult.count ?? 0');
+    expect(overview).toContain('Review task priorities');
+    expect(overview).toContain("countLabel(counts?.overdueTasks, 'overdue task')");
+    expect(overview).toContain("countLabel(counts?.dueToday, 'due today task')");
+    expect(overview).toContain('<Link to="/tasks"');
+    expect(styles).toContain('grid-template-columns: repeat(3,minmax(0,1fr))');
+  });
+
   it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
     expect(intake).toContain("select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })");
     expect(intake).toContain('return { enquiries: result.data ?? [], total: result.count ?? 0 }');
