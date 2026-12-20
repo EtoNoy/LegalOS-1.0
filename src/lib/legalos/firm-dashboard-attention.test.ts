@@ -6,6 +6,7 @@ const workspace = readFileSync('src/components/legalos/workspace.tsx', 'utf8');
 const overview = readFileSync('src/components/legalos/firm-overview.tsx', 'utf8');
 const intake = readFileSync('src/lib/legalos/intake.functions.ts', 'utf8');
 const events = readFileSync('src/lib/legalos/events.functions.ts', 'utf8');
+const styles = readFileSync('src/styles.css', 'utf8');
 
 describe('firm dashboard attention centre', () => {
   it('counts scheduled court dates in the past until an outcome is recorded', () => {
@@ -20,6 +21,15 @@ describe('firm dashboard attention centre', () => {
     expect(server).toContain("function isMissingRelation(error:");
     expect(server).toContain("isMissingRelation(pastCourtEvents.error, 'matter_events')");
     expect(server).toContain('courtDatesAvailable');
+  });
+
+  it('provides responsive dashboard layouts for tablet and mobile widths', () => {
+    expect(styles).toContain('@media (max-width: 1100px)');
+    expect(styles).toContain('.today-metrics { grid-template-columns: repeat(3');
+    expect(styles).toContain('@media (max-width: 900px)');
+    expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0,1fr); }');
+    expect(styles).toContain('@media (max-width: 700px)');
+    expect(styles).toContain('.today-side-column { grid-template-columns: minmax(0,1fr); }');
   });
 
   it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
