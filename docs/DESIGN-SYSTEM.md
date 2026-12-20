@@ -64,7 +64,7 @@ Use theme tokens directly. Do not wrap OKLCH variables in legacy `hsl(var(--toke
 
 - Keep the shared sidebar visually quieter than the active workspace.
 - Give the active navigation item a clear selected surface and accent marker; do not rely on colour alone.
-- The utility header should provide stable global search and quick actions without competing with the page title.
+- The utility header should provide stable global search and quick actions without competing with the page title. Search results should read like a compact navigation palette: clear record names, type/context, bounded height with scrolling, keyboard focus and a mobile-safe position.
 - Use consistent page gutters, heading/action alignment and section spacing.
 - Use a subtle border and restrained shadow for raised work surfaces. Avoid heavy drop shadows, gradients and glass effects.
 - Keep tables aligned and scannable; row hover and keyboard focus must be visible.
