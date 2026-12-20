@@ -750,6 +750,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Refined the utility header, breadcrumb, global search, sidebar active states and responsive header spacing. Global search results now have a bounded scrollable palette, stronger record/context hierarchy and a mobile-safe anchor to the header.
 - Completed a further Today-specific readability pass: increased metric labels, supporting text, panel headings, agenda/task/enquiry details and empty-state copy to more legible sizes; strengthened the welcome area with a restrained Forest accent and preserved the responsive one-column/tablet layouts.
 - Researched current official Clio and Smokeball guidance. Applied the priority-led Today pattern by adding an actionable task-priority card that reports overdue and due-today tasks, alongside urgent enquiries and unresolved past dates. The empty state now reads as a clear reassurance rather than a zero-count string.
+- Made the due-today count timezone-correct: `getFirmDashboard` accepts the selected schedule zone, uses the shared `getTaskCountWindow` helper and includes the zone in the Today-specific query key to prevent cache collisions with the notification dashboard. The server-side fallback remains Australia/Sydney for callers that do not supply a zone.
 - Hardened semantic status matching with whole-word classification so values such as “Inactive” and “Unpaid” cannot accidentally inherit the positive treatment for “Active” or “Paid”; added regression cases for both.
 - Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions, semantic status classifications, exact-word matching, readable/responsive Today dashboard typography and global-search result presentation.
 - Updated `docs/DESIGN-SYSTEM.md` and the development roadmap to capture the expanded shared component scope.
@@ -758,7 +759,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 - This pass is source-level implementation only. The authenticated browser session is still unavailable in this conversation; there has been no rendered UI review, computed-colour contrast measurement or user test. Continue to treat these as open acceptance gates.
 - No domain workflow, server function, permission boundary, database migration or production data was intentionally changed in this pass.
-- Run the full CI suite for the latest commit before calling this pass verified. An intermediate run exposed one stale source-level assertion after the task-priority summary wording changed; the assertion was corrected to match the final rendered expression. The final full CI run must include that correction and the new search-palette assertions.
+- Run the full CI suite for the latest commit before calling this pass verified, including the new timezone-boundary and cache-key assertions. An intermediate run exposed one stale source-level assertion after the task-priority summary wording changed; the assertion was corrected to match the final rendered expression. The final full CI run must include that correction and the new search-palette assertions.
 
 ### Next design work
 
