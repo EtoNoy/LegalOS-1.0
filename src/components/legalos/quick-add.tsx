@@ -180,6 +180,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const possibleExistingEnquiries = enquiryMatchesCurrentInput
     ? (enquiryMatches.data?.enquiries ?? []).filter(item => !['converted', 'declined'].includes(item.status))
     : [];
+  const enquiryMatchCheckPending = !!(enquiryEmail.trim() || enquiryPhone.trim()) && (!enquiryMatchesCurrentInput || enquiryMatches.isFetching);
   const invoiceClientRows: Array<{ id: string; name: string }> = (clientsQuery.data?.clients ?? []).map(client => ({ id: client.id, name: client.name }));
   if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
     const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
@@ -485,7 +486,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
         <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
       </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'enquiry' ? 'Record enquiry' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
+      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt) || (mode === 'enquiry' && enquiryMatchCheckPending)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'enquiry' ? 'Record enquiry' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
     </form>
   </Modal>;
 }

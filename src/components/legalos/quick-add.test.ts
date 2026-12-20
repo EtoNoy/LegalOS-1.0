@@ -19,6 +19,7 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('Possible existing client');
     expect(source).toContain('Possible duplicate enquiry');
     expect(source).toContain('Could not check for existing records. Search Clients & enquiries before recording this enquiry.');
+    expect(source).toContain("(mode === 'enquiry' && enquiryMatchCheckPending)");
     expect(source).toContain('configured practice-area or default pipeline');
     expect(source).toContain('createClientMatter');
     expect(source).toContain('canOpenMatters ?');
