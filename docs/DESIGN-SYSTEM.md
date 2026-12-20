@@ -101,6 +101,7 @@ Implemented in the initial visual pass:
 - Forest is the default accent for new/default preferences.
 - Explicit existing Terracotta preference is preserved in light and dark themes.
 - Shared shell navigation, search and page heading spacing have been refined.
+- The focused matter summary now uses a clear record-title hierarchy, semantic matter status, and a compact metadata grid; duplicated court/bail/legal-aid fields are kept in the case snapshot rather than repeated in the summary.
 - Today dashboard surfaces, hierarchy, typography, semantic warning states and reduced-motion handling have been refined.
 - Dashboard styles use native OKLCH tokens rather than invalid legacy HSL wrappers.
 
