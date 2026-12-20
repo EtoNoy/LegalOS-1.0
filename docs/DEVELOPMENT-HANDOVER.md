@@ -639,3 +639,8 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Feature revision 709b7b9106d993bcdc0fb1bf5c727044b80baf94 adds CostReview to ClientMatterWorkspace and TimeBilling, with cost-review server and domain modules and regression tests. Reuses the existing invoice and allocation tables and CSV protection. [Workflow guide](COST-REVIEW.md) covers historical line comparisons, reviewing an individual proposed charge, temporary estimate scenarios and the forecast CSV.
 - Verified 748 tests in 152 files, production build, TypeScript and lint with eight existing warnings. Isolated database replay passed 96 migrations and 48 definer checks. All 96 migration files preserved. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for the feature revision. No database changes or public deployment.
 - Next validate hosted joins during revocation, introduce reviewed estimate versions and controlled historical allocation corrections. The comparison cannot identify every prior fee. It covers up to 1,000 non-void matter invoices, excludes client-only invoices and does not change prior billing.
+
+## 29. Estimate revisions and internal review
+
+- Add protected matter and currency-specific estimate versions with a separate reviewer. A decision is internal only. Save from matter billing, excluding any unsaved time invoice.
+- Applied migration 20261220001543_cost_revisions.sql to the connected Tokyo project after local replay. Verified the function body and grants, RLS and policy count, and regenerated types. No separate staging project connected.

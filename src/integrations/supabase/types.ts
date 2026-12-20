@@ -208,6 +208,78 @@ export type Database = {
           },
         ]
       }
+      cost_revisions: {
+        Row: {
+          billed_cents: number
+          budget_cents: number
+          client_id: string
+          currency: string
+          extra_cents: number
+          firm_id: string
+          id: string
+          matter_id: string
+          phases: NonNullable<Json>
+          projected_cents: number
+          rationale: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision: number
+          status: string
+          submitted_at: string
+          submitted_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          billed_cents: number
+          budget_cents: number
+          client_id: string
+          currency: string
+          extra_cents: number
+          firm_id: string
+          id?: string
+          matter_id: string
+          phases: NonNullable<Json>
+          projected_cents: number
+          rationale: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision: number
+          status?: string
+          submitted_at?: string
+          submitted_by: string
+        }
+        Update: {
+          billed_cents?: number
+          budget_cents?: number
+          client_id?: string
+          currency?: string
+          extra_cents?: number
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          phases?: NonNullable<Json>
+          projected_cents?: number
+          rationale?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
+          status?: string
+          submitted_at?: string
+          submitted_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cost_revisions_matter_id_firm_id_fkey"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
       crm_enquiry_notes: {
         Row: {
           author_id: string
@@ -2279,6 +2351,19 @@ export type Database = {
           name: string
           phone: string
         }[]
+      }
+      record_cost_revision: {
+        Args: {
+          _action: string
+          _client: string
+          _currency: string
+          _expected: number
+          _firm: string
+          _matter: string
+          _note: string
+          _plan: Json
+        }
+        Returns: string
       }
       record_document_download_link: {
         Args: { _document_id: string; _firm_id: string; _version_id: string }

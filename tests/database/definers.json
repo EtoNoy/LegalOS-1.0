@@ -26,6 +26,7 @@
     "has_firm_role(uuid, firm_role[])",
     "is_firm_member(uuid)",
     "issue_firm_invoice(uuid, uuid)",
+    "record_cost_revision(uuid, uuid, uuid, text, integer, text, text, jsonb)",
     "record_document_download_link(uuid, uuid, uuid)",
     "record_document_preview_link(uuid, uuid, uuid)",
     "record_document_version_checksum(uuid, uuid, text)",
