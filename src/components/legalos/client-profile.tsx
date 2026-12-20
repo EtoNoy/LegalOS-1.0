@@ -127,7 +127,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   return (
     <div className="client-profile">
       <div className="profile-back"><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={15}/> Back to clients</Button></div>
-      <PageHeading title={client.name} subtitle={client.client_type === 'business' ? 'Business client' : 'Individual client'}>
+      <PageHeading eyebrow="CLIENT PROFILE" title={client.name} subtitle={client.client_type === 'business' ? 'Business client' : 'Individual client'}>
         <Button size="sm" variant="outline" onClick={onEdit}><Pencil size={14}/> Edit details</Button>
         <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add activity</Button>
       </PageHeading>
