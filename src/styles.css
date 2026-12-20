@@ -2302,7 +2302,8 @@
 .today-side-panel-quiet { background:hsl(var(--muted)/.18); }
 .today-snapshot-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid hsl(var(--border)/.7); color:hsl(var(--muted-foreground)); font-size:9px; }
 .today-snapshot-row:first-of-type { margin-top:10px; }
-.today-snapshot-row strong { color:hsl(var(--foreground)); font-size:10px; font-weight:650; font-variant-numeric:tabular-nums; }
+.today-snapshot-row strong { color:hsl(var(--foreground)); font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; }
+.today-snapshot-row.is-warning strong { color:hsl(var(--destructive)); }
 .today-side-panel-alert { border-color:hsl(var(--destructive)/.3); }
 @media (max-width: 1100px) {
   .today-welcome { grid-template-columns: minmax(0,1fr); align-items: start; }
