@@ -16,7 +16,7 @@ describe('task due-date classifications', () => {
       open: 3,
       overdue: 1,
       dueToday: 1,
-      dueSoon: 2,
+      dueSoon: 1,
       completed: 1,
     });
   });
@@ -28,5 +28,7 @@ describe('task due-date classifications', () => {
 
     expect(overdue.map(task => task.id)).toEqual(['overdue-today']);
     expect(dueToday.map(task => task.id)).toEqual(['still-due-today']);
+    const next7 = tasks.filter(task => matchesTaskFilters(task, { ...base, due: 'next7' }, null, now, bounds));
+    expect(next7.map(task => task.id)).toEqual(['due-tomorrow']);
   });
 });
