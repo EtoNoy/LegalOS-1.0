@@ -62,7 +62,7 @@ A source-code change does not prove a live service change has happened. A migrat
 
 Supabase is the current backend platform. The application uses its PostgreSQL database, Auth and private Storage. PostgreSQL is the source of truth for firm records and access policy.
 
-### Live project snapshot (18 December 2026)
+### Live project snapshot (20 December 2026)
 
 - Project ref: `lxrairlqtdyfdoasuytw`.
 - Status: `ACTIVE_HEALTHY`.

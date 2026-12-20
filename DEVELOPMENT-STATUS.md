@@ -4,7 +4,7 @@
 >
 > For current facts, read [docs/DEVELOPMENT-HANDOVER.md](docs/DEVELOPMENT-HANDOVER.md). It is the single current snapshot for the repository, CI and connected Supabase project.
 
-Updated: 18 December 2026
+Updated: 20 December 2026
 
 ## Current verified snapshot
 
@@ -12,7 +12,7 @@ Updated: 18 December 2026
 - GitHub is the source of truth for application code, migrations, tests and documentation.
 - The user has authorised necessary Supabase backend changes alongside repository development. Do not upgrade paid plans, incur new recurring charges or publish without explicit approval.
 - Connected Supabase project: `lxrairlqtdyfdoasuytw`; status `ACTIVE_HEALTHY`; PostgreSQL 17.12; reported region `ap-northeast-1`.
-- On 18 December 2026, live migration history and repository migration filenames were compared: 84 live versions, 84 repository files, exact version-list match.
+- On 20 December 2026, the live migration history and repository migration filenames were compared: 97 live versions, 97 repository files, exact version-list match. See the development handover for the latest applied version and current CI.
 - The connected region is not Australian. Do not represent the environment as Australian-resident or approved for real client data.
 - Leaked-password protection is disabled and unavailable on the current Supabase Free plan.
 - Latest CI must be checked against the exact current `main` commit; see the development handover for the latest verified run.
