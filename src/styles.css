@@ -1331,7 +1331,7 @@
 .document-list-open:focus-visible { outline:2px solid var(--ring); outline-offset:3px; border-radius:2px; }
 .document-list-type { color:var(--muted-foreground); font:8px var(--font-mono); letter-spacing:.06em; }
 .document-card-icon { position:relative; }
-.document-card-file-type { position:absolute; right:-10px; bottom:-7px; padding:2px 4px; border:1px solid var(--border); border-radius:4px; background:var(--card); color:var(--muted-foreground); font:7px var(--font-mono); letter-spacing:.04em; }
+.document-card-file-type { position:absolute; right:-10px; bottom:-7px; padding:2px 4px; border:1px solid var(--border); border-radius:4px; background:var(--card); color:var(--muted-foreground); font:9px var(--font-mono); letter-spacing:.04em; }
 
 
 /* Communications register: make each record feel like an accessible correspondence entry. */
@@ -1470,21 +1470,21 @@
 .documents-side-title {
   margin:15px 8px 7px;
   color:var(--muted-foreground);
-  font:600 9px var(--font-mono);
+  font:600 10px var(--font-mono);
   letter-spacing:.1em;
 }
 .documents-side-title:first-child { margin-top:2px; }
 .documents-side-subtitle { margin-top:18px; }
 .document-folder {
-  min-height:34px;
+  min-height:36px;
   gap:9px;
   padding:6px 9px;
   border-radius:6px;
-  font-size:11px;
+  font-size:12px;
   transition:background 120ms ease,color 120ms ease;
 }
 .document-folder > svg { width:14px; height:14px; flex:0 0 auto; color:var(--muted-foreground); }
-.document-folder > span:last-child { font:10px var(--font-mono); font-variant-numeric:tabular-nums; }
+.document-folder > span:last-child { font:11px var(--font-mono); font-variant-numeric:tabular-nums; }
 .document-folder.active {
   background:color-mix(in oklab, var(--primary) 9.00%, transparent);
   color:var(--foreground);
@@ -1493,9 +1493,9 @@
 .document-folder.active > svg { color:var(--primary); }
 .document-folder-group { margin-top:3px; }
 .document-folder-group-toggle {
-  min-height:31px;
+  min-height:33px;
   padding:5px 9px;
-  font-size:10px;
+  font-size:11px;
   letter-spacing:.01em;
 }
 .document-folder-group .document-folder { padding-left:18px; }
@@ -1513,7 +1513,7 @@
   border-bottom:1px solid var(--border);
 }
 .documents-toolbar h2 { font-size:15px; font-weight:650; letter-spacing:-.015em; }
-.documents-toolbar p { margin-top:5px; font-size:10px; }
+.documents-toolbar p { margin-top:5px; font-size:11px; line-height:1.5; }
 .documents-toolbar-actions { flex:1; justify-content:flex-end; }
 .documents-toolbar-actions > .directory-search {
   width:min(100%,390px);
@@ -1531,31 +1531,31 @@
   border-top:0;
   border-bottom:1px solid var(--border);
 }
-.documents-filters label { gap:6px; font-size:10px; }
-.documents-filters .select-field { height:30px; min-width:105px; border-radius:6px; font-size:10px; }
-.documents-clear-filters { font-size:10px; }
+.documents-filters label { gap:6px; font-size:11px; }
+.documents-filters .select-field { height:34px; min-width:105px; border-radius:6px; font-size:11px; }
+.documents-clear-filters { font-size:11px; }
 .documents-selection-bar {
   min-height:42px;
   padding:8px 0;
   margin:0;
   border-bottom:1px solid var(--border);
 }
-.documents-select-page { font-size:10px; }
+.documents-select-page { font-size:11px; }
 .documents-view-toggle { margin-left:auto; }
-.documents-view-toggle button { min-height:28px; font-size:10px; }
+.documents-view-toggle button { min-height:32px; font-size:11px; }
 .documents-list-view { overflow-x:auto; }
 .documents-list-view .data-table { min-width:820px; }
 .documents-list-view .data-table th {
-  padding:11px 10px;
+  padding:12px 10px;
   background:color-mix(in oklab, var(--muted) 28.00%, transparent);
   color:var(--muted-foreground);
-  font-size:9px;
+  font-size:10px;
   letter-spacing:.045em;
 }
 .documents-list-view .data-table td {
-  padding:12px 10px;
+  padding:14px 10px;
   border-bottom:1px solid color-mix(in oklab, var(--border) 75.00%, transparent);
-  font-size:10px;
+  font-size:11px;
   vertical-align:middle;
 }
 .documents-list-view .data-table tbody tr { transition:background 110ms ease; }
@@ -1563,15 +1563,15 @@
 .documents-list-view .data-table tbody tr:last-child td { border-bottom:0; }
 .document-list-name { min-width:220px; }
 .document-list-file-icon { width:28px; height:30px; flex-basis:28px; }
-.document-list-open { max-width:340px; font-size:10px; }
-.document-list-type { font-size:8px; }
+.document-list-open { max-width:340px; font-size:12px; line-height:1.45; }
+.document-list-type { font-size:9px; }
 .documents-pagination {
-  padding:12px 0 2px;
+  padding:14px 0 2px;
   border-top:1px solid var(--border);
-  font-size:10px;
+  font-size:11px;
 }
-.documents-pagination .select-field { height:29px; font-size:10px; }
-.documents-pagination button { height:30px; font-size:10px; }
+.documents-pagination .select-field { height:32px; font-size:11px; }
+.documents-pagination button { height:32px; font-size:11px; }
 .document-storage-readiness {
   gap:9px;
   padding:9px 12px;
@@ -1580,15 +1580,15 @@
   background:color-mix(in oklab, var(--muted) 22.00%, transparent);
 }
 .document-storage-readiness-icon { width:26px; height:26px; flex-basis:26px; border-radius:6px; }
-.document-storage-readiness strong { font-size:10px; }
-.document-storage-readiness small { font-size:9px; }
-.document-storage-readiness-status { padding:4px 7px; font-size:8px; }
+.document-storage-readiness strong { font-size:11px; }
+.document-storage-readiness small { font-size:11px; line-height:1.5; }
+.document-storage-readiness-status { padding:4px 7px; font-size:10px; }
 .documents-bulk-toolbar { padding:10px 12px; border-radius:7px; }
 .documents-bulk-summary { gap:3px; }
-.documents-bulk-summary strong { font-size:11px; }
-.documents-bulk-summary span { font-size:9px; }
-.documents-bulk-controls .select-field { height:31px; font-size:10px; }
-.documents-bulk-controls button { height:31px; font-size:10px; }
+.documents-bulk-summary strong { font-size:12px; }
+.documents-bulk-summary span { font-size:11px; line-height:1.45; }
+.documents-bulk-controls .select-field { height:34px; font-size:11px; }
+.documents-bulk-controls button { height:34px; font-size:11px; }
 .document-detail-overlay { justify-content:flex-end; align-items:stretch; padding:0; }
 .document-detail-overlay .document-detail-dialog {
   width:min(690px,100%);
@@ -1679,7 +1679,7 @@
   border-radius:3px;
   background:var(--secondary);
   color:var(--muted-foreground);
-  font:7px var(--font-mono);
+  font:9px var(--font-mono);
 }
 .document-preview-placeholder > div:last-child { min-width:0; }
 .document-preview-placeholder strong { font-size:12px; font-weight:650; }
@@ -1714,18 +1714,18 @@
 
 /* User-controlled document register density */
 .document-density-select {
-  height:29px;
+  height:32px;
   min-width:112px;
   padding:.25rem 1.55rem .25rem .55rem;
   border-radius:6px;
-  font-size:9px;
+  font-size:10px;
 }
 .document-density-compact .documents-list-view .data-table th { padding-top:8px; padding-bottom:8px; }
 .document-density-compact .documents-list-view .data-table td { padding-top:7px; padding-bottom:7px; }
 .document-density-compact .document-list-file-icon { width:24px; height:26px; flex-basis:24px; }
 .document-density-compact .document-list-name { gap:7px; }
-.document-density-compact .document-list-open { font-size:9px; }
-.document-density-compact .document-list-type { font-size:7px; }
+.document-density-compact .document-list-open { font-size:10px; }
+.document-density-compact .document-list-type { font-size:9px; }
 .document-density-compact .documents-sidebar .document-folder { min-height:30px; padding-top:4px; padding-bottom:4px; }
 @media(max-width:560px) { .document-density-select { width:100%; } }
 
@@ -1757,7 +1757,7 @@
 }
 .documents-context-node > span {
   color:var(--muted-foreground);
-  font:600 8px var(--font-mono);
+  font:600 9px var(--font-mono);
   letter-spacing:.09em;
 }
 .documents-context-node > strong {
@@ -1779,16 +1779,16 @@
   flex-wrap:wrap;
   gap:8px 13px;
   color:var(--muted-foreground);
-  font-size:9px;
+  font-size:10px;
   white-space:nowrap;
 }
 .documents-context-summary button {
-  padding:5px 8px;
+  padding:6px 9px;
   border:1px solid var(--border);
   border-radius:5px;
   background:var(--card);
   color:var(--foreground);
-  font-size:9px;
+  font-size:10px;
   cursor:pointer;
 }
 .documents-context-summary button:hover { background:var(--muted); }
@@ -1851,14 +1851,14 @@
   align-items:center;
   gap:7px;
   min-width:0;
-  min-height:30px;
+  min-height:32px;
   padding:5px 7px;
   border:0;
   border-radius:5px;
   background:transparent;
   color:var(--muted-foreground);
   text-align:left;
-  font-size:9px;
+  font-size:10px;
   cursor:pointer;
 }
 .document-client-matter:hover,.document-client-matter.active { background:color-mix(in oklab, var(--primary) 8.00%, transparent); color:var(--foreground); }
@@ -1866,8 +1866,8 @@
 .document-client-matter > svg { flex:0 0 auto; }
 .document-client-matter > span:nth-child(2) { display:grid; gap:2px; min-width:0; flex:1; }
 .document-client-matter > span:nth-child(2) > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.document-client-matter small { overflow:hidden; color:var(--muted-foreground); font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
-.document-client-matter > span:last-child { color:var(--muted-foreground); font:8px var(--font-mono); }
+.document-client-matter small { overflow:hidden; color:var(--muted-foreground); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.document-client-matter > span:last-child { color:var(--muted-foreground); font:9px var(--font-mono); }
 .document-client-no-matters { padding:5px 7px; color:var(--muted-foreground); font-size:9px; }
 .document-client-tree-row .document-folder[aria-pressed="true"] { background:color-mix(in oklab, var(--primary) 9.00%, transparent); }
 
@@ -1883,20 +1883,20 @@
 .documents-active-filters > span {
   margin-right:3px;
   color:var(--muted-foreground);
-  font:600 8px var(--font-mono);
+  font:600 9px var(--font-mono);
   letter-spacing:.08em;
 }
 .documents-active-filters > button {
   display:inline-flex;
   align-items:center;
   gap:5px;
-  min-height:25px;
-  padding:4px 7px;
+  min-height:28px;
+  padding:4px 8px;
   border:1px solid var(--border);
   border-radius:5px;
   background:color-mix(in oklab, var(--muted) 30.00%, transparent);
   color:var(--foreground);
-  font-size:9px;
+  font-size:10px;
   cursor:pointer;
 }
 .documents-active-filters > button:hover { background:var(--muted); }
