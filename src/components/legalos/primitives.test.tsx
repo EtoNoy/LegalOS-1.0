@@ -34,6 +34,7 @@ describe('shared workspace visual primitives', () => {
     ['Unpaid', 'status-neutral'],
     ['Conflict check not started', 'status-warning'],
     ['Conflict check passed', 'status-progress'],
+    ['Conflict check not clear', 'status-warning'],
     ['Potential conflict identified', 'status-danger'],
   ])('uses the semantic status treatment for %s', (value, className) => {
     render(<Status value={value} />);
