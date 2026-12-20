@@ -71,7 +71,7 @@ describe('Quick Add workflows', () => {
   });
 
   it('creates draft invoices directly from Quick Add for authorised billing users', () => {
-    expect(source).toContain("type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'note' | 'matter' | 'communication' | 'invoice'");
+    expect(source).toContain("type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'enquiry' | 'note' | 'matter' | 'communication' | 'invoice'");
     expect(source).toContain("id: 'invoice' as const, label: 'Invoice'");
     expect(source).toContain("import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions'");
     expect(source).toContain("openOnly: mode !== 'invoice'");
