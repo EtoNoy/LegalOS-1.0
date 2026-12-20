@@ -3137,8 +3137,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 
 
 /* Global search results are a primary navigation surface, not a plain dropdown. */
+.main-workspace { position: relative; }
 .search-results {
-  top: calc(100% - 1px);
+  top: 68px;
   right: 108px;
   width: min(440px, calc(100vw - 32px));
   max-height: min(68vh, 560px);
@@ -3156,5 +3157,5 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .search-results p { padding: 10px 7px; font-size: 12px; line-height: 1.55; }
 .search-results a:hover, .search-results .search-result:hover { background: var(--secondary); }
 @media (max-width: 640px) {
-  .search-results { right: 12px; width: calc(100vw - 24px); max-width: none; }
+  .search-results { top: 57px; right: 12px; width: calc(100vw - 24px); max-width: none; }
 }
