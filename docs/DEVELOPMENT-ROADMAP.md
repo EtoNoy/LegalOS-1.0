@@ -125,6 +125,9 @@ Security, document integrity, reliable billing and operational readiness remain 
 ### 1F. Everyday usability and connected workflows — immediate product focus
 ### Implemented source-level improvements (user validation still open)
 
+- [x] Establish the initial LegalOS visual design system: warm neutral surfaces, Forest default accent, editorial typography, semantic states and shared shell refinements; preserve explicit existing Terracotta preferences.
+- [x] Refine Today dashboard hierarchy, surfaces, readability, dark-mode tokens and reduced-motion behaviour. The authenticated visual walkthrough and contrast audit remain open.
+
 - [x] Separate exact total counts from short previews for urgent enquiries and upcoming scheduled dates on Today.
 - [x] Show an unknown/loading state rather than a false zero when dashboard attention queries fail.
 - [x] Use the selected workspace timezone for the daily greeting.
