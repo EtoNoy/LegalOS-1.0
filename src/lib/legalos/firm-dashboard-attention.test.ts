@@ -75,3 +75,26 @@ describe('firm dashboard attention centre', () => {
     expect(workspace).toContain('New enquiries <span>{dashboard.counts.newEnquiries}</span>');
   });
 });
+
+
+describe('LegalOS visual system', () => {
+  it('uses native OKLCH theme tokens throughout the Today dashboard', () => {
+    const todayStyles = styles.slice(styles.lastIndexOf('/* LegalOS visual system — refined daily workspace */'));
+    expect(todayStyles).toContain('border: 1px solid var(--border)');
+    expect(todayStyles).toContain('background: var(--card)');
+    expect(todayStyles).not.toMatch(/hsl\\(var\\(--(?:border|foreground|muted|card|primary|destructive)/);
+  });
+
+  it('keeps Today supporting information comfortably readable', () => {
+    const todayStyles = styles.slice(styles.lastIndexOf('/* LegalOS visual system — refined daily workspace */'));
+    expect(todayStyles).toContain('.today-priority-copy small { color: var(--muted-foreground); font-size: 11px');
+    expect(todayStyles).toContain('.today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span');
+    expect(todayStyles).toContain('@media (prefers-reduced-motion: reduce)');
+  });
+
+  it('defines semantic warning and destructive colours for light and dark themes', () => {
+    expect(styles).toContain('--destructive: oklch(0.52 0.14 28)');
+    expect(styles).toContain('--destructive: oklch(0.72 0.12 28)');
+    expect(styles).toContain('--warning: oklch(0.59 0.12 55)');
+  });
+});
