@@ -14,9 +14,8 @@ LegalOS should feel like a considered professional workspace: calm, confident, l
 The visual identity combines:
 - Warm, paper-like neutral surfaces.
 - A restrained Forest green brand accent.
-- Editorial serif headings for hierarchy and character.
-- A highly legible sans-serif for controls and everyday reading.
-- Monospaced numerals where dates, references, counts and money benefit from alignment.
+- A contemporary sans-serif hierarchy for page titles, navigation and everyday reading.
+- Tabular numerals for counts, dates and money; monospace is reserved for references and identifiers.
 - Fine borders, restrained elevation and generous but efficient spacing.
 
 The interface must remain a tool for completing legal work. Visual polish must never obscure a deadline, status, record relationship, permission boundary or next action.
@@ -53,12 +52,12 @@ Use theme tokens directly. Do not wrap OKLCH variables in legacy `hsl(var(--toke
 
 ## 4. Typography
 
-- Display/page headings: Libre Caslon Display.
-- Body, navigation, labels and controls: DM Sans.
-- Dates, IDs, counts and financial figures: IBM Plex Mono where tabular alignment improves scanning.
-- Eyebrows are uppercase and letter-spaced sparingly; do not use them as a substitute for meaningful headings.
-- Avoid essential content below 11px. Dense metadata may be smaller only when it is supplementary and remains legible at the rendered size.
-- Use consistent heading hierarchy: one page title, section headings, then record/item titles.
+- Page titles: DM Sans, 27–32px, semibold, tightly tracked.
+- Section headings: DM Sans, approximately 15–17px.
+- Body and table content: 13–14px where space permits; supporting metadata 11–12px.
+- Use tabular numerals for dates, counts and financial values. IBM Plex Mono is reserved for references and identifiers.
+- Eyebrows are restrained supporting labels, not a substitute for meaningful headings.
+- Avoid essential content below 11px. Use one clear page title, then section headings and record/item titles.
 
 ## 5. Layout and surfaces
 
@@ -146,3 +145,17 @@ The design direction was cross-checked against current official product guidance
 The Today page uses a clearer briefing hierarchy: the greeting and actionable priority links form one restrained, accent-led surface; practice metrics have stronger numeric hierarchy and a semantic top rule; and the schedule's no-data state is compact and aligned with its explanation rather than occupying a large empty block. Supporting panels retain their existing information and navigation. At tablet widths the supporting column moves below the main work queue, while mobile stacks priority actions and panels. Reduced-motion preferences remain respected.
 
 This is a source-level design refinement. The current authenticated Lovable preview screenshot informed the work, but no connected browser visual comparison, computed-colour contrast audit or lawyer usability test has yet been completed.
+
+
+## 10. 2027 visual refresh — current direction
+
+This section supersedes the initial editorial-serif direction above. The first visual pass established warm neutrals, Forest and the shared shell; the current refinement deliberately moves LegalOS toward a more contemporary productivity-software aesthetic.
+
+- The page-title and section-heading system is now sans-serif rather than editorial serif. This creates a tighter, more consistent hierarchy across Today and the operational modules.
+- The default light canvas is `#F5F6F3`; the dark canvas is `#101311`. The dark workspace uses `#191E1B` content surfaces and `#131815` navigation, with a restrained Forest accent.
+- The expanded sidebar is 236px, the desktop utility bar is sticky at 60px, and content uses a centred responsive width.
+- Today panels and metric tiles now use fine borders and minimal shadows. The previous decorative metric top rules and hover-lift effects are removed; emphasis comes from typography, grouping and semantic status.
+- The existing Forest, Slate, Ocean and Terracotta accent preferences remain supported. User theme, density, high-contrast and reduced-motion preferences must continue to work.
+- The palette's secondary text was checked at source-value level: `#69736A` on `#F5F6F3` is approximately 4.54:1; `#A0AAA1` on `#101311` is approximately 7.80:1. These calculations do not constitute a rendered contrast audit for every component, state or accent.
+
+The implementation is in the final section of `src/styles.css`, with source-level regression assertions in `src/components/legalos/primitives.test.tsx`. The stylesheet still contains accumulated historical overrides; consolidate them only after the current visual direction has been reviewed in the authenticated preview. Browser screenshot comparison and small-firm usability testing remain outstanding.
