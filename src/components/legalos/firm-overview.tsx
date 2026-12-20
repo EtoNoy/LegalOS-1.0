@@ -56,7 +56,8 @@ export function FirmOverview() {
   const tasks = dashboard.data?.tasks ?? [];
   const enquiries = dashboard.data?.enquiries ?? [];
   const mattersWithoutAction = dashboard.data?.mattersWithoutNextAction ?? [];
-  const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
+  const money = (cents: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+  const billingSummary = dashboard.data?.billingSummary;
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
     { label: 'Upcoming dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
@@ -142,8 +143,12 @@ export function FirmOverview() {
             <div className="today-snapshot-row"><span>Awaiting client</span><strong>{counts?.awaitingClientMatters ?? '—'}</strong></div>
             {counts?.canViewBilling && <div className="today-snapshot-row"><span>Outstanding invoices</span><strong>{counts.outstandingInvoices}</strong></div>}
             {counts?.canViewBilling && <div className={'today-snapshot-row' + (counts.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue invoices</span><strong>{counts.overdueInvoices}</strong></div>}
-            {counts?.canViewBilling && <div className="today-snapshot-row"><span>Outstanding fees</span><strong>{money(counts.outstandingCents)}</strong></div>}
-            {counts?.canViewBilling && <div className={'today-snapshot-row' + (counts.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue fees</span><strong>{money(counts.overdueCents)}</strong></div>}
+            {counts?.canViewBilling && billingSummary?.currencyAware && billingSummary.currencies.length === 0 && <div className="today-snapshot-row"><span>Outstanding balances</span><strong>None</strong></div>}
+            {counts?.canViewBilling && billingSummary?.currencyAware && billingSummary.currencies.map(balance => <div key={balance.currency} className="contents">
+              <div className="today-snapshot-row"><span>Outstanding fees · {balance.currency}</span><strong>{money(balance.outstandingCents, balance.currency)}</strong></div>
+              <div className={'today-snapshot-row' + (balance.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue fees · {balance.currency}</span><strong>{money(balance.overdueCents, balance.currency)}</strong></div>
+            </div>)}
+            {counts?.canViewBilling && billingSummary && !billingSummary.currencyAware && <div className="today-snapshot-row"><span>Fee balances</span><strong>Update database</strong><small className="muted-copy">Legacy combined amounts are hidden to avoid mixing currencies.</small></div>}
           </section>
 
           {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">

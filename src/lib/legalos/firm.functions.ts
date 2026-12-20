@@ -614,28 +614,51 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
 
     let outstandingInvoices = 0;
     let overdueInvoices = 0;
-    let outstandingCents = 0;
-    let overdueCents = 0;
+    let billingCurrencyAware = true;
+    let billingByCurrency: Array<{
+      currency: string;
+      outstandingInvoices: number;
+      overdueInvoices: number;
+      outstandingCents: number;
+      overdueCents: number;
+    }> = [];
     if (canViewBilling.data) {
-      // Aggregate in Postgres so the dashboard remains exact regardless of the
-      // number of invoices or payments; never infer ledger totals from a page.
-      // The generated Supabase schema types are refreshed from the live
-      // database; keep this new migration's result narrowly typed until then.
+      // Keep each invoice currency separate. Never add unlike currencies into
+      // a single headline amount on the dashboard.
       const billingRpc = context.supabase.rpc.bind(context.supabase) as unknown as (
         functionName: string,
         args: Record<string, unknown>,
       ) => Promise<{
-        data: { outstanding_invoices: number; overdue_invoices: number; outstanding_cents: number; overdue_cents: number }[] | null;
-        error: { message: string } | null;
+        data: {
+          currency?: string;
+          outstanding_invoices: number | string;
+          overdue_invoices: number | string;
+          outstanding_cents: number | string;
+          overdue_cents: number | string;
+        }[] | null;
+        error: { message: string; code?: string } | null;
       }>;
-      const summary = await billingRpc('get_firm_billing_summary', { _firm_id: data.firmId });
-      fail(summary.error);
-      const totals = summary.data?.[0];
-      if (totals) {
-        outstandingInvoices = Number(totals.outstanding_invoices ?? 0);
-        overdueInvoices = Number(totals.overdue_invoices ?? 0);
-        outstandingCents = Number(totals.outstanding_cents ?? 0);
-        overdueCents = Number(totals.overdue_cents ?? 0);
+      const summary = await billingRpc('get_firm_billing_summary_by_currency', { _firm_id: data.firmId });
+      if (summary.error) {
+        const missingCurrencySummary = summary.error.code === 'PGRST202'
+          || /get_firm_billing_summary_by_currency.*(not found|schema cache)|could not find the function/i.test(summary.error.message);
+        if (!missingCurrencySummary) throw new Error(summary.error.message);
+        const legacy = await billingRpc('get_firm_billing_summary', { _firm_id: data.firmId });
+        fail(legacy.error);
+        const legacyRow = legacy.data?.[0];
+        outstandingInvoices = Number(legacyRow?.outstanding_invoices ?? 0);
+        overdueInvoices = Number(legacyRow?.overdue_invoices ?? 0);
+        billingCurrencyAware = false;
+      } else {
+        billingByCurrency = (summary.data ?? []).map(row => ({
+          currency: (row.currency ?? 'AUD').toUpperCase(),
+          outstandingInvoices: Number(row.outstanding_invoices ?? 0),
+          overdueInvoices: Number(row.overdue_invoices ?? 0),
+          outstandingCents: Number(row.outstanding_cents ?? 0),
+          overdueCents: Number(row.overdue_cents ?? 0),
+        }));
+        outstandingInvoices = billingByCurrency.reduce((sum, row) => sum + row.outstandingInvoices, 0);
+        overdueInvoices = billingByCurrency.reduce((sum, row) => sum + row.overdueInvoices, 0);
       }
     }
 
@@ -695,8 +718,6 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         unresolvedCourtDates: courtDatesAvailable ? pastCourtEvents.count ?? 0 : 0,
         outstandingInvoices,
         overdueInvoices,
-        outstandingCents,
-        overdueCents,
         dueToday: dueTodayResult.count ?? 0,
         dueNext7Days: dueSoonResult.count ?? 0,
         staleEnquiries: staleEnquiries.count ?? 0,
@@ -705,6 +726,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         canViewBilling: !!canViewBilling.data,
       },
       mattersWithoutNextAction,
+      billingSummary: canViewBilling.data ? { currencyAware: billingCurrencyAware, currencies: billingByCurrency } : null,
       courtDatesAvailable,
       pastCourtDates: dashboardPastCourtDates,
       tasks: dashboardTasks,

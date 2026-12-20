@@ -36,6 +36,19 @@ describe('firm dashboard attention centre', () => {
     expect(styles).toContain('.today-snapshot-row.is-warning strong');
   });
 
+  it('uses the ethical-wall-aware currency summary and never sums different invoice currencies', () => {
+    const dashboard = server.slice(server.indexOf('export const getFirmDashboard'), server.indexOf('export const updateFirmTask'));
+    expect(dashboard).toContain("billingRpc('get_firm_billing_summary_by_currency'");
+    expect(dashboard).toContain('billingByCurrency.reduce((sum, row) => sum + row.outstandingInvoices, 0)');
+    expect(dashboard).toContain('billingByCurrency.reduce((sum, row) => sum + row.overdueInvoices, 0)');
+    expect(dashboard).toContain('billingSummary: canViewBilling.data ? { currencyAware: billingCurrencyAware, currencies: billingByCurrency } : null');
+    expect(overview).toContain('Outstanding fees · {balance.currency}');
+    expect(overview).toContain('Overdue fees · {balance.currency}');
+    expect(overview).toContain('money(balance.outstandingCents, balance.currency)');
+    expect(overview).toContain('Legacy combined amounts are hidden to avoid mixing currencies.');
+    expect(dashboard).not.toContain('outstandingCents = Number(legacyRow');
+  });
+
   it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
     expect(intake).toContain("select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })");
     expect(intake).toContain('return { enquiries: result.data ?? [], total: result.count ?? 0 }');
