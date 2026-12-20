@@ -752,6 +752,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Researched current official Clio and Smokeball guidance. Applied the priority-led Today pattern by adding an actionable task-priority card that reports overdue and due-today tasks, alongside urgent enquiries and unresolved past dates. The empty state now reads as a clear reassurance rather than a zero-count string.
 - Made the due-today count timezone-correct: `getFirmDashboard` accepts the selected schedule zone, uses the shared `getTaskCountWindow` helper and includes the zone in the Today-specific query key to prevent cache collisions with the notification dashboard. The server-side fallback remains Australia/Sydney for callers that do not supply a zone.
 - Hardened semantic status matching with whole-word classification so values such as “Inactive” and “Unpaid” cannot accidentally inherit the positive treatment for “Active” or “Paid”; added regression cases for both.
+- Extended the shared heading eyebrow to Communications, Court list, Settings, client profiles and sample/preview pages, so the hierarchy is consistent beyond the seven core modules.
 - Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions, semantic status classifications, exact-word matching, readable/responsive Today dashboard typography and global-search result presentation.
 - Updated `docs/DESIGN-SYSTEM.md` and the development roadmap to capture the expanded shared component scope.
 
