@@ -1,3 +1,5 @@
+import { EstimateHistory } from "./cost-revisions";
+import { capturePlan } from "@/lib/legalos/cost-revisions";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -291,9 +293,29 @@ function Report({ draft, ...scope }: Props) {
         </p>
       )}
       <p className="text-sm">
-        Scenarios are temporary. Check that the estimate covers these invoices and taxes. Each
+        Unsaved inputs are temporary. Check that the estimate covers these invoices and taxes. Each
         currency is separate.
       </p>
+      {!draft && (
+        <EstimateHistory
+          key={code}
+          {...scope}
+          currency={code}
+          billed={rows.reduce((n, r) => n + r.amount_cents, 0)}
+          plan={
+            model && model.limit
+              ? capturePlan(budget, extra, model.issued + model.drafts, phases)
+              : null
+          }
+          restore={(p) => {
+            choose(code);
+            estimate(p.budget);
+            project(p.extra);
+            plan(p.phases);
+            say("Loaded saved inputs. Review recalculated totals above.");
+          }}
+        />
+      )}
       <p role="status">{busy ? "Checking current records…" : message}</p>
       {draft && draft.currency !== code && (
         <p>Switch to {draft.currency} to include the proposed draft and compare charges.</p>

@@ -1,3 +1,4 @@
+import {EstimateInbox} from "./cost-revisions";
 import { TimeBilling, TimeSources } from "./time-billing";
 import { Receivables } from './receivables';
 import { useScheduleDay } from './use-schedule-day';
@@ -444,6 +445,7 @@ export function BillingWorkspace() {
       </div>
       <p className="sample-note">{currencyAware ? 'Outstanding and overdue balances are separated by invoice currency. No foreign-exchange conversion is applied.' : 'Currency-separated balances require the latest database migration. The legacy combined amount is hidden to avoid mixing currencies.'}</p>
       </>}
+      {view === "invoices" && <EstimateInbox key={[firmId,userId].join("-")} firmId={firmId}/>}
       {view === 'invoices' && <Receivables key={[firmId,userId,role,today].join('-')} firmId={firmId} userId={userId} today={today} exportCsv={exportCsv}/>}
       <div className="billing-workspace">
         <div className="billing-toolbar">

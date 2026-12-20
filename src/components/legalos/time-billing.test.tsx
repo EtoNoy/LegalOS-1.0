@@ -1,3 +1,7 @@
+vi.mock("@/lib/legalos/cost-revisions.functions", () => ({
+  listRevisions: vi.fn(),
+  recordRevision: vi.fn(),
+}));
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
