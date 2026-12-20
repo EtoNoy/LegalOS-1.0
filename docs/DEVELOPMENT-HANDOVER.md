@@ -696,14 +696,15 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 - GitHub Actions run 50590520048 passed: 154 test files, 781 tests, TypeScript check, production build, lint with 0 errors and 8 warnings, plus isolated PostgreSQL migration replay and RLS/access tests.
 - GitHub Actions run 50590603347 passed after the dashboard terminology changes: 154 test files, 781 tests, TypeScript check, production build, and isolated PostgreSQL migration/RLS tests.
-- The final shared-currency-formatter change and documentation updates were pushed after those runs; check the latest main-commit Actions run before treating the final commit as verified.
+- GitHub Actions run 50590656635 for application-code commit `52144b75773b8970cf79be0c58cc681ded2dc7cc` passed: 154 test files, 781 tests, TypeScript check, production build, lint with 0 errors and 8 Fast Refresh warnings, plus isolated PostgreSQL migration replay and RLS/access tests. The warnings are in existing unrelated component files; none of the modified dashboard or Quick Add files are listed among them.
+- GitHub Actions run 50590858501 for the usability-test documentation commit `e61f7ceb3a7a0c3f56f18356c3b659a624dcc3a1` also passed. The later documentation/handover commit `518c58088a1dc6662c4bf43a9ad06369a88e3cc5` has run 50590952183 queued at the time of this update; application code has not changed since the verified commit above.
 - No local runtime or authenticated browser session was available in this continuation. No manual visual walkthrough or lawyer usability session was performed. Source review and automated tests do not establish that the dashboard is visually clear or easy to use.
 - No Supabase migration, Auth, Storage, project setting or live data change was made. No production data was used.
 - The dashboard's currency summary uses the existing currency-aware RPC, which includes owner/solicitor checks and matter ethical-wall filtering. No new access boundary or financial aggregation was introduced.
 
 ### Next actions
 
-1. Verify GitHub Actions for the latest `main` commit, including tests, TypeScript, build and isolated PostgreSQL/RLS tests.
+1. Verify GitHub Actions run 50590952183 for the latest documentation/handover commit; the application-code commit has already passed full CI.
 2. Open the authenticated application in a connected browser at desktop, tablet and mobile sizes; inspect Today and Quick Add in the rendered UI.
 3. Run the new small-firm usability script with a representative lawyer using synthetic data only. Record time, confusion, wrong turns and duplicate entry; do not coach the participant through tasks.
 4. Fix the three highest-impact observed usability problems and repeat the same tasks.
