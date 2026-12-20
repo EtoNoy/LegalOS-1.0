@@ -51,7 +51,7 @@ export function FirmOnboarding() {
   const client = useQueryClient(); const create = useServerFn(createFirm);
   const [name,setName] = useState(''); const [email,setEmail] = useState(''); const [phone,setPhone] = useState('');
   const mutation = useMutation({ mutationFn: () => create({ data: { name, email, phone } }), onSuccess: () => client.invalidateQueries({ queryKey: ['workspace'] }) });
-  return <><PageHeading title="Create your firm" subtitle="Set up your firm workspace before configuring LegalOS."/><form className="form-stack firm-form max-w-2xl" onSubmit={e=>{e.preventDefault();mutation.mutate();}}><label>Firm name<input required maxLength={200} className="field" value={name} onChange={e=>setName(e.target.value)}/></label><label>Contact email<input type="email" maxLength={254} className="field" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Phone<input maxLength={50} className="field" value={phone} onChange={e=>setPhone(e.target.value)}/></label>{mutation.error&&<p role="alert">{mutation.error.message}</p>}<div><Button disabled={mutation.isPending||!name.trim()}>{mutation.isPending?'Creating firm…':'Create firm'}</Button></div></form></>;
+  return <><PageHeading eyebrow="FIRM SETUP" title="Create your firm" subtitle="Set up your firm workspace before configuring LegalOS."/><form className="form-stack firm-form max-w-2xl" onSubmit={e=>{e.preventDefault();mutation.mutate();}}><label>Firm name<input required maxLength={200} className="field" value={name} onChange={e=>setName(e.target.value)}/></label><label>Contact email<input type="email" maxLength={254} className="field" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Phone<input maxLength={50} className="field" value={phone} onChange={e=>setPhone(e.target.value)}/></label>{mutation.error&&<p role="alert">{mutation.error.message}</p>}<div><Button disabled={mutation.isPending||!name.trim()}>{mutation.isPending?'Creating firm…':'Create firm'}</Button></div></form></>;
 }
 export function FirmSettings() {
   const { firm, role } = useFirm(); const [active,setActive] = useState<SettingKey>('overview'); const [search,setSearch] = useState('');
@@ -72,7 +72,7 @@ export function FirmSettings() {
   const selected = all.find(item=>item.key===active);
   const allowed = active==='overview'||active==='personal'||owner;
   return <div className="space-y-6">
-    <PageHeading title="Settings" subtitle={`${firm.name} · Manage your firm and workspace preferences`}/>
+    <PageHeading eyebrow="FIRM CONFIGURATION" title="Settings" subtitle={`${firm.name} · Manage your firm and workspace preferences`}/>
     <div className="grid items-start gap-6 xl:grid-cols-[250px_minmax(0,1fr)]">
       <aside className="rounded-xl border border-border bg-card p-3" aria-label="Settings navigation">
         <button type="button" onClick={()=>setActive('overview')} aria-current={active==='overview'?'page':undefined} className={`mb-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${active==='overview'?'bg-primary/10 font-medium text-primary':'text-muted-foreground hover:bg-muted'}`}><Settings2 size={16}/>Settings overview</button>
