@@ -64,7 +64,7 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
   const endOfToday = new Date(bounds.tomorrowStart);
   const matchesDue = filters.due === 'all'
     || (filters.due === 'overdue' && isTaskOverdue(task, now))
-    || (filters.due === 'today' && !task.completed && validDue && due >= startOfToday.getTime() && due < endOfToday.getTime())
+    || (filters.due === 'today' && !task.completed && validDue && due >= now && due < endOfToday.getTime())
     || (filters.due === 'next7' && !task.completed && validDue && due >= now && due <= now + 7 * 24 * 60 * 60 * 1000)
     || (filters.due === 'no_date' && !task.due_at);
   const search = filters.search.trim().toLocaleLowerCase();
@@ -84,7 +84,7 @@ export function getTaskCounts<T extends TaskFilterRecord>(tasks: T[], now = Date
     if (isTaskOverdue(task, now)) counts.overdue += 1;
     if (task.due_at) {
       const due = new Date(task.due_at).getTime();
-      if (Number.isFinite(due) && due >= startOfToday.getTime() && due < endOfToday.getTime()) counts.dueToday += 1;
+      if (Number.isFinite(due) && due >= now && due < endOfToday.getTime()) counts.dueToday += 1;
       if (Number.isFinite(due) && due >= now && due <= now + 7 * 24 * 60 * 60 * 1000) counts.dueSoon += 1;
     }
     return counts;
