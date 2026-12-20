@@ -110,3 +110,17 @@ it('gives Today a distinct daily-briefing hierarchy without hiding empty schedul
   expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0, 1fr); }');
   expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
 });
+
+it('applies the LegalOS 2027 visual system in light and dark themes', () => {
+  expect(styles).toContain('/* LegalOS 2027 visual system — quiet, precise, and built for daily legal work. */');
+  expect(styles).toContain('--background:#f5f6f3;');
+  expect(styles).toContain('--background:#101311;');
+  expect(styles).toContain('--sidebar:#131815;');
+  expect(styles).toContain('.page-heading h1{font:650 clamp(27px,2.3vw,32px)/1.15 var(--font-sans);');
+  expect(styles).toContain('.today-metric-card::before{display:none}');
+});
+it('keeps the compact application frame and sticky utility bar', () => {
+  expect(styles).toContain('.firm-sidebar{width:236px;');
+  expect(styles).toContain('.main-workspace{margin-left:236px;min-width:0}');
+  expect(styles).toContain('.utility-header{position:sticky;top:0;');
+});
