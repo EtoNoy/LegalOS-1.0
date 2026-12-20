@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 19 December 2026 (see section 27 for current checks)
+**Last updated:** 20 December 2026 (see section 28 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -632,3 +632,10 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - 88cf807 adds the allocation table and draft_time_invoice RPC, generated types, definer allowlist and tests/database/time-billing.mjs. d519d1c connects BillingWorkspace to TimeBilling, time-billing domain and server functions with tests. Final feature revision ab63702af4824f29514fe5ba6c008d26b4e90e5e adds invoice-side source reconciliation. See [Time billing](TIME-BILLING.md) and the root security review.
 - Passed 730 tests in 150 files, production build, TypeScript and lint (zero errors, eight existing warnings). Local PostgreSQL replay passed 96 migrations, 48 definer checks, concurrent draft protection, exact rounding, stale entry and currency rollback checks, restricted access and suspended/cross-firm rejection. Migration history preserved all 95 earlier files. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for the final feature revision.
 - No public deployment or live invoice creation. Next validate the hosted review and invoice joins with synthetic accounts on isolated staging, define an audited void/correction workflow, and add reconciliation against historical manual invoices. Unlinked work is not proof that a fee is outstanding. The review is limited to 1,000 billable entries per period.
+
+## 28. Prior charges and cost estimates
+
+- Use existing invoice, line and allocation permissions to review historical charges and model tax-inclusive matter costs. Keep any proposed time removals local to the draft. Tokyo is still the only connected project with 96 migrations through 20261219234341.
+- Feature revision 709b7b9106d993bcdc0fb1bf5c727044b80baf94 adds CostReview to ClientMatterWorkspace and TimeBilling, with cost-review server and domain modules and regression tests. Reuses the existing invoice and allocation tables and CSV protection. [Workflow guide](COST-REVIEW.md) covers historical line comparisons, reviewing an individual proposed charge, temporary estimate scenarios and the forecast CSV.
+- Verified 748 tests in 152 files, production build, TypeScript and lint with eight existing warnings. Isolated database replay passed 96 migrations and 48 definer checks. All 96 migration files preserved. Cold restore and 11 recovery tests passed. GitHub returned no hosted runs or combined statuses for the feature revision. No database changes or public deployment.
+- Next validate hosted joins during revocation, introduce reviewed estimate versions and controlled historical allocation corrections. The comparison cannot identify every prior fee. It covers up to 1,000 non-void matter invoices, excludes client-only invoices and does not change prior billing.

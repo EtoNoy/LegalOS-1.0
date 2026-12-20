@@ -215,3 +215,7 @@ Implemented the [practice review](PRACTICE-REVIEW.md) inside Tasks with cross-ma
 ### Recorded time to draft invoice
 
 Implemented [time billing review](TIME-BILLING.md), rate estimates, possible duplicate detection, atomic time allocations and source reconciliation. Prioritise hosted role and revocation tests, review of manual invoice history and an audited correction policy for voids and written-off time. Larger ledgers require server-side paging of allocations.
+
+### Cost estimates and previous charges
+
+Implemented [cost review](COST-REVIEW.md) with per-currency estimates, phase modelling, invoice search and proposed time comparisons. Next validate hosted invoice embeds under access changes, design versioned estimates with approval history and establish a controlled workflow for reconciling verified historical allocations.

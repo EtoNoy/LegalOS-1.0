@@ -21,3 +21,5 @@ If creation cannot be confirmed, refresh the review and check Invoices before re
 ## Check an invoice
 
 Open the invoice in **Billing → Invoices**. The time allocation check shows the original minutes, hourly rate and calculated fee for each linked line. If a source entry is changed, reclassified or unavailable, investigate before issuing. The warning does not adjust the invoice or prevent issue. Follow the firm's correction procedure. Do not recreate time to bypass an existing allocation.
+
+Use [Costs and prior charges](COST-REVIEW.md) in the draft editor to compare selected time with previous invoice lines and model the effect on the agreed estimate. Removing an entry through this comparison clears the previous confirmation.
