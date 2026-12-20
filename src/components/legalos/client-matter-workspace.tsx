@@ -340,8 +340,8 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       </div>
       <div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div>
       <div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div>
-      <div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div>
-      <div><span>OVERDUE TASKS</span><strong className={focusedTasks.some(task => isTaskOverdue(task)) ? 'matter-focus-overdue' : ''}>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div>
+      <div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong><small>{partialTasks ? 'Loaded records only' : 'All recorded tasks'}</small></div>
+      <div><span>OVERDUE TASKS</span><strong className={focusedTasks.some(task => isTaskOverdue(task)) ? 'matter-focus-overdue' : ''}>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong><small>{partialTasks ? 'Loaded records only' : 'All recorded tasks'}</small></div>
       <div><span>DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div>
       <ClientFees clientId={clientId} matterId={activeMatterId}/>
     </div>}
