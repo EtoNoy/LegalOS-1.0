@@ -12,11 +12,11 @@ export function SectionHeading({ title, subtitle, to, action = 'View all', child
 }
 export function Status({ value }: { value: string }) {
   const normalised = value.trim().toLowerCase();
-  const style = /\\b(overdue|rejected|declined|failed|conflict|blocked|expired|cancelled|error|suspended)\\b/.test(normalised)
+  const style = /\b(overdue|rejected|declined|failed|conflict|blocked|expired|cancelled|error|suspended)\b/.test(normalised)
     ? 'status-danger'
-    : /\\b(active|in progress|paid|received|completed|issued|approved|resolved)\\b/.test(normalised)
+    : /\b(active|in progress|paid|received|completed|issued|approved|resolved)\b/.test(normalised)
       ? 'status-progress'
-      : /\\b(awaiting|pending|requested|new enquiry|review|incomplete|draft|unresolved|on hold)\\b/.test(normalised)
+      : /\b(awaiting|pending|requested|new enquiry|review|incomplete|draft|unresolved|on hold)\b/.test(normalised)
         ? 'status-warning'
         : 'status-neutral';
   return <span className={`status ${style}`}>{value}</span>;
