@@ -3087,3 +3087,50 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .utility-divider, .sample-label { display: none; }
   .page-content { padding-inline: 18px; }
 }
+
+
+/* Today dashboard: raise the information hierarchy without increasing clutter. */
+.today-welcome {
+  border-left: 3px solid var(--primary);
+  background: color-mix(in oklab, var(--card) 96%, var(--primary));
+  padding: 22px 23px;
+}
+.today-welcome-copy h2 { font-size: clamp(1.55rem, 2.3vw, 1.9rem); letter-spacing: -.04em; }
+.today-welcome-copy p { font-size: 12px; }
+.today-priority-card { padding: 14px; }
+.today-priority-copy strong { font-size: 12px; }
+.today-priority-copy small { font-size: 11px; }
+.today-metric-card { padding: 16px 16px 15px; gap: 10px; }
+.today-metric-label { font-size: 11px; }
+.today-metric-card > strong { font-size: clamp(1.55rem, 2.3vw, 1.95rem); }
+.today-metric-card > small { font-size: 11px; line-height: 1.45; }
+.today-panel,.today-side-panel { border-radius: 12px; }
+.today-panel { padding: 21px 22px; }
+.today-panel-heading { margin-bottom: 16px; }
+.today-panel-heading h2 { font-size: 16px; }
+.today-panel-heading p { font-size: 11px; }
+.today-panel-link,.today-side-link { font-size: 11px; }
+.today-agenda-item,.today-task-item,.today-enquiry-item { padding-block: 13px; }
+.today-agenda-detail strong,.today-task-detail strong,.today-enquiry-detail strong { font-size: 12px; line-height: 1.45; }
+.today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { font-size: 11px; line-height: 1.45; }
+.today-agenda-detail small,.today-task-detail small,.today-enquiry-detail small { font-size: 10px; line-height: 1.45; }
+.today-record-open,.today-item-open { font-size: 10px; }
+.today-side-panel { padding: 18px; }
+.today-side-heading h2 { font-size: 14px; }
+.today-side-description { font-size: 11px; line-height: 1.55; }
+.today-side-record strong { font-size: 12px; line-height: 1.45; }
+.today-side-record span { font-size: 11px; line-height: 1.45; }
+.today-side-record small { font-size: 10px; }
+.today-side-empty,.today-side-footnote { font-size: 11px; }
+.today-side-link { font-size: 11px; }
+.today-snapshot-row { font-size: 11px; }
+.today-empty-state strong { font-size: 12px; }
+.today-empty-state span { font-size: 11px; line-height: 1.55; }
+.today-data-warning { font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 700px) {
+  .today-welcome { padding: 19px; }
+  .today-panel { padding: 17px; }
+  .today-panel-heading { align-items: flex-start; }
+  .today-side-panel { padding: 16px; }
+}
