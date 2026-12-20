@@ -39,17 +39,17 @@
   --background: oklch(0.976 0.009 85);
   --foreground: oklch(0.23 0.008 65);
   --card: oklch(0.991 0.005 85);
-  --primary: oklch(0.55 0.115 40);
-  --primary-foreground: oklch(0.99 0.005 85);
+  --primary: oklch(0.48 0.085 155);
+  --primary-foreground: oklch(0.99 0.005 155);
   --secondary: oklch(0.944 0.012 78);
   --muted: oklch(0.944 0.008 85);
   --muted-foreground: oklch(0.52 0.014 65);
-  --accent: oklch(0.921 0.024 55);
+  --accent: oklch(0.92 0.035 155);
   --border: oklch(0.872 0.014 75);
   --sidebar: oklch(0.955 0.012 80);
   --success: oklch(0.47 0.052 157);
   --success-surface: oklch(0.925 0.02 157);
-  --chart-fill: oklch(0.55 0.115 40 / 0.08);
+  --chart-fill: oklch(0.48 0.085 155 / 0.08);
   --shadow-overlay: 0 16px 60px oklch(0.2 0.01 60 / 0.12);
   --overlay: oklch(0.16 0.01 60 / 0.35);
 }
@@ -58,17 +58,17 @@
   --background: oklch(0.17 0.004 65);
   --foreground: oklch(0.925 0.012 80);
   --card: oklch(0.195 0.004 65);
-  --primary: oklch(0.71 0.094 43);
-  --primary-foreground: oklch(0.16 0.004 65);
+  --primary: oklch(0.72 0.09 155);
+  --primary-foreground: oklch(0.16 0.004 155);
   --secondary: oklch(0.24 0.006 65);
   --muted: oklch(0.23 0.004 65);
   --muted-foreground: oklch(0.65 0.012 75);
-  --accent: oklch(0.29 0.025 45);
+  --accent: oklch(0.27 0.035 155);
   --border: oklch(0.315 0.008 65);
   --sidebar: oklch(0.145 0.004 65);
   --success: oklch(0.72 0.065 155);
   --success-surface: oklch(0.26 0.022 155);
-  --chart-fill: oklch(0.71 0.094 43 / 0.08);
+  --chart-fill: oklch(0.72 0.09 155 / 0.08);
 }
 @layer base {
   * { border-color: var(--border); }
@@ -2801,4 +2801,79 @@
 @media (prefers-reduced-motion: reduce) {
   .today-priority-card,.today-metric-card,.today-enquiry-item { transition: none; }
   .today-priority-card:hover,.today-metric-card:hover { transform: none; }
+}
+
+
+/* Preserve the explicit Terracotta choice for existing accounts while Forest becomes the default brand accent. */
+:root[data-accent="terracotta"] {
+  --primary: oklch(0.55 0.115 40);
+  --primary-foreground: oklch(0.99 0.005 85);
+  --accent: oklch(0.921 0.024 55);
+  --chart-fill: oklch(0.55 0.115 40 / 0.08);
+}
+:root.dark[data-accent="terracotta"] {
+  --primary: oklch(0.71 0.094 43);
+  --primary-foreground: oklch(0.16 0.004 65);
+  --accent: oklch(0.29 0.025 45);
+  --chart-fill: oklch(0.71 0.094 43 / 0.08);
+}
+
+/* Shared application chrome */
+.firm-sidebar {
+  background: color-mix(in oklab, var(--sidebar) 94%, var(--background));
+}
+.firm-brand { height: 78px; padding-inline: 21px; }
+.brand-symbol { border-radius: 5px; }
+.nav-caption {
+  padding: 11px 22px 10px;
+  font-size: 10px;
+  letter-spacing: .075em;
+}
+.sidebar-nav { gap: 4px; }
+.nav-link {
+  position: relative;
+  min-height: 41px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.nav-link.active {
+  background: color-mix(in oklab, var(--primary) 10%, var(--sidebar));
+  color: var(--foreground);
+  font-weight: 600;
+}
+.nav-link.active::before {
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+  content: "";
+}
+.utility-header {
+  height: 68px;
+  background: color-mix(in oklab, var(--background) 94%, transparent);
+}
+.global-search {
+  width: 260px;
+  min-height: 37px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.global-search input { font-size: 12px; }
+.page-content { padding-top: 34px; }
+.page-heading { margin-bottom: 30px; }
+.page-heading h1 { font-size: 46px; letter-spacing: -.035em; }
+.eyebrow { font-size: 10px; letter-spacing: .065em; }
+.footer { font-size: 10px; }
+
+@media (max-width: 1150px) {
+  .global-search { width: clamp(150px, 22vw, 230px); }
+}
+@media (max-width: 700px) {
+  .firm-brand { height: 78px; }
+  .utility-header { height: 57px; }
+  .page-content { padding-top: 24px; }
+  .page-heading h1 { font-size: clamp(34px, 8vw, 40px); }
 }
