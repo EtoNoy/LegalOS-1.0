@@ -823,3 +823,53 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 3. Apply the same visual hierarchy selectively to Clients & enquiries, Matters, Calendar and Tasks after route-by-route visual inspection.
 4. Test the Today dashboard with a lawyer using synthetic data and record observed friction.
 5. Keep Document Centre security/integrity, Australian data-residency and backup/restore gates ahead of real-client-data use.
+
+## 37. LegalOS 2027 visual-system implementation — 20 December 2026
+
+### Implemented
+
+- Confirmed that main is the connected Lovable branch; the repository instructions state that commits to the connected branch sync into the Lovable project.
+- Implemented the first 2027 visual-system pass in src/styles.css: refined light and dark Forest palettes, a 236px expanded sidebar, sticky 60px utility bar, tighter page-heading hierarchy, modern sans-serif typography, flatter Today surfaces, more restrained metrics and consistent panel/table typography.
+- Replaced the former serif display token with the existing DM Sans family for a unified productivity-software interface. Kept IBM Plex Mono available for identifiers and tabular data.
+- Preserved the existing accent preference system, including Forest, Slate, Ocean and Terracotta. The new default palette does not remove the existing theme, density, high-contrast or reduced-motion preference mechanisms.
+- Refined shared buttons, inputs, text areas, select triggers and badges to use consistent compact sizing, restrained radii, flat surfaces and clearer focus rings.
+- Added source-level regression assertions in src/components/legalos/primitives.test.tsx for the theme tokens, workspace geometry, typography, button treatment and form controls.
+- Updated docs/DESIGN-SYSTEM.md to make the current 2027 direction explicit and supersede the earlier editorial-serif direction.
+
+### Files changed
+
+- src/styles.css
+- src/components/ui/button.tsx
+- src/components/ui/input.tsx
+- src/components/ui/textarea.tsx
+- src/components/ui/select.tsx
+- src/components/ui/badge.tsx
+- src/components/legalos/primitives.test.tsx
+- docs/DESIGN-SYSTEM.md
+
+### Validation
+
+- Code commit: 3efe3e989a24c5493c04f5381fce56a6e44d0fbc.
+- GitHub Actions run [50602064481](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50602064481) completed successfully for that exact code commit.
+- Automated tests: **156 test files, 818 tests passed**.
+- Lint: **0 errors, 8 existing React Fast Refresh warnings**.
+- Production build: passed.
+- TypeScript check: passed.
+- PostgreSQL migration replay, restore verifier and RLS/access test job: passed in the isolated CI environment.
+- No Supabase migrations, live database data, Auth settings, Storage settings, permissions or production configuration were changed.
+- The design-system documentation update is commit 3b45cb1de0eb98b47c654e46b6ae29198b206a4e; this handover update is the final documentation step for this session.
+
+### Not yet validated
+
+- The changes are source- and CI-verified, but I could not attach to an authenticated browser session to inspect the rendered Lovable preview. The user can inspect the synced preview directly.
+- No rendered screenshot comparison at desktop/tablet/mobile sizes, computed-colour WCAG audit, keyboard-only review or lawyer usability test has been completed.
+- The accumulated historical CSS overrides have deliberately not been consolidated before the new direction is visually reviewed. Do not treat this pass as final visual acceptance.
+
+### Next priorities
+
+1. Review the updated Lovable preview in dark mode and light mode at desktop width, then inspect tablet and mobile layouts.
+2. Note any visual issues on Today first: sidebar balance, heading scale, welcome/priorities block, five metrics, agenda/task density and right-hand support panels.
+3. Check whether the new sans-serif hierarchy feels right across Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing; refine the shared system rather than creating separate page styles.
+4. Measure rendered WCAG 2.2 AA contrast for muted text, semantic warnings, focus rings and control boundaries across all accent choices.
+5. After visual acceptance, consolidate the accumulated stylesheet overrides into maintainable shared/module sections.
+6. Continue the small-firm usability test with synthetic data; keep Australian data residency, document integrity and backup/restore as release gates before real-client use.
