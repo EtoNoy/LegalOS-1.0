@@ -19,7 +19,7 @@ import { GlobalSearchContext, type GlobalSearchRequest, type SearchDestination }
 type WorkspacePreferences = NonNullable<Awaited<ReturnType<typeof getUserPreferences>>>;
 const defaultWorkspacePreferences: WorkspacePreferences = {
   theme: 'system',
-  accent: 'terracotta',
+  accent: 'forest',
   density: 'comfortable',
   timezone: 'Australia/Sydney',
   weekStart: 'monday',
