@@ -32,6 +32,9 @@ describe('shared workspace visual primitives', () => {
     ['Archived', 'status-neutral'],
     ['Inactive', 'status-neutral'],
     ['Unpaid', 'status-neutral'],
+    ['Conflict check not started', 'status-warning'],
+    ['Conflict check passed', 'status-progress'],
+    ['Potential conflict identified', 'status-danger'],
   ])('uses the semantic status treatment for %s', (value, className) => {
     render(<Status value={value} />);
     expect(screen.getByText(value)).toHaveClass('status', className);
