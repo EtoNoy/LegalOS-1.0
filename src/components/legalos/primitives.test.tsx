@@ -46,3 +46,12 @@ it('keeps dashboard supporting text and mobile layout legible', () => {
   expect(styles).toContain('@media (max-width: 700px)');
   expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0,1fr); }');
 });
+
+
+it('keeps global search results readable and contained on narrow screens', () => {
+  expect(styles).toContain('max-height: min(68vh, 560px)');
+  expect(styles).toContain('.search-results .search-result strong { font-size: 13px;');
+  expect(styles).toContain('.search-results .search-result small { font-size: 11px;');
+  expect(styles).toContain('@media (max-width: 640px)');
+  expect(styles).toContain('.search-results { top: 57px; right: 12px;');
+});
