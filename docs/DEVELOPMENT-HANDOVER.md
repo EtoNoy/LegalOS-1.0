@@ -770,3 +770,30 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 3. Refine the specific Today dashboard layout after reviewing it in a real authenticated session.
 4. Review table density, empty states, filter discoverability, forms, detail panels and modal behaviour page by page.
 5. Conduct a contrast audit against WCAG 2.2 AA and test keyboard-only navigation and reduced-motion preferences.
+
+## 35. Matter, task, document and billing design continuation — 20 December 2026
+
+### Implemented
+
+- Reworked the focused matter summary into a record-identity header with a semantic status chip and compact operational metadata. Court, bail and legal-aid information remains in the case snapshot rather than being repeated in the summary.
+- Clarified loaded task counts on the matter summary: partial task sets are explicitly labelled “Loaded records only”; complete sets say “All recorded tasks”.
+- Made task date buckets mutually exclusive across the dashboard summary, task filters and local count calculations. Overdue tasks are before the current instant; “Due today” includes only unfinished tasks still due later in the selected local day; “Due in 7 days” begins at the next local midnight and ends at the same rolling seven-day boundary used by the server query. This removes double-counting and aligns the client and server summaries.
+- Changed overdue calendar deadlines to the destructive semantic treatment rather than the normal Forest brand colour, and raised calendar/task supporting text to more readable sizes.
+- Improved Document Centre readability across folder navigation, filters, table headers/rows, record names, pagination, context summaries and storage-readiness guidance. Compact density remains compact without shrinking important document names and file metadata to 7px.
+- Improved Billing readability across metric labels, invoice/payment tables, filters and detail context. Overdue balances now use the destructive semantic colour. Multi-currency metric values can wrap on narrow screens rather than being clipped.
+- Added regression coverage for matter summary hierarchy, partial task count disclosure, overdue calendar treatment, task/calendar text size, document density, billing semantics and multi-currency wrapping. Added task-date tests covering Sydney local-day boundaries and daylight-saving transitions.
+
+### Validation status
+
+- Application code commit `fe618c7eea7aa8327001deb6ea28ab1ff7b3e671` passed GitHub Actions run [50596338382](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50596338382): 156 test files, 812 tests; lint with 0 errors and 8 existing Fast Refresh warnings; production build; TypeScript check; and PostgreSQL migration/access tests.
+- The isolated database job replayed 97 migrations, passed 49 SECURITY DEFINER/API-grant/search-path checks, and passed restore, RLS/access, concurrency, revocation, billing, document, task and other domain-specific checks. This is an isolated CI replay, not a live Supabase project inspection or production deployment.
+- No database migrations, production data, storage configuration or permissions were changed in this design pass. The task date-bucket query semantics were updated in the existing server function; task CRUD and access boundaries were not changed.
+- The authenticated browser context remains unavailable. There has been no rendered browser walkthrough, computed-colour contrast measurement or lawyer usability test. The source-level styles are not yet visually accepted.
+
+### Next design work
+
+1. Connect an authenticated browser session and inspect Today, Matters, Calendar, Tasks, Documents and Billing at desktop, tablet and mobile widths.
+2. Review light and dark themes, including the storage-readiness warning, overdue states and long multi-currency amounts.
+3. Run a WCAG 2.2 AA contrast audit and keyboard-only/reduced-motion review.
+4. Run the small-firm usability script with a lawyer using synthetic data; record friction before further broad CSS changes.
+5. Only after visual review, consolidate the accumulated stylesheet overrides into maintainable module-level styles.
