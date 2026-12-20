@@ -64,6 +64,12 @@ it('gives the focused matter a clear record identity and concise operational sum
   expect(styles).toContain('.matter-focus-summary .matter-focus-overdue { color:var(--destructive); }');
 });
 
+it('keeps task and calendar supporting information comfortably readable', () => {
+  expect(styles).toContain('.firm-calendar-task-context { color:var(--muted-foreground); font-size:11px;');
+  expect(styles).toContain('.task-list .task-item p { margin-top:4px; font-size:11px;');
+  expect(styles).toContain('.task-list .task-item small { display:block; margin-top:5px; font-size:11px;');
+});
+
 it('uses the destructive semantic colour for overdue calendar deadlines', () => {
   expect(styles).toContain('.firm-calendar-task.overdue { border-left:3px solid var(--destructive);');
 });
