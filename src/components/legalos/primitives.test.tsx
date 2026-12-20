@@ -74,6 +74,15 @@ it('uses the destructive semantic colour for overdue calendar deadlines', () => 
   expect(styles).toContain('.firm-calendar-task.overdue { border-left:3px solid var(--destructive);');
 });
 
+it('keeps the document register readable in comfortable and compact density', () => {
+  expect(styles).toContain('font-size:11px;\n  vertical-align:middle;');
+  expect(styles).toContain('.document-list-open { max-width:340px; font-size:12px;');
+  expect(styles).toContain('.document-density-compact .document-list-open { font-size:10px; }');
+  expect(styles).toContain('.document-density-compact .document-list-type { font-size:9px; }');
+  expect(styles).toContain('.document-storage-readiness small { font-size:11px;');
+  expect(styles).toContain('.documents-filters label { gap:6px; font-size:11px; }');
+});
+
 it('keeps global search results readable and contained on narrow screens', () => {
   expect(styles).toContain('max-height: min(68vh, 560px)');
   expect(styles).toContain('.search-results .search-result strong { font-size: 13px;');
