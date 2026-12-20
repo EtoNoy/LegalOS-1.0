@@ -12,6 +12,8 @@ describe('Quick Add workflows', () => {
     }
     expect(source).toContain('createMatterEvent');
     expect(source).toContain('createFirmTask');
+    expect(source).toContain("label: 'Date or deadline'");
+    expect(source).toContain("kind !== 'filing_deadline' && kind !== 'disclosure_due'");
     expect(source).toContain('createCrmClient');
     expect(source).toContain('createCrmEnquiry');
     expect(source).toContain('findContactMatches');

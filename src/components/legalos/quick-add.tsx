@@ -339,7 +339,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   });
   const submit = (event: FormEvent) => { event.preventDefault(); if (mode === 'scan' && !pages.length) { toast.error('Take at least one photo.'); return; } save.mutate(); };
   const modes = [
-    { id: 'date' as const, label: 'Court date', icon: CalendarPlus },
+    { id: 'date' as const, label: 'Date or deadline', icon: CalendarPlus },
     { id: 'task' as const, label: 'Task', icon: ListPlus },
     { id: 'time' as const, label: 'Time', icon: Clock3 },
     { id: 'client' as const, label: 'Client', icon: UserRoundPlus },
@@ -373,9 +373,9 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <label>Matter<select className="select-field" required value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
       </>}
       {mode === 'date' && <>
-        <label>What is it<select className="select-field" value={kind} onChange={event => setKind(event.target.value as EventKind)}>{EVENT_KINDS.map(value => <option key={value} value={value}>{EVENT_KIND_LABELS[value]}</option>)}</select></label>
+        <label>What is it<select className="select-field" value={kind} onChange={event => { const nextKind = event.target.value as EventKind; setKind(nextKind); if (nextKind === 'filing_deadline' || nextKind === 'disclosure_due') setCourt(''); }}>{EVENT_KINDS.map(value => <option key={value} value={value}>{EVENT_KIND_LABELS[value]}</option>)}</select></label>
         <label>Date and time ({zone})<input className="field" type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)}/></label>
-        <label>Court (optional)<input className="field" maxLength={200} value={court} onChange={event => setCourt(event.target.value)}/></label>
+        {kind !== 'filing_deadline' && kind !== 'disclosure_due' && <label>Court or location (optional)<input className="field" maxLength={200} value={court} onChange={event => setCourt(event.target.value)}/></label>}
       </>}
       {mode === 'task' && <>
         <label>What needs doing<input className="field" required maxLength={200} autoFocus value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
