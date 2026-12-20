@@ -17,7 +17,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Download, FilePlus, FileText, Pencil, Plus, Receipt, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/legalos/primitives';
+import { Modal, Status } from '@/components/legalos/primitives';
 import { MatterDates } from '@/components/legalos/matter-dates';
 import { MatterParties } from '@/components/legalos/matter-parties';
 import { MatterDisclosure } from '@/components/legalos/matter-disclosure';
@@ -333,7 +333,18 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       {partialDocuments && ' Open its Documents tab to browse documents.'}
       {profile.data.eventCount > matterEvents.length && ' Only the latest 200 court dates are included.'}
     </p>}
-    {activeMatterId && focusedMatter && <div className="matter-focus-summary"><div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div><div><span>STATUS</span><strong className="matter-focus-status">{focusedMatter.status.replaceAll('_', ' ')}</strong></div><div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div><div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div><div><span>COURT</span><strong>{focusedMatter.court || 'Not set'}</strong></div><div><span>BAIL</span><strong>{focusedMatter.bail_status === 'n/a' ? 'Not applicable / not recorded' : focusedMatter.bail_status.replaceAll('_', ' ')}</strong></div><div><span>LEGAL AID</span><strong>{focusedMatter.legal_aid_status.replaceAll('_', ' ')}</strong></div><div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div><div><span>OVERDUE TASKS</span><strong>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div><div><span>TOTAL DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div><ClientFees clientId={clientId} matterId={activeMatterId}/></div>}
+    {activeMatterId && focusedMatter && <div className="matter-focus-summary">
+      <div className="matter-focus-primary">
+        <div><span>MATTER</span><strong>{focusedMatter.title}</strong><small>{focusedMatter.reference || 'No reference'} · {focusedMatter.practice_area || 'Practice area not set'}</small></div>
+        <Status value={focusedMatter.status.replaceAll('_', ' ')}/>
+      </div>
+      <div><span>CLIENT</span><strong>{profile.data.client.name}</strong></div>
+      <div><span>RESPONSIBLE</span><strong>{focusedMatter.responsible_user_id ? memberLabel(focusedMatter.responsible_user_id) : 'Unassigned'}</strong></div>
+      <div><span>OPEN TASKS</span><strong>{focusedTasks.filter(task => !task.completed).length}</strong></div>
+      <div><span>OVERDUE TASKS</span><strong className={focusedTasks.some(task => isTaskOverdue(task)) ? 'matter-focus-overdue' : ''}>{focusedTasks.filter(task => isTaskOverdue(task)).length}</strong></div>
+      <div><span>DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div>
+      <ClientFees clientId={clientId} matterId={activeMatterId}/>
+    </div>}
     {activeMatterId && focusedMatter && activeMatterTab === 'overview' && <section className="profile-section matter-case-snapshot">
       <div className="section-heading"><div><h2>Case snapshot</h2><p>Core defence details at a glance. Confirm important information against filed source documents.</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
