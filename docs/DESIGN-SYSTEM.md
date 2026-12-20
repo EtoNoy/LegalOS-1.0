@@ -159,3 +159,15 @@ This section supersedes the initial editorial-serif direction above. The first v
 - The palette's secondary text was checked at source-value level: `#69736A` on `#F5F6F3` is approximately 4.54:1; `#A0AAA1` on `#101311` is approximately 7.80:1. These calculations do not constitute a rendered contrast audit for every component, state or accent.
 
 The implementation is in the final section of `src/styles.css`, with source-level regression assertions in `src/components/legalos/primitives.test.tsx`. Shared buttons, text inputs, text areas and select triggers now use consistent compact sizing, flat surfaces, restrained radii and visible focus rings. The stylesheet still contains accumulated historical overrides; consolidate them only after the current visual direction has been reviewed in the authenticated preview. Browser screenshot comparison and small-firm usability testing remain outstanding.
+
+## 11. Today page composition refinement
+
+The first visual pass changed shared styling but retained the original dashboard composition. That was not a sufficiently visible redesign. The current Today page therefore has a more deliberate information hierarchy:
+
+- A two-part **daily briefing** replaces the generic welcome card. The left side carries the greeting and firm/date context; the right side presents three numbered operational checks.
+- The priority checks are quiet, full-width rows with fine separators rather than three small nested cards. Warning states remain semantic and are not communicated by colour alone.
+- The five overview metrics form one continuous, divided metric rail. This reduces the repeated-card effect while preserving clear links and responsive wrapping.
+- The main schedule and task queues receive more visual weight than secondary matter-health and firm-snapshot information.
+- At tablet and mobile widths, the briefing stacks, the metric rail becomes a two- or three-column grid, and the content columns collapse without hiding actions or data.
+
+This is a structural page redesign, not just a palette or radius adjustment. The visual implementation lives in the Today section of src/components/legalos/firm-overview.tsx and the final Today composition rules in src/styles.css. It still requires review in the actual Lovable preview at desktop, tablet and mobile sizes.
