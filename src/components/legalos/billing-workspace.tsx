@@ -424,7 +424,7 @@ export function BillingWorkspace() {
   if (!firm) return <FirmOnboarding/>;
 
   return <>
-    <PageHeading title="Billing">
+    <PageHeading eyebrow="FIRM FINANCES" title="Billing">
       {permitted && view === 'invoices' && <Button size="sm" onClick={() => { if (!invoiceIssuedOn) setInvoiceIssuedOn(today); setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
       {permitted && view === 'time' && <Button size="sm" onClick={openTimeEntryCreate} disabled={!matters.length}><Plus size={14}/>Record time</Button>}
       <Button size="sm" variant="outline" disabled={!permitted || (view === 'invoices' ? !visibleInvoices.length : view === 'payments' ? !visiblePayments.length : !visibleTimeEntries.length)} onClick={() => view === 'invoices'
