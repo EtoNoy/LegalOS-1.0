@@ -122,6 +122,7 @@ describe('global theme token compatibility', () => {
     expect(styles).not.toContain('hsl(var(--');
     expect(styles).toContain('--ring: var(--primary)');
     expect(styles).toContain('--destructive: oklch');
+    expect(styles).toContain('--color-destructive: var(--destructive)');
     expect(styles).toContain('--warning: oklch');
   });
 });
