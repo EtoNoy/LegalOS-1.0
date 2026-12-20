@@ -29,10 +29,21 @@ describe('firm dashboard matter attention list', () => {
 
 
 describe('Today page greeting', () => {
-  it('uses the local hour to select a natural greeting', () => {
+  it('uses the local hour when no workspace timezone is supplied', () => {
     expect(getDailyGreeting(new Date(2026, 11, 16, 8))).toBe('Good morning');
     expect(getDailyGreeting(new Date(2026, 11, 16, 12))).toBe('Good afternoon');
     expect(getDailyGreeting(new Date(2026, 11, 16, 16, 59))).toBe('Good afternoon');
     expect(getDailyGreeting(new Date(2026, 11, 16, 17))).toBe('Good evening');
+  });
+
+  it('uses the selected workspace timezone rather than the browser timezone', () => {
+    const instant = new Date('2026-12-20T00:30:00.000Z');
+    expect(getDailyGreeting(instant, 'Australia/Sydney')).toBe('Good morning');
+    expect(getDailyGreeting(instant, 'America/Los_Angeles')).toBe('Good afternoon');
+    expect(getDailyGreeting(instant, 'America/New_York')).toBe('Good evening');
+  });
+
+  it('falls back to the local hour if a saved timezone is invalid', () => {
+    expect(getDailyGreeting(new Date(2026, 11, 16, 8), 'Not/A-Timezone')).toBe('Good morning');
   });
 });

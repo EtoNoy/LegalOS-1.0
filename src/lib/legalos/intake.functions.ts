@@ -13,11 +13,11 @@ export const getUrgentEnquiries = createServerFn({ method: 'GET' })
   .validator((input) => firmInput.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const result = await context.supabase.from('enquiries').select('id,name,email,phone,message,urgency,lead_source,created_at,status')
+    const result = await context.supabase.from('enquiries').select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })
       .eq('firm_id', data.firmId).in('urgency', ['high', 'urgent']).not('status', 'in', '("converted","declined")')
       .order('created_at', { ascending: false }).limit(5);
     fail(result.error);
-    return result.data ?? [];
+    return { enquiries: result.data ?? [], total: result.count ?? 0 };
   });
 
 export const getPublicIntakeSettings = createServerFn({ method: 'GET' })

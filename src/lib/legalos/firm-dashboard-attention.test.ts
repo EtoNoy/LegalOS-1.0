@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const server = readFileSync('src/lib/legalos/firm.functions.ts', 'utf8');
 const workspace = readFileSync('src/components/legalos/workspace.tsx', 'utf8');
+const overview = readFileSync('src/components/legalos/firm-overview.tsx', 'utf8');
+const intake = readFileSync('src/lib/legalos/intake.functions.ts', 'utf8');
+const events = readFileSync('src/lib/legalos/events.functions.ts', 'utf8');
 
 describe('firm dashboard attention centre', () => {
   it('counts scheduled court dates in the past until an outcome is recorded', () => {
@@ -17,6 +20,18 @@ describe('firm dashboard attention centre', () => {
     expect(server).toContain("function isMissingRelation(error:");
     expect(server).toContain("isMissingRelation(pastCourtEvents.error, 'matter_events')");
     expect(server).toContain('courtDatesAvailable');
+  });
+
+  it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
+    expect(intake).toContain("select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })");
+    expect(intake).toContain('return { enquiries: result.data ?? [], total: result.count ?? 0 }');
+    expect(overview).toContain('urgent.data?.total');
+  });
+
+  it('filters the upcoming-date dashboard query to scheduled dates and uses its exact count', () => {
+    expect(events).toContain('status: z.enum(EVENT_STATUSES).optional()');
+    expect(overview).toContain("status: 'scheduled'");
+    expect(overview).toContain("events.data?.total ?? 0");
   });
 
   it('shows unresolved court dates and uses exact enquiry counts in the notification badge', () => {

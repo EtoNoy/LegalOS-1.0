@@ -35,7 +35,7 @@ export function FirmOverview() {
   const loadEvents = useServerFn(getFirmEvents);
   const loadNoDate = useServerFn(getMattersWithoutFutureDate);
   const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
-  const events = useQuery({ queryKey: ['firm', firmId, 'events', 'today'], queryFn: () => loadEvents({ data: { firmId, from: new Date().toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString(), offset: 0, limit: 100 } }), enabled: !!firmId, refetchInterval: 5 * 60 * 1000 });
+  const events = useQuery({ queryKey: ['firm', firmId, 'events', 'today'], queryFn: () => loadEvents({ data: { firmId, from: new Date().toISOString(), to: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString(), status: 'scheduled', offset: 0, limit: 100 } }), enabled: !!firmId, refetchInterval: 5 * 60 * 1000 });
   const overdueQuery = useInfiniteQuery({
     queryKey: ['firm', firmId, 'unresolved-past-court-dates'], initialPageParam: 0,
     queryFn: ({ pageParam }) => loadOverdueEvents({ data: { firmId, offset: pageParam, limit: 100 } }),
@@ -48,7 +48,7 @@ export function FirmOverview() {
 
   if (!firm) return <FirmOnboarding />;
   const now = new Date();
-  const greeting = getDailyGreeting(now);
+  const greeting = getDailyGreeting(now, zone);
   const soon = upcomingEvents(events.data?.events ?? [], now).slice(0, 8);
   const missed = overdueQuery.data?.pages.flatMap(page => page.events) ?? [];
   const overdueTotal = overdueQuery.data?.pages[0]?.total ?? 0;
@@ -59,8 +59,8 @@ export function FirmOverview() {
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
-    { label: 'Court dates · 21 days', value: events.isPending ? '—' : soon.length, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
-    { label: 'Urgent enquiries', value: urgent.isPending ? '—' : urgent.data?.length ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: !!urgent.data?.length },
+    { label: 'Court dates · 21 days', value: events.isPending ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
+    { label: 'Urgent enquiries', value: urgent.isPending ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: !!urgent.data?.total },
     { label: 'Matters needing action', value: counts?.mattersWithoutNextAction ?? '—', note: 'No incomplete task linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
     { label: 'New enquiries', value: counts?.newEnquiries ?? '—', note: countLabel(counts?.staleEnquiries, 'waiting 48h+'), icon: FileText, to: '/clients' as const, warning: !!counts?.staleEnquiries },
   ];
@@ -74,7 +74,7 @@ export function FirmOverview() {
         <div className="today-welcome-copy"><span className="eyebrow">Your daily overview</span><h2>{greeting}.</h2><p>Start with what needs attention, then work through today's schedule.</p></div>
         <div className="today-priority-links">
           <Link to="/clients" className={urgent.data?.length ? 'today-priority-card is-warning' : 'today-priority-card'}>
-            <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.data?.length ? countLabel(urgent.data.length, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
+            <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
           </Link>
           <Link to="/court-list" className={overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
             <span className="today-priority-icon"><Scale size={19}/></span><span className="today-priority-copy"><strong>Resolve past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={17}/>

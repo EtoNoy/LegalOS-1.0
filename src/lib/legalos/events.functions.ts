@@ -19,7 +19,7 @@ const eventColumns = 'id,matter_id,kind,title,starts_at,ends_at,court,location,n
 export const getFirmEvents = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmInput.extend({
-    from: isoDate.optional(), to: isoDate.optional(),
+    from: isoDate.optional(), to: isoDate.optional(), status: z.enum(EVENT_STATUSES).optional(),
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(100),
   }).parse(input))
@@ -31,8 +31,10 @@ export const getFirmEvents = createServerFn({ method: 'GET' })
     const now = Date.now();
     const from = data.from ?? new Date(now - 31 * 24 * 3600 * 1000).toISOString();
     const to = data.to ?? new Date(now + 92 * 24 * 3600 * 1000).toISOString();
-    const events = await context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
-      .eq('firm_id', data.firmId).gte('starts_at', from).lt('starts_at', to)
+    const baseQuery = context.supabase.from('matter_events').select(eventColumns, { count: 'exact' })
+      .eq('firm_id', data.firmId).gte('starts_at', from).lt('starts_at', to);
+    const filteredQuery = data.status ? baseQuery.eq('status', data.status) : baseQuery;
+    const events = await filteredQuery
       .order('starts_at', { ascending: true }).order('id', { ascending: true })
       .range(data.offset, data.offset + data.limit - 1);
     fail(events.error);

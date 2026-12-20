@@ -62,3 +62,10 @@ The existing product contains foundations for enquiry conversion, matter workspa
 - Do not present planned integrations or sample records as live functionality.
 - Do not claim usability validation from source review or automated tests alone.
 - Preserve the master vision; use the blueprint and roadmap to guide implementation.
+
+
+## Dashboard data accuracy fixes
+
+The source review identified two preview-versus-total count problems in the Today dashboard. The urgent-enquiry query displayed only five rows and the UI treated that preview length as the total. The upcoming-dates metric used the eight displayed agenda rows as its count. Both now use exact server-side counts while keeping the visible previews deliberately short. The upcoming-dates query explicitly counts scheduled dates only. The greeting now follows the selected workspace timezone, with a safe fallback if a saved timezone is invalid.
+
+These are source-level correctness fixes covered by regression tests; visual hierarchy and real-lawyer usability still require browser and user validation.
