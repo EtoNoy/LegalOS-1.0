@@ -3366,7 +3366,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .dark{color-scheme:dark;--background:#101311;--foreground:#eef2ed;--card:#191e1b;--primary:#86a98b;--primary-foreground:#111713;--secondary:#202722;--muted:#202722;--muted-foreground:#a0aaa1;--accent:#25362b;--border:#303a33;--sidebar:#131815;--success:#91b99a;--success-surface:#233329;--chart-fill:rgb(134 169 139 / 9%)}
 :root[data-accent="terracotta"]{--primary:#a65e3d;--primary-foreground:#fff;--accent:#f3e9e3;--chart-fill:rgb(166 94 61 / 8%)}
 :root.dark[data-accent="terracotta"]{--primary:#d69a79;--primary-foreground:#1b1512;--accent:#3a2921;--chart-fill:rgb(214 154 121 / 9%)}
-@theme inline{--radius-sm:5px;--radius-md:7px;--radius-lg:9px;--radius-xl:12px}
+@theme inline{--font-serif:'DM Sans',sans-serif;--radius-sm:5px;--radius-md:7px;--radius-lg:9px;--radius-xl:12px}
 @layer base{body{font-size:14px;letter-spacing:-.008em;line-height:1.5}::selection{background:color-mix(in oklab,var(--primary) 22%,transparent)}}
 .firm-sidebar{width:236px;background:var(--sidebar);border-right-color:var(--border);box-shadow:none}
 .main-workspace{margin-left:236px;min-width:0}
