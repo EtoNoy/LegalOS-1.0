@@ -59,8 +59,8 @@ export function FirmOverview() {
   const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
-    { label: 'Court dates · 21 days', value: events.isPending ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
-    { label: 'Urgent enquiries', value: urgent.isPending ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: !!urgent.data?.total },
+    { label: 'Court dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
+    { label: 'Urgent enquiries', value: urgent.isPending || urgent.isError ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: urgent.isError || !!urgent.data?.total },
     { label: 'Matters needing action', value: counts?.mattersWithoutNextAction ?? '—', note: 'No incomplete task linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
     { label: 'New enquiries', value: counts?.newEnquiries ?? '—', note: countLabel(counts?.staleEnquiries, 'waiting 48h+'), icon: FileText, to: '/clients' as const, warning: !!counts?.staleEnquiries },
   ];
@@ -73,11 +73,11 @@ export function FirmOverview() {
       <section className="today-welcome" aria-label="Daily priorities">
         <div className="today-welcome-copy"><span className="eyebrow">Your daily overview</span><h2>{greeting}.</h2><p>Start with what needs attention, then work through today's schedule.</p></div>
         <div className="today-priority-links">
-          <Link to="/clients" className={urgent.data?.total ? 'today-priority-card is-warning' : 'today-priority-card'}>
-            <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
+          <Link to="/clients" className={urgent.isError || urgent.data?.total ? 'today-priority-card is-warning' : 'today-priority-card'}>
+            <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.isError ? 'Could not check enquiries — verify in CRM' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
           </Link>
-          <Link to="/court-list" className={overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
-            <span className="today-priority-icon"><Scale size={19}/></span><span className="today-priority-copy"><strong>Resolve past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={17}/>
+          <Link to="/court-list" className={overdueQuery.isError || overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
+            <span className="today-priority-icon"><Scale size={19}/></span><span className="today-priority-copy"><strong>Resolve past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueQuery.isError ? 'Could not check past dates — verify in court list' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={17}/>
           </Link>
         </div>
       </section>
