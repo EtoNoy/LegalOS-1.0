@@ -1,3 +1,4 @@
+import { CostReview } from "./cost-review";
 import { checkTimeSources } from "@/lib/legalos/time-billing.functions";
 import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -332,6 +333,26 @@ export function TimeBilling({ firmId, today, defaults }: Props) {
                     wording goes on each line. Internal time descriptions stay here. Leaving Time
                     clears the draft.
                   </p>
+                  {lines[0]?.row.clientId && currency && !stale && (
+                    <CostReview
+                      key={lines[0].row.matterId}
+                      firmId={firmId}
+                      clientId={lines[0].row.clientId}
+                      matterId={lines[0].row.matterId}
+                      draft={{
+                        currency,
+                        total: pricing?.total ?? null,
+                        lines: lines.map((l) => ({
+                          id: l.row.id,
+                          date: l.row.date,
+                          description: l.row.description,
+                          wording: l.narrative,
+                          amount: price(l.row.minutes, l.rate),
+                        })),
+                        remove: (id) => change(lines.filter((l) => l.row.id !== id)),
+                      }}
+                    />
+                  )}
                   {stale && (
                     <p role="alert">
                       A selected entry changed or was linked. Remove it before continuing.

@@ -4,6 +4,7 @@ import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { TimeBilling } from "./time-billing";
 const { load, draft } = vi.hoisted(() => ({ load: vi.fn(), draft: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/legalos/cost-review.functions", () => ({ loadCosts: vi.fn() }));
 vi.mock("@/lib/legalos/time-billing.functions", () => ({
   reviewTime: load,
   draftTimeInvoice: draft,

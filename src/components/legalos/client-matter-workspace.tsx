@@ -1,3 +1,4 @@
+import { CostReview } from './cost-review';
 import { MatterChronology } from './matter-chronology';
 import { BriefBuilder } from './brief-builder';
 import { useScheduleDay } from './use-schedule-day';
@@ -509,6 +510,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
     {canManage && (!activeMatterId || activeMatterTab === 'billing') && <section className="profile-section matter-billing-section">
       <div className="section-heading"><div><h2>{activeMatterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{activeMatterId ? 'Invoices and payments associated with this matter.' : 'Invoices for this client and their matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(activeMatterId || ''); setIssuedOn(today); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {!activeMatterId && (profile.data?.matterCount ?? 0) > workspaceMatters.length && <p role="status">This list includes invoices for this page of matters and all client-only invoices. Client-only invoices repeat across matter pages.</p>}
+      {activeMatterId && canManage && <CostReview key={activeMatterId} firmId={firmId} matterId={activeMatterId} clientId={clientId}/> }
       <ProfilePages label="Invoices" offset={invoiceOffset} size={200} shown={invoices.length} total={profile.data.invoiceCount} change={setInvoiceOffset}/>
       {(profile.data?.paymentCount ?? 0) > payments.length && <p role="status">Recent payments only. Open the invoice in Billing for its full payment history.</p>}
       {invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).length ? <div className="profile-list">{invoices.filter(invoice => !activeMatterId || invoice.matter_id === activeMatterId).map(invoice => {
