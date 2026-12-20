@@ -223,3 +223,7 @@ Implemented [cost review](COST-REVIEW.md) with per-currency estimates, phase mod
 ## Internal estimate review
 
 Implemented matter estimate history, version comparisons, reuse of assumptions and a pending review queue with independent decisions. See [Review costs](COST-REVIEW.md). Next, verify hosted role changes and competing decisions, paginate beyond the current query limit and design separate evidence of client consent.
+
+## Estimate queue triage
+
+Implemented server pagination, elapsed-time and currency filters, filtered counts and projected overruns in the pending queue. Follow up with stable cursor navigation for concurrent reviewers and independent pagination for long matter histories.

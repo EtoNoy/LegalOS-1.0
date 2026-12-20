@@ -425,3 +425,7 @@ Comparison uses local draft wording and descriptions. No automatic linkage, hist
 Migration 20261220001543 restricts reads to authorised owners and solicitors within the firm, matter and client scope. Authenticated users cannot write directly. The restricted record_cost_revision function locks the matter, checks access and expected revision, recomputes costs and enforces independent decisions. Only the submitter can withdraw. Approval and submission check the non-void invoice aggregate in the selected currency. Offsetting changes with the same total go undetected. Review source invoices separately.
 
 Isolated database tests covered concurrent saves, cross-firm scope, revoked access, self-approval, replay, changed invoice totals and rollback. Connected checks inspected metadata only. Repeat with synthetic users in hosted staging before relying on the workflow operationally.
+
+## Pending estimate pagination
+
+The authenticated server request applies firm scope and existing RLS before counting and paging. The exclusion filter uses the authenticated identity. Inputs constrain age, currency and offsets, and partial responses fail closed. Counts change as access and decisions change. Offset navigation can skip a row after a concurrent decision, so refresh from the first page before concluding review.

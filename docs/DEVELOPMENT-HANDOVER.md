@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 20 December 2026 (see section 29 for current checks)
+**Last updated:** 20 December 2026 (see section 30 for current checks)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -648,3 +648,10 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - All 765 tests in 154 files passed. Build and TypeScript passed. Lint reported eight existing Fast Refresh warnings and zero errors. Local database replay, 49 definer signatures, cold restore and 11 recovery tests passed. Preserved 96 earlier migrations and matched all 97 ledger versions. No workflow runs or statuses returned for the feature commit. No public deployment.
 - Decisions require another authorised reviewer. An unchanged aggregate can mask invoice substitutions. No client consent, notification or billing enforcement is implied.
 - Next priorities are hosted synthetic revocation and simultaneous decision tests, server pagination beyond 1,000 pending records, reviewer reminders and separately versioned client consent evidence.
+
+## 30. Pending estimate triage
+
+- Feature commit bc701bef5e3d0ba9a0002c02ef74dab0ed7ff488 changes cost-revisions.tsx, cost-revisions.functions.ts and their tests. See COST-REVIEW.md, DEVELOPMENT-ROADMAP.md and SECURITY-REVIEW.md. Pending submissions now use server pages of ten with age, currency and author filters. Summaries expose projected overruns.
+- 772 tests passed across 154 files, including mocked large offsets, partial responses and invalid filters. Build and TypeScript passed. Lint had zero errors and eight existing warnings. GitHub returned no runs or statuses on the starting commit.
+- Verified the single connected Tokyo project, 97 migrations through 20261220001543 and the estimate read policy with RLS enabled. No migration, client data testing or public deployment. Hosted staging remains unavailable.
+- Next, exercise concurrent reviews and access loss in staging, replace offsets with cursors for changing queues, page individual histories beyond 1,000 versions and separate client consent evidence from internal approval.
