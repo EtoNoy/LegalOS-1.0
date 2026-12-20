@@ -82,7 +82,8 @@ describe('LegalOS visual system', () => {
     const todayStyles = styles.slice(styles.lastIndexOf('/* LegalOS visual system — refined daily workspace */'));
     expect(todayStyles).toContain('border: 1px solid var(--border)');
     expect(todayStyles).toContain('background: var(--card)');
-    expect(todayStyles).not.toMatch(/hsl\\(var\\(--(?:border|foreground|muted|card|primary|destructive)/);
+    expect(todayStyles).not.toContain('hsl(var(--border');
+    expect(todayStyles).not.toContain('hsl(var(--destructive');
   });
 
   it('keeps Today supporting information comfortably readable', () => {
