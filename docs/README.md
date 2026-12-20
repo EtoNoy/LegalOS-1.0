@@ -12,6 +12,7 @@ This directory contains the product and engineering documentation used to build 
 4. [Architecture](ARCHITECTURE.md) — current stack, service boundaries, security model and planned architecture.
 5. [Master vision](vision/LEGALOS-MASTER-VISION.md) — stable long-term product ambition; reference only.
 
+- [Visual design system](DESIGN-SYSTEM.md) — visual direction, theme tokens, typography, layout and interaction principles.
 - [Product usability review](PRODUCT-USABILITY-REVIEW.md) — source-level findings and next validation tasks for the clarity-first small-firm experience.
 - [Small-firm usability test](SMALL-FIRM-USABILITY-TEST.md) — practical test script for validating everyday workflows with 1–3 lawyer firms.
 
