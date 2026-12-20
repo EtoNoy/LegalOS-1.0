@@ -115,3 +115,13 @@ describe('LegalOS brand defaults', () => {
     expect(settings).toContain("key:'terracotta',label:'Terracotta'");
   });
 });
+
+
+describe('global theme token compatibility', () => {
+  it('does not wrap OKLCH theme tokens in legacy HSL functions', () => {
+    expect(styles).not.toContain('hsl(var(--');
+    expect(styles).toContain('--ring: var(--primary)');
+    expect(styles).toContain('--destructive: oklch');
+    expect(styles).toContain('--warning: oklch');
+  });
+});
