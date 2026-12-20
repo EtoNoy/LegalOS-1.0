@@ -60,7 +60,6 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
     || (filters.assignment === 'mine' ? !!userId && task.assignee_id === userId : !task.assignee_id);
   const due = task.due_at ? new Date(task.due_at).getTime() : Number.NaN;
   const validDue = Number.isFinite(due);
-  const startOfToday = new Date(bounds.todayStart);
   const endOfToday = new Date(bounds.tomorrowStart);
   const matchesDue = filters.due === 'all'
     || (filters.due === 'overdue' && isTaskOverdue(task, now))
