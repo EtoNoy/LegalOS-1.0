@@ -26,7 +26,7 @@ These capabilities should be improved and connected, not rebuilt as parallel mod
 - **Payments** links to the full BillingWorkspace, whose page title is already “Billing” and which includes invoices, payments, time billing, receivables and reconciliation. “Payments” materially understates the workspace. Rename the navigation label to **Billing**.
 - **Clients & CRM** is technically familiar but the acronym may be less clear than the task. Rename it to **Clients & enquiries**, which describes the two main records in the workspace without requiring the user to know the term CRM.
 - **Tasks & Follow-ups** is longer than necessary. Rename it to **Tasks**; follow-up work remains available inside the relevant client/enquiry and task workflows.
-- Keep Communications separate for now. Its exact scope and relationship to matter activity should be validated with lawyers before moving or renaming it.
+- Align the CRM and task page headings with the shorter sidebar labels: **Clients & enquiries** and **Tasks**. Keep Communications separate for now. Its exact scope and relationship to matter activity should be validated with lawyers before moving or renaming it.
 - Keep sample/preview destinations clearly separated from operational firm navigation.
 
 ### 2. Today is a strong operational starting point, but density needs validation

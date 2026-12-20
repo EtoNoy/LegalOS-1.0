@@ -584,7 +584,7 @@ export function CrmWorkspace() {
 
   return (
     <>
-      <PageHeading title="Clients & CRM">
+      <PageHeading title="Clients & enquiries">
         {tab === 'clients' && <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>}
         {tab === 'enquiries' && <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}
       </PageHeading>
