@@ -148,7 +148,10 @@ export function FirmOverview() {
               <div className="today-snapshot-row"><span>Outstanding fees · {balance.currency}</span><strong>{money(balance.outstandingCents, balance.currency)}</strong></div>
               <div className={'today-snapshot-row' + (balance.overdueInvoices > 0 ? ' is-warning' : '')}><span>Overdue fees · {balance.currency}</span><strong>{money(balance.overdueCents, balance.currency)}</strong></div>
             </div>)}
-            {counts?.canViewBilling && billingSummary && !billingSummary.currencyAware && <div className="today-snapshot-row"><span>Fee balances</span><strong>Update database</strong><small className="muted-copy">Legacy combined amounts are hidden to avoid mixing currencies.</small></div>}
+            {counts?.canViewBilling && billingSummary && !billingSummary.currencyAware && <>
+              <div className="today-snapshot-row"><span>Fee balances</span><strong>Unavailable</strong></div>
+              <p className="muted-copy">Update the database to display each currency separately. Combined totals are hidden to avoid mixing currencies.</p>
+            </>}
           </section>
 
           {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">

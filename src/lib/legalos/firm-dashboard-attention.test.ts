@@ -45,7 +45,7 @@ describe('firm dashboard attention centre', () => {
     expect(overview).toContain('Outstanding fees · {balance.currency}');
     expect(overview).toContain('Overdue fees · {balance.currency}');
     expect(overview).toContain('money(balance.outstandingCents, balance.currency)');
-    expect(overview).toContain('Legacy combined amounts are hidden to avoid mixing currencies.');
+    expect(overview).toContain('Update the database to display each currency separately. Combined totals are hidden to avoid mixing currencies.');
     expect(dashboard).not.toContain('outstandingCents = Number(legacyRow');
   });
 
