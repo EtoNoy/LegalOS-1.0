@@ -25,8 +25,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
-  --color-destructive: var(--primary);
-  --color-destructive-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: white;
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--primary);
