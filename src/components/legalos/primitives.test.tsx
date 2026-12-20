@@ -7,6 +7,7 @@ import { PageHeading, Status } from './primitives';
 afterEach(cleanup);
 
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
+const matterWorkspace = readFileSync(resolve(process.cwd(), 'src/components/legalos/client-matter-workspace.tsx'), 'utf8');
 
 describe('shared workspace visual primitives', () => {
   it('renders a clear page eyebrow, title, supporting context and actions', () => {
@@ -51,6 +52,20 @@ it('keeps dashboard supporting text and mobile layout legible', () => {
   expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0,1fr); }');
 });
 
+
+it('gives the focused matter a clear record identity and concise operational summary', () => {
+  expect(matterWorkspace).toContain('className="matter-focus-primary"');
+  expect(matterWorkspace).toContain('<Status value={focusedMatter.status.replaceAll');
+  expect(matterWorkspace).toContain('DOCUMENT RECORDS');
+  expect(matterWorkspace).not.toContain('<span>COURT</span>');
+  expect(styles).toContain('.matter-focus-summary .matter-focus-primary');
+  expect(styles).toContain('grid-column:1/-1;');
+  expect(styles).toContain('.matter-focus-summary .matter-focus-overdue { color:var(--destructive); }');
+});
+
+it('uses the destructive semantic colour for overdue calendar deadlines', () => {
+  expect(styles).toContain('.firm-calendar-task.overdue { border-left:3px solid var(--destructive);');
+});
 
 it('keeps global search results readable and contained on narrow screens', () => {
   expect(styles).toContain('max-height: min(68vh, 560px)');
