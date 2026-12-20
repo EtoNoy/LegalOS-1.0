@@ -1051,7 +1051,7 @@
 .firm-calendar-task-context { color:var(--muted-foreground); font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
 .firm-calendar-task.completed { opacity:.62; }
 .firm-calendar-task.completed .firm-calendar-task-title { text-decoration:line-through; }
-.firm-calendar-task.overdue { border-left:3px solid var(--primary); }
+.firm-calendar-task.overdue { border-left:3px solid var(--destructive); background:color-mix(in oklab,var(--destructive) 5%,var(--card)); }
 .firm-calendar-task.conflict { border-left:3px solid var(--destructive); background:color-mix(in srgb,var(--destructive) 5%,var(--card)); }
 .firm-calendar-task.conflict .firm-calendar-task-flag { color:var(--destructive); }
 .firm-calendar-task-flag { color:var(--primary); font:9px var(--font-mono); text-transform:uppercase; }
