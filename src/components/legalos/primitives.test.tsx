@@ -135,3 +135,14 @@ it('keeps shared action buttons restrained and consistent', () => {
   expect(buttonSource).toContain('duration-150');
   expect(buttonSource).not.toContain('shadow-sm');
 });
+
+it('uses flat, readable shared form controls', () => {
+  const input = readFileSync(resolve(process.cwd(), 'src/components/ui/input.tsx'), 'utf8');
+  const textarea = readFileSync(resolve(process.cwd(), 'src/components/ui/textarea.tsx'), 'utf8');
+  const select = readFileSync(resolve(process.cwd(), 'src/components/ui/select.tsx'), 'utf8');
+  expect(input).toContain('bg-card px-3 py-1 text-sm');
+  expect(textarea).toContain('bg-card px-3 py-2 text-sm');
+  expect(select).toContain('bg-card px-3 py-2 text-sm');
+  expect(input).not.toContain('shadow-sm');
+  expect(textarea).not.toContain('shadow-sm');
+});
