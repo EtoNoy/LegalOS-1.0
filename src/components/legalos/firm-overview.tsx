@@ -32,7 +32,7 @@ export function FirmOverview() {
   const { openRecord } = useGlobalSearchRequest();
   const loadDashboard = useServerFn(getFirmDashboard);
   const firmId = firm?.id ?? '';
-  const dashboard = useQuery({ queryKey: ['firm', firmId, 'dashboard'], queryFn: () => loadDashboard({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
+  const dashboard = useQuery({ queryKey: ['firm', firmId, 'dashboard', zone], queryFn: () => loadDashboard({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
   const loadEvents = useServerFn(getFirmEvents);
   const loadNoDate = useServerFn(getMattersWithoutFutureDate);
   const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
