@@ -748,7 +748,9 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Refined the shared `Status` primitive. Critical states such as overdue, rejected, declined, failed, conflict, blocked and expired now use a destructive treatment; pending/awaiting/review states use warning; active/in-progress/paid/received/completed/approved/resolved states use success; other states remain neutral.
 - Applied the shared visual system to record tables, status chips, search/filter controls, empty states, dialogs, buttons and cards. Increased table text and metadata sizes, softened card elevation, improved form focus treatment, and made page heading actions wrap cleanly on narrower viewports.
 - Refined the utility header, breadcrumb, global search, sidebar active states and responsive header spacing.
-- Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions and semantic status classifications.
+- Completed a further Today-specific readability pass: increased metric labels, supporting text, panel headings, agenda/task/enquiry details and empty-state copy to more legible sizes; strengthened the welcome area with a restrained Forest accent and preserved the responsive one-column/tablet layouts.
+- Hardened semantic status matching with whole-word classification so values such as “Inactive” and “Unpaid” cannot accidentally inherit the positive treatment for “Active” or “Paid”; added regression cases for both.
+- Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions, semantic status classifications, exact-word matching, and readable/responsive Today dashboard typography.
 - Updated `docs/DESIGN-SYSTEM.md` and the development roadmap to capture the expanded shared component scope.
 
 ### Validation status
