@@ -57,6 +57,7 @@ it('gives the focused matter a clear record identity and concise operational sum
   expect(matterWorkspace).toContain('className="matter-focus-primary"');
   expect(matterWorkspace).toContain('<Status value={focusedMatter.status.replaceAll');
   expect(matterWorkspace).toContain('DOCUMENT RECORDS');
+  expect(matterWorkspace).toContain("partialTasks ? 'Loaded records only' : 'All recorded tasks'");
   expect(matterWorkspace).not.toContain('<span>COURT</span>');
   expect(styles).toContain('.matter-focus-summary .matter-focus-primary');
   expect(styles).toContain('grid-column:1/-1;');
