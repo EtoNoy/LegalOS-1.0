@@ -11,7 +11,14 @@ export function SectionHeading({ title, subtitle, to, action = 'View all', child
   return <div className="section-heading"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{to && <Link to={to} className="text-link">{action}<ChevronRight size={12}/></Link>}{children}</div>;
 }
 export function Status({ value }: { value: string }) {
-  const style = ['Active', 'In progress', 'Paid', 'Received', 'Completed'].includes(value) ? 'status-progress' : ['Overdue', 'Awaiting client', 'Awaiting signature', 'New enquiry', 'Requested'].includes(value) ? 'status-warning' : 'status-neutral';
+  const normalised = value.trim().toLowerCase();
+  const style = /overdue|rejected|declined|failed|conflict|blocked|expired|cancelled/.test(normalised)
+    ? 'status-danger'
+    : /active|in progress|paid|received|completed|issued|approved|resolved/.test(normalised)
+      ? 'status-progress'
+      : /awaiting|pending|requested|new enquiry|review|incomplete|draft/.test(normalised)
+        ? 'status-warning'
+        : 'status-neutral';
   return <span className={`status ${style}`}>{value}</span>;
 }
 export function Metric({ label, value, change, note, warning, icon }: { label: string; value: string; change: string; note: string; warning?: boolean; icon?: ReactNode }) {
