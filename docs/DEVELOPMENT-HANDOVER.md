@@ -749,6 +749,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 - Applied the shared visual system to record tables, status chips, search/filter controls, empty states, dialogs, buttons and cards. Increased table text and metadata sizes, softened card elevation, improved form focus treatment, and made page heading actions wrap cleanly on narrower viewports.
 - Refined the utility header, breadcrumb, global search, sidebar active states and responsive header spacing.
 - Completed a further Today-specific readability pass: increased metric labels, supporting text, panel headings, agenda/task/enquiry details and empty-state copy to more legible sizes; strengthened the welcome area with a restrained Forest accent and preserved the responsive one-column/tablet layouts.
+- Researched current official Clio and Smokeball guidance. Applied the priority-led Today pattern by adding an actionable task-priority card that reports overdue and due-today tasks, alongside urgent enquiries and unresolved past dates. The empty state now reads as a clear reassurance rather than a zero-count string.
 - Hardened semantic status matching with whole-word classification so values such as “Inactive” and “Unpaid” cannot accidentally inherit the positive treatment for “Active” or “Paid”; added regression cases for both.
 - Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions, semantic status classifications, exact-word matching, and readable/responsive Today dashboard typography.
 - Updated `docs/DESIGN-SYSTEM.md` and the development roadmap to capture the expanded shared component scope.
@@ -761,7 +762,7 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 ### Next design work
 
-1. Check the CI run for the exact latest commit.
+1. Check the CI run for the exact latest commit, including the priority-card tests.
 2. Visually inspect every primary page at desktop, tablet and mobile sizes, in light and dark mode.
 3. Refine the specific Today dashboard layout after reviewing it in a real authenticated session.
 4. Review table density, empty states, filter discoverability, forms, detail panels and modal behaviour page by page.
