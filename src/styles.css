@@ -1046,15 +1046,15 @@
   color:var(--foreground); text-align:left; cursor:pointer;
 }
 .firm-calendar-task:hover { border-color:var(--primary); background:var(--secondary); }
-.firm-calendar-task-time { color:var(--primary); font:10px var(--font-mono); }
+.firm-calendar-task-time { color:var(--primary); font:11px var(--font-mono); }
 .firm-calendar-task-title { font-size:12px; line-height:1.45; font-weight:550; overflow-wrap:anywhere; }
-.firm-calendar-task-context { color:var(--muted-foreground); font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+.firm-calendar-task-context { color:var(--muted-foreground); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
 .firm-calendar-task.completed { opacity:.62; }
 .firm-calendar-task.completed .firm-calendar-task-title { text-decoration:line-through; }
 .firm-calendar-task.overdue { border-left:3px solid var(--destructive); background:color-mix(in oklab,var(--destructive) 5%,var(--card)); }
 .firm-calendar-task.conflict { border-left:3px solid var(--destructive); background:color-mix(in srgb,var(--destructive) 5%,var(--card)); }
 .firm-calendar-task.conflict .firm-calendar-task-flag { color:var(--destructive); }
-.firm-calendar-task-flag { color:var(--primary); font:9px var(--font-mono); text-transform:uppercase; }
+.firm-calendar-task-flag { color:var(--primary); font:10px var(--font-mono); text-transform:uppercase; }
 .firm-calendar-task.compact { padding:7px; gap:3px; border-radius:4px; }
 .firm-calendar-task.compact .firm-calendar-task-time { font-size:9px; }
 .firm-calendar-task.compact .firm-calendar-task-title { font-size:10px; }
@@ -1107,8 +1107,8 @@
 .task-list .task-item:hover { background:var(--secondary); }
 .task-list .task-item > .min-w-0 { min-width:0; }
 .task-list .task-item h3 { font-size:12px; font-weight:550; line-height:1.45; }
-.task-list .task-item p { margin-top:4px; font-size:10px; line-height:1.5; }
-.task-list .task-item small { display:block; margin-top:5px; font-size:10px; }
+.task-list .task-item p { margin-top:4px; font-size:11px; line-height:1.5; }
+.task-list .task-item small { display:block; margin-top:5px; font-size:11px; line-height:1.45; }
 .task-list .task-item > .status { margin-left:5px; }
 .task-list .task-item.completed { opacity:.68; }
 .task-list .task-item.completed h3 { text-decoration:line-through; }
