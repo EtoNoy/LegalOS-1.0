@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const server = readFileSync('src/lib/legalos/firm.functions.ts', 'utf8');
 const workspace = readFileSync('src/components/legalos/workspace.tsx', 'utf8');
+const settings = readFileSync('src/components/legalos/firm-settings.tsx', 'utf8');
 const overview = readFileSync('src/components/legalos/firm-overview.tsx', 'utf8');
 const intake = readFileSync('src/lib/legalos/intake.functions.ts', 'utf8');
 const events = readFileSync('src/lib/legalos/events.functions.ts', 'utf8');
@@ -97,5 +98,20 @@ describe('LegalOS visual system', () => {
     expect(styles).toContain('--destructive: oklch(0.52 0.14 28)');
     expect(styles).toContain('--destructive: oklch(0.72 0.12 28)');
     expect(styles).toContain('--warning: oklch(0.59 0.12 55)');
+  });
+});
+
+
+describe('LegalOS brand defaults', () => {
+  it('uses Forest for new workspace and personal appearance preferences', () => {
+    expect(workspace).toContain("accent: 'forest'");
+    expect(settings).toContain("theme: 'system', accent: 'forest', density: 'comfortable'");
+    expect(styles).toContain('--primary: oklch(0.48 0.085 155)');
+  });
+
+  it('preserves the existing explicit Terracotta appearance preference', () => {
+    expect(styles).toContain(':root[data-accent="terracotta"]');
+    expect(styles).toContain(':root.dark[data-accent="terracotta"]');
+    expect(settings).toContain("key:'terracotta',label:'Terracotta'");
   });
 });
