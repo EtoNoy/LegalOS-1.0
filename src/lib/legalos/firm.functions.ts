@@ -667,7 +667,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     const taskWindow = getTaskCountWindow(new Date(), scheduleZone(data.zone));
     const staleCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const [dueTodayResult, dueSoonResult, staleEnquiries, awaitingClient] = await Promise.all([
-      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', taskWindow.todayStart).lt('due_at', taskWindow.tomorrowStart),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', taskWindow.now).lt('due_at', taskWindow.tomorrowStart),
       context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', taskWindow.tomorrowStart).lt('due_at', taskWindow.next7End),
       context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).in('status', ['new', 'contacted']).lt('created_at', staleCutoff),
       context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'awaiting_client'),
