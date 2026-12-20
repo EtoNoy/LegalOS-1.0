@@ -39,10 +39,13 @@ describe('account scheduling', () => {
       id: String(i), title: 'File', due_at: new Date(t).toISOString(),
       completed: false, assignee_id: null, created_at: bounds.now,
     }));
-    expect(getTaskCounts(rows, now, bounds).dueToday).toBe(2);
+    expect(getTaskCounts(rows, now, bounds).dueToday).toBe(1);
     expect(rows.map(row => matchesTaskFilters(row, {
       status: 'open', assignment: 'everyone', search: '', due: 'today',
-    }, null, now, bounds))).toEqual([false, true, true, false]);
+    }, null, now, bounds))).toEqual([false, false, true, false]);
+    expect(rows.map(row => matchesTaskFilters(row, {
+      status: 'open', assignment: 'everyone', search: '', due: 'next7',
+    }, null, now, bounds))).toEqual([false, false, false, true]);
   });
   it('keeps calendar, checklist and relative event labels on the chosen day', () => {
     const time = '2026-10-04T13:30:00Z';
