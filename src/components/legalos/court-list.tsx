@@ -48,7 +48,7 @@ export function CourtList() {
   const rangeLabel = `${fmt(range.from, { day: 'numeric', month: 'short' })} – ${fmt(new Date(range.to.getTime() - 1), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   return <>
-    <PageHeading title="Court list" subtitle={`${firm.name} · ${rangeLabel} · ${zone}`}>
+    <PageHeading eyebrow="COURT & HEARINGS" title="Court list" subtitle={`${firm.name} · ${rangeLabel} · ${zone}`}>
       <Button size="sm" disabled={query.isPending || query.isError || query.hasNextPage || query.isFetching || allEvents.length !== totalEvents} onClick={() => window.print()}><Printer size={14}/> Print complete list</Button>
     </PageHeading>
     <div className="filter-bar court-list-controls">
