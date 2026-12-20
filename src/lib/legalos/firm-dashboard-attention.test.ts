@@ -62,7 +62,9 @@ describe('firm dashboard attention centre', () => {
 
   it('surfaces overdue and due-today tasks alongside enquiries and unresolved dates', () => {
     expect(server).toContain('dueToday: dueTodayResult.count ?? 0');
-    expect(overview).toContain('Review task priorities');
+    expect(overview).toContain('Tasks requiring action');
+    expect(overview).toContain('DAILY BRIEFING');
+    expect(overview).toContain('PRIORITY CHECK');
     expect(overview).toContain("countLabel(counts.overdueTasks, 'overdue task')");
     expect(overview).toContain("countLabel(counts.dueToday, 'task due today', 'tasks due today')");
     expect(overview).toContain('<Link to="/tasks"');
