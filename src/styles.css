@@ -3566,6 +3566,23 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
 
+
+/* The Today route gets its own editorial frame; other practice modules remain untouched. */
+.today-page>.page-heading{position:relative;align-items:flex-end;min-height:76px;margin-bottom:24px;padding:0 0 18px;border-bottom:1px solid var(--border)}
+.today-page>.page-heading:after{content:"";position:absolute;bottom:-1px;left:0;width:74px;height:2px;background:var(--primary)}
+.today-page>.page-heading .page-eyebrow{font-size:9px;letter-spacing:.17em}
+.today-page>.page-heading h1{font-size:clamp(30px,3vw,38px);font-weight:590;letter-spacing:-.065em}
+.today-page>.page-heading p{margin-top:6px;font-size:12px}
+.today-page>.page-heading .heading-actions{padding-bottom:2px}
+.today-page .today-briefing-intro h2{font-weight:520}
+.today-page .today-panel,.today-page .today-side-panel{background:color-mix(in oklab,var(--card) 97%,var(--background))}
+.today-page .today-panel-heading{align-items:flex-end}
+.today-page .today-panel-heading h2{font-size:16px}
+.today-page .today-panel-heading p{max-width:430px}
+.today-page .today-side-panel-quiet{background:transparent}
+.today-page .today-side-panel-alert{border-color:color-mix(in oklab,var(--destructive) 28%,var(--border))}
+@media(max-width:700px){.today-page>.page-heading{min-height:0;margin-bottom:19px;padding-bottom:14px}.today-page>.page-heading .heading-actions{padding-bottom:0}.today-page>.page-heading h1{font-size:30px}}
+
 /* Today — experimental editorial direction (isolated on experiment/editorial-today-redesign). */
 /* A deliberately stronger direction: editorial hierarchy, dark evergreen feature surface,
    open metric typography, and a quieter working canvas. Scoped to the Today dashboard. */
