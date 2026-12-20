@@ -1,8 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PageHeading, Status } from './primitives';
 
 afterEach(cleanup);
+
+const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 describe('shared workspace visual primitives', () => {
   it('renders a clear page eyebrow, title, supporting context and actions', () => {
@@ -32,4 +36,13 @@ describe('shared workspace visual primitives', () => {
     render(<Status value={value} />);
     expect(screen.getByText(value)).toHaveClass('status', className);
   });
+});
+
+
+it('keeps dashboard supporting text and mobile layout legible', () => {
+  expect(styles).toContain('.today-metric-label { font-size: 11px; }');
+  expect(styles).toContain('.today-metric-card > small { font-size: 11px;');
+  expect(styles).toContain('.today-agenda-detail span,.today-task-detail span,.today-enquiry-detail span { font-size: 11px;');
+  expect(styles).toContain('@media (max-width: 700px)');
+  expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0,1fr); }');
 });
