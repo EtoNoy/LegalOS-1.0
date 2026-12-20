@@ -89,7 +89,7 @@ Keep the exact counts and query failure states already implemented. Never style 
 ## 7. Interaction and accessibility
 
 - Every interactive card or row needs a visible hover state and keyboard focus state.
-- Status must be expressed with text as well as colour.
+- Status must be expressed with text as well as colour. A conflict check that has not started or is not clear is not a successful state; reserve destructive styling for a flagged, found or identified potential conflict.
 - Respect `prefers-reduced-motion`.
 - Aim for WCAG 2.2 AA contrast: 4.5:1 for normal text and 3:1 for large text and meaningful UI boundaries. Verify actual computed colours in both themes; source token names alone do not prove contrast.
 - Touch targets should be comfortable on mobile. Do not rely on tiny icon-only actions without an accessible name.
