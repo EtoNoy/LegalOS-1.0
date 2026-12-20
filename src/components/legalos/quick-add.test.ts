@@ -27,6 +27,12 @@ describe('Quick Add workflows', () => {
     expect(source).toContain('createFirmDocumentUpload');
   });
 
+  it('uses accessible pressed buttons rather than tabs without associated tab panels', () => {
+    expect(source).toContain('role="group" aria-label="Choose what to add"');
+    expect(source).toContain('aria-pressed={mode === id}');
+    expect(source).not.toContain('role="tablist"');
+  });
+
   it('logs incoming and outgoing client communications with optional matter links and historical timestamps', () => {
     expect(source).toContain("id: 'communication' as const, label: 'Communication'");
     expect(source).toContain('communicationClientId');

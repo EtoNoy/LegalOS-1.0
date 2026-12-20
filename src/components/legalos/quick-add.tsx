@@ -365,7 +365,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   };
 
   return <Modal title="Quick add" onClose={() => { if (!save.isPending) onClose(); }}>
-    <div className="section-tabs" role="tablist">{modes.map(({ id, label, icon: Icon }) => <Button key={id} type="button" variant="ghost" role="tab" aria-selected={mode === id} className={mode === id ? 'selected' : ''} onClick={() => setMode(id)}><Icon size={14}/> {label}</Button>)}</div>
+    <div className="section-tabs quick-add-modes" role="group" aria-label="Choose what to add">{modes.map(({ id, label, icon: Icon }) => <Button key={id} type="button" variant="ghost" aria-pressed={mode === id} className={mode === id ? 'selected' : ''} onClick={() => setMode(id)}><Icon size={14}/> {label}</Button>)}</div>
     <form className="form-stack" onSubmit={submit}>
       {['date', 'scan'].includes(mode) && <>
         <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
