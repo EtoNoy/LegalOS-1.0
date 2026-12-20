@@ -128,3 +128,10 @@ it('keeps the compact application frame and sticky utility bar', () => {
 it('uses one contemporary sans-serif hierarchy for application headings', () => {
   expect(styles).toContain("@theme inline{--font-serif:'DM Sans',sans-serif;");
 });
+
+it('keeps shared action buttons restrained and consistent', () => {
+  const buttonSource = readFileSync(resolve(process.cwd(), 'src/components/ui/button.tsx'), 'utf8');
+  expect(buttonSource).toContain('rounded-md text-[13px]');
+  expect(buttonSource).toContain('duration-150');
+  expect(buttonSource).not.toContain('shadow-sm');
+});
