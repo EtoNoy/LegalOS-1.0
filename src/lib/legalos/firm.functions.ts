@@ -1,6 +1,8 @@
 import { documentMimeType } from './document-file-signature';
 import { registerCounts, registerFilters } from './document-register';
 import { taskChanges, taskEditSchema } from './task-edit';
+import { getTaskCountWindow } from './task-utils';
+import { scheduleZone } from './scheduling';
 /* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
 
 import { findMattersWithoutNextAction } from './dashboard-utils';
@@ -558,7 +560,7 @@ export const createFirmTasksBatch = createServerFn({ method: 'POST' })
 
 export const getFirmDashboard = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => firmInput.parse(input))
+  .validator((input) => firmInput.extend({ zone: z.string().max(100).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const access = await context.supabase.rpc('is_firm_member', { _firm: data.firmId });
@@ -662,13 +664,11 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
       }
     }
 
-    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(startOfDay); endOfDay.setDate(endOfDay.getDate() + 1);
-    const in7Days = new Date(startOfDay); in7Days.setDate(in7Days.getDate() + 8);
+    const taskWindow = getTaskCountWindow(new Date(), scheduleZone(data.zone));
     const staleCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const [dueTodayResult, dueSoonResult, staleEnquiries, awaitingClient] = await Promise.all([
-      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', startOfDay.toISOString()).lt('due_at', endOfDay.toISOString()),
-      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', endOfDay.toISOString()).lt('due_at', in7Days.toISOString()),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', taskWindow.todayStart).lt('due_at', taskWindow.tomorrowStart),
+      context.supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('completed', false).gte('due_at', taskWindow.tomorrowStart).lt('due_at', taskWindow.next7End),
       context.supabase.from('enquiries').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).in('status', ['new', 'contacted']).lt('created_at', staleCutoff),
       context.supabase.from('matters').select('id', { count: 'exact', head: true }).eq('firm_id', data.firmId).eq('status', 'awaiting_client'),
     ]);
