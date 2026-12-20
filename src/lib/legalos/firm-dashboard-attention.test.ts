@@ -64,7 +64,7 @@ describe('firm dashboard attention centre', () => {
     expect(server).toContain('dueToday: dueTodayResult.count ?? 0');
     expect(overview).toContain('Review task priorities');
     expect(overview).toContain("countLabel(counts.overdueTasks, 'overdue task')");
-    expect(overview).toContain("countLabel(counts.dueToday, 'task due today')");
+    expect(overview).toContain("countLabel(counts.dueToday, 'task due today', 'tasks due today')");
     expect(overview).toContain('<Link to="/tasks"');
     expect(styles).toContain('grid-template-columns: repeat(3,minmax(0,1fr))');
   });
