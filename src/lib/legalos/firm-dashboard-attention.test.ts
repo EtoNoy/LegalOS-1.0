@@ -36,6 +36,7 @@ describe('firm dashboard attention centre', () => {
     expect(intake).toContain("select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })");
     expect(intake).toContain('return { enquiries: result.data ?? [], total: result.count ?? 0 }');
     expect(overview).toContain('urgent.data?.total');
+    expect(overview).toContain('className={urgent.data?.total ?');
   });
 
   it('filters the upcoming-date dashboard query to scheduled dates and uses its exact count', () => {

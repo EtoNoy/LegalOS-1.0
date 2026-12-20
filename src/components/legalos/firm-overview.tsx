@@ -73,7 +73,7 @@ export function FirmOverview() {
       <section className="today-welcome" aria-label="Daily priorities">
         <div className="today-welcome-copy"><span className="eyebrow">Your daily overview</span><h2>{greeting}.</h2><p>Start with what needs attention, then work through today's schedule.</p></div>
         <div className="today-priority-links">
-          <Link to="/clients" className={urgent.data?.length ? 'today-priority-card is-warning' : 'today-priority-card'}>
+          <Link to="/clients" className={urgent.data?.total ? 'today-priority-card is-warning' : 'today-priority-card'}>
             <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
           </Link>
           <Link to="/court-list" className={overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
