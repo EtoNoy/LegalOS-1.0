@@ -2,7 +2,7 @@
 
 **LegalOS — The operating system for modern legal practice.**
 
-LegalOS is a legal-practice management platform being developed initially around the workflows of Frontline Lawyers, with the intention of supporting other Australian legal practices over time.
+LegalOS is an all-in-one practice-management system being developed for Australian law firms with 1–3 practising lawyers. It is designed to make the essential work of a small practice—clients and enquiries, matters, documents, tasks, calendar, correspondence, time and billing—clear, organised and efficient. Frontline Lawyers is the initial workflow-validation environment.
 
 Built with React, TypeScript, TanStack Start, Tailwind CSS and Supabase (PostgreSQL, Auth, RLS and private Storage). The project is connected to Lovable, while GitHub remains the source of truth for application code and database migrations.
 

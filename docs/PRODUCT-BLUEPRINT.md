@@ -9,31 +9,55 @@
 
 ## 1. Product definition
 
-LegalOS is a legal-practice operating system: one connected environment for a firm's matters, clients, documents, people, tasks, communications, finances and workflows, with an integrated intelligence layer.
+LegalOS is an all-in-one practice-management system for **small Australian law firms with 1–3 practising lawyers**. It brings the essential work of running a legal practice into one connected, organised workspace: clients and enquiries, matters, documents, tasks, calendars, correspondence, time and billing.
 
-The first practical product is being developed around the needs of a small Australian criminal-defence practice (Frontline Lawyers), with a product architecture that can be extended to other small and medium-sized firms. Do not prematurely design every enterprise capability into the first release, but avoid decisions that unnecessarily prevent future multi-firm, multi-practice-area or mobile support.
+**Primary product promise:** a lawyer should be able to understand what needs attention, find the information they need and complete everyday work without fighting the software, hunting through disconnected systems or entering the same information repeatedly.
 
-**Product promise:** a lawyer should be able to understand and progress their work without having to hunt through disconnected applications, duplicate information or lose track of the next action.
+LegalOS should be powerful in capability but simple in presentation. It is not a stripped-down product that omits important practice needs; it is a complete small-firm toolkit whose complexity is handled by the product rather than pushed onto the lawyer.
+
+The first validation environment is Frontline Lawyers, an Australian criminal-defence practice. Build around the real workflows of a 1–3 lawyer firm first. Keep the domain model extensible where sensible, but do not let hypothetical enterprise requirements dictate the initial experience.
 
 ## 2. Product principles
 
-1. **One connected system.** Clients, matters, documents, tasks, correspondence, time and billing should share reliable relationships.
-2. **Documents are foundational.** Secure filing, retrieval, version history, permissions, integrity and recovery are core product capabilities, not an optional attachment feature.
-3. **Matter-centred work.** A matter is the principal context for legal work. A user should be able to move from a matter to its people, documents, events, tasks, activity and billing.
-4. **Trustworthy information.** Distinguish verified records, user-entered notes, imported material, AI-generated suggestions and synthetic demonstration data.
-5. **Security by design.** Firm boundaries, active membership, roles and matter ethical walls must be enforced server-side and in PostgreSQL—not merely hidden in the interface.
-6. **Human control.** AI may retrieve, explain, prepare and recommend. Consequential legal, financial, client-facing or destructive actions require clear user review and approval.
-7. **Calm, premium usability.** Prioritise clarity, speed, consistency, accessibility and responsive layouts over visual novelty.
-8. **Incremental delivery.** Inspect existing behaviour before changing it. Improve or complete existing workflows rather than building duplicate screens or systems.
-9. **Provider independence where practical.** Keep AI providers, object storage and external integrations behind controlled service boundaries where that reduces future migration risk.
-10. **Evidence before claims.** A feature is not production-ready merely because a screen or migration exists. Verify deployed configuration, tests, permissions, failure paths and recovery.
+1. **Clarity before complexity.** Every screen, label, status and action should be understandable without training or decoding internal terminology.
+2. **Complete small-firm practice management.** Cover the essential operational needs of a 1–3 lawyer firm, including CRM, clients, matters, documents, tasks, calendar, correspondence, time and billing.
+3. **One connected system.** Information should be entered once and reliably flow between related clients, matters, documents, tasks, events, time entries and invoices.
+4. **Matter-centred work.** A matter is the principal context for legal work. A lawyer should be able to move naturally from a matter to its people, documents, events, tasks, activity and billing.
+5. **Findability by design.** Use predictable organisation, meaningful names, useful search and clear relationships so information is easy to locate later.
+6. **Efficient everyday actions.** Make frequent tasks fast, reduce duplicate entry and avoid unnecessary navigation or confirmation steps. Keep appropriate review for consequential actions.
+7. **Calm, consistent interface.** Reuse familiar layouts, terminology, controls and interaction patterns. Avoid visual noise, competing priorities and decorative complexity.
+8. **Progressive disclosure.** Show the information needed for the current task first. Keep advanced settings and less frequent actions available without making every screen feel crowded.
+9. **Trustworthy information.** Distinguish verified records, user-entered notes, imported material, AI-generated suggestions and synthetic demonstration data.
+10. **Security by design.** Firm boundaries, active membership, roles and matter ethical walls must be enforced server-side and in PostgreSQL—not merely hidden in the interface.
+11. **Human control.** AI may retrieve, explain, prepare and recommend. Consequential legal, financial, client-facing or destructive actions require clear user review and approval.
+12. **Incremental delivery.** Inspect existing behaviour before changing it. Improve or complete existing workflows rather than building duplicate screens or systems.
+13. **Evidence before claims.** A feature is not production-ready merely because a screen or migration exists. Verify deployed configuration, tests, permissions, failure paths and recovery.
+
+### 2.1 Clarity and ease-of-use requirements
+
+These requirements apply to every new feature and every substantial redesign.
+
+- **Plain language:** Prefer familiar legal-practice language. Avoid unexplained technical terms, internal database terminology and unnecessary abbreviations.
+- **Obvious next step:** Each page should make its primary action and the next useful action easy to identify.
+- **Consistent placement:** Search, filters, create actions, save/cancel controls, page headings and record actions should appear in predictable places.
+- **Useful defaults:** Pre-fill safe, contextually obvious values. Do not make users configure options they rarely need.
+- **Visible context:** Always make clear which firm, client or matter a user is working in before they create or change records.
+- **Helpful feedback:** Confirm successful saves, explain validation errors in plain language and preserve user input when a recoverable error occurs.
+- **Good empty states:** Explain what belongs in an empty section and provide a relevant next action; do not show unexplained blank panels.
+- **Scannable information:** Use clear headings, sensible grouping, readable density and meaningful status labels. Do not rely on colour alone.
+- **Accessible interaction:** Support keyboard use, readable contrast, screen readers, reduced motion and responsive layouts.
+- **No feature without a workflow:** A feature must have a clear user, purpose, entry point, successful path, failure path and relationship to the rest of the practice.
+- **Measure simplicity:** Validate common tasks with real lawyers. Record completion time, avoidable steps, errors, confusion and whether users can find the right information without help.
+
+A feature should not be approved merely because it is technically possible or visually attractive. It must make the practice easier to run.
 
 ## 3. Intended customers and users
 
 ### Initial customer profile
-- Australian sole practitioners and small legal practices.
+- Australian law firms with **1–3 practising lawyers**.
 - Initial validation environment: Frontline Lawyers.
-- Initial practice focus: criminal defence, while keeping core records and workflows sufficiently general for later practice areas.
+- Initial practice focus: criminal defence, while keeping core records and workflows sufficiently general for later small-firm practice areas.
+- The first release is optimised for a small team where lawyers may also handle their own administration. Do not design the everyday experience around enterprise departments, large IT teams or complex firm hierarchies.
 
 ### User roles
 The current application uses firm membership roles including owner, solicitor and staff. The exact permissions must continue to be defined in database policies and server-side functions, not inferred from role labels in the UI.

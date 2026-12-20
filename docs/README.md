@@ -7,10 +7,12 @@ This directory contains the product and engineering documentation used to build 
 0. [Continue LegalOS](../CONTINUE-LEGALOS.md) — mandatory fresh-session playbook. If the user says "Continue with LegalOS", follow this file to inspect, develop, verify and update the handover.
 
 1. [Development handover](DEVELOPMENT-HANDOVER.md) — current verified repository, CI and Supabase state; read first when continuing work.
-2. [Product blueprint](PRODUCT-BLUEPRINT.md) — product structure, workflows, principles and AI/mobile requirements.
-3. [Development roadmap](DEVELOPMENT-ROADMAP.md) — delivery sequence, priorities and acceptance gates.
+2. [Product blueprint](PRODUCT-BLUEPRINT.md) — product structure, small-firm requirements, workflows and clarity-first principles.
+3. [Development roadmap](DEVELOPMENT-ROADMAP.md) — delivery sequence, usability priorities and acceptance gates.
 4. [Architecture](ARCHITECTURE.md) — current stack, service boundaries, security model and planned architecture.
 5. [Master vision](vision/LEGALOS-MASTER-VISION.md) — stable long-term product ambition; reference only.
+
+- [Product usability review](PRODUCT-USABILITY-REVIEW.md) — source-level findings and next validation tasks for the clarity-first small-firm experience.
 
 ## Architecture decisions
 

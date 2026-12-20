@@ -1,6 +1,6 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 19 December 2026
+**Last reviewed:** 20 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
@@ -17,7 +17,13 @@
 
 ## Current product strategy
 
-Build a trustworthy, usable core legal-practice system first. Deepen existing matter and document workflows, verify security against the live backend, and close operational gaps. Then build the shared AI foundation and LegalOS Intelligence. Design for mobile and multi-provider AI now, but do not divert effort into a separate mobile product before the shared services and core workflows are ready.
+Build LegalOS specifically for Australian law firms with 1–3 practising lawyers. The product must cover the essential work of a small practice—clients and enquiries/CRM, matters, documents, tasks, calendar, correspondence, time and billing—inside one connected system.
+
+**Clarity, organisation and ease of use are the leading product priorities.** LegalOS should feel straightforward even when the underlying workflows are sophisticated. Prioritise predictable navigation, plain-language labels, useful defaults, clear matter context, findable information, consistent interactions and efficient completion of common tasks.
+
+Do not add more modules simply to increase the feature count. First verify that the existing capabilities work together end to end and that a lawyer can understand and use them without training. Use Frontline Lawyers as the initial workflow-validation environment, while keeping the initial product scope focused on the needs of a 1–3 lawyer firm.
+
+Security, document integrity, reliable billing and operational readiness remain release gates. Advanced AI, mobile and broader enterprise capabilities remain future scope and must not displace usability or the dependable small-firm core.
 
 ## Phase 0 — Establish a reliable development system
 
@@ -116,6 +122,24 @@ Build a trustworthy, usable core legal-practice system first. Deepen existing ma
 - [x] Exercise a local paired cold restore with synthetic document versions and strict current revision verification.
 - [ ] Verify database backup restore and independent document-object restore.
 
+### 1F. Everyday usability and connected workflows — immediate product focus
+
+**Objective:** Make the existing product feel clear, calm and efficient for a 1–3 lawyer firm before expanding its feature set.
+
+- [ ] Complete a route-by-route usability audit of the live application using the actual authenticated UI, not code inspection alone.
+- [ ] Validate the primary navigation and page names with small-firm lawyers; use plain-language labels and avoid duplicate or overlapping destinations.
+- [ ] Review the Today dashboard for priority clarity, information density, duplicated alerts and clear next actions.
+- [ ] Establish shared page-layout and interaction patterns for headings, descriptions, primary actions, search, filters, tables, empty states, loading states and errors.
+- [ ] Review the client/enquiry-to-matter journey and remove repeated data entry or unnecessary transitions.
+- [ ] Review the matter workspace as the central place to understand a file: client, status, next action, dates, tasks, documents, correspondence and billing should be easy to find.
+- [ ] Review document filing and retrieval with realistic lawyer tasks; optimise naming, matter context, search and preview without weakening access controls.
+- [ ] Review calendar and task workflows so deadlines, court dates, reminders, assignments and outstanding work are easy to understand.
+- [ ] Review time capture, draft invoices, invoice issue and payment recording as one connected billing workflow. Keep trust accounting separately scoped.
+- [ ] Add focused usability regression tests for labels, navigation, empty/error states and high-value workflow behaviour where practical.
+- [ ] Test common tasks with representative users from the initial firm. Record observed confusion and task friction before declaring the experience improved.
+
+**Usability acceptance criteria:** A lawyer can identify the correct workspace, understand the current record context, locate the primary action and recover from ordinary validation errors without needing technical knowledge. Common tasks should avoid duplicate entry and unnecessary navigation. Do not claim usability has been validated solely from automated tests.
+
 **Phase 1 exit criteria:** The initial firm can complete real-world workflows in a controlled test environment; tenant and ethical-wall controls have adversarial evidence; document backup/recovery is tested; data-residency and vendor requirements are resolved; outstanding security limitations are explicitly accepted or fixed.
 
 ## Phase 2 — AI foundation
@@ -185,13 +209,15 @@ Suggested order:
 
 ## Immediate next priorities
 
-1. Establish a staging project in an approved region and complete the security verification plan.
-2. Implement the fail-closed Document Centre verification/quarantine state machine from ADR-002, then complete OCR/search, server-side query and backup/recovery gaps.
-3. Test the complete matter/client/task/time/invoice workflows end to end.
-4. Establish the shared AI foundation design only after the data-access and document-processing boundaries are sufficiently clear.
-5. Build the first LegalOS Intelligence workflows around the lawyer's real drafting and matter-management needs.
+1. Complete the route-by-route usability review with access to the actual authenticated application; identify the highest-friction screens and workflows before attempting a broad redesign.
+2. Improve the primary navigation, Today dashboard and shared page patterns based on observed confusion, while preserving working behaviour.
+3. Validate the complete enquiry → client → matter → task/calendar/document → time → invoice/payment workflows with synthetic firm data.
+4. Complete the Document Centre security and integrity gaps: adversarial ethical-wall tests, trusted server-side verification/quarantine, malware scanning, OCR/search and independent object backup/restore.
+5. Establish an isolated staging project in an approved region and resolve Australian data-residency and provider requirements before real client data.
+6. Complete small-firm onboarding, firm switching, membership lifecycle and essential email/calendar integrations where they remove repeated administration.
+7. Reassess LegalOS Intelligence only after the core experience and document-processing boundaries are dependable.
 
-These priorities should be re-evaluated against the live code and current handover before every substantial development session.
+These priorities should be re-evaluated against the live code and current handover before every substantial development session. Do not mark usability work complete without real-user evidence.
 
 
 - [ ] Implement and test independent encrypted database and Storage object backups, then complete a restore drill. Runbook: `docs/operations/BACKUP-AND-RESTORE.md`.

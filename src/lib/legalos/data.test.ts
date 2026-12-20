@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clients, documents, filterRows, invoices, matterProfiles, matters } from './data';
+import { clients, documents, filterRows, invoices, matterProfiles, matters, navigation } from './data';
 import { integrations } from './integrations';
 
 describe('Sample directory filters', () => {
@@ -28,5 +28,16 @@ describe('Matter workspace sample records', () => {
 describe('Foundation integration boundary', () => {
   it('does not claim any planned external service is operational', () => {
     expect(integrations.map(item => item.status)).toEqual(Array(8).fill('Planned'));
+  });
+});
+
+describe('Primary navigation language', () => {
+  it('uses clear small-firm workspace labels', () => {
+    const labels = navigation.filter(item => item.group === 'main').map(item => item.title);
+    expect(labels).toContain('Clients & enquiries');
+    expect(labels).toContain('Tasks');
+    expect(labels).toContain('Billing');
+    expect(labels).not.toContain('Payments');
+    expect(labels).not.toContain('Tasks & Follow-ups');
   });
 });

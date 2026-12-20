@@ -2,13 +2,13 @@ import { LayoutDashboard, Users, BriefcaseBusiness, ListTodo, CalendarDays, Mess
 
 export const navigation = [
   { title: 'Today', path: '/', icon: LayoutDashboard, group: 'main' },
-  { title: 'Clients & CRM', path: '/clients', icon: Users, group: 'main' },
+  { title: 'Clients & enquiries', path: '/clients', icon: Users, group: 'main' },
   { title: 'Matters', path: '/matters', icon: BriefcaseBusiness, group: 'main' },
-  { title: 'Tasks & Follow-ups', path: '/tasks', icon: ListTodo, group: 'main' },
+  { title: 'Tasks', path: '/tasks', icon: ListTodo, group: 'main' },
   { title: 'Calendar', path: '/calendar', icon: CalendarDays, group: 'main' },
   { title: 'Communications', path: '/communications', icon: MessagesSquare, group: 'main' },
   { title: 'Documents', path: '/documents', icon: Files, group: 'main' },
-  { title: 'Payments', path: '/payments', icon: CreditCard, group: 'main' },
+  { title: 'Billing', path: '/payments', icon: CreditCard, group: 'main' },
   { title: 'Court list', path: '/court-list', icon: CalendarDays, group: 'hidden' },
   { title: 'Settings', path: '/settings', icon: Settings, group: 'management' },
   { title: 'Integrations', path: '/integrations', icon: Plug, group: 'management' },
