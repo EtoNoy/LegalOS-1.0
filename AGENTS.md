@@ -71,6 +71,17 @@
   merely because its code or migration was committed.
 <!-- LOVABLE:END -->
 
+## Product direction — small-firm clarity first
+
+- The initial target customer is an Australian law firm with **1–3 practising lawyers**. Use Frontline Lawyers as the initial workflow-validation environment, not as a reason to hard-code firm-specific assumptions into shared product behaviour.
+- LegalOS must cover the essential needs of a small practice: clients and enquiries/CRM, matters, documents, tasks, calendar, communications, time and billing. Prefer completing and connecting existing capabilities over adding another module.
+- **Clarity, organisation and ease of use are primary product requirements.** Every feature should use plain language, clear record context, predictable interaction patterns, useful defaults, helpful empty/error states and an obvious next action.
+- Keep the interface simple without removing necessary functionality. Progressive disclosure is preferred to hiding important capabilities or presenting every advanced option at once.
+- Before substantial UI changes, inspect the actual existing route, component, domain functions and tests. Do not redesign from a screenshot or assumption alone.
+- Validate common lawyer workflows end to end and, where possible, with a real small-firm user. Automated tests and source inspection do not prove usability.
+- Do not optimise for enterprise departments, large-firm hierarchies or hypothetical scale at the expense of the 1–3 lawyer experience. Preserve extensibility only where it does not burden the initial product.
+- Trust accounting is a distinct specialist capability; do not imply that ordinary invoicing and payment recording provide trust-accounting support.
+- Keep the master vision as the long-term strategic reference. Translate day-to-day product decisions through docs/PRODUCT-BLUEPRINT.md and docs/DEVELOPMENT-ROADMAP.md.
 ## Application architecture
 - Keep the shared workspace in the authenticated layout and give each department its own typed route so navigation and page metadata remain independent.
 - Keep synthetic records in a browser-safe data module and integrations in a separate catalogue so real services can replace the foundation without rewriting presentation.
