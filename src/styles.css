@@ -2236,7 +2236,7 @@
 .today-welcome { display:grid; grid-template-columns:minmax(210px,.72fr) minmax(0,1.6fr); gap:22px; align-items:center; margin:0 0 18px; padding:20px 22px; border:1px solid var(--border); border-radius:12px; background:var(--card); }
 .today-welcome-copy h2 { margin:5px 0 6px; color:var(--foreground); font-size:clamp(1.2rem,2vw,1.65rem); font-weight:650; letter-spacing:-.035em; }
 .today-welcome-copy p { max-width:34rem; margin:0; color:var(--muted-foreground); font-size:11px; line-height:1.6; }
-.today-priority-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.today-priority-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .today-priority-card { display:flex; min-width:0; align-items:center; gap:11px; padding:13px; border:1px solid var(--border); border-radius:9px; color:var(--foreground); transition:border-color .15s,background .15s; }
 .today-priority-card:hover { border-color:color-mix(in oklab, var(--primary) 45.00%, transparent); background:color-mix(in oklab, var(--muted) 25.00%, transparent); }
 .today-priority-card.is-warning { border-color:color-mix(in oklab, var(--destructive) 35.00%, transparent); }
@@ -2479,7 +2479,7 @@
   font-size: 12px;
   line-height: 1.65;
 }
-.today-priority-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
+.today-priority-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; }
 .today-priority-card {
   display: flex;
   min-width: 0;
