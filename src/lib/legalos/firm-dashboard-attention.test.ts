@@ -55,7 +55,7 @@ describe('firm dashboard attention centre', () => {
     const dashboard = server.slice(server.indexOf('export const getFirmDashboard'), server.indexOf('export const updateFirmTask'));
     expect(dashboard).toContain("firmInput.extend({ zone: z.string().max(100).optional() })");
     expect(dashboard).toContain('getTaskCountWindow(new Date(), scheduleZone(data.zone))');
-    expect(dashboard).toContain(".gte('due_at', taskWindow.todayStart).lt('due_at', taskWindow.tomorrowStart)");
+    expect(dashboard).toContain(".gte('due_at', taskWindow.now).lt('due_at', taskWindow.tomorrowStart)");
     expect(overview).toContain('loadDashboard({ data: { firmId, zone } })');
     expect(overview).toContain("queryKey: ['firm', firmId, 'dashboard', zone]");
   });
