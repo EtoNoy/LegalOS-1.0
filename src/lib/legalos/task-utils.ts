@@ -72,7 +72,6 @@ export function matchesTaskFilters<T extends TaskFilterRecord>(
 }
 
 export function getTaskCounts<T extends TaskFilterRecord>(tasks: T[], now = Date.now(), bounds = getTaskCountWindow(new Date(now))) {
-  const startOfToday = new Date(bounds.todayStart);
   const endOfToday = new Date(bounds.tomorrowStart);
   return tasks.reduce((counts, task) => {
     if (task.completed) {
