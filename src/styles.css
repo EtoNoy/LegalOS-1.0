@@ -218,6 +218,8 @@
 .section-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-bottom: 26px; overflow: auto; }
 .section-tabs > button { border-radius: 0; padding: 0 0 13px; height: 38px; color: var(--muted-foreground); font-size: 11px; }
 .section-tabs > button.selected { border-bottom: 2px solid var(--primary); color: var(--foreground); }
+.quick-add-modes { flex-wrap: wrap; gap: 4px 18px; overflow: visible; }
+.quick-add-modes > button { flex: 0 0 auto; white-space: nowrap; }
 .settings-section { max-width: 740px; }
 .settings-line { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding: 22px 0; gap: 24px; }
 .settings-line h3 { font-size: 13px; font-weight: 500; }

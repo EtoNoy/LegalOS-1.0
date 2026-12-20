@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/quick-add.tsx'), 'utf8');
+const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 describe('Quick Add workflows', () => {
   it('offers fast entry points for dates, tasks, matter time, clients, enquiries and document scans', () => {
@@ -26,6 +27,11 @@ describe('Quick Add workflows', () => {
     expect(source).toContain("channel: 'internal_note'");
     expect(source).toContain('Save note');
     expect(source).toContain('createFirmDocumentUpload');
+  });
+
+  it('keeps every Quick Add mode visible without horizontal scrolling', () => {
+    expect(source).toContain('section-tabs quick-add-modes');
+    expect(styles).toContain('.quick-add-modes { flex-wrap: wrap; gap: 4px 18px; overflow: visible; }');
   });
 
   it('uses accessible pressed buttons rather than tabs without associated tab panels', () => {
