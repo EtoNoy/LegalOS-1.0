@@ -797,3 +797,29 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 3. Run a WCAG 2.2 AA contrast audit and keyboard-only/reduced-motion review.
 4. Run the small-firm usability script with a lawyer using synthetic data; record friction before further broad CSS changes.
 5. Only after visual review, consolidate the accumulated stylesheet overrides into maintainable module-level styles.
+
+## 36. Today dashboard visual refinement — 20 December 2026
+
+### Implemented
+
+- Used the user's current dark-mode Today screenshot as the visual reference and inspected the existing Today component, shared primitives, stylesheet, design-system guidance and current roadmap before editing.
+- Refined the existing daily briefing rather than adding a parallel dashboard: the greeting is now a more distinctive accent-led surface, priority actions have clearer scale and hover affordance, and the five practice metrics have stronger numeric hierarchy with semantic top rules (destructive for warning metrics).
+- Reduced the visual weight of the empty schedule state by aligning its icon and explanatory copy as a compact horizontal message, while retaining distinct empty states for the task and enquiry queues.
+- Improved the main/supporting column proportions, card surfaces and spacing. At tablet widths the supporting panels move below the primary work queue; at mobile widths priority actions and supporting panels stack cleanly.
+- Preserved the existing Today data queries, counts, timezone behaviour, permissions, links and error handling. No domain or database behaviour was changed.
+- Added source-level visual regression assertions in `src/components/legalos/primitives.test.tsx` and documented the visual direction in `docs/DESIGN-SYSTEM.md`.
+
+### Validation and limitations
+
+- Application/style changes are in `src/styles.css`; regression coverage is in `src/components/legalos/primitives.test.tsx`.
+- The final design/documentation commit is being validated by GitHub Actions. Record the exact final run and result after it completes; do not treat the cancelled intermediate run as a pass.
+- The Lovable screenshot informed the design, but no authenticated browser walkthrough, rendered responsive comparison, computed-colour WCAG contrast audit or lawyer usability test has been completed. This remains a source-level design refinement, not visually accepted.
+- No Supabase schema, migrations, project settings, storage, permissions or live data were changed.
+
+### Next priorities
+
+1. Review the updated Today page in the authenticated Lovable preview at desktop, tablet and mobile widths; compare light and dark themes.
+2. Measure rendered WCAG 2.2 AA contrast for muted text, accent surfaces, warning states, focus rings and borders.
+3. Apply the same visual hierarchy selectively to Clients & enquiries, Matters, Calendar and Tasks after route-by-route visual inspection.
+4. Test the Today dashboard with a lawyer using synthetic data and record observed friction.
+5. Keep Document Centre security/integrity, Australian data-residency and backup/restore gates ahead of real-client-data use.
