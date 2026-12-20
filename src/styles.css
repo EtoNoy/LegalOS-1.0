@@ -3567,6 +3567,24 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 
 
 
+
+/* Sharper typographic contrast and a readable data layer. */
+.today-page .today-briefing-intro h2{
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:clamp(46px,5.4vw,72px);
+  font-weight:400;
+  letter-spacing:-.065em;
+  line-height:1;
+}
+.today-page .today-metric-label{font-size:11px;line-height:1.4}
+.today-page .today-metric-card>small{font-size:11px;line-height:1.4}
+.today-page .today-side-record span,.today-page .today-side-record small{font-size:11px;line-height:1.45}
+.today-page .today-briefing-focus-heading{font-size:10px}
+.today-page .today-briefing .today-priority-copy small{font-size:11px;line-height:1.5}
+@media(max-width:600px){
+  .today-page .today-briefing-intro h2{font-size:46px}
+  .today-page .today-metric-label{font-size:10px}
+}
 /* The Today route gets its own editorial frame; other practice modules remain untouched. */
 .today-page>.page-heading{position:relative;align-items:flex-end;min-height:76px;margin-bottom:24px;padding:0 0 18px;border-bottom:1px solid var(--border)}
 .today-page>.page-heading:after{content:"";position:absolute;bottom:-1px;left:0;width:74px;height:2px;background:var(--primary)}
