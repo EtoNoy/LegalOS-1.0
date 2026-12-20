@@ -75,6 +75,9 @@ export function FirmOverview() {
       <section className="today-welcome" aria-label="Daily priorities">
         <div className="today-welcome-copy"><span className="eyebrow">Your daily overview</span><h2>{greeting}.</h2><p>Start with what needs attention, then work through today's schedule.</p></div>
         <div className="today-priority-links">
+          <Link to="/tasks" className={(counts?.overdueTasks ?? 0) > 0 ? 'today-priority-card is-warning' : 'today-priority-card'}>
+            <span className="today-priority-icon"><ListTodo size={19}/></span><span className="today-priority-copy"><strong>Review task priorities</strong><small>{countLabel(counts?.overdueTasks, 'overdue task') + ' · ' + countLabel(counts?.dueToday, 'due today task')}</small></span><ArrowRight size={17}/>
+          </Link>
           <Link to="/clients" className={urgent.isError || urgent.data?.total ? 'today-priority-card is-warning' : 'today-priority-card'}>
             <span className="today-priority-icon"><UserRoundPlus size={19}/></span><span className="today-priority-copy"><strong>Review urgent enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.isError ? 'Could not check enquiries — verify in CRM' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={17}/>
           </Link>
