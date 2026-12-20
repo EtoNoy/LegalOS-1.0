@@ -738,3 +738,29 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 4. Apply the documented visual language to Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing without changing their domain workflows or access boundaries.
 5. Run `docs/SMALL-FIRM-USABILITY-TEST.md` with a representative lawyer using synthetic data only, then fix the highest-impact observed friction.
 6. Continue the Document Centre security/integrity, staging, Australian data-residency and backup/restore gates before any real client-data use.
+
+
+## 34. Shared workspace design consistency pass — 20 December 2026
+
+### Implemented
+
+- Extended `PageHeading` with an optional domain eyebrow and applied clear section labels to Today, Matters, Clients & enquiries, Calendar, Tasks, Document centre and Billing. Page titles, supporting context and action groups now share a consistent hierarchy.
+- Refined the shared `Status` primitive. Critical states such as overdue, rejected, declined, failed, conflict, blocked and expired now use a destructive treatment; pending/awaiting/review states use warning; active/in-progress/paid/received/completed/approved/resolved states use success; other states remain neutral.
+- Applied the shared visual system to record tables, status chips, search/filter controls, empty states, dialogs, buttons and cards. Increased table text and metadata sizes, softened card elevation, improved form focus treatment, and made page heading actions wrap cleanly on narrower viewports.
+- Refined the utility header, breadcrumb, global search, sidebar active states and responsive header spacing.
+- Added `src/components/legalos/primitives.test.tsx` to verify page heading context/actions and semantic status classifications.
+- Updated `docs/DESIGN-SYSTEM.md` and the development roadmap to capture the expanded shared component scope.
+
+### Validation status
+
+- This pass is source-level implementation only. The authenticated browser session is still unavailable in this conversation; there has been no rendered UI review, computed-colour contrast measurement or user test. Continue to treat these as open acceptance gates.
+- No domain workflow, server function, permission boundary, database migration or production data was intentionally changed in this pass.
+- Run the full CI suite for the latest commit before calling this pass verified.
+
+### Next design work
+
+1. Check the CI run for the exact latest commit.
+2. Visually inspect every primary page at desktop, tablet and mobile sizes, in light and dark mode.
+3. Refine the specific Today dashboard layout after reviewing it in a real authenticated session.
+4. Review table density, empty states, filter discoverability, forms, detail panels and modal behaviour page by page.
+5. Conduct a contrast audit against WCAG 2.2 AA and test keyboard-only navigation and reduced-motion preferences.
