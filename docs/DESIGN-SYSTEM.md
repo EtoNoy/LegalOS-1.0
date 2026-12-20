@@ -110,3 +110,30 @@ Still required:
 - Validate compact density and high-contrast preference interactions.
 - Continue page-specific visual refinement across Matters, Clients & enquiries, Calendar, Tasks, Documents and Billing, then review every module in the rendered app.
 - Run the small-firm usability script with a lawyer using synthetic data and record observed issues.
+
+
+## 9. Practice-management benchmark research
+
+The design direction was cross-checked against current official product guidance from established legal practice-management products. These are workflow references, not visual templates to copy.
+
+### What the products emphasise
+
+- **Clio Today:** its current Today experience groups work into *Top priority* and *Upcoming*. Top priority includes overdue and due-today tasks, high-priority work coming due soon, near-term calendar events and automation items waiting for a person's input. Each item keeps its due status and matter context visible. This reinforces the need for LegalOS Today to answer "what needs action now?" before presenting general firm metrics.
+- **Clio task management:** tasks should have a named owner and due date, appear in the matter context and calendar, and make overdue work visible. Clio also documents task privacy by creator, assignee and administrators. LegalOS should keep ownership, due date, matter relationship and permission-aware visibility close to the task.
+- **Smokeball dashboard:** its Daily Digest brings together calendar events, firm tasks and phone messages; it also highlights recently viewed matters, recent activity and an activity timeline. This supports a dashboard that helps a lawyer resume work, not merely inspect counts.
+- **Clio matter workspace:** the matter dashboard brings core matter details, status, key dates, responsible lawyer, contacts, conflict checks and financial context together, with related work organised into matter-specific areas. LegalOS should make the matter the reliable home for its documents, tasks, dates, correspondence and billing history.
+
+### Resulting LegalOS design recommendations
+
+1. Keep the Today page priority-led. Show genuinely urgent tasks and unresolved dates/enquiries before general metrics; distinguish overdue, due today and upcoming rather than relying on a single count.
+2. Every task preview should make the title, due date, responsible person and linked matter easy to scan. A task without a due date or owner should be visibly identified, not silently blended into the queue.
+3. Provide a small "pick up where I left off" area for recently viewed matters or recent activity once there is a reliable, permission-filtered source for it.
+4. Keep dashboard cards as entry points into the underlying record. Do not turn Today into a second, partially editable copy of the matter, task or calendar systems.
+5. Use compact but legible data presentation: clear headings, stable columns, semantic status labels, visible filters and predictable record navigation.
+
+### Sources
+
+- Clio, [Navigate Today Page](https://help.clio.com/hc/en-us/articles/57690406623643-Navigate-Today-Page) (updated October 2026).
+- Clio, [Legal task management](https://www.clio.com/features/task-management/).
+- Smokeball Australia, [Introducing the All-New Smokeball Dashboard](https://www.smokeball.com.au/blog/introducing-the-all-new-smokeball-dashboard).
+- Clio, [Get Started With Matters](https://help.clio.com/hc/en-au/articles/9285920226075-Get-Started-With-Matters).
