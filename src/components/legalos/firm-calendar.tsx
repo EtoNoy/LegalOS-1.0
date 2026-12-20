@@ -307,7 +307,7 @@ export function FirmCalendar() {
   };
 
   return <>
-    <PageHeading title="Calendar" subtitle={`Times in ${zone}`}>
+    <PageHeading eyebrow="SCHEDULE & DEADLINES" title="Calendar" subtitle={`Times in ${zone}`}>
       <Button size="sm" variant="outline" asChild><Link to="/court-list">Court list</Link></Button>
       <CalendarFeedButton/>
       <Button size="sm" variant="outline" asChild><Link to="/tasks"><ListTodo size={14}/> Task manager</Link></Button>
