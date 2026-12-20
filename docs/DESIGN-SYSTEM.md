@@ -140,3 +140,9 @@ The design direction was cross-checked against current official product guidance
 - Clio, [Legal task management](https://www.clio.com/features/task-management/).
 - Smokeball Australia, [Introducing the All-New Smokeball Dashboard](https://www.smokeball.com.au/blog/introducing-the-all-new-smokeball-dashboard).
 - Clio, [Get Started With Matters](https://help.clio.com/hc/en-au/articles/9285920226075-Get-Started-With-Matters).
+
+## Today daily-briefing refinement — 20 December 2026
+
+The Today page uses a clearer briefing hierarchy: the greeting and actionable priority links form one restrained, accent-led surface; practice metrics have stronger numeric hierarchy and a semantic top rule; and the schedule's no-data state is compact and aligned with its explanation rather than occupying a large empty block. Supporting panels retain their existing information and navigation. At tablet widths the supporting column moves below the main work queue, while mobile stacks priority actions and panels. Reduced-motion preferences remain respected.
+
+This is a source-level design refinement. The current authenticated Lovable preview screenshot informed the work, but no connected browser visual comparison, computed-colour contrast audit or lawyer usability test has yet been completed.
