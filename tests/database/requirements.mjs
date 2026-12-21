@@ -90,8 +90,9 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
      values(${firm},${matter},'Mention',now()+interval '30 days') returning id`,
   );
   const otherMatter = await owner.query(
-    `insert into matters(firm_id,title) values(${firm},'Separate matter') returning id`,
+    `select id from matters where firm_id=${firm} and title='Advice' order by created_at desc limit 1`,
   );
+  assert.equal(otherMatter.rowCount, 1, 'The preceding enquiry-conversion fixture should provide a second matter.');
   const otherEvent = await owner.query(
     `insert into matter_events(firm_id,matter_id,title,starts_at)
      values(${firm},$1,'Other matter mention',now()+interval '35 days') returning id`,
