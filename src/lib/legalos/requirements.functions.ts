@@ -75,7 +75,7 @@ export const getMatterRequirements = createServerFn({ method: 'GET' })
     setResponseHeader('Cache-Control', 'private, no-store');
     const db = context.supabase as any;
     await assertMatterAccess(db, data.firmId, data.matterId);
-    const [requirements, sources, history] = await Promise.all([
+    const [requirements, sources, history, applications] = await Promise.all([
       db.from('matter_requirements').select('*')
         .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 199),
@@ -85,14 +85,19 @@ export const getMatterRequirements = createServerFn({ method: 'GET' })
       db.from('matter_requirement_history').select('*')
         .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 499),
+      db.from('firm_requirement_template_applications').select('template_id,template_version,applied_at,result_summary')
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+        .order('applied_at', { ascending: false }).range(0, 199),
     ]);
     fail(requirements.error);
     fail(sources.error);
     fail(history.error);
+    fail(applications.error);
     return {
       requirements: requirements.data ?? [],
       sources: sources.data ?? [],
       history: history.data ?? [],
+      applications: applications.data ?? [],
     };
   });
 
