@@ -48,6 +48,7 @@
     "create_default_crm_pipeline_for_firm()",
     "handle_new_user()",
     "lock_matter_access_for_write()",
+    "record_matter_requirement_history()",
     "seed_matter_document_folders()",
     "write_audit_event()"
   ],

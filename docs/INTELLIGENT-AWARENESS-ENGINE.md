@@ -327,12 +327,12 @@ As of the first persistent requirement slice:
 
 - The deterministic temporal evaluator exists in `src/lib/legalos/temporal-awareness.ts` with unit tests and is used for task timing in Matter Preparation.
 - The Matter Preparation panel displays recorded matter context neutrally; unrecorded fields are not automatically failed readiness checks.
-- Migration `20261221133000_matter_requirement_lifecycle.sql` adds matter-scoped requirement records, typed links to existing matter/client/event/task/document/communication/disclosure/evidence records, and append-only lifecycle/source history.
-- Applicability, activation, progress and four independent timing fields are stored separately. New requirements default to unassessed, not triggered and not started.
+- Migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql` add matter-scoped requirement records, typed links to existing matter/client/event/task/document/communication/disclosure/evidence records, per-field timing provenance, optional IANA time-zone context and append-only lifecycle/source history.
+- Applicability, activation, progress and four independent timing fields are stored separately. Each timing field can carry its own provenance, and an optional validated IANA time zone preserves local wall-clock context. New requirements default to unassessed, not triggered and not started.
 - Template keys are unique per matter or court appearance so repeated generation can be idempotent.
 - Assignment validation, immutable creation identity, resolution timestamps, source-to-matter validation, firm membership, matter ethical walls and matter-write serialization are enforced in PostgreSQL.
 - Requirement history is written by a restricted trigger and omits document/communication bodies and free-form descriptions.
-- Requirements and provenance links are soft-lifecycle/append-only through the authenticated API; ordinary users cannot delete requirement records, edit source links or write history directly.
+- Source-link identity is immutable; authorised users can soft-detach an incorrect link, and the detach is recorded in history. A corrected link is a new row. Ordinary users cannot delete requirement records, edit source identity or write history directly.
 - Event-driven activation, application-side workflows/UI, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
 
 This is a persistence and security foundation, not a completed Awareness Engine or a claim that the migration is deployed to a hosted project.

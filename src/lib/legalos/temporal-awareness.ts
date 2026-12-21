@@ -137,3 +137,42 @@ export function evaluateRequirementTiming(
   if (requirement.progress === 'waiting') return empty('waiting', false, nextRelevantAt);
   return empty('not_due', false, nextRelevantAt);
 }
+
+
+/** Database shape used by the persistent requirement tables. */
+export type PersistedRequirementTimingInput = {
+  applicability_state: RequirementApplicability;
+  activation_state: RequirementActivation;
+  progress_state: RequirementProgress;
+  expected_at?: string | null;
+  due_at?: string | null;
+  follow_up_at?: string | null;
+  review_at?: string | null;
+  waiting_on?: string | null;
+  time_zone?: string | null;
+  timing_sources?: Partial<Record<'expected_at' | 'due_at' | 'follow_up_at' | 'review_at', RequirementTimingSource>> | null;
+};
+
+/** Adapt a persisted row to the pure evaluator without changing its semantics. */
+export function evaluatePersistedRequirementTiming(
+  requirement: PersistedRequirementTimingInput,
+  options: { now?: Date; upcomingWithinMs?: number } = {},
+): RequirementTimingEvaluation {
+  const sources = requirement.timing_sources ?? {};
+  return evaluateRequirementTiming({
+    applicability: requirement.applicability_state,
+    activation: requirement.activation_state,
+    progress: requirement.progress_state,
+    expectedAt: requirement.expected_at,
+    dueAt: requirement.due_at,
+    followUpAt: requirement.follow_up_at,
+    reviewAt: requirement.review_at,
+    waitingOn: requirement.waiting_on,
+    timingSources: {
+      expectedAt: sources.expected_at,
+      dueAt: sources.due_at,
+      followUpAt: sources.follow_up_at,
+      reviewAt: sources.review_at,
+    },
+  }, options);
+}

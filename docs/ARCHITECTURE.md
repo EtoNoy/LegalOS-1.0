@@ -122,17 +122,21 @@ The Awareness Engine is the shared domain capability for understanding requireme
 
 ### Current implementation
 
-- `src/lib/legalos/temporal-awareness.ts` provides a pure deterministic evaluator for applicability, activation, progress, expected dates, actual due dates, follow-up dates and review dates.
-- The evaluator deliberately does not treat unassessed, not-applicable or not-triggered requirements as missing, and does not turn a passed expected response date into an overdue alert without an explicit follow-up or actual due date.
-- The Matter Preparation workspace uses the evaluator for task deadlines and presents unrecorded matter context neutrally rather than as a fixed readiness score.
-- Existing tasks, court events, disclosure, evidence and document records remain the current source of operational data.
+- `src/lib/legalos/temporal-awareness.ts` provides a pure deterministic evaluator for applicability, activation, progress, expected dates, actual due dates, follow-up dates and review dates, plus an adapter for persisted requirement rows.
+- The evaluator keeps unassessed, not-applicable and not-triggered requirements quiet; a passed expected response date alone does not become overdue.
+- The Matter Preparation workspace uses the evaluator for task deadlines and presents unrecorded matter context neutrally.
+- Migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql` add `matter_requirements`, `matter_requirement_sources` and `matter_requirement_history`, then extend them with per-field timing provenance, validated IANA time zones and soft-detachable source links.
+- Requirement records are matter-scoped, link optionally to a court event, and separate origin, applicability, activation, progress, waiting party, expected time, due time, follow-up time, review time, per-field timing provenance and optional validated IANA time zone.
+- Typed source links validate that the referenced existing matter/client/event/task/document/communication/disclosure/evidence record belongs to the same firm and matter. They store a short label, not copied source content. Link identity is immutable; authorised users can soft-detach a link, and that action is retained in history.
+- Database triggers validate active assignees, immutable creation identity, resolution metadata, timezone names, source-to-matter relationships, and serialize writes with ethical-wall changes.
+- RLS policies independently enforce active firm membership and matter access. Authenticated users can read/create/update requirements, append source links, detach active source links and read history; ordinary users cannot delete requirements, change source identity or write history directly.
 
 ### Not yet implemented
 
-- A persistent requirement entity and its RLS/ethical-wall policies.
-- Requirement templates, applicability rules and event-driven activation.
-- Requirement-to-task/document/communication/evidence links and resolution history.
-- Scheduled follow-up and review processing.
+- Application-side requirement services, UI, source navigation and lawyer confirmation flows.
+- Versioned requirement template definitions, applicability rules and automatic activation/reassessment.
+- Event-driven reassessment when court dates, orders, tasks, documents or communications change.
+- Scheduled follow-up/review processing and firm-local business-day calculations.
 - Unified awareness aggregation for Today and matter workspaces.
 - AI interpretation or automatic completion suggestions.
 

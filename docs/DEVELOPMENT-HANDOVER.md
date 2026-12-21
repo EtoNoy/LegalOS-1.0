@@ -958,14 +958,14 @@ Not yet implemented:
 - Reused the existing matter, task, event, document, communication, disclosure and evidence records. No duplicate task/document/correspondence tables were introduced.
 - Chose a matter-scoped requirement record with independent origin, applicability, activation, progress and timing fields. New rows default to unassessed, not_triggered, not_started so creating a matter or a requirement does not create immediate missing-information alerts.
 - Kept expected response, actual due, explicit follow-up and review instants separate. Only an explicit due/follow-up/review time can cause the temporal evaluator to request attention.
-- Added typed source links with same-firm/same-matter validation and a short provenance label; document and communication bodies are not copied.
-- Added append-only lifecycle/source history snapshots that omit descriptions and source contents. Existing generic audit logging remains in place.
+- Added typed source links with same-firm/same-matter validation and a short provenance label; document and communication bodies are not copied. Source identity is immutable, but an authorised user can soft-detach an incorrect link; detachment is retained in history.
+- Added append-only lifecycle/source history snapshots that omit descriptions and source contents. Source links retain per-field timing provenance, optional validated IANA timezone context, and explicit link/detach events. Existing generic audit logging remains in place.
 - Kept the requirement matter identity immutable, validated assignees against active firm membership, and reused the established matter-row locking trigger to serialize writes against ethical-wall changes.
 - Template keys are unique per matter or per court appearance, supporting idempotent generation without duplicate requirements.
 
 ### Implemented
 
-- Added forward-only migration `20261221133000_matter_requirement_lifecycle.sql`:
+- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql`:
   - `matter_requirements`
   - `matter_requirement_sources`
   - `matter_requirement_history`
@@ -974,8 +974,11 @@ Not yet implemented:
   - restricted history-writing trigger
   - firm/matter RLS and ethical-wall enforcement
   - matter-write serialization and query indexes
+  - per-field timing provenance and validated IANA time-zone context
+  - immutable source identity with audited soft-detachment/relinking
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
-- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, task/event source links, same-matter source validation, court-event binding, template idempotency, dismissal reason, server-set resolution metadata, active-member assignment, append-only source/history permissions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
+- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, task/event source links, same-matter source validation, court-event binding, template idempotency, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
+- Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
 - Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
 
 ### Files changed
@@ -983,6 +986,9 @@ Not yet implemented:
 - `supabase/migrations/20261221133000_matter_requirement_lifecycle.sql` (new)
 - `tests/database/requirements.mjs` (new)
 - `tests/database/verify.mjs`
+- `tests/database/definers.json`
+- `src/lib/legalos/temporal-awareness.ts`
+- `src/lib/legalos/temporal-awareness.test.ts`
 - `docs/INTELLIGENT-AWARENESS-ENGINE.md`
 - `docs/DEVELOPMENT-ROADMAP.md`
 - `docs/ARCHITECTURE.md`
@@ -991,13 +997,13 @@ Not yet implemented:
 ### Verification and deployment boundary
 
 - The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
-- The disposable PostgreSQL suite is wired to replay the migration and exercise real PostgreSQL RLS, triggers and constraints in CI. Final CI result for this commit will be recorded after GitHub Actions completes.
+- The disposable PostgreSQL suite replays both migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. The first run caught a missing trigger-function allowlist entry (`record_matter_requirement_history()`); the allowlist is now corrected and the next CI run will verify the complete suite.
 - Generated Supabase TypeScript database types have not been regenerated; no application code currently queries the new tables.
 - No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
 
 ### Remaining work
 
-1. Run the migration and new access-control tests in the disposable PostgreSQL CI cluster; fix every failure before proceeding.
+1. Re-run the disposable PostgreSQL CI suite after the trigger-function allowlist correction; fix every remaining failure before proceeding.
 2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
 3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
 4. Build application-side requirement services and UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources.

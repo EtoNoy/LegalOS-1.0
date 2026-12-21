@@ -38,7 +38,8 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   await solicitor.query(
     `update matter_requirements
       set applicability_state='applicable',activation_state='active',
-          progress_state='waiting',waiting_on='Prosecution',expected_at=now()-interval '2 days'
+          progress_state='waiting',waiting_on='Prosecution',expected_at=now()-interval '2 days',
+          timing_sources='{\"expected_at\":\"expected_response\"}'::jsonb,time_zone='Australia/Sydney'
       where id=$1`,
     [requirement.id],
   );
@@ -49,6 +50,14 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   assert.equal(waiting.rows[0].progress_state, "waiting");
   assert.equal(waiting.rows[0].due_at, null);
   assert.equal(waiting.rows[0].follow_up_at, null);
+  await assert.rejects(
+    solicitor.query("update matter_requirements set timing_sources=$2::jsonb where id=$1", [requirement.id, JSON.stringify({ unknown: "lawyer_set" })]),
+    { code: "23514" },
+  );
+  await assert.rejects(
+    solicitor.query("update matter_requirements set time_zone='Mars/Olympus_Mons' where id=$1", [requirement.id]),
+    /valid IANA time zone/,
+  );
   assert.equal((await history(requirement.id)).length, 2);
 
   // Requirements link to existing operational records; they do not duplicate them.
@@ -56,9 +65,24 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     `insert into tasks(firm_id,matter_id,title,due_at)
      values(${firm},${matter},'Review disclosure',now()+interval '2 days') returning id`,
   );
+  const firstSource = await solicitor.query(
+    `insert into matter_requirement_sources(firm_id,matter_id,requirement_id,source_type,source_record_id,source_label)
+     values(${firm},${matter},$1,'task',$2,'Review disclosure task') returning id`,
+    [requirement.id, task.rows[0].id],
+  );
+  const detached = await solicitor.query(
+    "update matter_requirement_sources set detached_at=now() where id=$1 returning detached_at,detached_by",
+    [firstSource.rows[0].id],
+  );
+  assert.ok(detached.rows[0].detached_at);
+  assert.equal(detached.rows[0].detached_by, (await solicitor.query("select auth.uid() id")).rows[0].id);
+  assert.equal(
+    (await solicitor.query("update matter_requirement_sources set detached_at=now() where id=$1", [firstSource.rows[0].id])).rowCount,
+    0,
+  );
   await solicitor.query(
     `insert into matter_requirement_sources(firm_id,matter_id,requirement_id,source_type,source_record_id,source_label)
-     values(${firm},${matter},$1,'task',$2,'Review disclosure task')`,
+     values(${firm},${matter},$1,'task',$2,'Review disclosure task · corrected link')`,
     [requirement.id, task.rows[0].id],
   );
   const event = await solicitor.query(
@@ -127,10 +151,11 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   );
 
   const sourceHistory = await history(requirement.id);
-  assert.equal(sourceHistory.filter((item) => item.event_type === "source_linked").length, 1);
+  assert.equal(sourceHistory.filter((item) => item.event_type === "source_linked").length, 2);
+  assert.equal(sourceHistory.filter((item) => item.event_type === "source_detached").length, 1);
   assert.equal(
-    (await solicitor.query("select source_label from matter_requirement_sources where requirement_id=$1", [requirement.id])).rows[0].source_label,
-    "Review disclosure task",
+    (await solicitor.query("select source_label from matter_requirement_sources where requirement_id=$1 and detached_at is null", [requirement.id])).rows[0].source_label,
+    "Review disclosure task · corrected link",
   );
 
   await solicitor.query("update matter_requirements set progress_state='completed' where id=$1", [requirement.id]);
@@ -193,7 +218,7 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     { code: "42501" },
   );
   await owner.query(grant);
-  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 2);
+  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 3);
 
   const insert = `insert into matter_requirements(firm_id,matter_id,title)
     values(${firm},${matter},'Revocation race test')`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateRequirementTiming, type RequirementTimingInput } from './temporal-awareness';
+import { evaluatePersistedRequirementTiming, evaluateRequirementTiming, type RequirementTimingInput } from './temporal-awareness';
 
 const now = new Date('2026-12-21T00:00:00.000Z');
 const active: RequirementTimingInput = {
@@ -94,5 +94,46 @@ describe('requirement temporal awareness', () => {
       followUpAt: '2026-12-24T00:00:00Z',
     }, { now });
     expect(result.nextRelevantAt).toBe('2026-12-24T00:00:00.000Z');
+  });
+});
+
+
+describe('persisted requirement timing adapter', () => {
+  it('keeps database-default requirements quiet', () => {
+    const result = evaluatePersistedRequirementTiming({
+      applicability_state: 'unassessed',
+      activation_state: 'not_triggered',
+      progress_state: 'not_started',
+    }, { now });
+    expect(result.state).toBe('unassessed');
+    expect(result.attentionRequired).toBe(false);
+  });
+
+  it('maps persisted timing fields and per-field provenance into the evaluator', () => {
+    const result = evaluatePersistedRequirementTiming({
+      applicability_state: 'applicable',
+      activation_state: 'active',
+      progress_state: 'waiting',
+      expected_at: '2026-12-20T10:00:00+11:00',
+      waiting_on: 'Prosecution',
+      timing_sources: { expected_at: 'expected_response' },
+    }, { now });
+    expect(result.state).toBe('waiting');
+    expect(result.attentionRequired).toBe(false);
+    expect(result.waitingOn).toBe('Prosecution');
+    expect(result.timingSources.expectedAt).toBe('expected_response');
+  });
+
+  it('treats persisted explicit due instants as overdue at the correct UTC instant', () => {
+    const result = evaluatePersistedRequirementTiming({
+      applicability_state: 'applicable',
+      activation_state: 'active',
+      progress_state: 'not_started',
+      due_at: '2026-12-20T23:59:00Z',
+      time_zone: 'Australia/Sydney',
+      timing_sources: { due_at: 'court_order' },
+    }, { now });
+    expect(result.state).toBe('overdue');
+    expect(result.timingSources.dueAt).toBe('court_order');
   });
 });
