@@ -251,3 +251,78 @@ export const reviewMatterRequirementTemplateItemInputSchema = z.object({
   decision: z.enum(['kept_current','updated_to_template','retained_removed','marked_not_applicable']),
 }).strict();
 export type ReviewMatterRequirementTemplateItemInput = z.output<typeof reviewMatterRequirementTemplateItemInputSchema>;
+
+
+export type TemplateReconciliationRequirement = {
+  id: string;
+  template_id: string | null;
+  template_version: number | null;
+  template_reviewed_version: number | null;
+  template_review_decision: string | null;
+  title: string;
+};
+export type TemplateReconciliationApplication = {
+  template_id: string;
+  template_version: number;
+  applied_at: string;
+  result_summary: {
+    changed_existing?: Array<{
+      requirement_id: string; previous_title: string; proposed_title: string;
+      proposed_description: string | null;
+    }>;
+    removed_existing?: Array<{ requirement_id: string; title: string }>;
+  };
+};
+export type TemplateReconciliationQueueItem = {
+  kind: 'changed' | 'removed';
+  requirementId: string;
+  templateId: string;
+  templateVersion: number;
+  title: string;
+  previousTitle?: string;
+  proposedTitle?: string;
+  proposedDescription?: string | null;
+};
+
+export function buildTemplateReconciliationQueue(
+  requirements: TemplateReconciliationRequirement[],
+  applications: TemplateReconciliationApplication[],
+): TemplateReconciliationQueueItem[] {
+  const byId = new Map(requirements.map(requirement => [requirement.id, requirement]));
+  const latestByTemplate = new Map<string, TemplateReconciliationApplication>();
+  for (const application of applications) {
+    const previous = latestByTemplate.get(application.template_id);
+    if (!previous || application.template_version > previous.template_version
+      || (application.template_version === previous.template_version
+        && Date.parse(application.applied_at) > Date.parse(previous.applied_at))) {
+      latestByTemplate.set(application.template_id, application);
+    }
+  }
+
+  const queue: TemplateReconciliationQueueItem[] = [];
+  for (const application of latestByTemplate.values()) {
+    for (const changed of application.result_summary.changed_existing ?? []) {
+      const requirement = byId.get(changed.requirement_id);
+      if (!requirement || requirement.template_id !== application.template_id) continue;
+      if ((requirement.template_reviewed_version ?? requirement.template_version ?? 0) >= application.template_version) continue;
+      queue.push({
+        kind: 'changed', requirementId: requirement.id, templateId: application.template_id,
+        templateVersion: application.template_version, title: requirement.title,
+        previousTitle: changed.previous_title, proposedTitle: changed.proposed_title,
+        proposedDescription: changed.proposed_description,
+      });
+    }
+    for (const removed of application.result_summary.removed_existing ?? []) {
+      const requirement = byId.get(removed.requirement_id);
+      if (!requirement || requirement.template_id !== application.template_id) continue;
+      if ((requirement.template_reviewed_version ?? requirement.template_version ?? 0) >= application.template_version) continue;
+      if (requirement.template_review_decision === 'retained_removed'
+        || requirement.template_review_decision === 'marked_not_applicable') continue;
+      queue.push({
+        kind: 'removed', requirementId: requirement.id, templateId: application.template_id,
+        templateVersion: application.template_version, title: requirement.title,
+      });
+    }
+  }
+  return queue.sort((a, b) => a.title.localeCompare(b.title));
+}
