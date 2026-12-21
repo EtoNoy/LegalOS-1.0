@@ -335,6 +335,7 @@ As of the first persistent requirement slice:
 - Source-link identity is immutable; authorised users can soft-detach an incorrect link, and the detach is recorded in history. A corrected link is a new row. Ordinary users cannot delete requirement records, edit source identity or write history directly.
 - Authenticated server functions now support matter-scoped requirement reads, creation, updates, source linking and audited source detachment; strict input schemas reject invalid states and timezone-free instants.
 - Authenticated users can create lawyer-origin requirements and record lawyer-set/expected-response timing provenance only. Court-order, procedural-template, firm-template and AI-derived origins are reserved for trusted generators; template identity cannot be forged through ordinary client writes.
-- Matter workspace UI, event-driven activation, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
+- A first Matter Preparation panel now supports manual requirement creation, applicability/activation, waiting/follow-up, completion, timing edits, source linking/detachment and a per-requirement history view.
+- Event-driven activation, automatic document/email matching, richer appearance-specific templates, AI interpretation and the unified Today awareness queue are **not yet implemented**.
 
 This is a persistence and security foundation, not a completed Awareness Engine or a claim that the migration is deployed to a hosted project.

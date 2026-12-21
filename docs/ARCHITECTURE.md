@@ -131,11 +131,12 @@ The Awareness Engine is the shared domain capability for understanding requireme
 - Database triggers validate active assignees, immutable creation identity, resolution metadata, timezone names, source-to-matter relationships, and serialize writes with ethical-wall changes.
 - RLS policies independently enforce active firm membership and matter access. Authenticated users can read/create/update requirements, append source links, detach active source links and read history; ordinary users cannot delete requirements, change source identity or write history directly.
 - `src/lib/legalos/requirements.functions.ts` exposes authenticated server functions for scoped reads, create/update, source linking and detachment. Strict schemas require timezone-qualified instants and preserve quiet defaults.
+- `src/components/legalos/matter-requirements.tsx` is embedded in Matter Preparation and supports manual requirement creation, assessment, activation, waiting/follow-up, completion, timing edits, source linking/detachment and a per-requirement history view.
 - Database triggers and input schemas restrict authenticated users to lawyer-origin requirements and lawyer-set/expected-response timing provenance; higher-authority origins and template identity are reserved for trusted generators.
 
 ### Not yet implemented
 
-- Application-side requirement services, UI, source navigation and lawyer confirmation flows.
+- Richer dismissal/reopen and confirmation flows, plus global Today awareness aggregation.
 - Versioned requirement template definitions, applicability rules and automatic activation/reassessment.
 - Event-driven reassessment when court dates, orders, tasks, documents or communications change.
 - Scheduled follow-up/review processing and firm-local business-day calculations.

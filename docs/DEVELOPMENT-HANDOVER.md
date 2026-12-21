@@ -979,6 +979,7 @@ Not yet implemented:
   - authenticated-origin restriction: ordinary users can create lawyer-origin requirements only; court/procedural/template/AI origins and higher-authority timing provenance are reserved for trusted generators
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
 - Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
+- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The first UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history.
 - Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
 - Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, task/event source links, same-matter source validation, court-event binding, template idempotency through a trusted database principal, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
 - Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
@@ -992,6 +993,10 @@ Not yet implemented:
 - `tests/database/definers.json`
 - `src/lib/legalos/requirements.functions.ts` (new)
 - `src/lib/legalos/requirements-utils.ts` (new)
+- `src/components/legalos/matter-requirements.tsx` (new)
+- `src/components/legalos/matter-preparation.tsx`
+- `src/components/legalos/client-matter-workspace.tsx`
+- `src/components/legalos/matter-preparation.test.tsx`
 - `src/lib/legalos/requirements-utils.test.ts` (new)
 - `src/lib/legalos/temporal-awareness.ts`
 - `src/lib/legalos/temporal-awareness.test.ts`
@@ -1004,7 +1009,7 @@ Not yet implemented:
 
 - The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
 - The disposable PostgreSQL suite replays both migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. The first run caught a missing trigger-function allowlist entry (`record_matter_requirement_history()`); the allowlist was corrected. The second run reached the new requirement tests and caught a fixture setup issue: directly inserting an auxiliary matter is correctly denied by the restrictive matter-insert policy. The test now reuses the second matter created by the preceding enquiry-conversion fixture, avoiding a bypass of the normal matter-creation workflow.
-- Generated Supabase TypeScript database types have not been regenerated; no application code currently queries the new tables.
+- Generated Supabase TypeScript database types have not been regenerated. The new server functions currently use a narrowly scoped `any` cast for the new tables until the established Supabase CLI type-generation workflow is run; regenerate types before expanding the integration.
 - No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
 
 ### Remaining work
@@ -1012,7 +1017,7 @@ Not yet implemented:
 1. Re-run the disposable PostgreSQL CI suite after the fixture now reuses the legitimate conversion-created matter; fix every remaining failure before proceeding.
 2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
 3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
-4. Build matter workspace UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources; the authenticated server functions and strict input contracts now exist.
+4. Extend the first Matter Preparation panel with reasoned dismissal/reopen, richer source navigation and explicit lawyer confirmation flows; add a firm-wide Today awareness queue.
 5. Implement versioned appearance templates and idempotent requirement reconciliation; do not infer legal applicability from a generic checklist.
 6. Add event-driven reassessment and scheduled follow-up/review processing.
 7. Surface deduplicated, correctly timed requirements in Today and matter workspaces.

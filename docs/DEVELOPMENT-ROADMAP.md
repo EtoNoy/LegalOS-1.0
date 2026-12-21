@@ -173,7 +173,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [x] Add validated links to existing matters, clients, court events, tasks, documents, communications, disclosure and evidence records without copying their contents or creating duplicate work records; incorrect links can be soft-detached with history.
 - [x] Restrict authenticated requirement creation to lawyer-origin records and lawyer-set/expected-response timing provenance; reserve court/procedural/template/AI provenance for trusted generators.
 - [x] Add authenticated server functions and strict input contracts for matter-scoped requirement reads, creation, updates, source linking and source detachment.
-- [ ] Build matter workspace UI for requirement assessment, confirmation, resolution and source navigation.
+- [x] Build the first Matter Preparation UI for requirement creation, applicability/activation, waiting/follow-up, completion, timing edits, source navigation/detachment and history.
+- [ ] Add richer dismissal/reopen workflows, appearance-specific template review and a firm-wide Today awareness queue.
 - [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
 - [ ] Introduce explicit follow-up and review scheduling with timezone-aware business-day rules where required.
 - [ ] Replace static court-preparation completeness checks with appearance-specific, source-grounded requirements and lawyer confirmation.

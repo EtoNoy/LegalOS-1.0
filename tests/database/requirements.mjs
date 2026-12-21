@@ -139,8 +139,8 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   await assert.rejects(
     solicitor.query(
       `insert into matter_requirements(
-        firm_id,matter_id,matter_event_id,title,origin,template_key,template_version
-      ) values (${firm},${matter},$1,'Wrong matter event','procedural_template','court.wrong-event',1)`,
+        firm_id,matter_id,matter_event_id,title,origin
+      ) values (${firm},${matter},$1,'Wrong matter event','lawyer')`,
       [otherEvent.rows[0].id],
     ),
     { code: "23503" },

@@ -5,7 +5,7 @@ import { CalendarClock, CheckCircle2, CircleHelp, Clock3, Link2, Plus, RefreshCw
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useScheduleZone } from '@/components/legalos/schedule-zone';
-import { deadlineInstant } from '@/lib/legalos/scheduling';
+import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { evaluatePersistedRequirementTiming, type PersistedRequirementTimingInput, type RequirementTimingSource } from '@/lib/legalos/temporal-awareness';
 import {
   createMatterRequirement,
@@ -101,6 +101,9 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [description, setDescription] = useState('');
   const [dueInput, setDueInput] = useState('');
   const [expectedInput, setExpectedInput] = useState('');
+  const [reviewInput, setReviewInput] = useState('');
+  const [timingEditId, setTimingEditId] = useState<string | null>(null);
+  const [timingDrafts, setTimingDrafts] = useState<Record<string, { expectedAt: string; dueAt: string; followUpAt: string; reviewAt: string }>>({});
   const [assignee, setAssignee] = useState('');
   const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
   const [waitingChoices, setWaitingChoices] = useState<Record<string, { party: string; followUp: string }>>({});
@@ -156,15 +159,17 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     try {
       const dueAt = dueInput ? deadlineInstant(dueInput, zone) : null;
       const expectedAt = expectedInput ? deadlineInstant(expectedInput, zone) : null;
+      const reviewAt = reviewInput ? deadlineInstant(reviewInput, zone) : null;
       const timingSources: Partial<Record<'expected_at' | 'due_at' | 'follow_up_at' | 'review_at', RequirementTimingSource>> = {};
       if (dueAt) timingSources.due_at = 'lawyer_set';
       if (expectedAt) timingSources.expected_at = 'expected_response';
+      if (reviewAt) timingSources.review_at = 'lawyer_set';
       await createMutation.mutateAsync({
         firmId, matterId, title, description: description || null, origin: 'lawyer',
         applicabilityState: 'applicable', activationState: 'active', progressState: 'not_started',
-        dueAt, expectedAt, timingSources, timeZone: zone, assignedTo: assignee || null,
+        dueAt, expectedAt, reviewAt, timingSources, timeZone: zone, assignedTo: assignee || null,
       });
-      setTitle(''); setDescription(''); setDueInput(''); setExpectedInput(''); setAssignee(''); setAdding(false);
+      setTitle(''); setDescription(''); setDueInput(''); setExpectedInput(''); setReviewInput(''); setAssignee(''); setAdding(false);
     } catch (error) {
       toast.error(errorText(error));
     }
@@ -186,6 +191,42 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         waitingOn: choice.party || null, followUpAt, timingSources, timeZone: zone,
       });
       toast.success('Waiting details updated.');
+    } catch {
+      // The mutation's onError handler presents the server validation message.
+    }
+  };
+
+  const beginTimingEdit = (requirement: Requirement, itemZone: string) => {
+    setTimingEditId(requirement.id);
+    setTimingDrafts(current => ({
+      ...current,
+      [requirement.id]: {
+        expectedAt: wallInput(requirement.expected_at ?? null, itemZone),
+        dueAt: wallInput(requirement.due_at ?? null, itemZone),
+        followUpAt: wallInput(requirement.follow_up_at ?? null, itemZone),
+        reviewAt: wallInput(requirement.review_at ?? null, itemZone),
+      },
+    }));
+  };
+
+  const saveTimingEdit = async (requirement: Requirement, itemZone: string) => {
+    const draft = timingDrafts[requirement.id];
+    if (!draft) return;
+    try {
+      const expectedAt = draft.expectedAt ? deadlineInstant(draft.expectedAt, itemZone) : null;
+      const dueAt = draft.dueAt ? deadlineInstant(draft.dueAt, itemZone) : null;
+      const followUpAt = draft.followUpAt ? deadlineInstant(draft.followUpAt, itemZone) : null;
+      const reviewAt = draft.reviewAt ? deadlineInstant(draft.reviewAt, itemZone) : null;
+      const timingSources: Partial<Record<'expected_at' | 'due_at' | 'follow_up_at' | 'review_at', RequirementTimingSource>> = { ...(requirement.timing_sources ?? {}) };
+      if (expectedAt) timingSources.expected_at = 'expected_response'; else delete timingSources.expected_at;
+      if (dueAt) timingSources.due_at = 'lawyer_set'; else delete timingSources.due_at;
+      if (followUpAt) timingSources.follow_up_at = 'lawyer_set'; else delete timingSources.follow_up_at;
+      if (reviewAt) timingSources.review_at = 'lawyer_set'; else delete timingSources.review_at;
+      await updateMutation.mutateAsync({
+        firmId, matterId, id: requirement.id,
+        expectedAt, dueAt, followUpAt, reviewAt, timingSources, timeZone: itemZone,
+      });
+      setTimingEditId(null);
     } catch {
       // The mutation's onError handler presents the server validation message.
     }
@@ -241,9 +282,10 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     {adding && <form className="mt-4 rounded-md border p-3 space-y-3" onSubmit={submitNew}>
       <div><label className="field-label" htmlFor="requirement-title">What needs to be done or confirmed?</label><input id="requirement-title" className="field mt-1 w-full" value={title} onChange={event => setTitle(event.target.value)} maxLength={200} required placeholder="e.g. Confirm client instructions"/></div>
       <div><label className="field-label" htmlFor="requirement-description">Context (optional)</label><textarea id="requirement-description" className="field mt-1 w-full min-h-16" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} placeholder="Why is this relevant? What are we waiting for?"/></div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div><label className="field-label" htmlFor="requirement-expected">Expected response (optional)</label><input id="requirement-expected" type="datetime-local" className="field mt-1 w-full" value={expectedInput} onChange={event => setExpectedInput(event.target.value)}/><p className="muted-copy text-xs mt-1">An expectation is not an overdue deadline.</p></div>
         <div><label className="field-label" htmlFor="requirement-due">Actual due date/time (optional)</label><input id="requirement-due" type="datetime-local" className="field mt-1 w-full" value={dueInput} onChange={event => setDueInput(event.target.value)}/></div>
+        <div><label className="field-label" htmlFor="requirement-review">Review again (optional)</label><input id="requirement-review" type="datetime-local" className="field mt-1 w-full" value={reviewInput} onChange={event => setReviewInput(event.target.value)}/></div>
       </div>
       <div><label className="field-label" htmlFor="requirement-assignee">Responsible person</label><select id="requirement-assignee" className="select-field mt-1 w-full" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select></div>
       <p className="muted-copy text-xs">This manually added requirement is marked applicable and active because you are explicitly creating it. LegalOS does not generate missing-information alerts for unrecorded fields.</p>
@@ -283,6 +325,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             {requirement.waiting_on && <span>Waiting on: {requirement.waiting_on}</span>}
           </div>
           {!isResolved && <div className="flex flex-wrap gap-2 mt-3">
+            <Button size="sm" variant="ghost" disabled={isPending} onClick={() => timingEditId === requirement.id ? setTimingEditId(null) : beginTimingEdit(requirement, zoneForItem)}>Adjust timing</Button>
             {requirement.applicability_state === 'unassessed' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'applicable', activationState: 'active' })}>Mark applicable</Button>}
             {requirement.applicability_state !== 'not_applicable' && <Button size="sm" variant="ghost" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'not_applicable', activationState: 'not_triggered', progressState: 'not_started', waitingOn: null, followUpAt: null })}>Not applicable</Button>}
             {requirement.applicability_state === 'not_applicable' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'applicable', activationState: 'active' })}>Reassess applicability</Button>}
@@ -290,6 +333,17 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             {requirement.activation_state === 'active' && requirement.progress_state === 'not_started' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'in_progress' })}>Start</Button>}
             {requirement.activation_state === 'active' && requirement.progress_state !== 'waiting' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'waiting' })}>Waiting</Button>}
             {requirement.activation_state === 'active' && <Button size="sm" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'completed' })}><CheckCircle2 size={14}/> Complete</Button>}
+          </div>}
+          {!isResolved && timingEditId === requirement.id && <div className="mt-3 rounded-md bg-muted/30 p-3 space-y-2">
+            <div className="text-sm font-medium">Timing and reassessment</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="text-xs muted-copy">Expected response<input type="datetime-local" className="field mt-1 w-full" value={timingDrafts[requirement.id]?.expectedAt ?? ''} onChange={event => setTimingDrafts(current => ({ ...current, [requirement.id]: { ...(current[requirement.id] ?? { expectedAt: '', dueAt: '', followUpAt: '', reviewAt: '' }), expectedAt: event.target.value } }))}/></label>
+              <label className="text-xs muted-copy">Actual due date/time<input type="datetime-local" className="field mt-1 w-full" value={timingDrafts[requirement.id]?.dueAt ?? ''} onChange={event => setTimingDrafts(current => ({ ...current, [requirement.id]: { ...(current[requirement.id] ?? { expectedAt: '', dueAt: '', followUpAt: '', reviewAt: '' }), dueAt: event.target.value } }))}/></label>
+              <label className="text-xs muted-copy">Follow-up date/time<input type="datetime-local" className="field mt-1 w-full" value={timingDrafts[requirement.id]?.followUpAt ?? ''} onChange={event => setTimingDrafts(current => ({ ...current, [requirement.id]: { ...(current[requirement.id] ?? { expectedAt: '', dueAt: '', followUpAt: '', reviewAt: '' }), followUpAt: event.target.value } }))}/></label>
+              <label className="text-xs muted-copy">Review date/time<input type="datetime-local" className="field mt-1 w-full" value={timingDrafts[requirement.id]?.reviewAt ?? ''} onChange={event => setTimingDrafts(current => ({ ...current, [requirement.id]: { ...(current[requirement.id] ?? { expectedAt: '', dueAt: '', followUpAt: '', reviewAt: '' }), reviewAt: event.target.value } }))}/></label>
+            </div>
+            <p className="muted-copy text-xs">Times are interpreted in {zoneForItem}. Clearing a field removes that timing trigger.</p>
+            <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setTimingEditId(null)}>Cancel</Button><Button size="sm" disabled={isPending} onClick={() => void saveTimingEdit(requirement, zoneForItem)}>Save timing</Button></div>
           </div>}
           {!isResolved && requirement.progress_state === 'waiting' && <div className="mt-3 rounded-md bg-muted/30 p-3 space-y-2">
             <div className="text-sm font-medium flex items-center gap-2"><Clock3 size={14}/> Waiting and follow-up</div>
