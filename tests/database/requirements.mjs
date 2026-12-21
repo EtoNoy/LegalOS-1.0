@@ -116,6 +116,14 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     { code: "42501" },
   );
   await solicitor.query(
+    "update matter_requirements set matter_event_id=$2 where id=$1",
+    [requirement.id, event.rows[0].id],
+  );
+  assert.equal(
+    (await solicitor.query("select matter_event_id from matter_requirements where id=$1", [requirement.id])).rows[0].matter_event_id,
+    event.rows[0].id,
+  );
+  await solicitor.query(
     `insert into matter_requirement_sources(firm_id,matter_id,requirement_id,source_type,source_record_id,source_label)
      values(${firm},${matter},$1,'matter_event',$2,'Mention · upcoming')`,
     [requirement.id, event.rows[0].id],

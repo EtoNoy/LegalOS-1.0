@@ -19,6 +19,10 @@ describe('matter requirement input contracts', () => {
     expect(parsed.activationState).toBe('not_triggered');
     expect(parsed.progressState).toBe('not_started');
     expect(parsed.origin).toBe('lawyer');
+    const eventId = '00000000-0000-4000-8000-000000000099';
+    expect(createMatterRequirementInputSchema.parse({
+      ...base, title: 'Court appearance preparation', matterEventId: eventId,
+    }).matterEventId).toBe(eventId);
     expect(createMatterRequirementInputSchema.safeParse({
       ...base, title: 'Untrusted origin', origin: 'ai_suggestion',
     }).success).toBe(false);

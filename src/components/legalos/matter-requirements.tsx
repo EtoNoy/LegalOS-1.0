@@ -109,6 +109,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [timingDrafts, setTimingDrafts] = useState<Record<string, { expectedAt: string; dueAt: string; followUpAt: string; reviewAt: string }>>({});
   const [assignee, setAssignee] = useState('');
   const [eventId, setEventId] = useState('');
+  const [selectedEventFilter, setSelectedEventFilter] = useState('all');
   const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
   const [waitingChoices, setWaitingChoices] = useState<Record<string, { party: string; followUp: string }>>({});
   const query = useQuery({
@@ -146,9 +147,14 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     requirement,
     timing: evaluatePersistedRequirementTiming(requirement, { now: new Date(checkedAt) }),
   })).sort((a, b) => (statusOrder[a.timing.state] ?? 99) - (statusOrder[b.timing.state] ?? 99)), [requirements, checkedAt]);
-  const attentionCount = evaluated.filter(item => item.timing.attentionRequired).length;
-  const waitingCount = evaluated.filter(item => item.timing.state === 'waiting').length;
-  const unassessedCount = evaluated.filter(item => item.timing.state === 'unassessed').length;
+  const visibleEvaluated = selectedEventFilter === 'all'
+    ? evaluated
+    : selectedEventFilter === 'unlinked'
+      ? evaluated.filter(item => !item.requirement.matter_event_id)
+      : evaluated.filter(item => item.requirement.matter_event_id === selectedEventFilter);
+  const attentionCount = visibleEvaluated.filter(item => item.timing.attentionRequired).length;
+  const waitingCount = visibleEvaluated.filter(item => item.timing.state === 'waiting').length;
+  const unassessedCount = visibleEvaluated.filter(item => item.timing.state === 'unassessed').length;
   const sourceOptions = [
     ...tasks.map(item => ({ value: `task:${item.id}`, label: `Task · ${item.title}` })),
     ...documents.map(item => ({ value: `document:${item.id}`, label: `Document · ${item.name}` })),
@@ -315,9 +321,11 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     {query.isLoading && <p className="muted-copy py-5 text-sm">Loading tracked requirements…</p>}
     {query.error && <div role="alert" className="mt-3 rounded-md border border-destructive/30 p-3 text-sm">Requirements could not be loaded: {errorText(query.error)} <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Try again</Button></div>}
     {!query.isLoading && !query.error && evaluated.length === 0 && <div className="empty-state compact mt-3"><CircleHelp className="mx-auto"/><h3>No tracked requirements yet</h3><p>LegalOS is not assuming anything is missing. Add a requirement when it becomes relevant to this matter.</p></div>}
+    {events.length > 0 && evaluated.length > 0 && <div className="mt-3 max-w-sm"><label className="field-label" htmlFor="requirement-event-filter">Filter by court appearance</label><select id="requirement-event-filter" className="select-field mt-1 w-full" value={selectedEventFilter} onChange={event => setSelectedEventFilter(event.target.value)}><option value="all">All requirements</option><option value="unlinked">Not linked to an appearance</option>{events.map(item => <option key={item.id} value={item.id}>{item.title}{item.starts_at ? ` · ${new Date(item.starts_at).toLocaleDateString('en-AU', { timeZone: zone })}` : ''}</option>)}</select></div>}
+    {!query.isLoading && !query.error && evaluated.length > 0 && visibleEvaluated.length === 0 && <p className="muted-copy py-4 text-sm">No requirements are linked to this court appearance yet.</p>}
 
     <div className="mt-3 space-y-3">
-      {evaluated.map(({ requirement, timing }) => {
+      {visibleEvaluated.map(({ requirement, timing }) => {
         const activeSources = sources.filter(source => source.requirement_id === requirement.id && !source.detached_at);
         const zoneForItem = requirement.time_zone || zone;
         const displayTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' }) : null;
