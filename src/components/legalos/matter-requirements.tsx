@@ -23,7 +23,7 @@ import type {
 
 type TaskOption = { id: string; title: string };
 type DocumentOption = { id: string; name: string };
-type EventOption = { id: string; title: string; kind?: string };
+type EventOption = { id: string; title: string; kind?: string; starts_at?: string };
 type CommunicationOption = { id: string; channel: string; subject: string | null };
 type DisclosureOption = { id: string; title: string };
 type EvidenceOption = { id: string; title: string };
@@ -37,6 +37,7 @@ type Requirement = PersistedRequirementTimingInput & {
   waiting_on: string | null;
   assigned_to: string | null;
   resolution_note: string | null;
+  matter_event_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -107,6 +108,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [dismissNotes, setDismissNotes] = useState<Record<string, string>>({});
   const [timingDrafts, setTimingDrafts] = useState<Record<string, { expectedAt: string; dueAt: string; followUpAt: string; reviewAt: string }>>({});
   const [assignee, setAssignee] = useState('');
+  const [eventId, setEventId] = useState('');
   const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
   const [waitingChoices, setWaitingChoices] = useState<Record<string, { party: string; followUp: string }>>({});
   const query = useQuery({
@@ -169,9 +171,9 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
       await createMutation.mutateAsync({
         firmId, matterId, title, description: description || null, origin: 'lawyer',
         applicabilityState: 'applicable', activationState: 'active', progressState: 'not_started',
-        dueAt, expectedAt, reviewAt, timingSources, timeZone: zone, assignedTo: assignee || null,
+        dueAt, expectedAt, reviewAt, timingSources, timeZone: zone, assignedTo: assignee || null, matterEventId: eventId || null,
       });
-      setTitle(''); setDescription(''); setDueInput(''); setExpectedInput(''); setReviewInput(''); setAssignee(''); setAdding(false);
+      setTitle(''); setDescription(''); setDueInput(''); setExpectedInput(''); setReviewInput(''); setAssignee(''); setEventId(''); setAdding(false);
     } catch (error) {
       toast.error(errorText(error));
     }
@@ -305,6 +307,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         <div><label className="field-label" htmlFor="requirement-review">Review again (optional)</label><input id="requirement-review" type="datetime-local" className="field mt-1 w-full" value={reviewInput} onChange={event => setReviewInput(event.target.value)}/></div>
       </div>
       <div><label className="field-label" htmlFor="requirement-assignee">Responsible person</label><select id="requirement-assignee" className="select-field mt-1 w-full" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select></div>
+      {events.length > 0 && <div><label className="field-label" htmlFor="requirement-court-event">Court appearance (optional)</label><select id="requirement-court-event" className="select-field mt-1 w-full" value={eventId} onChange={event => setEventId(event.target.value)}><option value="">Not linked to a court appearance</option>{events.map(item => <option key={item.id} value={item.id}>{item.title}{item.starts_at ? ` · ${new Date(item.starts_at).toLocaleDateString('en-AU', { timeZone: zone })}` : ''}</option>)}</select></div>}
       <p className="muted-copy text-xs">This manually added requirement is marked applicable and active because you are explicitly creating it. LegalOS does not generate missing-information alerts for unrecorded fields.</p>
       <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" size="sm" disabled={createMutation.isPending || !title.trim()}>{createMutation.isPending ? 'Adding…' : 'Add requirement'}</Button></div>
     </form>}
@@ -319,6 +322,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         const zoneForItem = requirement.time_zone || zone;
         const displayTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' }) : null;
         const assigned = members.find(member => member.user_id === requirement.assigned_to);
+        const linkedEvent = events.find(item => item.id === requirement.matter_event_id);
         const isResolved = requirement.progress_state === 'completed' || requirement.progress_state === 'dismissed';
         const isPending = updateMutation.isPending || linkMutation.isPending || detachMutation.isPending;
         return <article key={requirement.id} className="rounded-md border p-3">
@@ -326,6 +330,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             <div className="min-w-0">
               <h4 className="font-medium">{requirement.title}</h4>
               {requirement.description && <p className="muted-copy text-sm mt-1 whitespace-pre-wrap">{requirement.description}</p>}
+              {linkedEvent && <p className="muted-copy text-xs mt-1">Court appearance: {linkedEvent.title}{linkedEvent.starts_at ? ` · ${new Date(linkedEvent.starts_at).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p>}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
                 <span className={`rounded-full border px-2 py-1 ${timing.attentionRequired ? 'border-destructive/40 text-destructive' : 'border-current/15'}`}>{statusLabels[timing.state] ?? timing.state}</span>
                 <span className="muted-copy">{requirement.origin.replaceAll('_', ' ')}</span>
