@@ -68,33 +68,10 @@ export function FirmOverview() {
   ];
 
   return <div className="today-page">
-    <PageHeading eyebrow="PRACTICE OVERVIEW" title="Today" subtitle="Your practice at a glance">
+    <PageHeading eyebrow="PRACTICE OVERVIEW" title={greeting} subtitle={firm.name + " · " + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
       <Button size="sm" variant="outline" asChild><Link to="/court-list"><Printer size={14}/> Court list</Link></Button>
     </PageHeading>
     {dashboard.isPending ? <div className="today-loading" role="status">Preparing your firm's day…</div> : dashboard.error ? <div className="notice-band" role="alert">{dashboard.error.message}</div> : <>
-      <section className="today-briefing" aria-label="Daily priorities">
-        <div className="today-briefing-intro">
-          <div className="today-briefing-kicker"><span className="today-briefing-indicator"/> DAILY BRIEFING</div>
-          <h2>{greeting}.</h2>
-          <p>A clear view of what needs attention across your practice today.</p>
-          <div className="today-briefing-foot"><span>{firm.name}</span><span className="today-briefing-divider"/> <span>{now.toLocaleDateString('en-AU', { timeZone: zone, day: 'numeric', month: 'long' })}</span></div>
-        </div>
-        <div className="today-briefing-focus">
-          <div className="today-briefing-focus-heading"><span>PRIORITY CHECK</span><span>01 — 03</span></div>
-          <div className="today-priority-links">
-            <Link to="/tasks" className={(counts?.overdueTasks ?? 0) > 0 ? 'today-priority-card is-warning' : 'today-priority-card'}>
-              <span className="today-priority-index">01</span><span className="today-priority-copy"><strong>Tasks requiring action</strong><small>{counts?.overdueTasks || counts?.dueToday ? [counts.overdueTasks ? countLabel(counts.overdueTasks, 'overdue task') : null, counts.dueToday ? countLabel(counts.dueToday, 'task due today', 'tasks due today') : null].filter(Boolean).join(' · ') : 'No overdue or due-today tasks'}</small></span><ArrowRight size={16}/>
-            </Link>
-            <Link to="/clients" className={urgent.isError || urgent.data?.total ? 'today-priority-card is-warning' : 'today-priority-card'}>
-              <span className="today-priority-index">02</span><span className="today-priority-copy"><strong>Urgent client enquiries</strong><small>{urgent.isPending ? 'Checking enquiries…' : urgent.isError ? 'Could not check enquiries — verify in CRM' : urgent.data?.total ? countLabel(urgent.data.total, 'enquiry needs', 'enquiries need') + ' a response' : 'No urgent enquiries waiting'}</small></span><ArrowRight size={16}/>
-            </Link>
-            <Link to="/court-list" className={overdueQuery.isError || overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
-              <span className="today-priority-index">03</span><span className="today-priority-copy"><strong>Past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueQuery.isError ? 'Could not check past dates — verify in court list' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={16}/>
-            </Link>
-          </div>
-        </div>
-      </section>
-
       <section className="today-metrics" aria-label="Practice overview">
         {metrics.map(({ label, value, note, icon: Icon, to, warning }) => <Link className={'today-metric-card' + (warning ? ' is-warning' : '')} to={to} key={label}>
           <span className="today-metric-label">{label}<Icon size={17}/></span><strong>{value}</strong><small>{note}</small>
