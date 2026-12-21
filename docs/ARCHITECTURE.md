@@ -133,12 +133,18 @@ The Awareness Engine is the shared domain capability for understanding requireme
 - `src/lib/legalos/requirements.functions.ts` exposes authenticated server functions for scoped reads, create/update, source linking and detachment. Strict schemas require timezone-qualified instants and preserve quiet defaults.
 - `src/components/legalos/matter-requirements.tsx` is embedded in Matter Preparation and supports manual requirement creation, assessment, activation, waiting/follow-up, completion, reasoned dismissal/reopening, optional direct court-appearance association and per-appearance filtering, timing edits, source linking/detachment and a per-requirement history view. The resolution note is included in the append-only history snapshot; reopening clears the current note while preserving the original dismissal reason in history.
 - `getFirmAwareness` evaluates active, applicable requirement records under RLS through the pure `buildFirmAwarenessSnapshot` aggregator; `FirmOverview` surfaces overdue, follow-up, review and near-term items with links back to the matter. Unassessed, inactive, not-applicable and waiting-without-follow-up records stay out of the attention queue.
-- Database triggers and input schemas restrict authenticated users to lawyer-origin requirements; higher-authority origins and template identity are reserved for trusted generators. Timing-source labels are lawyer-supplied provenance and should be backed by linked source records.
+- Migrations `20261221180000_firm_requirement_templates.sql` and `20261221190000_update_requirement_template_drafts.sql` add firm-owned template identities, immutable published versions, draft versions and idempotent matter-appearance application history.
+- Four SECURITY DEFINER workflows create templates, create/update drafts, publish versions and apply the current published version. They require owner authority for template management; application requires an active owner/solicitor membership and access to the selected matter and court event.
+- `FirmRequirementTemplates` is embedded in owner-only Settings → Workflows & automation. Owners can create a scoped template, edit an unpublished draft, create a new version from the latest published version and publish it.
+- `MatterRequirementsPanel` can apply a published template to a selected court appearance. Stable namespaced item keys prevent duplicates. Newly generated items begin unassessed, not triggered and not started; applying a template does not declare every item applicable or overdue.
+- Applying a newer version is additive. New items are inserted; changed existing items and items removed from the template are returned as a reconciliation summary. Existing requirement titles, progress, applicability and lawyer decisions are never silently overwritten, dismissed or deleted.
+- Database tests cover owner-only template management, published-version immutability, idempotent application, changed/removed-item preservation, matter-event binding, cross-firm denial and matter ethical-wall/revocation contention.
+- Database triggers and input schemas restrict authenticated users to lawyer-origin manual requirements; the trusted template RPC is the only current workflow that creates firm-template origin records. Court/procedural/AI origins remain reserved for future trusted generators. Timing-source labels are lawyer-supplied provenance and should be backed by linked source records.
 
 ### Not yet implemented
 
-- Reopen/restore and lawyer-confirmation flows.
-- Versioned requirement template definitions, applicability rules, trusted generation and non-destructive reconciliation.
+- Explicit lawyer decisions to accept, retain or retire changed/removed template items, including a durable reviewed-version marker.
+- Template applicability rules and automatic template selection based on matter and appearance metadata.
 - Automatic activation/reassessment from court-event, document, communication and task changes.
 - Event-driven reassessment when court dates, orders, tasks, documents or communications change.
 - Scheduled follow-up/review processing and firm-local business-day calculations.
@@ -172,7 +178,7 @@ Audit and reassessment
 
 The deterministic rules and temporal layer must work without an AI provider. AI may identify possible information, relationships and progress from authorised sources, but it must not create authoritative legal requirements or silently change confirmed records.
 
-Before adding application-side requirement workflows, inspect and reuse the new persistence layer and design server-side validation, idempotent template evaluation, source navigation, event reassessment and permission-aware aggregation. The migration is committed to the repository; hosted Supabase application has not been verified or changed in this session.
+Template definitions, draft/publish workflows and additive appearance application are implemented in the repository and covered by disposable PostgreSQL tests. The migrations are committed to the repository; hosted Supabase application has not been verified or changed in this session. Event-driven reassessment, template matching rules and explicit lawyer reconciliation decisions remain unfinished.
 
 ## 6. AI architecture — planned, not yet implemented
 

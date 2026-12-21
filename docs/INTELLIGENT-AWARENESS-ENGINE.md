@@ -258,7 +258,15 @@ Each template item may define:
 
 **Authority must remain explicit.** A firm template is a firm workflow, not a court order. A court/procedural requirement needs a specific source record and provenance. An AI-discovered item remains a suggestion until a lawyer confirms it. The trusted generator—not an ordinary browser write—assigns non-lawyer origins and template identity.
 
-The current schema reserves origin and template identity for trusted generators, but the template-definition tables, trusted application service, template editor and reconciliation workflow are not implemented yet.
+The first firm-template implementation is now present:
+- Firm owners can create a template scoped by jurisdiction, court, matter type, appearance type and procedural stage.
+- Each template has sequential draft/published versions. Published versions are immutable.
+- Stable item keys are namespaced by the template key and retained across versions.
+- Owners manage templates in Settings → Workflows & automation. Owners and solicitors can apply a published version to a specific matter court event.
+- Applying the same version repeatedly is idempotent. New items are created in quiet unassessed/not-triggered states.
+- When a newer version changes or removes an item, the application returns a reconciliation summary. Existing matter requirements are preserved and are never silently overwritten or deleted.
+
+The initial reconciliation output is a review aid, not a completed approval workflow. A lawyer cannot yet record a durable decision that a changed item was reviewed and should be kept, updated or retired. Applicability conditions, automatic matching to appearance metadata, event-driven template application and authoritative procedural sources remain future work. The migrations are repository-only until their hosted deployment is independently verified.
 
 ## 8. Intelligence architecture
 
