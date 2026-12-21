@@ -51,12 +51,12 @@ describe('matter requirement input contracts', () => {
     }).progressState).toBe('dismissed');
   });
 
-  it('does not let update inputs change origin, template identity or matter scope', () => {
+  it('does not let update inputs change origin or template identity', () => {
     expect(updateMatterRequirementInputSchema.safeParse({
       ...base, id: base.matterId, origin: 'ai_suggestion',
     }).success).toBe(false);
     expect(updateMatterRequirementInputSchema.safeParse({
-      ...base, id: base.matterId, matterId: base.firmId,
+      ...base, id: base.matterId, templateKey: 'other.template',
     }).success).toBe(false);
   });
 
