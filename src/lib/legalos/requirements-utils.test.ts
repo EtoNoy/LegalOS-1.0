@@ -187,7 +187,7 @@ describe('firm requirement template contracts', () => {
     jurisdiction: 'NSW',
     court: 'Local Court',
     matterType: 'Criminal',
-    appearanceType: 'Mention',
+    appearanceType: 'mention',
     proceduralStage: 'Pre-hearing',
     items: [
       { key: 'confirm-instructions', title: 'Confirm client instructions', description: 'Confirm the client’s current instructions.' },
@@ -195,12 +195,15 @@ describe('firm requirement template contracts', () => {
   };
 
   it('requires a stable template key and an explicit appearance type', () => {
-    expect(createFirmRequirementTemplateInputSchema.parse(templateBase).appearanceType).toBe('Mention');
+    expect(createFirmRequirementTemplateInputSchema.parse(templateBase).appearanceType).toBe('mention');
     expect(createFirmRequirementTemplateInputSchema.safeParse({
       ...templateBase, templateKey: 'Local Court',
     }).success).toBe(false);
     expect(createFirmRequirementTemplateInputSchema.safeParse({
       ...templateBase, appearanceType: '',
+    }).success).toBe(false);
+    expect(createFirmRequirementTemplateInputSchema.safeParse({
+      ...templateBase, appearanceType: 'civil',
     }).success).toBe(false);
   });
 
