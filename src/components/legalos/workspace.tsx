@@ -94,7 +94,7 @@ export function Workspace({ children }: { children: ReactNode }) {
     setDark(darkMode);
     document.documentElement.dataset['accent'] = preferences.accent;
     document.documentElement.dataset['paletteMode'] = preferences.paletteMode ?? 'colour';
-    document.documentElement.style.setProperty('--palette-intensity', String(preferences.accentIntensity ?? 55));
+    document.documentElement.style.setProperty('--palette-intensity', `${preferences.accentIntensity ?? 55}%`);
     const selectedCustomTheme = preferences.customThemes?.find(theme => theme.id === preferences.customThemeId);
     if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
     else document.documentElement.style.removeProperty('--custom-theme-color');
