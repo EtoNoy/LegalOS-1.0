@@ -8,6 +8,7 @@ import {
   createFirmRequirementTemplateInputSchema,
   requirementTemplateItemsSchema,
   buildTemplateReconciliationQueue,
+  type TemplateReconciliationRequirement,
 } from './requirements-utils';
 
 const base = {
@@ -227,7 +228,7 @@ describe('firm requirement template contracts', () => {
 
 
 describe('persistent template reconciliation queue', () => {
-  const requirements = [
+  const requirements: TemplateReconciliationRequirement[] = [
     { id: 'changed', template_id: 'template-a', template_version: 1, template_reviewed_version: null, template_review_decision: null, title: 'Old title' },
     { id: 'removed', template_id: 'template-a', template_version: 1, template_reviewed_version: null, template_review_decision: null, title: 'Removed item' },
   ];
