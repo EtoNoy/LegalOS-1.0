@@ -39,3 +39,13 @@ it("shows the local date and prevents printing while refreshing", () => {
   expect(screen.getByText(/Checked .*Australia\/Sydney/)).toHaveTextContent(/20 Dec/);
   expect(screen.getByText("Print snapshot").closest("button")).toBeDisabled();
 });
+
+it("keeps unrecorded opening information neutral rather than presenting it as failed readiness", () => {
+  render(<MatterPreparation {...props} partial={[]} />);
+  expect(screen.getByText("Matter information")).toBeTruthy();
+  expect(screen.getByText(/not automatically overdue or missing/i)).toBeTruthy();
+  expect(screen.queryByText("Administrative readiness")).toBeNull();
+  expect(screen.queryByText(/Readiness checks/)).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getAllByText("Not yet recorded").length).toBeGreaterThan(0);
+});
