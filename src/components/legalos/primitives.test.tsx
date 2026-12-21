@@ -147,24 +147,23 @@ it('uses flat, readable shared form controls', () => {
   expect(textarea).not.toContain('shadow-sm');
 });
 
-it('gives Today a distinctive briefing and a unified metric rail', () => {
+it('keeps Today focused on a dynamic greeting and the standard workspace navigation', () => {
   const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
-  expect(overview).toContain('className="today-briefing"');
-  expect(overview).toContain('DAILY BRIEFING');
-  expect(overview).toContain('PRIORITY CHECK');
-  expect(overview).toContain('today-priority-index');
-  expect(overview).not.toContain('className="today-welcome"');
-  expect(styles).toContain('.today-briefing{');
-  expect(styles).toContain('.today-briefing-focus{');
+  expect(overview).toContain('title={greeting}');
+  expect(overview).toContain('getDailyGreeting(now, zone)');
+  expect(overview).not.toContain('PRIORITY CHECK');
+  expect(overview).not.toContain('today-priority-card');
+  expect(overview).not.toContain('today-briefing');
+  expect(overview).toContain('className="today-metrics"');
+  expect(styles).toContain('.today-page>.page-heading{');
   expect(styles).toContain('.today-metrics{');
   expect(styles).toContain('border-right:1px solid var(--border)');
-  expect(styles).toContain('@media(max-width:900px)');
 });
 
 it('scopes the editorial page heading treatment to Today only', () => {
   const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
   expect(overview).toContain('className="today-page"');
-  expect(overview).toContain('subtitle="Your practice at a glance"');
+  expect(overview).toContain('title={greeting}');
   expect(styles).toContain('.today-page>.page-heading{');
   expect(styles).toContain('.today-page .today-side-panel-quiet{background:transparent}');
 });
