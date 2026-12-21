@@ -4,13 +4,14 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { evaluatePersistedRequirementTiming } from '@/lib/legalos/temporal-awareness';
+
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import {
   createMatterRequirementInputSchema,
   detachMatterRequirementSourceInputSchema,
   getMatterRequirementsInputSchema,
   getFirmAwarenessInputSchema,
+  buildFirmAwarenessSnapshot,
   linkMatterRequirementSourceInputSchema,
   updateMatterRequirementInputSchema,
 } from '@/lib/legalos/requirements-utils';
@@ -180,28 +181,21 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
     fail(result.error);
 
     const rows = result.data ?? [];
-    const evaluated = rows.map((row: any) => ({
-      row,
-      timing: evaluatePersistedRequirementTiming(row, {
-        now: checkedAt,
-        upcomingWithinMs: 7 * 24 * 60 * 60 * 1000,
-      }),
-    })).filter((item: any) => item.timing.attentionRequired || item.timing.state === 'upcoming');
-
-    const matterIds = [...new Set(evaluated.map((item: any) => item.row.matter_id))];
-    const requirementIds = evaluated.map((item: any) => item.row.id);
+    const matterIds = [...new Set(rows.map((row: any) => row.matter_id))];
     const [matterResult, sourceResult] = await Promise.all([
       matterIds.length
         ? db.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', matterIds)
         : Promise.resolve({ data: [], error: null }),
-      requirementIds.length
+      rows.length
         ? db.from('matter_requirement_sources').select('requirement_id,source_type,source_label')
-          .eq('firm_id', data.firmId).in('requirement_id', requirementIds).is('detached_at', null)
+          .eq('firm_id', data.firmId).in('requirement_id', rows.map((row: any) => row.id)).is('detached_at', null)
         : Promise.resolve({ data: [], error: null }),
     ]);
     fail(matterResult.error);
     fail(sourceResult.error);
-    const matters = new Map((matterResult.data ?? []).map((matter: any) => [matter.id, matter]));
+
+    const matters = new Map<string, { title?: string; reference?: string | null }>();
+    for (const matter of matterResult.data ?? []) matters.set(matter.id, matter);
     const sourceMap = new Map<string, string[]>();
     for (const source of sourceResult.data ?? []) {
       const labels = sourceMap.get(source.requirement_id) ?? [];
@@ -209,52 +203,5 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
       sourceMap.set(source.requirement_id, labels);
     }
 
-    const priority: Record<string, number> = {
-      overdue: 0, follow_up: 1, review_due: 2, timing_needs_review: 3, upcoming: 4,
-    };
-    const items = evaluated.map((item: any) => {
-      const matter = matters.get(item.row.matter_id);
-      const nextFields = [
-        { key: 'expected_at', label: 'Expected response' },
-        { key: 'due_at', label: 'Due' },
-        { key: 'follow_up_at', label: 'Follow-up' },
-        { key: 'review_at', label: 'Review' },
-      ];
-      const nextRelevantLabel = item.timing.nextRelevantAt
-        ? nextFields.find(field => item.row[field.key] && Date.parse(item.row[field.key]) === Date.parse(item.timing.nextRelevantAt))?.label ?? 'Next'
-        : null;
-      return {
-        id: item.row.id,
-        matterId: item.row.matter_id,
-        matterTitle: matter?.title ?? 'Matter',
-        matterReference: matter?.reference ?? null,
-        title: item.row.title,
-        progressState: item.row.progress_state,
-        waitingOn: item.timing.waitingOn,
-        state: item.timing.state,
-        attentionRequired: item.timing.attentionRequired,
-        nextRelevantAt: item.timing.nextRelevantAt,
-        nextRelevantLabel,
-        expectedAt: item.row.expected_at,
-        dueAt: item.row.due_at,
-        followUpAt: item.row.follow_up_at,
-        reviewAt: item.row.review_at,
-        timeZone: item.row.time_zone ?? data.zone,
-        sourceLabels: sourceMap.get(item.row.id) ?? [],
-      };
-    }).sort((a: any, b: any) =>
-      (priority[a.state] ?? 99) - (priority[b.state] ?? 99)
-      || (a.nextRelevantAt ? Date.parse(a.nextRelevantAt) : Number.MAX_SAFE_INTEGER)
-        - (b.nextRelevantAt ? Date.parse(b.nextRelevantAt) : Number.MAX_SAFE_INTEGER),
-    );
-
-    const attentionCount = items.filter((item: any) => item.attentionRequired).length;
-    const upcomingCount = items.filter((item: any) => item.state === 'upcoming').length;
-    return {
-      checkedAt: checkedAt.toISOString(),
-      attentionCount,
-      upcomingCount,
-      truncated: rows.length === 500,
-      items: items.slice(0, 20),
-    };
+    return buildFirmAwarenessSnapshot(rows, matters, sourceMap, checkedAt, data.zone, rows.length === 500);
   });

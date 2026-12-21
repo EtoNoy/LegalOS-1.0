@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildFirmAwarenessSnapshot, type FirmAwarenessRow } from './requirements-utils';
 import {
   createMatterRequirementInputSchema,
   getFirmAwarenessInputSchema,
@@ -91,4 +92,77 @@ it('validates firm-wide awareness query scope and display time zone', () => {
     firmId: base.firmId,
     zone: '',
   }).success).toBe(false);
+});
+
+
+describe('firm-wide awareness aggregation', () => {
+  const now = new Date('2026-12-21T00:00:00.000Z');
+  const baseRow = (overrides: Partial<FirmAwarenessRow>): FirmAwarenessRow => ({
+    id: '00000000-0000-4000-8000-000000000010',
+    matter_id: '00000000-0000-4000-8000-000000000002',
+    title: 'Review disclosure',
+    applicability_state: 'applicable',
+    activation_state: 'active',
+    progress_state: 'not_started',
+    expected_at: null,
+    due_at: null,
+    follow_up_at: null,
+    review_at: null,
+    waiting_on: null,
+    time_zone: null,
+    timing_sources: {},
+    ...overrides,
+  });
+
+  it('surfaces only explicit overdue, follow-up, review and near-term timing', () => {
+    const overdue = baseRow({ due_at: '2026-12-20T12:00:00.000Z' });
+    const upcoming = baseRow({
+      id: '00000000-0000-4000-8000-000000000011',
+      progress_state: 'waiting',
+      waiting_on: 'Prosecution',
+      expected_at: '2026-12-23T12:00:00.000Z',
+    });
+    const quietWaiting = baseRow({
+      id: '00000000-0000-4000-8000-000000000012',
+      progress_state: 'waiting',
+      waiting_on: 'Client',
+      expected_at: '2026-12-20T12:00:00.000Z',
+    });
+    const unassessed = baseRow({
+      id: '00000000-0000-4000-8000-000000000013',
+      applicability_state: 'unassessed',
+      due_at: '2026-12-20T12:00:00.000Z',
+    });
+    const result = buildFirmAwarenessSnapshot(
+      [quietWaiting, unassessed, upcoming, overdue],
+      new Map([[overdue.matter_id, { title: 'Smith v R', reference: 'MAT-001' }]]),
+      new Map([[overdue.id, ['Court attendance note']]]),
+      now,
+      'Australia/Sydney',
+      false,
+    );
+
+    expect(result.attentionCount).toBe(1);
+    expect(result.upcomingCount).toBe(1);
+    expect(result.items.map(item => item.id)).toEqual([overdue.id, upcoming.id]);
+    expect(result.items[0].state).toBe('overdue');
+    expect(result.items[0].matterTitle).toBe('Smith v R');
+    expect(result.items[0].sourceLabels).toEqual(['Court attendance note']);
+    expect(result.items[1].state).toBe('upcoming');
+    expect(result.items[1].nextRelevantLabel).toBe('Expected response');
+    expect(result.items[1].timeZone).toBe('Australia/Sydney');
+  });
+
+  it('labels future follow-ups and does not let an expected date alone become overdue', () => {
+    const followUp = baseRow({
+      id: '00000000-0000-4000-8000-000000000014',
+      progress_state: 'waiting',
+      expected_at: '2026-12-20T12:00:00.000Z',
+      follow_up_at: '2026-12-23T12:00:00.000Z',
+    });
+    const result = buildFirmAwarenessSnapshot([followUp], new Map(), new Map(), now, 'Australia/Sydney');
+    expect(result.items[0].state).toBe('upcoming');
+    expect(result.items[0].nextRelevantLabel).toBe('Follow-up');
+    expect(result.attentionCount).toBe(0);
+  });
 });

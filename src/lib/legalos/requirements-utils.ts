@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { evaluatePersistedRequirementTiming, type PersistedRequirementTimingInput, type RequirementTimingState } from '@/lib/legalos/temporal-awareness';
 
 export const REQUIREMENT_ORIGINS = [
   'court_order', 'procedural_template', 'firm_template', 'lawyer', 'ai_suggestion', 'record_derived',
@@ -101,3 +102,94 @@ export const getFirmAwarenessInputSchema = z.object({
   zone: z.string().trim().min(1).max(100),
 }).strict();
 export type GetFirmAwarenessInput = z.output<typeof getFirmAwarenessInputSchema>;
+
+
+export type FirmAwarenessRow = PersistedRequirementTimingInput & {
+  id: string;
+  matter_id: string;
+  title: string;
+};
+export type FirmAwarenessMatter = { title?: string; reference?: string | null };
+export type FirmAwarenessItem = {
+  id: string;
+  matterId: string;
+  matterTitle: string;
+  matterReference: string | null;
+  title: string;
+  progressState: string;
+  waitingOn: string | null;
+  state: RequirementTimingState;
+  attentionRequired: boolean;
+  nextRelevantAt: string | null;
+  nextRelevantLabel: string | null;
+  expectedAt: string | null;
+  dueAt: string | null;
+  followUpAt: string | null;
+  reviewAt: string | null;
+  timeZone: string;
+  sourceLabels: string[];
+};
+
+export function buildFirmAwarenessSnapshot(
+  rows: FirmAwarenessRow[],
+  matters: Map<string, FirmAwarenessMatter>,
+  sources: Map<string, string[]>,
+  now: Date,
+  fallbackZone: string,
+  truncated = false,
+) {
+  const evaluated = rows.map(row => ({
+    row,
+    timing: evaluatePersistedRequirementTiming(row, {
+      now,
+      upcomingWithinMs: 7 * 24 * 60 * 60 * 1000,
+    }),
+  })).filter(item => item.timing.attentionRequired || item.timing.state === 'upcoming');
+
+  const priority: Record<string, number> = {
+    overdue: 0, follow_up: 1, review_due: 2, timing_needs_review: 3, upcoming: 4,
+  };
+  const items: FirmAwarenessItem[] = evaluated.map(item => {
+    const matter = matters.get(item.row.matter_id);
+    const nextFields = [
+      { key: 'expected_at', label: 'Expected response' },
+      { key: 'due_at', label: 'Due' },
+      { key: 'follow_up_at', label: 'Follow-up' },
+      { key: 'review_at', label: 'Review' },
+    ] as const;
+    const nextRelevantLabel = item.timing.nextRelevantAt
+      ? nextFields.find(field => item.row[field.key] && Date.parse(item.row[field.key]!) === Date.parse(item.timing.nextRelevantAt!))?.label ?? 'Next'
+      : null;
+    return {
+      id: item.row.id,
+      matterId: item.row.matter_id,
+      matterTitle: matter?.title ?? 'Matter',
+      matterReference: matter?.reference ?? null,
+      title: item.row.title,
+      progressState: item.row.progress_state,
+      waitingOn: item.timing.waitingOn,
+      state: item.timing.state,
+      attentionRequired: item.timing.attentionRequired,
+      nextRelevantAt: item.timing.nextRelevantAt,
+      nextRelevantLabel,
+      expectedAt: item.row.expected_at ?? null,
+      dueAt: item.row.due_at ?? null,
+      followUpAt: item.row.follow_up_at ?? null,
+      reviewAt: item.row.review_at ?? null,
+      timeZone: item.row.time_zone ?? fallbackZone,
+      sourceLabels: sources.get(item.row.id) ?? [],
+    };
+  }).sort((a, b) =>
+    (priority[a.state] ?? 99) - (priority[b.state] ?? 99)
+    || (a.nextRelevantAt ? Date.parse(a.nextRelevantAt) : Number.MAX_SAFE_INTEGER)
+      - (b.nextRelevantAt ? Date.parse(b.nextRelevantAt) : Number.MAX_SAFE_INTEGER),
+  );
+
+  return {
+    checkedAt: now.toISOString(),
+    attentionCount: items.filter(item => item.attentionRequired).length,
+    upcomingCount: items.filter(item => item.state === 'upcoming').length,
+    truncated,
+    items: items.slice(0, 20),
+  };
+}
