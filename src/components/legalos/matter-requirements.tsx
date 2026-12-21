@@ -14,6 +14,12 @@ import {
   linkMatterRequirementSource,
   updateMatterRequirement,
 } from '@/lib/legalos/requirements.functions';
+import type {
+  CreateMatterRequirementInput,
+  UpdateMatterRequirementInput,
+  LinkMatterRequirementSourceInput,
+  DetachMatterRequirementSourceInput,
+} from '@/lib/legalos/requirements-utils';
 
 type TaskOption = { id: string; title: string };
 type DocumentOption = { id: string; name: string };
@@ -106,22 +112,22 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey });
   const createMutation = useMutation({
-    mutationFn: (data: Parameters<typeof create>[0]['data']) => create({ data }),
+    mutationFn: (data: CreateMatterRequirementInput) => create({ data }),
     onSuccess: async () => { await refresh(); toast.success('Requirement added.'); },
     onError: error => toast.error(errorText(error)),
   });
   const updateMutation = useMutation({
-    mutationFn: (data: Parameters<typeof update>[0]['data']) => update({ data }),
+    mutationFn: (data: UpdateMatterRequirementInput) => update({ data }),
     onSuccess: refresh,
     onError: error => toast.error(errorText(error)),
   });
   const linkMutation = useMutation({
-    mutationFn: (data: Parameters<typeof link>[0]['data']) => link({ data }),
+    mutationFn: (data: LinkMatterRequirementSourceInput) => link({ data }),
     onSuccess: async () => { await refresh(); toast.success('Source linked.'); },
     onError: error => toast.error(errorText(error)),
   });
   const detachMutation = useMutation({
-    mutationFn: (data: Parameters<typeof detach>[0]['data']) => detach({ data }),
+    mutationFn: (data: DetachMatterRequirementSourceInput) => detach({ data }),
     onSuccess: async () => { await refresh(); toast.success('Source link detached.'); },
     onError: error => toast.error(errorText(error)),
   });
@@ -165,7 +171,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   };
 
   const updateRequirement = (id: string, patch: Record<string, unknown>) => {
-    updateMutation.mutate({ firmId, matterId, id, ...patch } as Parameters<typeof update>[0]['data']);
+    updateMutation.mutate({ firmId, matterId, id, ...patch } as UpdateMatterRequirementInput);
   };
 
   const saveWaiting = async (requirement: Requirement) => {
@@ -310,7 +316,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             <ol className="mt-2 space-y-1">
               {history.filter(item => item.requirement_id === requirement.id).map(item => <li key={item.id} className="text-xs muted-copy">
                 {new Date(item.created_at).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' })} · {item.event_type.replaceAll('_', ' ')}
-                {typeof item.after_state.source_label === 'string' ? ` · ${item.after_state.source_label}` : ''}
+                {typeof item.after_state['source_label'] === 'string' ? ` · ${item.after_state.source_label}` : ''}
               </li>)}
             </ol>
           </details>

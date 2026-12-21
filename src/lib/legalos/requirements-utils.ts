@@ -97,3 +97,6 @@ export const getMatterRequirementsInputSchema = z.object({
 
 export type CreateMatterRequirementInput = z.output<typeof createMatterRequirementInputSchema>;
 export type UpdateMatterRequirementInput = z.output<typeof updateMatterRequirementInputSchema>;
+
+export type LinkMatterRequirementSourceInput = z.output<typeof linkMatterRequirementSourceInputSchema>;
+export type DetachMatterRequirementSourceInput = z.output<typeof detachMatterRequirementSourceInputSchema>;
