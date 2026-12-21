@@ -1032,3 +1032,71 @@ Not yet implemented:
 6. Add scheduled follow-up/review processing and richer Today prioritisation/deduplication.
 7. Validate the workflow with synthetic matters and a criminal-defence practitioner before any real client data is considered.
 8. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates before real client data is used.
+
+## 40. Versioned preparation templates and lawyer reconciliation — 21 December 2026
+
+### Implemented
+
+- Added firm-owned template identities, appearance scope metadata, sequential draft/published versions and immutable published content:
+  - `20261221180000_firm_requirement_templates.sql`
+  - `20261221190000_update_requirement_template_drafts.sql`
+- Added owner-only template management RPCs and a matter-scoped additive apply RPC. Applying a template requires an active owner/solicitor membership, access to the matter and a court event belonging to that same matter.
+- Added `FirmRequirementTemplates` to Settings → Workflows & automation. Owners can create templates, edit unpublished drafts, create new versions from the latest published version and publish them.
+- Added template application controls to Matter Preparation. A lawyer explicitly selects the template and court appearance; the UI displays the template scope before application.
+- New template requirements begin with `applicability_state=unassessed`, `activation_state=not_triggered` and `progress_state=not_started`. Applying a template does not imply every item applies or that any information is missing.
+- Template application is idempotent. Stable namespaced item keys prevent duplicate requirements. New versions add new items but do not overwrite, delete or dismiss existing matter requirements.
+- Added lawyer reconciliation decisions and persistent review state:
+  - `20261221200000_template_reconciliation_decisions.sql`
+  - `20261221210000_tighten_template_review_state.sql`
+  - A lawyer can keep current wording, update to the template wording, retain a removed item or mark it not applicable.
+  - Original template identity/version remains immutable. A separate reviewed-version marker records the later template version considered.
+  - Wording updates preserve applicability, progress, timing and assignment. Marking not applicable changes only applicability.
+  - Decisions are recorded in append-only requirement history with actor and timestamp.
+- Added a persistent reconciliation queue built from application summaries and requirement review markers. Unresolved changes survive navigation/reload; already-reviewed removals are not repeatedly presented.
+- Added authenticated server functions and strict Zod contracts for listing, creating, versioning, publishing, applying and reviewing firm templates.
+- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matter-event binding and ethical-wall/revocation checks.
+
+### Migration correction before hosted application
+
+- Clean PostgreSQL replay caught an invalid target-table reference in the template-review backfill in migration `20261221200000`.
+- The migration was corrected in the repository before any hosted migration operation. The migration-history verifier contains a one-time, exact old/new blob-hash allowance for this specific correction; all other existing migrations remain byte-for-byte protected.
+- This does not establish hosted deployment status. The live Supabase migration ledger and objects still require independent verification before deployment.
+
+### Files changed
+
+- `supabase/migrations/20261221180000_firm_requirement_templates.sql` (new)
+- `supabase/migrations/20261221190000_update_requirement_template_drafts.sql` (new)
+- `supabase/migrations/20261221200000_template_reconciliation_decisions.sql` (new; corrected before hosted application)
+- `supabase/migrations/20261221210000_tighten_template_review_state.sql` (new)
+- `tests/database/requirements-templates.mjs` (new)
+- `tests/database/verify.mjs`
+- `tests/database/definers.json`
+- `tests/database/history.mjs`
+- `src/lib/legalos/requirements-utils.ts`
+- `src/lib/legalos/requirements-utils.test.ts`
+- `src/lib/legalos/requirements.functions.ts`
+- `src/components/legalos/firm-requirement-templates.tsx` (new)
+- `src/components/legalos/firm-settings.tsx`
+- `src/components/legalos/matter-requirements.tsx`
+- `src/components/legalos/personal-settings.test.tsx`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification status
+
+- The initial template table migration replayed successfully in CI.
+- The first full template test run reached the migration-history check and then the disposable PostgreSQL suite. It caught the invalid lateral backfill reference; that was corrected before any hosted migration operation.
+- The follow-up run is exercising the corrected migration, lawyer decision RPCs and the full TypeScript/test/build pipeline. Record the final exact CI result in the next handover refresh; do not describe the current in-progress checks as passed.
+- No hosted Supabase schema, Auth, Storage, project setting or client data was changed or verified.
+
+### Next priorities
+
+1. Finish and verify the corrected full migration/test/build pipeline, then regenerate Supabase TypeScript database types through the established CLI workflow.
+2. Verify the hosted migration ledger and schema before considering any migration deployment.
+3. Add deterministic event-driven reassessment for court-date/order changes, document receipt, communication updates and task completion.
+4. Add firm-defined applicability rules and safe matching of templates to matter and appearance metadata.
+5. Improve Today prioritisation and deduplication across requirements, tasks, court events and communications.
+6. Validate the workflow using synthetic matters and practitioner feedback; do not use real confidential client data in the current unapproved environment.
+7. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates.

@@ -138,12 +138,13 @@ The Awareness Engine is the shared domain capability for understanding requireme
 - `FirmRequirementTemplates` is embedded in owner-only Settings → Workflows & automation. Owners can create a scoped template, edit an unpublished draft, create a new version from the latest published version and publish it.
 - `MatterRequirementsPanel` can apply a published template to a selected court appearance. Stable namespaced item keys prevent duplicates. Newly generated items begin unassessed, not triggered and not started; applying a template does not declare every item applicable or overdue.
 - Applying a newer version is additive. New items are inserted; changed existing items and items removed from the template are returned as a reconciliation summary. Existing requirement titles, progress, applicability and lawyer decisions are never silently overwritten, dismissed or deleted.
-- Database tests cover owner-only template management, published-version immutability, idempotent application, changed/removed-item preservation, matter-event binding, cross-firm denial and matter ethical-wall/revocation contention.
+- Lawyers can explicitly keep current wording, adopt new template wording, retain an item removed from the template or mark it not applicable. These decisions update a reviewed-version marker and are captured in the append-only requirement history; progress, timing and assignment are preserved.
+- The Matter Preparation panel rebuilds its outstanding reconciliation queue from persisted template-application summaries and requirement review markers, so unresolved decisions survive navigation and reload. Repeated application does not repeatedly prompt about already-reviewed removals.
+- Database tests cover owner-only template management, published-version immutability, idempotent application, changed/removed-item preservation, all four lawyer decisions, history snapshots, matter-event binding, cross-firm denial and matter ethical-wall/revocation contention.
 - Database triggers and input schemas restrict authenticated users to lawyer-origin manual requirements; the trusted template RPC is the only current workflow that creates firm-template origin records. Court/procedural/AI origins remain reserved for future trusted generators. Timing-source labels are lawyer-supplied provenance and should be backed by linked source records.
 
 ### Not yet implemented
 
-- Explicit lawyer decisions to accept, retain or retire changed/removed template items, including a durable reviewed-version marker.
 - Template applicability rules and automatic template selection based on matter and appearance metadata.
 - Automatic activation/reassessment from court-event, document, communication and task changes.
 - Event-driven reassessment when court dates, orders, tasks, documents or communications change.
@@ -178,7 +179,7 @@ Audit and reassessment
 
 The deterministic rules and temporal layer must work without an AI provider. AI may identify possible information, relationships and progress from authorised sources, but it must not create authoritative legal requirements or silently change confirmed records.
 
-Template definitions, draft/publish workflows and additive appearance application are implemented in the repository and covered by disposable PostgreSQL tests. The migrations are committed to the repository; hosted Supabase application has not been verified or changed in this session. Event-driven reassessment, template matching rules and explicit lawyer reconciliation decisions remain unfinished.
+Template definitions, draft/publish workflows, additive appearance application and explicit lawyer reconciliation decisions are implemented in the repository and covered by disposable PostgreSQL tests. The migrations are committed to the repository; hosted Supabase application has not been verified or changed in this session. Event-driven reassessment and template matching/applicability rules remain unfinished.
 
 ## 6. AI architecture — planned, not yet implemented
 

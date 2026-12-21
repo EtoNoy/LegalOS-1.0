@@ -266,7 +266,9 @@ The first firm-template implementation is now present:
 - Applying the same version repeatedly is idempotent. New items are created in quiet unassessed/not-triggered states.
 - When a newer version changes or removes an item, the application returns a reconciliation summary. Existing matter requirements are preserved and are never silently overwritten or deleted.
 
-The initial reconciliation output is a review aid, not a completed approval workflow. A lawyer cannot yet record a durable decision that a changed item was reviewed and should be kept, updated or retired. Applicability conditions, automatic matching to appearance metadata, event-driven template application and authoritative procedural sources remain future work. The migrations are repository-only until their hosted deployment is independently verified.
+The lawyer-review workflow is now implemented. For a changed item, a lawyer can keep the current matter wording or update it to the published template wording. For an item removed from the template, a lawyer can retain it on the matter or mark it not applicable. The system records the reviewed version, decision, actor and time in the requirement row and append-only history. The queue is reconstructed from persisted application summaries and review markers, so it survives navigation and reload. It does not change progress, timing or assignment when wording is updated.
+
+Applicability conditions, automatic matching to appearance metadata, event-driven template application and authoritative procedural sources remain future work. The migrations are repository-only until their hosted deployment is independently verified.
 
 ## 8. Intelligence architecture
 
