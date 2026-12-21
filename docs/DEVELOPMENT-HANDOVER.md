@@ -1094,15 +1094,15 @@ Not yet implemented:
 
 - The initial template table migration replayed successfully in CI.
 - The first full template test run reached the migration-history check and then the disposable PostgreSQL suite. It caught the invalid lateral backfill reference; that was corrected before any hosted migration operation.
-- The follow-up run is exercising the corrected migration, lawyer decision RPCs and the full TypeScript/test/build pipeline. Record the final exact CI result in the next handover refresh; do not describe the current in-progress checks as passed.
+- GitHub Actions run 1849 passed the isolated PostgreSQL migration/RLS suite and the application tests, lint, production build and TypeScript check for commit `4ffb7f6`. Run 1851 also passed all checks for commit `8866113`, including the appearance-scope editor changes. The documentation-only follow-up is run 1852; its final status must be checked before claiming the current main head is fully green.
 - No hosted Supabase schema, Auth, Storage, project setting or client data was changed or verified.
 
 ### Next priorities
 
-1. Finish and verify the corrected full migration/test/build pipeline, then regenerate Supabase TypeScript database types through the established CLI workflow.
-2. Verify the hosted migration ledger and schema before considering any migration deployment.
-3. Add typed per-item applicability/activation/dependency/timing rules, then deterministic event-driven reassessment for court-date/order changes, document receipt, communication updates and task completion.
-4. Add firm-defined applicability rules and safe matching of templates to matter and appearance metadata.
+1. Add typed per-item applicability, activation triggers, dependencies and event-relative timing offsets. Preserve quiet defaults and keep unassessed items out of Today.
+2. Implement deterministic reassessment when court dates/orders, disclosure, documents, communications and tasks change; reschedule only firm-workflow-derived dates and preserve independent lawyer/court dates.
+3. Regenerate Supabase TypeScript database types through the established CLI workflow and verify them against the full schema.
+4. Verify the hosted migration ledger and schema before considering any migration deployment; do not apply these migrations to hosted Supabase until reviewed.
 5. Improve Today prioritisation and deduplication across requirements, tasks, court events and communications.
 6. Validate the workflow using synthetic matters and practitioner feedback; do not use real confidential client data in the current unapproved environment.
 7. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates.
