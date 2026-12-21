@@ -138,7 +138,8 @@ The Awareness Engine is the shared domain capability for understanding requireme
 ### Not yet implemented
 
 - Reopen/restore and lawyer-confirmation flows.
-- Versioned requirement template definitions, applicability rules and automatic activation/reassessment.
+- Versioned requirement template definitions, applicability rules, trusted generation and non-destructive reconciliation.
+- Automatic activation/reassessment from court-event, document, communication and task changes.
 - Event-driven reassessment when court dates, orders, tasks, documents or communications change.
 - Scheduled follow-up/review processing and firm-local business-day calculations.
 - Unified awareness aggregation for Today and matter workspaces.

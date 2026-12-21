@@ -233,6 +233,33 @@ When an email or document appears to satisfy an outstanding request, LegalOS can
 
 A court date change, new order or changed procedural stage should trigger reassessment of affected requirements. The system should preserve history and explain what changed.
 
+### 7.5 Versioned preparation templates and reconciliation (planned)
+
+Templates are firm-configured workflow starting points, not universal statements of legal necessity. The first implementation should not ship a generic criminal-law checklist that implies every item applies to every appearance.
+
+A template should be scoped by:
+- Firm and template owner.
+- Jurisdiction and court/registry where relevant.
+- Matter type, proceeding type, appearance type and procedural stage.
+- Effective version, publication date and review status.
+- Stable template-item key and explicit applicability/activation rules.
+
+Each template item may define:
+- The work or information to consider.
+- A stable key, title, context and priority.
+- Applicability conditions and the event/state that activates it.
+- A dependency on another requirement or confirmed fact.
+- Optional expected-response, due, follow-up or review timing rules.
+- Whether it is a firm workflow suggestion or references a specific authoritative order/source.
+
+**Application must be idempotent.** Applying the same template version to the same court appearance must not create duplicate requirements. The stable template key/version and appearance association provide that identity.
+
+**Template updates must be non-destructive.** Applying a newer version must not silently delete, overwrite, dismiss or reset requirements already assessed by a lawyer. LegalOS should compare versions and present proposed additions/changes for review. A lawyer decides whether an existing requirement remains applicable, changes, or is retired; the history preserves that decision.
+
+**Authority must remain explicit.** A firm template is a firm workflow, not a court order. A court/procedural requirement needs a specific source record and provenance. An AI-discovered item remains a suggestion until a lawyer confirms it. The trusted generator—not an ordinary browser write—assigns non-lawyer origins and template identity.
+
+The current schema reserves origin and template identity for trusted generators, but the template-definition tables, trusted application service, template editor and reconciliation workflow are not implemented yet.
+
 ## 8. Intelligence architecture
 
 The long-term Awareness Engine has five cooperating parts:

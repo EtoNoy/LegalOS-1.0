@@ -175,7 +175,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [x] Add authenticated server functions and strict input contracts for matter-scoped requirement reads, creation, updates, source linking and source detachment.
 - [x] Build the first Matter Preparation UI for requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal/reopening, timing edits, source navigation/detachment and history.
 - [x] Add a firm-wide Today awareness queue for explicitly timed active requirements, with matter navigation and no alerts for unassessed/inactive records.
-- [ ] Add richer appearance-specific template review and automated event-driven reassessment.
+- [ ] Build firm-owned, versioned appearance templates with idempotent, non-destructive application and lawyer-reviewed version reconciliation.
+- [ ] Add automated event-driven reassessment for court-date/order changes, document receipt, communications and task completion.
 - [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
 - [ ] Introduce explicit follow-up and review scheduling with timezone-aware business-day rules where required.
 - [ ] Replace static court-preparation completeness checks with appearance-specific, source-grounded requirements and lawyer confirmation.
