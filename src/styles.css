@@ -3564,3 +3564,40 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media(prefers-reduced-motion:reduce){
   .today-briefing .today-priority-card>svg{transition:none}
 }
+
+
+/* User-defined palettes: derive the whole accent family from one saved base colour. */
+:root[data-accent="custom"] {
+  --primary: color-mix(in oklch, var(--custom-theme-color, #47765e) 82%, #26342b);
+  --primary-foreground: #fff;
+  --accent: color-mix(in oklch, var(--custom-theme-color, #47765e) 15%, var(--card));
+  --chart-fill: color-mix(in srgb, var(--custom-theme-color, #47765e) 10%, transparent);
+  --success: color-mix(in oklch, var(--custom-theme-color, #47765e) 76%, #24352b);
+  --success-surface: color-mix(in oklch, var(--custom-theme-color, #47765e) 12%, var(--card));
+  --sidebar: color-mix(in oklch, var(--background) 96%, var(--custom-theme-color, #47765e));
+  --border: color-mix(in oklch, var(--border) 88%, var(--custom-theme-color, #47765e));
+  --shadow-overlay: 0 16px 60px color-mix(in oklch, var(--custom-theme-color, #47765e) 13%, transparent);
+}
+:root.dark[data-accent="custom"] {
+  --primary: color-mix(in oklch, var(--custom-theme-color, #47765e) 72%, white);
+  --primary-foreground: color-mix(in oklch, var(--custom-theme-color, #47765e) 70%, #101512);
+  --accent: color-mix(in oklch, var(--custom-theme-color, #47765e) 22%, var(--card));
+  --chart-fill: color-mix(in srgb, var(--custom-theme-color, #47765e) 13%, transparent);
+  --success: color-mix(in oklch, var(--custom-theme-color, #47765e) 72%, white);
+  --success-surface: color-mix(in oklch, var(--custom-theme-color, #47765e) 18%, var(--card));
+  --sidebar: color-mix(in oklch, var(--background) 92%, var(--custom-theme-color, #47765e));
+  --border: color-mix(in oklch, var(--border) 82%, var(--custom-theme-color, #47765e));
+  --shadow-overlay: 0 18px 64px color-mix(in oklch, var(--custom-theme-color, #47765e) 18%, transparent);
+}
+:root[data-accent="custom"] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--primary) 8%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--primary) 4%, transparent), transparent 42%);
+  background-attachment: fixed;
+}
+:root.dark[data-accent="custom"] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--primary) 11%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--primary) 6%, transparent), transparent 42%);
+  background-attachment: fixed;
+}
