@@ -156,6 +156,21 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     [requirement.id],
   );
   assert.equal(dismissalHistory.rows[0].reason, 'Confirmed not relevant to this matter');
+  await solicitor.query(
+    "update matter_requirements set progress_state='in_progress',resolution_note=null where id=$1",
+    [requirement.id],
+  );
+  const reopened = await solicitor.query(
+    "select progress_state,resolved_at,resolution_note from matter_requirements where id=$1",
+    [requirement.id],
+  );
+  assert.equal(reopened.rows[0].progress_state, 'in_progress');
+  assert.equal(reopened.rows[0].resolved_at, null);
+  assert.equal(reopened.rows[0].resolution_note, null);
+  assert.equal(
+    (await solicitor.query("select after_state->>'resolution_note' reason from matter_requirement_history where requirement_id=$1 and after_state->>'progress_state'='dismissed' order by created_at desc limit 1", [requirement.id])).rows[0].reason,
+    'Confirmed not relevant to this matter',
+  );
 
   await assert.rejects(
     solicitor.query(

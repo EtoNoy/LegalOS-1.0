@@ -332,7 +332,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
                 {assigned && <span className="muted-copy">· {assigned.full_name || assigned.email}</span>}
               </div>
             </div>
-            {isResolved && <span className="muted-copy text-xs">{requirement.progress_state === 'completed' ? 'Resolved' : 'Dismissed'}</span>}
+            {isResolved && <div className="flex items-center gap-2"><span className="muted-copy text-xs">{requirement.progress_state === 'completed' ? 'Resolved' : 'Dismissed'}</span><Button size="sm" variant="outline" disabled={isPending} onClick={() => updateRequirement(requirement.id, { progressState: 'in_progress', resolutionNote: null })}>Reopen</Button></div>}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs muted-copy">
             {requirement.expected_at && <span>Expected: {displayTime(requirement.expected_at)}</span>}
