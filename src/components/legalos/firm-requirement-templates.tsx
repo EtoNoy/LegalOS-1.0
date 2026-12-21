@@ -11,7 +11,7 @@ import {
   publishFirmRequirementTemplateVersion,
   updateFirmRequirementTemplateDraft,
 } from '@/lib/legalos/requirements.functions';
-import type { RequirementTemplateItem } from '@/lib/legalos/requirements-utils';
+import type { RequirementTemplateAppearanceType, RequirementTemplateItem } from '@/lib/legalos/requirements-utils';
 
 type Template = {
   id: string; template_key: string; name: string; description: string | null;
@@ -22,7 +22,7 @@ type Version = { id: string; template_id: string; version: number; items: Requir
 type Editor = {
   templateId: string | null; version: number | null;
   templateKey: string; name: string; description: string; jurisdiction: string;
-  court: string; matterType: string; appearanceType: string; proceduralStage: string;
+  court: string; matterType: string; appearanceType: RequirementTemplateAppearanceType | ''; proceduralStage: string;
   items: RequirementTemplateItem[];
 };
 const APPEARANCE_TYPES = [
@@ -66,7 +66,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
     mutationFn: (value: Editor) => create({ data: {
       firmId, templateKey: value.templateKey, name: value.name, description: value.description || undefined,
       jurisdiction: value.jurisdiction, court: value.court || undefined,
-      matterType: value.matterType || undefined, appearanceType: value.appearanceType,
+      matterType: value.matterType || undefined, appearanceType: value.appearanceType as RequirementTemplateAppearanceType,
       proceduralStage: value.proceduralStage || undefined, items: value.items,
     } }),
     onSuccess: async id => {
@@ -117,7 +117,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
   });
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (!editor) return;
+    if (!editor || !editor.appearanceType) return;
     const items = editor.items.map(item => ({
       key: item.key.trim(), title: item.title.trim(),
       ...(item.description?.trim() ? { description: item.description.trim() } : {}),
