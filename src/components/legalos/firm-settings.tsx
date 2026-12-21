@@ -269,7 +269,7 @@ export function PersonalSettings() {
     if (!loaded) return;
     document.documentElement.dataset['accent'] = preferences.accent;
     document.documentElement.dataset['paletteMode'] = preferences.paletteMode;
-    document.documentElement.style.setProperty('--palette-intensity', String(preferences.accentIntensity));
+    document.documentElement.style.setProperty('--palette-intensity', `${preferences.accentIntensity}%`);
     const selectedCustomTheme = preferences.customThemes.find(theme => theme.id === preferences.customThemeId);
     if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
     else document.documentElement.style.removeProperty('--custom-theme-color');
