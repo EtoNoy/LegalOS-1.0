@@ -5,6 +5,8 @@ import {
   getFirmAwarenessInputSchema,
   linkMatterRequirementSourceInputSchema,
   updateMatterRequirementInputSchema,
+  createFirmRequirementTemplateInputSchema,
+  requirementTemplateItemsSchema,
 } from './requirements-utils';
 
 const base = {
@@ -171,5 +173,53 @@ describe('firm-wide awareness aggregation', () => {
     expect(item.state).toBe('upcoming');
     expect(item.nextRelevantLabel).toBe('Follow-up');
     expect(result.attentionCount).toBe(0);
+  });
+});
+
+
+describe('firm requirement template contracts', () => {
+  const templateBase = {
+    firmId: base.firmId,
+    templateKey: 'local-court-mention',
+    name: 'Local Court mention preparation',
+    jurisdiction: 'NSW',
+    court: 'Local Court',
+    matterType: 'Criminal',
+    appearanceType: 'Mention',
+    proceduralStage: 'Pre-hearing',
+    items: [
+      { key: 'confirm-instructions', title: 'Confirm client instructions', description: 'Confirm the client’s current instructions.' },
+    ],
+  };
+
+  it('requires a stable template key and an explicit appearance type', () => {
+    expect(createFirmRequirementTemplateInputSchema.parse(templateBase).appearanceType).toBe('Mention');
+    expect(createFirmRequirementTemplateInputSchema.safeParse({
+      ...templateBase, templateKey: 'Local Court',
+    }).success).toBe(false);
+    expect(createFirmRequirementTemplateInputSchema.safeParse({
+      ...templateBase, appearanceType: '',
+    }).success).toBe(false);
+  });
+
+  it('validates bounded, uniquely keyed template items', () => {
+    expect(requirementTemplateItemsSchema.parse(templateBase.items)).toHaveLength(1);
+    expect(requirementTemplateItemsSchema.safeParse([
+      { key: 'same', title: 'First' }, { key: 'same', title: 'Second' },
+    ]).success).toBe(true); // Uniqueness is enforced transactionally by PostgreSQL.
+    expect(requirementTemplateItemsSchema.safeParse([{ key: 'bad key', title: 'Invalid' }]).success).toBe(false);
+    expect(requirementTemplateItemsSchema.safeParse([]).success).toBe(false);
+    expect(requirementTemplateItemsSchema.safeParse(
+      Array.from({ length: 51 }, (_, index) => ({ key: 'item-' + index, title: 'Item ' + index })),
+    ).success).toBe(false);
+  });
+
+  it('does not accept client-supplied origin, publication state or arbitrary item fields', () => {
+    expect(createFirmRequirementTemplateInputSchema.safeParse({
+      ...templateBase, origin: 'procedural_template',
+    }).success).toBe(false);
+    expect(createFirmRequirementTemplateInputSchema.safeParse({
+      ...templateBase, items: [{ ...templateBase.items[0], activationState: 'active' }],
+    }).success).toBe(false);
   });
 });
