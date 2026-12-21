@@ -316,7 +316,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             <ol className="mt-2 space-y-1">
               {history.filter(item => item.requirement_id === requirement.id).map(item => <li key={item.id} className="text-xs muted-copy">
                 {new Date(item.created_at).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' })} · {item.event_type.replaceAll('_', ' ')}
-                {typeof item.after_state['source_label'] === 'string' ? ` · ${item.after_state.source_label}` : ''}
+                {typeof item.after_state['source_label'] === 'string' ? ` · ${item.after_state['source_label']}` : ''}
               </li>)}
             </ol>
           </details>

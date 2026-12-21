@@ -17,6 +17,12 @@ describe('matter requirement input contracts', () => {
     expect(parsed.activationState).toBe('not_triggered');
     expect(parsed.progressState).toBe('not_started');
     expect(parsed.origin).toBe('lawyer');
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Untrusted origin', origin: 'ai_suggestion',
+    }).success).toBe(false);
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Untrusted template', templateKey: 'firm.template', templateVersion: 1,
+    }).success).toBe(false);
   });
 
   it('requires explicit timezone offsets for every stored instant', () => {
@@ -37,7 +43,10 @@ describe('matter requirement input contracts', () => {
     });
     expect(parsed.timingSources?.expected_at).toBe('expected_response');
     expect(createMatterRequirementInputSchema.safeParse({
-      ...base, title: 'Invalid', timingSources: { arbitrary: 'lawyer_set' },
+      ...base, title: 'Invalid key', timingSources: { arbitrary: 'lawyer_set' },
+    }).success).toBe(false);
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Untrusted timing origin', timingSources: { due_at: 'court_order' },
     }).success).toBe(false);
   });
 

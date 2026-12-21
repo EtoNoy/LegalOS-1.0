@@ -125,12 +125,13 @@ The Awareness Engine is the shared domain capability for understanding requireme
 - `src/lib/legalos/temporal-awareness.ts` provides a pure deterministic evaluator for applicability, activation, progress, expected dates, actual due dates, follow-up dates and review dates, plus an adapter for persisted requirement rows.
 - The evaluator keeps unassessed, not-applicable and not-triggered requirements quiet; a passed expected response date alone does not become overdue.
 - The Matter Preparation workspace uses the evaluator for task deadlines and presents unrecorded matter context neutrally.
-- Migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql` add `matter_requirements`, `matter_requirement_sources` and `matter_requirement_history`, then extend them with per-field timing provenance, validated IANA time zones and soft-detachable source links.
+- Migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql` and `20261221150000_enforce_requirement_origin_provenance.sql` add `matter_requirements`, `matter_requirement_sources` and `matter_requirement_history`, then extend them with per-field timing provenance, validated IANA time zones, soft-detachable source links and trusted origin enforcement.
 - Requirement records are matter-scoped, link optionally to a court event, and separate origin, applicability, activation, progress, waiting party, expected time, due time, follow-up time, review time, per-field timing provenance and optional validated IANA time zone.
 - Typed source links validate that the referenced existing matter/client/event/task/document/communication/disclosure/evidence record belongs to the same firm and matter. They store a short label, not copied source content. Link identity is immutable; authorised users can soft-detach a link, and that action is retained in history.
 - Database triggers validate active assignees, immutable creation identity, resolution metadata, timezone names, source-to-matter relationships, and serialize writes with ethical-wall changes.
 - RLS policies independently enforce active firm membership and matter access. Authenticated users can read/create/update requirements, append source links, detach active source links and read history; ordinary users cannot delete requirements, change source identity or write history directly.
 - `src/lib/legalos/requirements.functions.ts` exposes authenticated server functions for scoped reads, create/update, source linking and detachment. Strict schemas require timezone-qualified instants and preserve quiet defaults.
+- Database triggers and input schemas restrict authenticated users to lawyer-origin requirements and lawyer-set/expected-response timing provenance; higher-authority origins and template identity are reserved for trusted generators.
 
 ### Not yet implemented
 

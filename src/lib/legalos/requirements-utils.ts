@@ -19,7 +19,7 @@ const instant = z.string()
     'Enter a valid date and time with an explicit time zone.')
   .transform(value => new Date(value).toISOString());
 const optionalInstant = instant.nullable().optional();
-const timingSource = z.enum(REQUIREMENT_TIMING_SOURCES);
+const timingSource = z.enum(['lawyer_set', 'expected_response']);
 
 export const requirementTimingSourcesSchema = z.object({
   expected_at: timingSource.optional(),
@@ -45,18 +45,13 @@ export const createMatterRequirementInputSchema = z.object({
   matterEventId: z.uuid().nullable().optional(),
   title: z.string().trim().min(1).max(200),
   description: clean(2000).nullable().optional(),
-  origin: z.enum(REQUIREMENT_ORIGINS).default('lawyer'),
-  templateKey: z.string().trim().min(1).max(120).nullable().optional(),
-  templateVersion: z.number().int().positive().nullable().optional(),
+  origin: z.literal('lawyer').default('lawyer'),
   applicabilityState: z.enum(REQUIREMENT_APPLICABILITY).default('unassessed'),
   activationState: z.enum(REQUIREMENT_ACTIVATION).default('not_triggered'),
   progressState: z.enum(REQUIREMENT_PROGRESS).default('not_started'),
   resolutionNote: clean(4000).nullable().optional(),
   ...commonTimingFields,
 }).strict().superRefine((value, context) => {
-  if ((value.templateKey == null) !== (value.templateVersion == null)) {
-    context.addIssue({ code: 'custom', path: ['templateKey'], message: 'Template key and version must be supplied together.' });
-  }
   if (value.progressState === 'dismissed' && !value.resolutionNote) {
     context.addIssue({ code: 'custom', path: ['resolutionNote'], message: 'Add a reason when dismissing a requirement.' });
   }

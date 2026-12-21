@@ -168,9 +168,10 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [x] Add a deterministic temporal evaluator that distinguishes unassessed, not applicable, not triggered, in progress, waiting, upcoming, follow-up, review due and overdue states.
 - [x] Ensure an expected response date passing does not itself become an overdue alert; an explicit follow-up date is required.
 - [x] Remove the fixed matter-opening readiness score that treated unrecorded fields as failed checks; show matter context neutrally instead.
-- [x] Design and implement the first persistent requirement schema, typed source provenance, lifecycle history and firm/matter access model in migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql`.
+- [x] Design and implement the first persistent requirement schema, typed source provenance, lifecycle history and firm/matter access model in migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql` and `20261221150000_enforce_requirement_origin_provenance.sql`.
 - [x] Add database-enforced creation, applicability, activation, progress, waiting-party, resolution timestamp and audit/history persistence; new requirements default to quiet, unassessed states.
 - [x] Add validated links to existing matters, clients, court events, tasks, documents, communications, disclosure and evidence records without copying their contents or creating duplicate work records; incorrect links can be soft-detached with history.
+- [x] Restrict authenticated requirement creation to lawyer-origin records and lawyer-set/expected-response timing provenance; reserve court/procedural/template/AI provenance for trusted generators.
 - [x] Add authenticated server functions and strict input contracts for matter-scoped requirement reads, creation, updates, source linking and source detachment.
 - [ ] Build matter workspace UI for requirement assessment, confirmation, resolution and source navigation.
 - [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.

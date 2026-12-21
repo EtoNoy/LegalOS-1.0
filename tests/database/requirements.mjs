@@ -58,6 +58,14 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     solicitor.query("update matter_requirements set time_zone='Mars/Olympus_Mons' where id=$1", [requirement.id]),
     /valid IANA time zone/,
   );
+  await assert.rejects(
+    solicitor.query("update matter_requirements set timing_sources=$2::jsonb where id=$1", [requirement.id, JSON.stringify({ due_at: "court_order" })]),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    solicitor.query("update matter_requirements set origin='court_order' where id=$1", [requirement.id]),
+    /origin and template identity are immutable/,
+  );
   assert.equal((await history(requirement.id)).length, 2);
 
   // Requirements link to existing operational records; they do not duplicate them.
@@ -98,7 +106,22 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
      values(${firm},$1,'Other matter mention',now()+interval '35 days') returning id`,
     [otherMatter.rows[0].id],
   );
-  const template = await solicitor.query(
+  await assert.rejects(
+    solicitor.query(
+      `insert into matter_requirements(firm_id,matter_id,title,origin)
+       values(${firm},${matter},'Forged court requirement','court_order')`,
+    ),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    solicitor.query(
+      `insert into matter_requirements(firm_id,matter_id,title,origin,template_key,template_version)
+       values(${firm},${matter},'Forged template','firm_template','untrusted.template',1)`,
+    ),
+    { code: "42501" },
+  );
+  await owner.query("reset role");
+  const template = await owner.query(
     `insert into matter_requirements(
       firm_id,matter_id,matter_event_id,title,origin,template_key,template_version,
       applicability_state,activation_state
@@ -122,19 +145,20 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     ),
     { code: "23503" },
   );
-  const matterTemplate = await solicitor.query(
+  const matterTemplate = await owner.query(
     `insert into matter_requirements(firm_id,matter_id,title,origin,template_key,template_version)
      values(${firm},${matter},'Opening information','firm_template','matter.opening-info',1) returning id`,
   );
   await assert.rejects(
-    solicitor.query(
+    owner.query(
       `insert into matter_requirements(firm_id,matter_id,title,origin,template_key,template_version)
        values(${firm},${matter},'Duplicate opening information','firm_template','matter.opening-info',2)`,
     ),
     { code: "23505" },
   );
+  await login(owner, 1);
   await assert.rejects(
-    solicitor.query(
+    owner.query(
       `insert into matter_requirements(
         firm_id,matter_id,matter_event_id,title,origin,template_key,template_version
       ) values (${firm},${matter},$1,'Duplicate','procedural_template','court.confirm-appearance',2)`,
