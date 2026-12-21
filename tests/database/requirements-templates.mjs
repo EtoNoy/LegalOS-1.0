@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 
 export async function verifyRequirementTemplates(owner, solicitor, login, restrict, grant, revokeDuring) {
-  const firm = "md5('firm')::uuid";
-  const matter = "md5('matter')::uuid";
-  const otherFirm = "md5('other')::uuid";
+  await login(owner, 1);
+  const ids = (await owner.query("select md5('firm')::uuid firm, md5('matter')::uuid matter, md5('other')::uuid other_firm")).rows[0];
+  const firm = ids.firm;
+  const matter = ids.matter;
+  const otherFirm = ids.other_firm;
   const firstItems = [
     { key: "confirm-instructions", title: "Confirm client instructions", description: "Confirm the client's current instructions.", category: "Client" },
     { key: "review-material", title: "Review available material", description: "Review the material currently available.", category: "Disclosure" },
   ];
 
-  await login(owner, 1);
   await assert.rejects(
     owner.query(
       "select create_firm_requirement_template($1,'invalid key','Bad template',null,'NSW',null,null,'Mention',null,$2::jsonb)",
@@ -65,8 +66,8 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
   );
 
   const event = await solicitor.query(
-    "insert into matter_events(firm_id,matter_id,title,starts_at) values(" +
-      firm + "," + matter + ",'Mention',now()+interval '21 days') returning id",
+    "insert into matter_events(firm_id,matter_id,title,starts_at) values($1,$2,'Mention',now()+interval '21 days') returning id",
+    [firm, matter],
   );
   const eventId = event.rows[0].id;
   const apply = "select apply_firm_requirement_template_version($1,$2,$3,$4,$5) result";
