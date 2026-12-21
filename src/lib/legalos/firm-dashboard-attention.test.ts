@@ -127,7 +127,7 @@ describe('LegalOS visual system', () => {
 describe('LegalOS brand defaults', () => {
   it('uses Forest for new workspace and personal appearance preferences', () => {
     expect(workspace).toContain("accent: 'forest'");
-    expect(settings).toContain("theme: 'system', accent: 'forest', customThemes: [], customThemeId: null");
+    expect(settings).toContain("theme: 'system', accent: 'forest', paletteMode: 'colour', accentIntensity: 55");
     expect(styles).toContain('--primary: oklch(0.48 0.085 155)');
   });
 
@@ -162,5 +162,21 @@ describe('complete accent palette coverage', () => {
     }
     expect(styles).toContain('radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color)');
     expect(styles).toContain(':root.dark[data-accent]');
+  });
+});
+
+
+describe('personal palette controls', () => {
+  it('supports monochrome and adjustable colour intensity as saved preferences', () => {
+    expect(settings).toContain("paletteMode: 'colour' | 'monochrome'");
+    expect(settings).toContain('accentIntensity: number');
+    expect(settings).toContain('Palette style');
+    expect(settings).toContain('Colour intensity');
+    expect(settings).toContain('type="range" min="0" max="100"');
+    expect(workspace).toContain("dataset['paletteMode']");
+    expect(workspace).toContain("setProperty('--palette-intensity'");
+    expect(styles).toContain(':root[data-palette-mode="monochrome"]');
+    expect(styles).toContain(':root.dark[data-palette-mode="monochrome"]');
+    expect(styles).toContain('--palette-intensity, 55');
   });
 });
