@@ -148,3 +148,19 @@ describe('global theme token compatibility', () => {
     expect(styles).toContain('--warning: oklch');
   });
 });
+
+
+describe('complete accent palette coverage', () => {
+  it('derives workspace surfaces and atmospheric gradients from the selected palette', () => {
+    expect(styles).toContain(':root[data-accent="custom"] { --palette-color:var(--custom-theme-color, #47765e); }');
+    expect(styles).toContain(':root[data-accent="terracotta"] { --palette-color:#a65e3d; }');
+    expect(styles).toContain(':root[data-accent="slate"] { --palette-color:#64748b; }');
+    expect(styles).toContain(':root[data-accent="forest"] { --palette-color:#47765e; }');
+    expect(styles).toContain(':root[data-accent="ocean"] { --palette-color:#397c9a; }');
+    for (const token of ['--background:', '--card:', '--secondary:', '--muted:', '--accent:', '--border:', '--sidebar:', '--success:', '--chart-fill:']) {
+      expect(styles.slice(styles.indexOf('Authoritative palette layer.'))).toContain(token);
+    }
+    expect(styles).toContain('radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color)');
+    expect(styles).toContain(':root.dark[data-accent]');
+  });
+});
