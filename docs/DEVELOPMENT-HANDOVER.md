@@ -965,7 +965,7 @@ Not yet implemented:
 
 ### Implemented
 
-- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql`, `20261221150000_enforce_requirement_origin_provenance.sql` and `20261221160000_allow_lawyer_timing_provenance_updates.sql`:
+- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql`, `20261221150000_enforce_requirement_origin_provenance.sql`, `20261221160000_allow_lawyer_timing_provenance_updates.sql` and `20261221170000_audit_requirement_resolution_notes.sql`:
   - `matter_requirements`
   - `matter_requirement_sources`
   - `matter_requirement_history`
@@ -980,7 +980,7 @@ Not yet implemented:
   - timing-source values remain lawyer-recorded provenance labels; LegalOS does not claim to independently verify that a recorded date came from a court order or procedural rule
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
 - Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
-- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The first UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history.
+- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The first UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history. Dismissal reasons are now included in history snapshots.
 - Added `buildFirmAwarenessSnapshot` as a pure, unit-tested aggregation layer; `getFirmAwareness` supplies RLS-filtered matter/source records and integrates a firm-wide attention panel into `FirmOverview` (Today). It surfaces overdue, follow-up, review and near-term items and links to the relevant matter Preparation tab; expected response dates alone and unassessed/inactive records do not trigger alerts.
 - Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
 - Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, lawyer-supplied timing provenance, task/event source links, same-matter source validation, court-event binding, template idempotency through a trusted database principal, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
@@ -1019,7 +1019,7 @@ Not yet implemented:
 1. Re-run the disposable PostgreSQL CI suite after the fixture now reuses the legitimate conversion-created matter; fix every remaining failure before proceeding.
 2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
 3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
-4. Extend the first Matter Preparation panel with reasoned dismissal/reopen, richer source navigation and explicit lawyer confirmation flows; add a firm-wide Today awareness queue.
+4. Add reopen/restore workflows and explicit lawyer confirmation; the first Matter Preparation panel now supports reasoned dismissal and source history.
 5. Implement versioned appearance templates and idempotent requirement reconciliation; do not infer legal applicability from a generic checklist.
 6. Add event-driven reassessment and scheduled follow-up/review processing.
 7. Surface deduplicated, correctly timed requirements in Today and matter workspaces.

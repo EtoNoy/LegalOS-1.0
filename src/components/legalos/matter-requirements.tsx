@@ -103,6 +103,8 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [expectedInput, setExpectedInput] = useState('');
   const [reviewInput, setReviewInput] = useState('');
   const [timingEditId, setTimingEditId] = useState<string | null>(null);
+  const [dismissOpenId, setDismissOpenId] = useState<string | null>(null);
+  const [dismissNotes, setDismissNotes] = useState<Record<string, string>>({});
   const [timingDrafts, setTimingDrafts] = useState<Record<string, { expectedAt: string; dueAt: string; followUpAt: string; reviewAt: string }>>({});
   const [assignee, setAssignee] = useState('');
   const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
@@ -232,6 +234,21 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     }
   };
 
+  const confirmDismiss = async (requirement: Requirement) => {
+    const resolutionNote = dismissNotes[requirement.id]?.trim();
+    if (!resolutionNote) return;
+    try {
+      await updateMutation.mutateAsync({
+        firmId, matterId, id: requirement.id,
+        progressState: 'dismissed',
+        resolutionNote,
+      });
+      setDismissOpenId(null);
+    } catch {
+      // The mutation's onError handler presents the server validation message.
+    }
+  };
+
   const addSource = async (requirementId: string) => {
     const selected = sourceChoices[requirementId];
     if (!selected) return;
@@ -332,7 +349,13 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             {requirement.applicability_state === 'applicable' && requirement.activation_state === 'not_triggered' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { activationState: 'active' })}>Activate</Button>}
             {requirement.activation_state === 'active' && requirement.progress_state === 'not_started' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'in_progress' })}>Start</Button>}
             {requirement.activation_state === 'active' && requirement.progress_state !== 'waiting' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'waiting' })}>Waiting</Button>}
-            {requirement.activation_state === 'active' && <Button size="sm" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'completed' })}><CheckCircle2 size={14}/> Complete</Button>}
+            {requirement.activation_state === 'active' && <Button size="sm" disabled={isPending} onClick={() => updateRequirement(requirement.id, { progressState: 'completed' })}><CheckCircle2 size={14}/> Complete</Button>}
+            <Button size="sm" variant="ghost" disabled={isPending} onClick={() => setDismissOpenId(current => current === requirement.id ? null : requirement.id)}>Dismiss</Button>
+          </div>}
+          {!isResolved && dismissOpenId === requirement.id && <div className="mt-3 rounded-md border border-amber-500/30 bg-muted/30 p-3 space-y-2">
+            <label className="text-sm font-medium" htmlFor={`dismiss-reason-${requirement.id}`}>Why is this requirement being dismissed?</label>
+            <textarea id={`dismiss-reason-${requirement.id}`} className="field w-full min-h-16" maxLength={4000} value={dismissNotes[requirement.id] ?? ''} onChange={event => setDismissNotes(current => ({ ...current, [requirement.id]: event.target.value }))} placeholder="Record why this no longer needs to be pursued…" />
+            <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setDismissOpenId(null)}>Cancel</Button><Button size="sm" variant="outline" disabled={isPending || !(dismissNotes[requirement.id] ?? '').trim()} onClick={() => void confirmDismiss(requirement)}>Confirm dismissal</Button></div>
           </div>}
           {!isResolved && timingEditId === requirement.id && <div className="mt-3 rounded-md bg-muted/30 p-3 space-y-2">
             <div className="text-sm font-medium">Timing and reassessment</div>
@@ -370,7 +393,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
             <ol className="mt-2 space-y-1">
               {history.filter(item => item.requirement_id === requirement.id).map(item => <li key={item.id} className="text-xs muted-copy">
                 {new Date(item.created_at).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' })} · {item.event_type.replaceAll('_', ' ')}
-                {typeof item.after_state['source_label'] === 'string' ? ` · ${item.after_state['source_label']}` : ''}
+                {typeof item.after_state['source_label'] === 'string' ? ` · ${item.after_state['source_label']}` : ''}{typeof item.after_state['resolution_note'] === 'string' ? ` · ${item.after_state['resolution_note']}` : ''}
               </li>)}
             </ol>
           </details>
