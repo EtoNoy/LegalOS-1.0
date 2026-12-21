@@ -7,6 +7,7 @@ import {
   updateMatterRequirementInputSchema,
   createFirmRequirementTemplateInputSchema,
   requirementTemplateItemsSchema,
+  buildTemplateReconciliationQueue,
 } from './requirements-utils';
 
 const base = {
@@ -221,5 +222,57 @@ describe('firm requirement template contracts', () => {
     expect(createFirmRequirementTemplateInputSchema.safeParse({
       ...templateBase, items: [{ ...templateBase.items[0], activationState: 'active' }],
     }).success).toBe(false);
+  });
+});
+
+
+describe('persistent template reconciliation queue', () => {
+  const requirements = [
+    { id: 'changed', template_id: 'template-a', template_version: 1, template_reviewed_version: null, template_review_decision: null, title: 'Old title' },
+    { id: 'removed', template_id: 'template-a', template_version: 1, template_reviewed_version: null, template_review_decision: null, title: 'Removed item' },
+  ];
+  const application = {
+    template_id: 'template-a',
+    template_version: 2,
+    applied_at: '2026-12-21T00:00:00.000Z',
+    result_summary: {
+      changed_existing: [{ requirement_id: 'changed', previous_title: 'Old title', proposed_title: 'New title', proposed_description: 'Updated context' }],
+      removed_existing: [{ requirement_id: 'removed', title: 'Removed item' }],
+    },
+  };
+
+  it('reconstructs changed and removed items after the user revisits a matter', () => {
+    const queue = buildTemplateReconciliationQueue(requirements, [application]);
+    expect(queue).toHaveLength(2);
+    expect(queue.find(item => item.kind === 'changed')).toMatchObject({
+      requirementId: 'changed', templateVersion: 2, previousTitle: 'Old title',
+      proposedTitle: 'New title', proposedDescription: 'Updated context',
+    });
+    expect(queue.find(item => item.kind === 'removed')).toMatchObject({
+      requirementId: 'removed', templateVersion: 2, title: 'Removed item',
+    });
+  });
+
+  it('removes decisions already reviewed at the applied version', () => {
+    const reviewed = [
+      { ...requirements[0], template_reviewed_version: 2, template_review_decision: 'kept_current' },
+      { ...requirements[1], template_reviewed_version: 2, template_review_decision: 'marked_not_applicable' },
+    ];
+    expect(buildTemplateReconciliationQueue(reviewed, [application])).toEqual([]);
+  });
+
+  it('does not repeatedly prompt about an item already retained after removal', () => {
+    const reviewedRemoved = {
+      ...requirements[1], template_reviewed_version: 2, template_review_decision: 'retained_removed',
+    };
+    const newerApplication = { ...application, template_version: 3 };
+    const queue = buildTemplateReconciliationQueue([requirements[0], reviewedRemoved], [application, newerApplication]);
+    expect(queue.some(item => item.requirementId === 'removed')).toBe(false);
+  });
+
+  it('uses the newest applied version for each template', () => {
+    const old = { ...application, template_version: 1, result_summary: { changed_existing: [], removed_existing: [] } };
+    const queue = buildTemplateReconciliationQueue(requirements, [application, old]);
+    expect(queue.map(item => item.templateVersion)).toEqual([2, 2]);
   });
 });
