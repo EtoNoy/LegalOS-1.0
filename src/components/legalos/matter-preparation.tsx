@@ -1,5 +1,6 @@
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt } from '@/lib/legalos/scheduling';
+import { evaluateRequirementTiming } from '@/lib/legalos/temporal-awareness';
 import { Printer, AlertTriangle, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -13,7 +14,6 @@ type Document = { id: string; name: string };
 type MatterParty = { id: string; name: string; role: string; notes: string | null };
 type Availability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean };
 
-const isOverdue = (value: string | null) => !!value && Number.isFinite(new Date(value).getTime()) && new Date(value).getTime() < Date.now();
 
 export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents, members, availability, onNavigate, checkedAt, partial, refreshing, refresh }: {
   checkedAt: string; partial: string[]; refreshing: boolean; refresh: () => void;
@@ -24,7 +24,13 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
   const displayDate = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
   const nextCourt = events.find(event => event.status === 'scheduled' && event.starts_at);
   const openTasks = tasks.filter(task => !task.completed);
-  const overdueTasks = openTasks.filter(task => isOverdue(task.due_at));
+  const taskTiming = (task: Task) => evaluateRequirementTiming({
+    applicability: 'applicable',
+    activation: 'active',
+    progress: task.completed ? 'completed' : 'not_started',
+    dueAt: task.due_at,
+  }, { now: new Date(checkedAt) });
+  const overdueTasks = openTasks.filter(task => taskTiming(task).state === 'overdue');
   const outstanding = disclosures.filter(item => ['requested','part_received'].includes(item.status));
   const overdueDisclosure = outstanding.filter(item => item.due_on && item.due_on < today);
   const unfiledEvidence = evidence.filter(item => !item.document_id);
@@ -63,7 +69,7 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <article className="matter-invoice-card"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Evidence register</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('evidence')}>Open register</Button></div>{!availability.evidence ? <p className="muted-copy mt-2">Evidence register unavailable until its database migration is applied.</p> : evidence.length ? <ul className="mt-3 space-y-2">{evidence.map(item => <li key={item.id} className="text-sm"><strong>{item.exhibit_reference ? item.exhibit_reference+' · ' : ''}{item.title}</strong><p className="muted-copy">{item.evidence_type.replaceAll('_',' ')} · {item.document_id ? documentName(item.document_id) : 'No Document Centre file linked'}</p></li>)}</ul> : <p className="muted-copy mt-2">No evidence registered.</p>}{unfiledEvidence.length > 0 && <p className="text-sm mt-3"><AlertTriangle size={14} className="inline"/> {unfiledEvidence.length} item(s) lack a linked file.</p>}</article>
     </div>
     <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">People involved</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('people')}>Manage people</Button></div>{!availability.parties ? <p className="muted-copy mt-2">People register unavailable until its database migration is applied.</p> : parties.length ? <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{parties.map(person => <li key={person.id} className="text-sm"><strong>{person.name}</strong><p className="muted-copy">{person.role.replaceAll('_',' ')}{person.notes ? ' · '+person.notes : ''}</p></li>)}</ul> : <p className="muted-copy mt-2">No additional people are recorded for this matter.</p>}</article>
-    <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Outstanding work</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('tasks')}>Open tasks</Button></div>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={isOverdue(task.due_at) ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{isOverdue(task.due_at) ? ' · OVERDUE' : ''} · {memberName(task.assignee_id)}</p></li>)}</ul> : <p className="muted-copy mt-2">{partial.includes('tasks') ? 'Open tasks may be outside this snapshot.' : 'No open tasks.'}</p>}</article>
+    <article className="matter-invoice-card mt-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Outstanding work</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('tasks')}>Open tasks</Button></div>{openTasks.length ? <ul className="mt-3 space-y-2">{openTasks.map(task => <li key={task.id} className="text-sm"><strong>{task.title}</strong><p className={taskTiming(task).state === 'overdue' ? 'text-destructive' : 'muted-copy'}>{task.due_at ? 'Due '+displayDate(task.due_at) : 'No due date'}{taskTiming(task).state === 'overdue' ? ' · OVERDUE' : ''} · {memberName(task.assignee_id)}</p></li>)}</ul> : <p className="muted-copy mt-2">{partial.includes('tasks') ? 'Open tasks may be outside this snapshot.' : 'No open tasks.'}</p>}</article>
     <p className="sample-note mt-4">Verify all dates, disclosure status, evidence links and substantive case information against original sources before relying on this snapshot.</p>
   </section>;
 }
