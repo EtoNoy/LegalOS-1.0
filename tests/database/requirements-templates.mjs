@@ -113,6 +113,13 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
     ),
     { code: "42501" },
   );
+  const revisedDraftItems = secondItems.map(item => item.key === "prepare-appearance-note"
+    ? { ...item, description: "Prepare and review a concise note for the appearance." }
+    : item);
+  await owner.query(
+    "select update_firm_requirement_template_draft($1,$2,2,$3::jsonb)",
+    [firm, templateId, JSON.stringify(revisedDraftItems)],
+  );
   await login(solicitor, 2);
   assert.equal(
     (await solicitor.query("select count(*)::int n from firm_requirement_template_versions where template_id=$1", [templateId])).rows[0].n,
