@@ -1,6 +1,9 @@
 {
   "authenticated": [
     "add_firm_member(uuid, text, firm_role)",
+    "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
+    "create_firm_requirement_template(uuid, text, text, text, text, text, text, text, text, jsonb)",
+    "create_firm_requirement_template_version(uuid, uuid, jsonb)",
     "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
     "can_access_document(uuid, uuid)",
     "can_access_matter(uuid)",
