@@ -36,6 +36,13 @@ const APPEARANCE_TYPES = [
   { value: 'disclosure_due', label: 'Disclosure due' },
   { value: 'other', label: 'Other' },
 ] as const;
+const appearanceTypeValue = (value: string): RequirementTemplateAppearanceType => {
+  const normalized = value.trim().toLowerCase().replace(/[ -]+/g, '_');
+  const canonical = normalized === 'bail_application' ? 'bail' : normalized;
+  return APPEARANCE_TYPES.find(item => item.value === canonical)?.value ?? 'other';
+};
+const appearanceTypeLabel = (value: string) =>
+  APPEARANCE_TYPES.find(item => item.value === appearanceTypeValue(value))?.label ?? value;
 const blankItem = (): RequirementTemplateItem => ({ key: '', title: '', description: '' });
 const blankEditor = (): Editor => ({
   templateId: null, version: null, templateKey: '', name: '', description: '',
@@ -104,7 +111,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
     setEditor({
       templateId: template.id, version: null, templateKey: template.template_key, name: template.name,
       description: template.description ?? '', jurisdiction: template.jurisdiction, court: template.court ?? '',
-      matterType: template.matter_type ?? '', appearanceType: template.appearance_type,
+      matterType: template.matter_type ?? '', appearanceType: appearanceTypeValue(template.appearance_type),
       proceduralStage: template.procedural_stage ?? '',
       items: latest?.items?.map(item => ({ ...item })) ?? [blankItem()],
     });
@@ -112,7 +119,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
   const openDraft = (template: Template, version: Version) => setEditor({
     templateId: template.id, version: version.version, templateKey: template.template_key, name: template.name,
     description: template.description ?? '', jurisdiction: template.jurisdiction, court: template.court ?? '',
-    matterType: template.matter_type ?? '', appearanceType: template.appearance_type,
+    matterType: template.matter_type ?? '', appearanceType: appearanceTypeValue(template.appearance_type),
     proceduralStage: template.procedural_stage ?? '', items: version.items.map(item => ({ ...item })),
   });
   const save = (event: FormEvent) => {
@@ -148,7 +155,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
           const draft = templateVersions.find(item => item.status === 'draft');
           return <article key={template.id} className="rounded-lg border p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0"><h4 className="font-medium">{template.name}</h4><p className="mt-1 text-xs text-muted-foreground">{[template.jurisdiction,template.court,template.matter_type,template.appearance_type,template.procedural_stage].filter(Boolean).join(' · ')}</p>{template.description&&<p className="mt-2 text-sm text-muted-foreground">{template.description}</p>}</div>
+              <div className="min-w-0"><h4 className="font-medium">{template.name}</h4><p className="mt-1 text-xs text-muted-foreground">{[template.jurisdiction,template.court,template.matter_type,appearanceTypeLabel(template.appearance_type),template.procedural_stage].filter(Boolean).join(' · ')}</p>{template.description&&<p className="mt-2 text-sm text-muted-foreground">{template.description}</p>}</div>
               <div className="flex flex-wrap items-center gap-2">
                 {published&&<span className="rounded-full border px-2 py-1 text-xs">Published v{published.version}</span>}
                 {draft&&<span className="rounded-full border border-amber-500/40 px-2 py-1 text-xs text-amber-700 dark:text-amber-300">Draft v{draft.version}</span>}
@@ -176,7 +183,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
         <label className="text-sm">Jurisdiction<input required maxLength={100} className="field mt-1 w-full" value={editor.jurisdiction} onChange={e=>setEditor(v=>v?{...v,jurisdiction:e.target.value}:v)}/></label>
         <label className="text-sm">Court / registry<input maxLength={160} className="field mt-1 w-full" value={editor.court} onChange={e=>setEditor(v=>v?{...v,court:e.target.value}:v)} placeholder="Local Court"/></label>
         <label className="text-sm">Matter type<input maxLength={100} className="field mt-1 w-full" value={editor.matterType} onChange={e=>setEditor(v=>v?{...v,matterType:e.target.value}:v)} placeholder="Criminal"/></label>
-        <label className="text-sm">Appearance type<select required className="field mt-1 w-full" value={editor.appearanceType} onChange={e=>setEditor(v=>v?{...v,appearanceType:e.target.value}:v)}><option value="">Choose an appearance type</option>{APPEARANCE_TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label className="text-sm">Appearance type<select required disabled={!!editor.templateId} className="field mt-1 w-full" value={editor.appearanceType} onChange={e=>setEditor(v=>v?{...v,appearanceType:e.target.value as RequirementTemplateAppearanceType}:v)}><option value="">Choose an appearance type</option>{APPEARANCE_TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="text-sm sm:col-span-2">Procedural stage<input maxLength={100} className="field mt-1 w-full" value={editor.proceduralStage} onChange={e=>setEditor(v=>v?{...v,proceduralStage:e.target.value}:v)} placeholder="Pre-hearing"/></label>
         <label className="text-sm sm:col-span-2">Purpose and scope<textarea maxLength={2000} className="field mt-1 w-full" rows={2} value={editor.description} onChange={e=>setEditor(v=>v?{...v,description:e.target.value}:v)} placeholder="Describe when this workflow is useful and its limitations."/></label>
       </div>}
