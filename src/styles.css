@@ -3624,3 +3624,65 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     radial-gradient(ellipse at 96% 18%, color-mix(in oklch,var(--primary) 5%,transparent), transparent 42%);
   background-attachment: fixed;
 }
+
+
+/*
+ * Authoritative palette layer.
+ * Every workspace surface is derived from the selected accent, including the
+ * neutral paper/ink surfaces. This intentionally comes last so older brand
+ * defaults cannot leave a forest-green cast behind.
+ */
+:root[data-accent="terracotta"] { --palette-color:#a65e3d; }
+:root[data-accent="slate"] { --palette-color:#64748b; }
+:root[data-accent="forest"] { --palette-color:#47765e; }
+:root[data-accent="ocean"] { --palette-color:#397c9a; }
+:root[data-accent="custom"] { --palette-color:var(--custom-theme-color, #47765e); }
+
+:root[data-accent] {
+  --primary: color-mix(in oklch, var(--palette-color) 68%, #172019);
+  --primary-foreground: #fff;
+  --background: color-mix(in oklch, #f7f8f6 96%, var(--palette-color));
+  --foreground: #202720;
+  --card: color-mix(in oklch, #ffffff 98%, var(--palette-color));
+  --secondary: color-mix(in oklch, #eef1ed 91%, var(--palette-color));
+  --muted: color-mix(in oklch, #edf0ec 89%, var(--palette-color));
+  --muted-foreground: #69736a;
+  --accent: color-mix(in oklch, #edf1ed 76%, var(--palette-color));
+  --border: color-mix(in oklch, #e1e6df 88%, var(--palette-color));
+  --sidebar: color-mix(in oklch, #f0f2ee 88%, var(--palette-color));
+  --success: color-mix(in oklch, var(--palette-color) 68%, #172019);
+  --success-surface: color-mix(in oklch, #edf1ed 76%, var(--palette-color));
+  --chart-fill: color-mix(in srgb, var(--palette-color) 10%, transparent);
+  --shadow-overlay: 0 16px 60px color-mix(in oklch, var(--palette-color) 13%, transparent);
+}
+:root.dark[data-accent] {
+  --primary: color-mix(in oklch, var(--palette-color) 62%, white);
+  --primary-foreground: #111713;
+  --background: color-mix(in oklch, #101312 96%, var(--palette-color));
+  --foreground: #eef2ed;
+  --card: color-mix(in oklch, #191e1b 95%, var(--palette-color));
+  --secondary: color-mix(in oklch, #202722 88%, var(--palette-color));
+  --muted: color-mix(in oklch, #202722 86%, var(--palette-color));
+  --muted-foreground: #a0aaa1;
+  --accent: color-mix(in oklch, #202722 74%, var(--palette-color));
+  --border: color-mix(in oklch, #303a33 84%, var(--palette-color));
+  --sidebar: color-mix(in oklch, #131815 88%, var(--palette-color));
+  --success: color-mix(in oklch, var(--palette-color) 62%, white);
+  --success-surface: color-mix(in oklch, #202722 74%, var(--palette-color));
+  --chart-fill: color-mix(in srgb, var(--palette-color) 13%, transparent);
+  --shadow-overlay: 0 18px 64px color-mix(in oklch, var(--palette-color) 18%, transparent);
+}
+:root[data-accent] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) 9%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) 5%, transparent), transparent 42%);
+  background-attachment: fixed;
+}
+:root.dark[data-accent] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) 13%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) 7%, transparent), transparent 42%);
+  background-attachment: fixed;
+}
