@@ -997,7 +997,10 @@ Not yet implemented:
 - `supabase/migrations/20261221170000_audit_requirement_resolution_notes.sql` (new)
 - `tests/database/requirements.mjs` (new)
 - `tests/database/verify.mjs`
-- `tests/database/definers.json`
+- `tests/database/definers.json` (includes the private appearance-match trigger)
+- `src/components/legalos/firm-requirement-templates.tsx` (appearance-kind dropdown)
+- `src/components/legalos/matter-requirements.tsx` (matching template filtering)
+- `src/lib/legalos/requirements-utils.ts` and `src/lib/legalos/requirements-utils.test.ts` (typed appearance contract)
 - `src/lib/legalos/requirements.functions.ts` (new)
 - `src/lib/legalos/requirements-utils.ts` (new)
 - `src/components/legalos/matter-requirements.tsx` (new)
@@ -1053,8 +1056,10 @@ Not yet implemented:
   - Wording updates preserve applicability, progress, timing and assignment. Marking not applicable changes only applicability.
   - Decisions are recorded in append-only requirement history with actor and timestamp.
 - Added a persistent reconciliation queue built from application summaries and requirement review markers. Unresolved changes survive navigation/reload; already-reviewed removals are not repeatedly presented.
+- Standardised template appearance kinds against the existing court-event enum. The template editor uses a controlled choice list; the matter application UI filters templates to the selected event kind; a database trigger rejects mismatched applications and rolls back any generated rows. Migration: `20261221220000_validate_template_appearance_type.sql`.
+
 - Added authenticated server functions and strict Zod contracts for listing, creating, versioning, publishing, applying and reviewing firm templates.
-- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matter-event binding and ethical-wall/revocation checks.
+- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matching court-event kind, matter-event binding and ethical-wall/revocation checks.
 
 ### Migration correction before hosted application
 
@@ -1068,6 +1073,7 @@ Not yet implemented:
 - `supabase/migrations/20261221190000_update_requirement_template_drafts.sql` (new)
 - `supabase/migrations/20261221200000_template_reconciliation_decisions.sql` (new; corrected before hosted application)
 - `supabase/migrations/20261221210000_tighten_template_review_state.sql` (new)
+- `supabase/migrations/20261221220000_validate_template_appearance_type.sql` (new)
 - `tests/database/requirements-templates.mjs` (new)
 - `tests/database/verify.mjs`
 - `tests/database/definers.json`
@@ -1095,7 +1101,7 @@ Not yet implemented:
 
 1. Finish and verify the corrected full migration/test/build pipeline, then regenerate Supabase TypeScript database types through the established CLI workflow.
 2. Verify the hosted migration ledger and schema before considering any migration deployment.
-3. Add deterministic event-driven reassessment for court-date/order changes, document receipt, communication updates and task completion.
+3. Add typed per-item applicability/activation/dependency/timing rules, then deterministic event-driven reassessment for court-date/order changes, document receipt, communication updates and task completion.
 4. Add firm-defined applicability rules and safe matching of templates to matter and appearance metadata.
 5. Improve Today prioritisation and deduplication across requirements, tasks, court events and communications.
 6. Validate the workflow using synthetic matters and practitioner feedback; do not use real confidential client data in the current unapproved environment.
