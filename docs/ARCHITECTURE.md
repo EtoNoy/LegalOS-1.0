@@ -1,7 +1,7 @@
 # LegalOS System Architecture
 
 **Status:** Current architecture and approved direction  
-**Last verified:** 20 December 2026  
+**Last verified:** 21 December 2026  
 **Repository:** `EtoNoy/LegalOS-1.0`  
 **Primary branch:** `main`
 
@@ -116,7 +116,56 @@ See [ADR-001 — Supabase and enterprise document storage](architecture/ADR-001-
 
 The user has authorised the assistant to make necessary Supabase backend changes alongside repository development. This is not authorisation to upgrade paid plans, purchase services, incur new recurring charges or make unrelated destructive changes.
 
-## 5. AI architecture — planned, not yet implemented
+## 5. Awareness Engine — deterministic foundation and planned architecture
+
+The Awareness Engine is the shared domain capability for understanding requirements across matters, tasks, court events, documents, communications and firm operations. Its product and technical behaviour is specified in [INTELLIGENT-AWARENESS-ENGINE.md](INTELLIGENT-AWARENESS-ENGINE.md).
+
+### Current implementation
+
+- `src/lib/legalos/temporal-awareness.ts` provides a pure deterministic evaluator for applicability, activation, progress, expected dates, actual due dates, follow-up dates and review dates.
+- The evaluator deliberately does not treat unassessed, not-applicable or not-triggered requirements as missing, and does not turn a passed expected response date into an overdue alert without an explicit follow-up or actual due date.
+- The Matter Preparation workspace uses the evaluator for task deadlines and presents unrecorded matter context neutrally rather than as a fixed readiness score.
+- Existing tasks, court events, disclosure, evidence and document records remain the current source of operational data.
+
+### Not yet implemented
+
+- A persistent requirement entity and its RLS/ethical-wall policies.
+- Requirement templates, applicability rules and event-driven activation.
+- Requirement-to-task/document/communication/evidence links and resolution history.
+- Scheduled follow-up and review processing.
+- Unified awareness aggregation for Today and matter workspaces.
+- AI interpretation or automatic completion suggestions.
+
+### Planned architecture
+
+```text
+Authorised LegalOS records
+        |
+        v
+Change/event detection
+        |
+        +---- Deterministic rules and templates
+        |
+        +---- AI interpretation (later, optional)
+        |
+        v
+Requirement lifecycle and temporal evaluation
+        |
+        v
+Prioritisation, explanation and provenance
+        |
+        v
+Lawyer confirmation / action / resolution
+        |
+        v
+Audit and reassessment
+```
+
+The deterministic rules and temporal layer must work without an AI provider. AI may identify possible information, relationships and progress from authorised sources, but it must not create authoritative legal requirements or silently change confirmed records.
+
+Before adding persistent requirement tables, inspect and reuse the existing domain schema and fully design firm scoping, matter ethical walls, RLS, foreign keys, audit history, source provenance, indexes and server-side workflows. No database migration or live Supabase change is part of the initial temporal foundation.
+
+## 6. AI architecture — planned, not yet implemented
 
 LegalOS Intelligence should be built as a server-side application service, not by calling model APIs directly from browser components.
 
@@ -162,7 +211,7 @@ Design requirements:
 
 Planned provider candidates include OpenAI and Anthropic, but no provider choice is final. No production LegalOS AI integration is established by this document.
 
-## 6. Mobile architecture — planned
+## 7. Mobile architecture — planned
 
 Mobile should be another client of the same LegalOS platform, not a separate system.
 
@@ -176,7 +225,7 @@ Mobile should be another client of the same LegalOS platform, not a separate sys
 
 The mobile technology and delivery plan are not yet selected.
 
-## 7. Hosting and deployment direction
+## 8. Hosting and deployment direction
 
 Current arrangement:
 - GitHub `main` is the code source of truth.
@@ -190,7 +239,7 @@ Longer-term intended domain arrangement:
 
 Keep the marketing website separate from the authenticated legal application. Hosting, custom domains, production environment separation, secrets, CI/CD and rollback need to be explicitly configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
 
-## 8. Scaling and portability
+## 9. Scaling and portability
 
 Keep boundaries clear:
 - PostgreSQL remains the relational source of truth.
@@ -201,7 +250,7 @@ Keep boundaries clear:
 
 Do not migrate away from Supabase merely because the long-term product may serve larger firms or store many documents. Measure query performance, concurrency, storage, egress, backup needs and contractual requirements first.
 
-## 9. Supabase self-hosting and independence
+## 10. Supabase self-hosting and independence
 
 Supabase is built from open-source components, and its self-hosting path makes it technically possible to operate much of the platform on infrastructure you control. That does not mean a hosted Supabase project can be turned into an independent installation with one click.
 
@@ -217,7 +266,7 @@ Supabase's component licences differ (for example, its platform repository is Ap
 
 **Practical conclusion:** LegalOS can use Supabase now and retain a credible path to self-hosting or replacing parts later. Keep migrations, Postgres schema, object-storage abstraction and provider integrations under LegalOS control. Do not fork the entire Supabase platform unless a concrete commercial, operational, residency or control requirement justifies taking on the engineering and operations burden.
 
-## 10. Architecture decision records
+## 11. Architecture decision records
 
 - [ADR-001: Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md).
 
