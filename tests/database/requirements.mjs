@@ -124,7 +124,7 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     ),
     { code: "42501" },
   );
-  await owner.query("reset role");
+  await owner.query("set role service_role");
   const template = await owner.query(
     `insert into matter_requirements(
       firm_id,matter_id,matter_event_id,title,origin,template_key,template_version,
