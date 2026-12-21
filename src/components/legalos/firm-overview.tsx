@@ -3,8 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, CalendarClock, CircleAlert, Clock3, FileText, FolderKanban, ListTodo, Printer, Scale, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, CalendarClock, CircleAlert, Clock3, FileText, FolderKanban, ListTodo, Printer, Scale, UserRoundPlus, ClipboardCheck } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
+import { getFirmAwareness } from '@/lib/legalos/requirements.functions';
 import { getFirmEvents, getMattersWithoutFutureDate, getOverdueFirmEvents } from '@/lib/legalos/events.functions';
 import { getUrgentEnquiries } from '@/lib/legalos/intake.functions';
 import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
@@ -33,6 +34,8 @@ export function FirmOverview() {
   const loadDashboard = useServerFn(getFirmDashboard);
   const firmId = firm?.id ?? '';
   const dashboard = useQuery({ queryKey: ['firm', firmId, 'dashboard', zone], queryFn: () => loadDashboard({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
+  const loadAwareness = useServerFn(getFirmAwareness);
+  const awareness = useQuery({ queryKey: ['firm', firmId, 'awareness', zone], queryFn: () => loadAwareness({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
   const loadEvents = useServerFn(getFirmEvents);
   const loadNoDate = useServerFn(getMattersWithoutFutureDate);
   const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
@@ -61,6 +64,7 @@ export function FirmOverview() {
   const billingSummary = dashboard.data?.billingSummary;
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
+    { label: 'Requirement alerts', value: awareness.isPending || awareness.isError ? '—' : awareness.data?.attentionCount ?? 0, note: 'Due, follow-up or review', icon: ClipboardCheck, to: '/matters' as const, warning: awareness.isError || !!awareness.data?.attentionCount },
     { label: 'Upcoming dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
     { label: 'Urgent enquiries', value: urgent.isPending || urgent.isError ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: urgent.isError || !!urgent.data?.total },
     { label: 'Matters without a next task', value: counts?.mattersWithoutNextAction ?? '—', note: 'No open task is linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
@@ -80,7 +84,7 @@ export function FirmOverview() {
           <div className="today-briefing-foot"><span>{firm.name}</span><span className="today-briefing-divider"/> <span>{now.toLocaleDateString('en-AU', { timeZone: zone, day: 'numeric', month: 'long' })}</span></div>
         </div>
         <div className="today-briefing-focus">
-          <div className="today-briefing-focus-heading"><span>PRIORITY CHECK</span><span>01 — 03</span></div>
+          <div className="today-briefing-focus-heading"><span>PRIORITY CHECK</span><span>01 — 04</span></div>
           <div className="today-priority-links">
             <Link to="/tasks" className={(counts?.overdueTasks ?? 0) > 0 ? 'today-priority-card is-warning' : 'today-priority-card'}>
               <span className="today-priority-index">01</span><span className="today-priority-copy"><strong>Tasks requiring action</strong><small>{counts?.overdueTasks || counts?.dueToday ? [counts.overdueTasks ? countLabel(counts.overdueTasks, 'overdue task') : null, counts.dueToday ? countLabel(counts.dueToday, 'task due today', 'tasks due today') : null].filter(Boolean).join(' · ') : 'No overdue or due-today tasks'}</small></span><ArrowRight size={16}/>
@@ -91,6 +95,9 @@ export function FirmOverview() {
             <Link to="/court-list" className={overdueQuery.isError || overdueTotal ? 'today-priority-card is-warning' : 'today-priority-card'}>
               <span className="today-priority-index">03</span><span className="today-priority-copy"><strong>Past court dates</strong><small>{overdueQuery.isPending ? 'Checking court outcomes…' : overdueQuery.isError ? 'Could not check past dates — verify in court list' : overdueTotal ? countLabel(overdueTotal, 'date needs', 'dates need') + ' an outcome' : 'No unresolved past dates'}</small></span><ArrowRight size={16}/>
             </Link>
+            <Link to="/matters" className={awareness.isError || (awareness.data?.attentionCount ?? 0) > 0 ? 'today-priority-card is-warning' : 'today-priority-card'}>
+              <span className="today-priority-index">04</span><span className="today-priority-copy"><strong>Tracked matter requirements</strong><small>{awareness.isPending ? 'Checking matter requirements…' : awareness.isError ? 'Could not check requirements — verify in matters' : awareness.data?.attentionCount ? countLabel(awareness.data.attentionCount, 'requirement needs', 'requirements need') + ' attention' : awareness.data?.upcomingCount ? countLabel(awareness.data.upcomingCount, 'requirement coming due', 'requirements coming due') : 'No due follow-ups or reviews'}</small></span><ArrowRight size={16}/>
+            </Link>
           </div>
         </div>
       </section>
@@ -100,8 +107,28 @@ export function FirmOverview() {
           <span className="today-metric-label">{label}<Icon size={17}/></span><strong>{value}</strong><small>{note}</small>
         </Link>)}
       </section>
+      <section className="today-panel" aria-label="Matter requirements needing attention">
+        <div className="today-panel-heading"><div><span className="eyebrow">Matter awareness</span><h2>Requirements needing attention</h2><p>Explicit deadlines, follow-ups and review points across accessible matters.</p></div><Link to="/matters" className="today-panel-link">Open matters <ArrowRight size={14}/></Link></div>
+        {awareness.isPending ? <p className="today-empty" role="status">Checking tracked matter requirements…</p> : awareness.error ? <p className="today-inline-error" role="alert">{awareness.error.message}</p> : awareness.data?.items.length ? <div className="today-task-list">
+          {awareness.data.items.map(item => {
+            const status = item.state === 'overdue' ? 'Overdue' : item.state === 'follow_up' ? 'Follow-up due' : item.state === 'review_due' ? 'Review due' : item.state === 'timing_needs_review' ? 'Timing needs review' : 'Upcoming';
+            const when = item.nextRelevantAt ? dueLabel(item.nextRelevantAt, item.timeZone || zone) : 'Check recorded timing';
+            return <article className="today-task-item" key={item.id}>
+              <span className={'today-task-marker' + (item.attentionRequired ? ' is-overdue' : '')}><ClipboardCheck size={16}/></span>
+              <div className="today-task-detail">
+                <strong>{item.title}</strong>
+                <span>{[item.matterReference, item.matterTitle, item.waitingOn ? 'Waiting on ' + item.waitingOn : null].filter(Boolean).join(' · ')}</span>
+                <small className={item.attentionRequired ? 'is-overdue' : ''}>{status} · {when}{item.sourceLabels?.length ? ' · Source: ' + item.sourceLabels[0] : ''}</small>
+              </div>
+              <Status value={status}/>
+              <Link to="/matters" className="today-item-open" aria-label={`Open matter: ${item.matterTitle}`} onClick={() => openRecord({ id: item.matterId, kind: 'Matter', title: item.matterTitle, destination: 'matters', tab: 'preparation' })}>Open</Link>
+            </article>;
+          })}
+        </div> : <div className="today-empty-state"><ClipboardCheck size={22}/><strong>No tracked requirements need attention</strong><span>Unassessed or inactive requirements stay quiet. Expected response dates alone do not become overdue.</span></div>}
+        {awareness.data?.truncated && <p className="muted-copy text-xs mt-2">Showing the first 20 surfaced requirements from the current evaluation window.</p>}
+      </section>
 
-      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
+      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError || awareness.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
 
       <div className="today-content-grid">
         <div className="today-main-column">

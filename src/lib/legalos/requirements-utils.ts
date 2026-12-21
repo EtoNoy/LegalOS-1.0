@@ -95,3 +95,9 @@ export type UpdateMatterRequirementInput = z.output<typeof updateMatterRequireme
 
 export type LinkMatterRequirementSourceInput = z.output<typeof linkMatterRequirementSourceInputSchema>;
 export type DetachMatterRequirementSourceInput = z.output<typeof detachMatterRequirementSourceInputSchema>;
+
+export const getFirmAwarenessInputSchema = z.object({
+  firmId: z.uuid(),
+  zone: z.string().trim().min(1).max(100),
+}).strict();
+export type GetFirmAwarenessInput = z.output<typeof getFirmAwarenessInputSchema>;

@@ -1,13 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Requirement tables await regeneration of Supabase database types. */
 
 import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { evaluatePersistedRequirementTiming } from '@/lib/legalos/temporal-awareness';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import {
   createMatterRequirementInputSchema,
   detachMatterRequirementSourceInputSchema,
   getMatterRequirementsInputSchema,
+  getFirmAwarenessInputSchema,
   linkMatterRequirementSourceInputSchema,
   updateMatterRequirementInputSchema,
 } from '@/lib/legalos/requirements-utils';
@@ -151,4 +154,96 @@ export const detachMatterRequirementSource = createServerFn({ method: 'POST' })
     fail(result.error);
     if (!result.data) throw new Error('Source link not found or it has already been detached.');
     return result.data;
+  });
+
+export const getFirmAwareness = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => getFirmAwarenessInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const db = context.supabase as any;
+    const membership = await db.rpc('is_firm_member', { _firm: data.firmId });
+    fail(membership.error);
+    if (!membership.data) throw new Error('You do not have access to this firm.');
+
+    const checkedAt = new Date();
+    const result = await db.from('matter_requirements')
+      .select('id,firm_id,matter_id,title,progress_state,applicability_state,activation_state,waiting_on,expected_at,due_at,follow_up_at,review_at,timing_sources,time_zone,assigned_to')
+      .eq('firm_id', data.firmId)
+      .eq('applicability_state', 'applicable')
+      .eq('activation_state', 'active')
+      .in('progress_state', ['not_started','in_progress','waiting'])
+      .order('due_at', { ascending: true, nullsFirst: false })
+      .order('follow_up_at', { ascending: true, nullsFirst: false })
+      .order('review_at', { ascending: true, nullsFirst: false })
+      .range(0, 499);
+    fail(result.error);
+
+    const rows = result.data ?? [];
+    const evaluated = rows.map((row: any) => ({
+      row,
+      timing: evaluatePersistedRequirementTiming(row, {
+        now: checkedAt,
+        upcomingWithinMs: 7 * 24 * 60 * 60 * 1000,
+      }),
+    })).filter((item: any) => item.timing.attentionRequired || item.timing.state === 'upcoming');
+
+    const matterIds = [...new Set(evaluated.map((item: any) => item.row.matter_id))];
+    const requirementIds = evaluated.map((item: any) => item.row.id);
+    const [matterResult, sourceResult] = await Promise.all([
+      matterIds.length
+        ? db.from('matters').select('id,title,reference').eq('firm_id', data.firmId).in('id', matterIds)
+        : Promise.resolve({ data: [], error: null }),
+      requirementIds.length
+        ? db.from('matter_requirement_sources').select('requirement_id,source_type,source_label')
+          .eq('firm_id', data.firmId).in('requirement_id', requirementIds).is('detached_at', null)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    fail(matterResult.error);
+    fail(sourceResult.error);
+    const matters = new Map((matterResult.data ?? []).map((matter: any) => [matter.id, matter]));
+    const sourceMap = new Map<string, string[]>();
+    for (const source of sourceResult.data ?? []) {
+      const labels = sourceMap.get(source.requirement_id) ?? [];
+      labels.push(source.source_label);
+      sourceMap.set(source.requirement_id, labels);
+    }
+
+    const priority: Record<string, number> = {
+      overdue: 0, follow_up: 1, review_due: 2, timing_needs_review: 3, upcoming: 4,
+    };
+    const items = evaluated.map((item: any) => {
+      const matter = matters.get(item.row.matter_id);
+      return {
+        id: item.row.id,
+        matterId: item.row.matter_id,
+        matterTitle: matter?.title ?? 'Matter',
+        matterReference: matter?.reference ?? null,
+        title: item.row.title,
+        progressState: item.row.progress_state,
+        waitingOn: item.timing.waitingOn,
+        state: item.timing.state,
+        attentionRequired: item.timing.attentionRequired,
+        nextRelevantAt: item.timing.nextRelevantAt,
+        dueAt: item.row.due_at,
+        followUpAt: item.row.follow_up_at,
+        reviewAt: item.row.review_at,
+        timeZone: item.row.time_zone ?? data.zone,
+        sourceLabels: sourceMap.get(item.row.id) ?? [],
+      };
+    }).sort((a: any, b: any) =>
+      (priority[a.state] ?? 99) - (priority[b.state] ?? 99)
+      || (a.nextRelevantAt ? Date.parse(a.nextRelevantAt) : Number.MAX_SAFE_INTEGER)
+        - (b.nextRelevantAt ? Date.parse(b.nextRelevantAt) : Number.MAX_SAFE_INTEGER),
+    );
+
+    const attentionCount = items.filter((item: any) => item.attentionRequired).length;
+    const upcomingCount = items.filter((item: any) => item.state === 'upcoming').length;
+    return {
+      checkedAt: checkedAt.toISOString(),
+      attentionCount,
+      upcomingCount,
+      truncated: rows.length === 500,
+      items: items.slice(0, 20),
+    };
   });

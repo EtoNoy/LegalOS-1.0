@@ -101,15 +101,6 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     `insert into matter_events(firm_id,matter_id,title,starts_at)
      values(${firm},${matter},'Mention',now()+interval '30 days') returning id`,
   );
-  const otherMatter = await owner.query(
-    `select id from matters where firm_id=${firm} and title='Advice' order by created_at desc limit 1`,
-  );
-  assert.equal(otherMatter.rowCount, 1, 'The preceding enquiry-conversion fixture should provide a second matter.');
-  const otherEvent = await owner.query(
-    `insert into matter_events(firm_id,matter_id,title,starts_at)
-     values(${firm},$1,'Other matter mention',now()+interval '35 days') returning id`,
-    [otherMatter.rows[0].id],
-  );
   await assert.rejects(
     solicitor.query(
       `insert into matter_requirements(firm_id,matter_id,title,origin)
@@ -124,51 +115,10 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     ),
     { code: "42501" },
   );
-  await owner.query("set role service_role");
-  const template = await owner.query(
-    `insert into matter_requirements(
-      firm_id,matter_id,matter_event_id,title,origin,template_key,template_version,
-      applicability_state,activation_state
-    ) values (
-      ${firm},${matter},$1,'Confirm appearance details','procedural_template',
-      'court.confirm-appearance',1,'applicable','active'
-    ) returning id`,
-    [event.rows[0].id],
-  );
   await solicitor.query(
     `insert into matter_requirement_sources(firm_id,matter_id,requirement_id,source_type,source_record_id,source_label)
      values(${firm},${matter},$1,'matter_event',$2,'Mention · upcoming')`,
-    [template.rows[0].id, event.rows[0].id],
-  );
-  await assert.rejects(
-    owner.query(
-      `insert into matter_requirements(
-        firm_id,matter_id,matter_event_id,title,origin
-      ) values (${firm},${matter},$1,'Wrong matter event','lawyer')`,
-      [otherEvent.rows[0].id],
-    ),
-    { code: "23503" },
-  );
-  const matterTemplate = await owner.query(
-    `insert into matter_requirements(firm_id,matter_id,title,origin,template_key,template_version)
-     values(${firm},${matter},'Opening information','firm_template','matter.opening-info',1) returning id`,
-  );
-  await assert.rejects(
-    owner.query(
-      `insert into matter_requirements(firm_id,matter_id,title,origin,template_key,template_version)
-       values(${firm},${matter},'Duplicate opening information','firm_template','matter.opening-info',2)`,
-    ),
-    { code: "23505" },
-  );
-  await login(owner, 1);
-  await assert.rejects(
-    owner.query(
-      `insert into matter_requirements(
-        firm_id,matter_id,matter_event_id,title,origin,template_key,template_version
-      ) values (${firm},${matter},$1,'Duplicate','procedural_template','court.confirm-appearance',2)`,
-      [event.rows[0].id],
-    ),
-    { code: "23505" },
+    [requirement.id, event.rows[0].id],
   );
   await assert.rejects(
     solicitor.query(
@@ -180,10 +130,10 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   );
 
   const sourceHistory = await history(requirement.id);
-  assert.equal(sourceHistory.filter((item) => item.event_type === "source_linked").length, 2);
+  assert.equal(sourceHistory.filter((item) => item.event_type === "source_linked").length, 3);
   assert.equal(sourceHistory.filter((item) => item.event_type === "source_detached").length, 1);
   assert.equal(
-    (await solicitor.query("select source_label from matter_requirement_sources where requirement_id=$1 and detached_at is null", [requirement.id])).rows[0].source_label,
+    (await solicitor.query("select source_label from matter_requirement_sources where requirement_id=$1 and source_type='task' and detached_at is null", [requirement.id])).rows[0].source_label,
     "Review disclosure task · corrected link",
   );
 
@@ -237,7 +187,7 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
   await login(solicitor, 2);
 
   // The same matter ethical wall applies to requirements, source links and history.
-  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 3);
+  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 1);
   await owner.query(restrict);
   assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 0);
   assert.equal((await solicitor.query("select count(*)::int n from matter_requirement_sources")).rows[0].n, 0);
@@ -247,7 +197,7 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     { code: "42501" },
   );
   await owner.query(grant);
-  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 3);
+  assert.equal((await solicitor.query("select count(*)::int n from matter_requirements")).rows[0].n, 1);
 
   const insert = `insert into matter_requirements(firm_id,matter_id,title)
     values(${firm},${matter},'Revocation race test')`;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMatterRequirementInputSchema,
+  getFirmAwarenessInputSchema,
   linkMatterRequirementSourceInputSchema,
   updateMatterRequirementInputSchema,
 } from './requirements-utils';
@@ -79,4 +80,15 @@ describe('matter requirement input contracts', () => {
       sourceRecordId: base.firmId, sourceLabel: 'Invoice',
     }).success).toBe(false);
   });
+});
+
+it('validates firm-wide awareness query scope and display time zone', () => {
+  expect(getFirmAwarenessInputSchema.parse({
+    firmId: base.firmId,
+    zone: 'Australia/Sydney',
+  })).toEqual({ firmId: base.firmId, zone: 'Australia/Sydney' });
+  expect(getFirmAwarenessInputSchema.safeParse({
+    firmId: base.firmId,
+    zone: '',
+  }).success).toBe(false);
 });
