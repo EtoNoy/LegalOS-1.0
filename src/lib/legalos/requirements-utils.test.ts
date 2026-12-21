@@ -139,10 +139,15 @@ describe('firm-wide awareness aggregation', () => {
     const unassessed = baseRow({
       id: '00000000-0000-4000-8000-000000000013',
       applicability_state: 'unassessed',
-      due_at: '2026-12-20T12:00:00.000Z',
+      due_at: '2024-06-20T12:00:00.000Z',
+    });
+    const notTriggered = baseRow({
+      id: '00000000-0000-4000-8000-000000000015',
+      activation_state: 'not_triggered',
+      due_at: '2024-06-20T12:00:00.000Z',
     });
     const result = buildFirmAwarenessSnapshot(
-      [quietWaiting, unassessed, upcoming, overdue],
+      [quietWaiting, unassessed, notTriggered, upcoming, overdue],
       new Map([[overdue.matter_id, { title: 'Smith v R', reference: 'MAT-001' }]]),
       new Map([[overdue.id, ['Court attendance note']]]),
       now,
@@ -153,6 +158,7 @@ describe('firm-wide awareness aggregation', () => {
     expect(result.attentionCount).toBe(1);
     expect(result.upcomingCount).toBe(1);
     expect(result.items.map(item => item.id)).toEqual([overdue.id, upcoming.id]);
+    expect(result.items.some(item => item.id === unassessed.id || item.id === notTriggered.id)).toBe(false);
     const firstItem = result.items[0]!;
     const secondItem = result.items[1]!;
     expect(firstItem.state).toBe('overdue');
