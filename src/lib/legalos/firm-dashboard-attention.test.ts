@@ -179,4 +179,11 @@ describe('personal palette controls', () => {
     expect(styles).toContain(':root.dark[data-palette-mode="monochrome"]');
     expect(styles).toContain('--palette-intensity, 55');
   });
+  it('uses genuinely neutral surfaces in monochrome light and dark themes', () => {
+    expect(styles).toContain('--background:#f7f7f7');
+    expect(styles).toContain('--foreground:#202020');
+    expect(styles).toContain('--background:#111111');
+    expect(styles).toContain('--foreground:#eeeeee');
+    expect(styles).toContain(':root.dark[data-palette-mode="monochrome"]');
+  });
 });
