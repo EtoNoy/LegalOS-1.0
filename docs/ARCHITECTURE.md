@@ -163,7 +163,7 @@ Audit and reassessment
 
 The deterministic rules and temporal layer must work without an AI provider. AI may identify possible information, relationships and progress from authorised sources, but it must not create authoritative legal requirements or silently change confirmed records.
 
-Before adding persistent requirement tables, inspect and reuse the existing domain schema and fully design firm scoping, matter ethical walls, RLS, foreign keys, audit history, source provenance, indexes and server-side workflows. No database migration or live Supabase change is part of the initial temporal foundation.
+Before adding application-side requirement workflows, inspect and reuse the new persistence layer and design server-side validation, idempotent template evaluation, source navigation, event reassessment and permission-aware aggregation. The migration is committed to the repository; hosted Supabase application has not been verified or changed in this session.
 
 ## 6. AI architecture — planned, not yet implemented
 

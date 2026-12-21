@@ -323,13 +323,16 @@ The Awareness Engine is not ready for production use until tests demonstrate:
 
 ## 12. Current implementation boundary
 
-As of this specification's first implementation slice:
+As of the first persistent requirement slice:
 
-- The deterministic temporal evaluator exists in `src/lib/legalos/temporal-awareness.ts` with unit tests.
-- The Matter Preparation panel no longer converts every unrecorded opening field into a failed readiness check; it displays recorded matter context neutrally.
-- Existing task, court-event, disclosure, evidence and document workflows remain in place.
-- Requirements are **not yet persisted as a new domain entity**.
-- Event-driven requirement activation, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
-- No database migration or live Supabase change is part of this initial slice.
+- The deterministic temporal evaluator exists in `src/lib/legalos/temporal-awareness.ts` with unit tests and is used for task timing in Matter Preparation.
+- The Matter Preparation panel displays recorded matter context neutrally; unrecorded fields are not automatically failed readiness checks.
+- Migration `20261221133000_matter_requirement_lifecycle.sql` adds matter-scoped requirement records, typed links to existing matter/client/event/task/document/communication/disclosure/evidence records, and append-only lifecycle/source history.
+- Applicability, activation, progress and four independent timing fields are stored separately. New requirements default to unassessed, not triggered and not started.
+- Template keys are unique per matter or court appearance so repeated generation can be idempotent.
+- Assignment validation, immutable creation identity, resolution timestamps, source-to-matter validation, firm membership, matter ethical walls and matter-write serialization are enforced in PostgreSQL.
+- Requirement history is written by a restricted trigger and omits document/communication bodies and free-form descriptions.
+- Requirements and provenance links are soft-lifecycle/append-only through the authenticated API; ordinary users cannot delete requirement records, edit source links or write history directly.
+- Event-driven activation, application-side workflows/UI, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
 
-These boundaries must remain explicit in the development handover. A pure evaluator and neutral UI are foundations, not a completed Awareness Engine.
+This is a persistence and security foundation, not a completed Awareness Engine or a claim that the migration is deployed to a hosted project.

@@ -948,3 +948,60 @@ Not yet implemented:
 5. Build appearance-specific Court Preparation Intelligence with clearly distinguished court/procedural, firm workflow, lawyer-created and AI-suggested origins.
 6. Surface deduplicated, correctly timed issues in Today and the matter workspace; distinguish urgent, follow-up, review, upcoming and monitoring states.
 7. Continue Phase 1 release gates: Document Centre quarantine/integrity, adversarial ethical-wall tests, staging, Australian data residency and database-plus-object backup/restore before any real client-data use.
+
+## 39. Persistent Awareness Engine requirement layer — 21 December 2026
+
+### Repository inspection and design decisions
+
+- Re-read the continuation playbook, agent rules, current handover, roadmap, product blueprint, architecture, Awareness Engine specification and latest main.
+- Inspected existing matter/task/event/document/communication/disclosure/evidence schemas, ethical-wall policies, matter-write serialization trigger, audit trigger, disposable PostgreSQL migration harness and CI history guard.
+- Reused the existing matter, task, event, document, communication, disclosure and evidence records. No duplicate task/document/correspondence tables were introduced.
+- Chose a matter-scoped requirement record with independent origin, applicability, activation, progress and timing fields. New rows default to unassessed, not_triggered, not_started so creating a matter or a requirement does not create immediate missing-information alerts.
+- Kept expected response, actual due, explicit follow-up and review instants separate. Only an explicit due/follow-up/review time can cause the temporal evaluator to request attention.
+- Added typed source links with same-firm/same-matter validation and a short provenance label; document and communication bodies are not copied.
+- Added append-only lifecycle/source history snapshots that omit descriptions and source contents. Existing generic audit logging remains in place.
+- Kept the requirement matter identity immutable, validated assignees against active firm membership, and reused the established matter-row locking trigger to serialize writes against ethical-wall changes.
+- Template keys are unique per matter or per court appearance, supporting idempotent generation without duplicate requirements.
+
+### Implemented
+
+- Added forward-only migration `20261221133000_matter_requirement_lifecycle.sql`:
+  - `matter_requirements`
+  - `matter_requirement_sources`
+  - `matter_requirement_history`
+  - typed source validation and immutable provenance links
+  - lifecycle validation and resolution timestamps
+  - restricted history-writing trigger
+  - firm/matter RLS and ethical-wall enforcement
+  - matter-write serialization and query indexes
+- Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
+- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, task/event source links, same-matter source validation, court-event binding, template idempotency, dismissal reason, server-set resolution metadata, active-member assignment, append-only source/history permissions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
+- Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
+
+### Files changed
+
+- `supabase/migrations/20261221133000_matter_requirement_lifecycle.sql` (new)
+- `tests/database/requirements.mjs` (new)
+- `tests/database/verify.mjs`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification and deployment boundary
+
+- The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
+- The disposable PostgreSQL suite is wired to replay the migration and exercise real PostgreSQL RLS, triggers and constraints in CI. Final CI result for this commit will be recorded after GitHub Actions completes.
+- Generated Supabase TypeScript database types have not been regenerated; no application code currently queries the new tables.
+- No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
+
+### Remaining work
+
+1. Run the migration and new access-control tests in the disposable PostgreSQL CI cluster; fix every failure before proceeding.
+2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
+3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
+4. Build application-side requirement services and UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources.
+5. Implement versioned appearance templates and idempotent requirement reconciliation; do not infer legal applicability from a generic checklist.
+6. Add event-driven reassessment and scheduled follow-up/review processing.
+7. Surface deduplicated, correctly timed requirements in Today and matter workspaces.
+8. Continue Document Centre integrity, ethical-wall adversarial testing, Australian data residency and backup/restore release gates before real client data is used.
