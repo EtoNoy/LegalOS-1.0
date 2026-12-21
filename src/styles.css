@@ -3699,17 +3699,17 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 :root[data-accent="ocean"] { --palette-base:#397c9a; }
 :root[data-accent="custom"] { --palette-base:var(--custom-theme-color, #47765e); }
 :root[data-accent] {
-  --palette-color: color-mix(in oklch, var(--palette-base) calc(var(--palette-intensity, 55) * 1%), #858585);
+  --palette-color: color-mix(in oklch, var(--palette-base) var(--palette-intensity, 55%), #858585);
 }
 :root[data-accent] body {
   background-image:
-    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.09%), transparent), transparent 48%),
-    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.05%), transparent), transparent 42%);
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) 4.95%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) 2.75%, transparent), transparent 42%);
 }
 :root.dark[data-accent] body {
   background-image:
-    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.13%), transparent), transparent 48%),
-    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.07%), transparent), transparent 42%);
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) 7.15%, transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) 3.85%, transparent), transparent 42%);
 }
 :root[data-palette-mode="monochrome"] {
   --palette-color:#777777;
