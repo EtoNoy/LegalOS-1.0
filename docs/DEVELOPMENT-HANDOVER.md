@@ -1,6 +1,6 @@
 # LegalOS Development Handover
 
-**Last updated:** 20 December 2026 (see section 34 for the latest product and verification update)
+**Last updated:** 21 December 2026 (see section 34 for the latest product and verification update)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -873,3 +873,78 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 4. Measure rendered WCAG 2.2 AA contrast for muted text, semantic warnings, focus rings and control boundaries across all accent choices.
 5. After visual acceptance, consolidate the accumulated stylesheet overrides into maintainable shared/module sections.
 6. Continue the small-firm usability test with synthetic data; keep Australian data residency, document integrity and backup/restore as release gates before real-client use.
+
+
+## 38. Awareness Engine and temporal foundation — 21 December 2026
+
+### Repository inspection
+
+- Inspected the latest `main` branch, continuation playbook, agent rules, product blueprint, roadmap, architecture, current handover, task workflows, task templates, court events, disclosure/evidence registers and the existing Matter Preparation workspace.
+- Confirmed that LegalOS already has task deadlines, court-event records, disclosure/evidence registers, task templates and a Matter Preparation panel. These are existing foundations and were extended rather than duplicated.
+- Confirmed that the current application does not yet have a persistent, general-purpose matter requirement entity, a requirement event engine or AI-driven matter awareness.
+
+### Implemented
+
+- Added `src/lib/legalos/temporal-awareness.ts`, a deterministic, dependency-free evaluator that separates applicability, activation, progress and timing.
+- The evaluator distinguishes unassessed, not applicable, not triggered, completed, dismissed, timing-data review, overdue, follow-up, review due, upcoming, in-progress, waiting and not-due states.
+- Explicitly separated expected response dates from actual due dates. A passed expected response date alone does not become overdue; an explicit follow-up date is required to create a follow-up prompt. Invalid timing data is surfaced for correction.
+- Integrated the evaluator into the Matter Preparation snapshot so existing task deadlines are evaluated against the snapshot's `checkedAt` time, rather than the browser's current render time.
+- Removed the fixed administrative readiness score that treated every unrecorded opening field as a failed check. The panel now presents recorded matter information neutrally and explains that unrecorded details are not automatically overdue or missing.
+- Consolidated the matter-information display into one panel rather than introducing a duplicate section.
+- Added unit and component regression tests for lifecycle states, passed expected dates, explicit follow-ups, review dates, upcoming deadlines, invalid dates, snapshot-time task evaluation and neutral treatment of unrecorded matter context.
+
+### Documentation
+
+- Added `docs/INTELLIGENT-AWARENESS-ENGINE.md` covering the product principles, information states, temporal semantics, provenance, Court Preparation Intelligence, architecture, user experience, delivery sequence and acceptance criteria.
+- Added Phase 1.5 to `docs/DEVELOPMENT-ROADMAP.md` for deterministic Awareness Engine and temporal foundations, explicitly preserving Document Centre, security, data-residency and recovery release gates.
+- Added the design document to `docs/README.md`.
+- Added the Awareness Engine's current implementation boundary and planned architecture to `docs/ARCHITECTURE.md`.
+- The master vision was not changed.
+
+### Files changed
+
+- `src/lib/legalos/temporal-awareness.ts` (new)
+- `src/lib/legalos/temporal-awareness.test.ts` (new)
+- `src/components/legalos/matter-preparation.tsx`
+- `src/components/legalos/matter-preparation.test.tsx`
+- `src/lib/legalos/matter-preparation.test.ts`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md` (new)
+- `docs/README.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification
+
+- Application and architecture/documentation commit before this handover refresh: `f0bd6a48eb85e9ddd1b53df2e19fcf44ed35326c`.
+- GitHub Actions [run 50725283326](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50725283326) passed for that exact commit.
+- Automated tests: **157 test files, 833 tests passed**.
+- Lint: **0 errors, 8 existing React Fast Refresh warnings**.
+- Production build: passed.
+- TypeScript check: passed.
+- PostgreSQL migration replay, isolated RLS/access tests and offline restore verification: passed. No database migration was added by this work.
+- An earlier CI attempt caught a stale source-level test that still asserted the removed readiness panel. The test was updated to assert the new neutral behaviour; no tests were disabled. The later full CI run passed.
+- No local authenticated browser walkthrough or lawyer usability session was performed. No live Supabase schema, Auth, Storage, project setting or data was changed or re-verified in this session.
+
+### Current implementation boundary
+
+The temporal evaluator is a tested deterministic foundation and is currently used for task deadline evaluation in the Matter Preparation snapshot. It is **not** a completed Awareness Engine.
+
+Not yet implemented:
+- Persistent requirement records and source/resolution history.
+- Versioned appearance-specific requirement templates and applicability rules.
+- Event-triggered requirement activation and reassessment.
+- Links from requirements to existing tasks, documents, communications and evidence.
+- Scheduled follow-up/review processing.
+- Unified prioritised awareness across Today and matter workspaces.
+- AI-based extraction, matching or completion suggestions.
+
+### Next priorities
+
+1. Design the persistent requirement schema and lifecycle against the actual current database, including firm scope, matter ethical walls, restrictive RLS policies, write serialization, source links, audit history and indexes. Do not create a parallel task/document system.
+2. Implement server-side requirement creation, applicability, activation, progress, waiting, resolution and lawyer confirmation workflows using forward-only migrations.
+3. Connect requirements to existing tasks, court events, disclosure, evidence, documents and communications without duplicate records.
+4. Add event-driven reassessment for court-date/order changes, document receipt, communications, task completion and matter-stage changes.
+5. Build appearance-specific Court Preparation Intelligence with clearly distinguished court/procedural, firm workflow, lawyer-created and AI-suggested origins.
+6. Surface deduplicated, correctly timed issues in Today and the matter workspace; distinguish urgent, follow-up, review, upcoming and monitoring states.
+7. Continue Phase 1 release gates: Document Centre quarantine/integrity, adversarial ethical-wall tests, staging, Australian data residency and database-plus-object backup/restore before any real client-data use.
