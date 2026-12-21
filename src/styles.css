@@ -3713,6 +3713,12 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 :root[data-palette-mode="monochrome"] {
   --palette-color:#777777;
+  --background:#f7f7f7;
+  --foreground:#202020;
+  --card:#ffffff;
+  --secondary:#efefef;
+  --muted:#f0f0f0;
+  --muted-foreground:#686868;
   --primary:#292929;
   --primary-foreground:#ffffff;
   --ring:#555555;
@@ -3727,6 +3733,12 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 :root.dark[data-palette-mode="monochrome"] {
   --palette-color:#a0a0a0;
+  --background:#111111;
+  --foreground:#eeeeee;
+  --card:#191919;
+  --secondary:#242424;
+  --muted:#222222;
+  --muted-foreground:#aaaaaa;
   --primary:#dedede;
   --primary-foreground:#171717;
   --ring:#c2c2c2;
