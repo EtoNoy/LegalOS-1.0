@@ -939,6 +939,8 @@ export const updateFirmDocument = createServerFn({ method: 'POST' })
 const personalPreferencesSchema = z.object({
   theme: z.enum(['system','light','dark']),
   accent: z.enum(['terracotta','slate','forest','ocean','custom']),
+  paletteMode: z.enum(['colour','monochrome']).default('colour'),
+  accentIntensity: z.number().int().min(0).max(100).default(55),
   customThemes: z.array(z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(40), color: z.string().regex(/^#[0-9a-fA-F]{6}$/) })).default([]),
   customThemeId: z.string().uuid().nullable().default(null),
   density: z.enum(['comfortable','compact']),
