@@ -137,7 +137,7 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     [template.rows[0].id, event.rows[0].id],
   );
   await assert.rejects(
-    solicitor.query(
+    owner.query(
       `insert into matter_requirements(
         firm_id,matter_id,matter_event_id,title,origin
       ) values (${firm},${matter},$1,'Wrong matter event','lawyer')`,
