@@ -22,25 +22,6 @@ function dueLabel(value: string | null, zone: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'No due date' : date.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
 }
-type FirmAwarenessItem = {
-  id: string;
-  matterId: string;
-  matterTitle: string;
-  matterReference: string | null;
-  title: string;
-  state: 'overdue' | 'follow_up' | 'review_due' | 'timing_needs_review' | 'upcoming';
-  attentionRequired: boolean;
-  nextRelevantAt: string | null;
-  nextRelevantLabel: string | null;
-  expectedAt: string | null;
-  dueAt: string | null;
-  followUpAt: string | null;
-  reviewAt: string | null;
-  timeZone: string;
-  waitingOn: string | null;
-  sourceLabels: string[];
-};
-
 function countLabel(value: number | undefined, singular: string, plural = singular + 's') {
   const count = value ?? 0;
   return count + ' ' + (count === 1 ? singular : plural);
@@ -81,7 +62,6 @@ export function FirmOverview() {
   const mattersWithoutAction = dashboard.data?.mattersWithoutNextAction ?? [];
   const money = (cents: number, currency: string) => formatBillingAmount(cents, currency);
   const billingSummary = dashboard.data?.billingSummary;
-  const awarenessItems = (awareness.data?.items ?? []) as FirmAwarenessItem[];
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
     { label: 'Requirement alerts', value: awareness.isPending || awareness.isError ? '—' : awareness.data?.attentionCount ?? 0, note: 'Due, follow-up or review', icon: ClipboardCheck, to: '/matters' as const, warning: awareness.isError || !!awareness.data?.attentionCount },
@@ -129,10 +109,17 @@ export function FirmOverview() {
       </section>
       <section className="today-panel" aria-label="Matter requirements needing attention">
         <div className="today-panel-heading"><div><span className="eyebrow">Matter awareness</span><h2>Requirements needing attention</h2><p>Explicit deadlines, follow-ups and review points across accessible matters.</p></div><Link to="/matters" className="today-panel-link">Open matters <ArrowRight size={14}/></Link></div>
-        {awareness.isPending ? <p className="today-empty" role="status">Checking tracked matter requirements…</p> : awareness.error ? <p className="today-inline-error" role="alert">{awareness.error.message}</p> : awarenessItems.length ? <div className="today-task-list">
-          {awarenessItems.map(item => {
+        {awareness.isPending ? <p className="today-empty" role="status">Checking tracked matter requirements…</p> : awareness.error ? <p className="today-inline-error" role="alert">{awareness.error.message}</p> : awareness.data?.items.length ? <div className="today-task-list">
+          {awareness.data.items.map(item => {
             const status = item.state === 'overdue' ? 'Overdue' : item.state === 'follow_up' ? 'Follow-up due' : item.state === 'review_due' ? 'Review due' : item.state === 'timing_needs_review' ? 'Timing needs review' : 'Upcoming';
-            const when = item.nextRelevantAt ? dueLabel(item.nextRelevantAt, item.timeZone || zone) : 'Check recorded timing';
+            const relevant = item.state === 'overdue'
+              ? { value: item.dueAt, label: 'Due' }
+              : item.state === 'follow_up'
+                ? { value: item.followUpAt, label: 'Follow-up' }
+                : item.state === 'review_due'
+                  ? { value: item.reviewAt, label: 'Review' }
+                  : { value: item.nextRelevantAt, label: item.nextRelevantLabel || 'Next' };
+            const when = relevant.value ? `${relevant.label} ${dueLabel(relevant.value, item.timeZone || zone)}` : 'Check recorded timing';
             return <article className="today-task-item" key={item.id}>
               <span className={'today-task-marker' + (item.attentionRequired ? ' is-overdue' : '')}><ClipboardCheck size={16}/></span>
               <div className="today-task-detail">
@@ -141,7 +128,7 @@ export function FirmOverview() {
                 <small className={item.attentionRequired ? 'is-overdue' : ''}>{status} · {when}{item.sourceLabels?.length ? ' · Source: ' + item.sourceLabels[0] : ''}</small>
               </div>
               <Status value={status}/>
-              <Link to="/matters" className="today-item-open" aria-label={`Open matter: ${item.matterTitle}`} onClick={() => openRecord({ id: item.matterId, kind: 'Matter', title: item.matterTitle, destination: 'matters' })}>Open</Link>
+              <Link to="/matters" className="today-item-open" aria-label={`Open matter: ${item.matterTitle}`} onClick={() => openRecord({ id: item.matterId, kind: 'Matter', title: item.matterTitle, destination: 'matters', tab: 'preparation' })}>Open</Link>
             </article>;
           })}
         </div> : <div className="today-empty-state"><ClipboardCheck size={22}/><strong>No tracked requirements need attention</strong><span>Unassessed or inactive requirements stay quiet. Expected response dates alone do not become overdue.</span></div>}

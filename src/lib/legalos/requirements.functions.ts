@@ -201,8 +201,7 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
     ]);
     fail(matterResult.error);
     fail(sourceResult.error);
-    const matters = new Map<string, { title?: string; reference?: string | null }>();
-    for (const matter of matterResult.data ?? []) matters.set(matter.id, matter);
+    const matters = new Map((matterResult.data ?? []).map((matter: any) => [matter.id, matter]));
     const sourceMap = new Map<string, string[]>();
     for (const source of sourceResult.data ?? []) {
       const labels = sourceMap.get(source.requirement_id) ?? [];
@@ -215,6 +214,15 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
     };
     const items = evaluated.map((item: any) => {
       const matter = matters.get(item.row.matter_id);
+      const nextFields = [
+        { key: 'expected_at', label: 'Expected response' },
+        { key: 'due_at', label: 'Due' },
+        { key: 'follow_up_at', label: 'Follow-up' },
+        { key: 'review_at', label: 'Review' },
+      ];
+      const nextRelevantLabel = item.timing.nextRelevantAt
+        ? nextFields.find(field => item.row[field.key] && Date.parse(item.row[field.key]) === Date.parse(item.timing.nextRelevantAt))?.label ?? 'Next'
+        : null;
       return {
         id: item.row.id,
         matterId: item.row.matter_id,
@@ -226,6 +234,8 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
         state: item.timing.state,
         attentionRequired: item.timing.attentionRequired,
         nextRelevantAt: item.timing.nextRelevantAt,
+        nextRelevantLabel,
+        expectedAt: item.row.expected_at,
         dueAt: item.row.due_at,
         followUpAt: item.row.follow_up_at,
         reviewAt: item.row.review_at,
