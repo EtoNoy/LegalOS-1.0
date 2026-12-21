@@ -161,11 +161,67 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
     1,
   );
 
+  const review = "select review_matter_requirement_template_item($1,$2,$3,$4,$5) result";
+  const changedRequirementId = reconciled.changed_existing[0].requirement_id;
+  const removedRequirementId = reconciled.removed_existing[0].requirement_id;
+  const updatedDecision = (await solicitor.query(review, [firm, matter, changedRequirementId, 2, "updated_to_template"])).rows[0].result;
+  assert.equal(updatedDecision.title, "Confirm updated client instructions");
+  assert.equal(updatedDecision.template_reviewed_version, 2);
+  assert.equal(updatedDecision.template_review_decision, "updated_to_template");
+  assert.equal(updatedDecision.template_reviewed_by, (await solicitor.query("select auth.uid() id")).rows[0].id);
+  const removedDecision = (await solicitor.query(review, [firm, matter, removedRequirementId, 2, "marked_not_applicable"])).rows[0].result;
+  assert.equal(removedDecision.applicability_state, "not_applicable");
+  assert.equal(removedDecision.template_review_decision, "marked_not_applicable");
+  await assert.rejects(
+    solicitor.query("update matter_requirements set template_reviewed_version=3 where id=$1", [changedRequirementId]),
+    { code: "42501" },
+  );
+  const reviewHistory = await solicitor.query(
+    "select after_state->>'template_review_decision' decision,after_state->>'template_reviewed_version' version from matter_requirement_history where requirement_id=$1 order by created_at desc,id desc limit 1",
+    [changedRequirementId],
+  );
+  assert.deepEqual(reviewHistory.rows[0], { decision: "updated_to_template", version: "2" });
+
   const repeatedVersion = (await solicitor.query(apply, [firm, matter, eventId, templateId, 2])).rows[0].result;
   assert.equal(repeatedVersion.inserted_count, 0);
   assert.equal(repeatedVersion.already_present_count, 2);
-  assert.equal(repeatedVersion.changed_existing.length, 1);
+  assert.equal(repeatedVersion.changed_existing.length, 0);
+  assert.equal(repeatedVersion.removed_existing.length, 0);
   assert.equal((await solicitor.query("select count(*)::int n from firm_requirement_template_applications where template_id=$1 and matter_event_id=$2", [templateId, eventId])).rows[0].n, 2);
+
+  await login(owner, 1);
+  const thirdItems = [
+    { key: "confirm-instructions", title: "Confirm final client instructions", description: "Confirm the final instructions before the appearance.", category: "Client" },
+    { key: "review-material", title: "Review available material again", description: "Review the updated material available for the appearance.", category: "Disclosure" },
+    { key: "confirm-court-listing", title: "Confirm court listing details", description: "Check the listing details and courtroom.", category: "Court" },
+  ];
+  const thirdVersion = await owner.query(
+    "select create_firm_requirement_template_version($1,$2,$3::jsonb) version",
+    [firm, templateId, JSON.stringify(thirdItems)],
+  );
+  assert.equal(thirdVersion.rows[0].version, 3);
+  await owner.query("select publish_firm_requirement_template_version($1,$2,3)", [firm, templateId]);
+  await login(solicitor, 2);
+  const thirdApply = (await solicitor.query(apply, [firm, matter, eventId, templateId, 3])).rows[0].result;
+  assert.equal(thirdApply.inserted_count, 1);
+  assert.equal(thirdApply.changed_existing.length, 2);
+  assert.equal(thirdApply.removed_existing.length, 1);
+
+  const keepCurrentId = thirdApply.changed_existing.find(item => item.template_key === "local-court-mention.confirm-instructions").requirement_id;
+  const updateAgainId = thirdApply.changed_existing.find(item => item.template_key === "local-court-mention.review-material").requirement_id;
+  const removedAgainId = thirdApply.removed_existing[0].requirement_id;
+  const keptCurrent = (await solicitor.query(review, [firm, matter, keepCurrentId, 3, "kept_current"])).rows[0].result;
+  assert.equal(keptCurrent.title, "Confirm updated client instructions");
+  assert.equal(keptCurrent.template_review_decision, "kept_current");
+  const updatedAgain = (await solicitor.query(review, [firm, matter, updateAgainId, 3, "updated_to_template"])).rows[0].result;
+  assert.equal(updatedAgain.title, "Review available material again");
+  assert.equal(updatedAgain.applicability_state, "not_applicable", "Updating template wording must not reactivate a lawyer-marked not-applicable item.");
+  const retainedRemoved = (await solicitor.query(review, [firm, matter, removedAgainId, 3, "retained_removed"])).rows[0].result;
+  assert.equal(retainedRemoved.template_review_decision, "retained_removed");
+  const finalApply = (await solicitor.query(apply, [firm, matter, eventId, templateId, 3])).rows[0].result;
+  assert.equal(finalApply.changed_existing.length, 0);
+  assert.equal(finalApply.removed_existing.length, 0);
+  assert.equal((await solicitor.query("select count(*)::int n from firm_requirement_template_applications where template_id=$1 and matter_event_id=$2", [templateId, eventId])).rows[0].n, 3);
 
   await login(owner, 1);
   await assert.rejects(
@@ -186,7 +242,7 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
   await login(owner, 1);
   assert.equal(
     (await owner.query("select count(*)::int n from firm_requirement_template_applications where template_id=$1", [templateId])).rows[0].n,
-    2,
+    3,
   );
 
   await login(owner, 1);
