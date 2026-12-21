@@ -62,23 +62,25 @@ describe('firm dashboard attention centre', () => {
 
   it('surfaces overdue and due-today tasks alongside enquiries and unresolved dates', () => {
     expect(server).toContain('dueToday: dueTodayResult.count ?? 0');
-    expect(overview).toContain('Tasks requiring action');
-    expect(overview).toContain('DAILY BRIEFING');
-    expect(overview).toContain('PRIORITY CHECK');
-    expect(overview).toContain("countLabel(counts.overdueTasks, 'overdue task')");
-    expect(overview).toContain("countLabel(counts.dueToday, 'task due today', 'tasks due today')");
+    expect(overview).toContain("label: 'Overdue tasks'");
+    expect(overview).toContain("label: 'Urgent enquiries'");
+    expect(overview).toContain("label: 'New enquiries'");
+    expect(overview).toContain("countLabel(counts.openTasks, 'open task')");
     expect(overview).toContain('<Link to="/tasks"');
-    expect(styles).toContain('grid-template-columns: repeat(3,minmax(0,1fr))');
+    expect(overview).not.toContain('DAILY BRIEFING');
+    expect(overview).not.toContain('PRIORITY CHECK');
+    expect(styles).toContain('.today-metrics{');
   });
 
   it('returns exact urgent-enquiry counts separately from the five-record preview', () => {
     expect(intake).toContain("select('id,name,email,phone,message,urgency,lead_source,created_at,status', { count: 'exact' })");
     expect(intake).toContain('return { enquiries: result.data ?? [], total: result.count ?? 0 }');
     expect(overview).toContain('urgent.data?.total');
-    expect(overview).toContain('className={urgent.isError || urgent.data?.total ?');
-    expect(overview).toContain('urgent.isError ? \'Could not check enquiries');
-    expect(overview).toContain('overdueQuery.isError ? \'Could not check past dates');
-    expect(overview).toContain('events.isPending || events.isError ?');
+    expect(overview).toContain('warning: urgent.isError || !!urgent.data?.total');
+    expect(overview).toContain('urgent.data?.total ?? 0');
+    expect(overview).toContain('overdueQuery.isError');
+    expect(overview).toContain('Some live information could not be refreshed');
+    expect(overview).toContain('events.isPending ?');
   });
 
   it('filters the upcoming-date dashboard query to scheduled dates and uses its exact count', () => {
@@ -125,7 +127,7 @@ describe('LegalOS visual system', () => {
 describe('LegalOS brand defaults', () => {
   it('uses Forest for new workspace and personal appearance preferences', () => {
     expect(workspace).toContain("accent: 'forest'");
-    expect(settings).toContain("theme: 'system', accent: 'forest', density: 'comfortable'");
+    expect(settings).toContain("theme: 'system', accent: 'forest', customThemes: [], customThemeId: null");
     expect(styles).toContain('--primary: oklch(0.48 0.085 155)');
   });
 
