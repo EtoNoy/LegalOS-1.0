@@ -3,8 +3,9 @@ import { dateKeyAt } from '@/lib/legalos/scheduling';
 import { evaluateRequirementTiming } from '@/lib/legalos/temporal-awareness';
 import { Printer, AlertTriangle, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { MatterRequirementsPanel } from './matter-requirements';
 
-type Matter = { title: string; reference: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null; responsible_user_id: string | null };
+type Matter = { id: string; title: string; reference: string | null; court: string | null; charges: string | null; bail_status: string; legal_aid_status: string; legal_aid_reference: string | null; responsible_user_id: string | null };
 type Task = { id: string; title: string; due_at: string | null; completed: boolean; assignee_id: string | null };
 type Member = { user_id: string; full_name: string | null; email: string | null };
 type CourtEvent = { id: string; title: string; kind: string; starts_at: string; court: string | null; location: string | null; status: string };
@@ -15,9 +16,9 @@ type MatterParty = { id: string; name: string; role: string; notes: string | nul
 type Availability = { disclosure: boolean; evidence: boolean; custody: boolean; parties: boolean };
 
 
-export function MatterPreparation({ matter, events, tasks, disclosures, evidence, parties, documents, members, availability, onNavigate, checkedAt, partial, refreshing, refresh }: {
-  checkedAt: string; partial: string[]; refreshing: boolean; refresh: () => void;
-  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[]; members: Member[]; availability: Availability; onNavigate: (tab: 'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks') => void;
+export function MatterPreparation({ firmId, communications, matter, events, tasks, disclosures, evidence, parties, documents, members, availability, onNavigate, checkedAt, partial, refreshing, refresh }: {
+  firmId: string; communications: { id: string; channel: string; subject: string | null }[]; checkedAt: string; partial: string[]; refreshing: boolean; refresh: () => void;
+  matter: Matter; events: CourtEvent[]; tasks: Task[]; disclosures: Disclosure[]; evidence: Evidence[]; parties: MatterParty[]; documents: Document[]; members: Member[]; availability: Availability; onNavigate: (tab: 'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity') => void;
 }) {
   const zone = useScheduleZone();
   const today = dateKeyAt(checkedAt, zone);
@@ -48,6 +49,19 @@ export function MatterPreparation({ matter, events, tasks, disclosures, evidence
       <div className="stat"><div className="stat-label">Overdue tasks</div><div className="stat-number">{overdueTasks.length}</div></div>
       <div className="stat"><div className="stat-label">Outstanding disclosure</div><div className="stat-number">{availability.disclosure ? outstanding.length : "—"}</div></div>
     </div>
+    <MatterRequirementsPanel
+      firmId={firmId}
+      matterId={matter.id}
+      checkedAt={checkedAt}
+      tasks={tasks}
+      documents={documents}
+      events={events}
+      communications={communications}
+      disclosures={disclosures}
+      evidence={evidence}
+      members={members}
+      onNavigate={onNavigate}
+    />
     <div className="grid grid-cols-1 gap-4 mt-4 lg:grid-cols-2">
       <article className="matter-invoice-card"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold flex items-center gap-2"><CalendarDays size={16}/> Next court event</h3><Button size="sm" variant="outline" className="preparation-action" onClick={() => onNavigate('dates')}>Open dates</Button></div>{nextCourt ? <><strong className="block mt-2">{nextCourt.title}</strong><p className="muted-copy">{displayDate(nextCourt.starts_at)}</p><p className="muted-copy">{[nextCourt.court || matter.court,nextCourt.location,nextCourt.kind.replaceAll('_',' ')].filter(Boolean).join(' · ')}</p></> : <p className="muted-copy mt-2">No future court event recorded.</p>}</article>
       <article className="matter-invoice-card">

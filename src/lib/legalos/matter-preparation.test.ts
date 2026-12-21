@@ -8,6 +8,7 @@ const profile = readFileSync('src/lib/legalos/crm.functions.ts', 'utf8');
 describe('matter court preparation snapshot', () => {
   it('shows recorded matter context neutrally instead of scoring unrecorded fields as failed readiness', () => {
     expect(component).toContain('Matter information');
+    expect(component).toContain('MatterRequirementsPanel');
     expect(component).toContain('not automatically overdue or missing');
     expect(component).not.toContain('Administrative readiness');
     expect(component).not.toContain('Readiness checks');

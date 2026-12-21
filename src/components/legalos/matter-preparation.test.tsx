@@ -1,9 +1,15 @@
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { it, vi, afterEach, expect } from "vitest";
+vi.mock("./matter-requirements", () => ({
+  MatterRequirementsPanel: () => <div data-testid="matter-requirements-panel" />,
+}));
 import { MatterPreparation } from "./matter-preparation";
 afterEach(cleanup);
 const props = {
+  firmId: "00000000-0000-4000-8000-000000000001",
+  communications: [],
   matter: {
+    id: "00000000-0000-4000-8000-000000000002",
     title: "Client matter",
     reference: null,
     court: null,
@@ -74,4 +80,9 @@ it("does not mark a task overdue before its recorded due instant", () => {
   render(<MatterPreparation {...props} tasks={[task]} partial={[]} />);
   expect(screen.getByText("Overdue tasks").parentElement).toHaveTextContent("0");
   expect(screen.getByText("Confirm client instructions").nextElementSibling).not.toHaveTextContent("OVERDUE");
+});
+
+it("includes the persistent tracked-requirements workspace", () => {
+  render(<MatterPreparation {...props} partial={[]} />);
+  expect(screen.getByTestId("matter-requirements-panel")).toBeTruthy();
 });

@@ -169,10 +169,10 @@ export function evaluatePersistedRequirementTiming(
     reviewAt: requirement.review_at,
     waitingOn: requirement.waiting_on,
     timingSources: {
-      expectedAt: sources.expected_at,
-      dueAt: sources.due_at,
-      followUpAt: sources.follow_up_at,
-      reviewAt: sources.review_at,
+      ...(sources.expected_at ? { expectedAt: sources.expected_at } : {}),
+      ...(sources.due_at ? { dueAt: sources.due_at } : {}),
+      ...(sources.follow_up_at ? { followUpAt: sources.follow_up_at } : {}),
+      ...(sources.review_at ? { reviewAt: sources.review_at } : {}),
     },
   }, options);
 }

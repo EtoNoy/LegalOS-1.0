@@ -487,7 +487,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>{focusedTimeEntries.length ? 'No time entries match these filters.' : 'No time has been recorded for this matter.'}</p>{focusedTimeEntries.length > 0 && <Button size="sm" variant="outline" onClick={() => { setTimeSearch(''); setTimeBillingFilter('all'); setTimeFromDate(''); setTimeToDate(''); }}>Clear filters</Button>}</div>}
         </section>}
-        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={profile.data.nextCourtEvent ? [profile.data.nextCourtEvent] : []}
+        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation firmId={firmId} communications={communications.filter(item => item.matter_id === activeMatterId)} matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)}
           checkedAt={profile.data.checkedAt} refreshing={profile.isFetching} refresh={() => void profile.refetch()}
           partial={[...profile.data.partialRegisters, ...(partialTasks ? ['tasks'] : []), ...(partialDocuments ? ['documents'] : [])]}
           tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}

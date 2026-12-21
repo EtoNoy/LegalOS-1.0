@@ -1,0 +1,322 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { CalendarClock, CheckCircle2, CircleHelp, Clock3, Link2, Plus, RefreshCw, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { useScheduleZone } from '@/components/legalos/schedule-zone';
+import { deadlineInstant } from '@/lib/legalos/scheduling';
+import { evaluatePersistedRequirementTiming, type PersistedRequirementTimingInput, type RequirementTimingSource } from '@/lib/legalos/temporal-awareness';
+import {
+  createMatterRequirement,
+  detachMatterRequirementSource,
+  getMatterRequirements,
+  linkMatterRequirementSource,
+  updateMatterRequirement,
+} from '@/lib/legalos/requirements.functions';
+
+type TaskOption = { id: string; title: string };
+type DocumentOption = { id: string; name: string };
+type EventOption = { id: string; title: string; kind?: string };
+type CommunicationOption = { id: string; channel: string; subject: string | null };
+type DisclosureOption = { id: string; title: string };
+type EvidenceOption = { id: string; title: string };
+type MemberOption = { user_id: string; full_name: string | null; email: string | null };
+type Requirement = PersistedRequirementTimingInput & {
+  id: string;
+  title: string;
+  description: string | null;
+  origin: string;
+  template_key: string | null;
+  waiting_on: string | null;
+  assigned_to: string | null;
+  resolution_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+type RequirementSource = {
+  id: string;
+  requirement_id: string;
+  source_type: string;
+  source_record_id: string;
+  source_label: string;
+  detached_at: string | null;
+};
+type Props = {
+  firmId: string;
+  matterId: string;
+  checkedAt: string;
+  tasks: TaskOption[];
+  documents: DocumentOption[];
+  events: EventOption[];
+  communications: CommunicationOption[];
+  disclosures: DisclosureOption[];
+  evidence: EvidenceOption[];
+  members: MemberOption[];
+  onNavigate: (tab: 'overview' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity') => void;
+};
+
+const statusLabels: Record<string, string> = {
+  unassessed: 'Not assessed',
+  not_applicable: 'Not applicable',
+  not_triggered: 'Not yet active',
+  timing_needs_review: 'Timing needs review',
+  overdue: 'Overdue',
+  follow_up: 'Follow-up due',
+  review_due: 'Review due',
+  upcoming: 'Upcoming',
+  in_progress: 'In progress',
+  waiting: 'Waiting',
+  not_due: 'No timed action',
+  completed: 'Completed',
+  dismissed: 'Dismissed',
+};
+const statusOrder: Record<string, number> = {
+  overdue: 0, follow_up: 1, review_due: 2, timing_needs_review: 3, upcoming: 4,
+  in_progress: 5, waiting: 6, not_due: 7, not_triggered: 8, unassessed: 9,
+  not_applicable: 10, completed: 11, dismissed: 12,
+};
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, documents, events, communications, disclosures, evidence, members, onNavigate }: Props) {
+  const zone = useScheduleZone();
+  const queryClient = useQueryClient();
+  const queryKey = ['matter-requirements', firmId, matterId];
+  const load = useServerFn(getMatterRequirements);
+  const create = useServerFn(createMatterRequirement);
+  const update = useServerFn(updateMatterRequirement);
+  const link = useServerFn(linkMatterRequirementSource);
+  const detach = useServerFn(detachMatterRequirementSource);
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [dueInput, setDueInput] = useState('');
+  const [expectedInput, setExpectedInput] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
+  const [waitingChoices, setWaitingChoices] = useState<Record<string, { party: string; followUp: string }>>({});
+  const query = useQuery({
+    queryKey,
+    queryFn: () => load({ data: { firmId, matterId } }),
+    enabled: !!firmId && !!matterId,
+    staleTime: 15_000,
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+  const createMutation = useMutation({
+    mutationFn: (data: Parameters<typeof create>[0]['data']) => create({ data }),
+    onSuccess: async () => { await refresh(); toast.success('Requirement added.'); },
+    onError: error => toast.error(errorText(error)),
+  });
+  const updateMutation = useMutation({
+    mutationFn: (data: Parameters<typeof update>[0]['data']) => update({ data }),
+    onSuccess: refresh,
+    onError: error => toast.error(errorText(error)),
+  });
+  const linkMutation = useMutation({
+    mutationFn: (data: Parameters<typeof link>[0]['data']) => link({ data }),
+    onSuccess: async () => { await refresh(); toast.success('Source linked.'); },
+    onError: error => toast.error(errorText(error)),
+  });
+  const detachMutation = useMutation({
+    mutationFn: (data: Parameters<typeof detach>[0]['data']) => detach({ data }),
+    onSuccess: async () => { await refresh(); toast.success('Source link detached.'); },
+    onError: error => toast.error(errorText(error)),
+  });
+
+  const requirements = (query.data?.requirements ?? []) as Requirement[];
+  const sources = (query.data?.sources ?? []) as RequirementSource[];
+  const history = (query.data?.history ?? []) as { id: string; requirement_id: string; event_type: string; created_at: string; actor_id: string | null; after_state: Record<string, unknown> }[];
+  const evaluated = useMemo(() => requirements.map(requirement => ({
+    requirement,
+    timing: evaluatePersistedRequirementTiming(requirement, { now: new Date(checkedAt) }),
+  })).sort((a, b) => (statusOrder[a.timing.state] ?? 99) - (statusOrder[b.timing.state] ?? 99)), [requirements, checkedAt]);
+  const attentionCount = evaluated.filter(item => item.timing.attentionRequired).length;
+  const waitingCount = evaluated.filter(item => item.timing.state === 'waiting').length;
+  const unassessedCount = evaluated.filter(item => item.timing.state === 'unassessed').length;
+  const sourceOptions = [
+    ...tasks.map(item => ({ value: `task:${item.id}`, label: `Task · ${item.title}` })),
+    ...documents.map(item => ({ value: `document:${item.id}`, label: `Document · ${item.name}` })),
+    ...events.map(item => ({ value: `matter_event:${item.id}`, label: `Court event · ${item.title}` })),
+    ...communications.map(item => ({ value: `communication:${item.id}`, label: `${item.channel.replaceAll('_', ' ')} · ${item.subject || 'Correspondence'}`.slice(0, 200) })),
+    ...disclosures.map(item => ({ value: `disclosure_item:${item.id}`, label: `Disclosure · ${item.title}` })),
+    ...evidence.map(item => ({ value: `evidence_item:${item.id}`, label: `Evidence · ${item.title}` })),
+  ];
+
+  const submitNew = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      const dueAt = dueInput ? deadlineInstant(dueInput, zone) : null;
+      const expectedAt = expectedInput ? deadlineInstant(expectedInput, zone) : null;
+      const timingSources: Partial<Record<'expected_at' | 'due_at' | 'follow_up_at' | 'review_at', RequirementTimingSource>> = {};
+      if (dueAt) timingSources.due_at = 'lawyer_set';
+      if (expectedAt) timingSources.expected_at = 'expected_response';
+      await createMutation.mutateAsync({
+        firmId, matterId, title, description: description || null, origin: 'lawyer',
+        applicabilityState: 'applicable', activationState: 'active', progressState: 'not_started',
+        dueAt, expectedAt, timingSources, timeZone: zone, assignedTo: assignee || null,
+      });
+      setTitle(''); setDescription(''); setDueInput(''); setExpectedInput(''); setAssignee(''); setAdding(false);
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  };
+
+  const updateRequirement = (id: string, patch: Record<string, unknown>) => {
+    updateMutation.mutate({ firmId, matterId, id, ...patch } as Parameters<typeof update>[0]['data']);
+  };
+
+  const saveWaiting = async (requirement: Requirement) => {
+    const choice = waitingChoices[requirement.id] ?? { party: requirement.waiting_on ?? '', followUp: '' };
+    try {
+      const followUpAt = choice.followUp ? deadlineInstant(choice.followUp, zone) : null;
+      const timingSources: Partial<Record<'expected_at' | 'due_at' | 'follow_up_at' | 'review_at', RequirementTimingSource>> = { ...(requirement.timing_sources ?? {}) };
+      if (followUpAt) timingSources.follow_up_at = 'lawyer_set';
+      else delete timingSources.follow_up_at;
+      await updateMutation.mutateAsync({
+        firmId, matterId, id: requirement.id,
+        waitingOn: choice.party || null, followUpAt, timingSources, timeZone: zone,
+      });
+      toast.success('Waiting details updated.');
+    } catch {
+      // The mutation's onError handler presents the server validation message.
+    }
+  };
+
+  const addSource = async (requirementId: string) => {
+    const selected = sourceChoices[requirementId];
+    if (!selected) return;
+    const [sourceType, sourceRecordId] = selected.split(':');
+    const option = sourceOptions.find(item => item.value === selected);
+    if (!option || !sourceType || !sourceRecordId) return;
+    try {
+      await linkMutation.mutateAsync({
+        firmId, matterId, requirementId,
+        sourceType: sourceType as 'task' | 'document' | 'matter_event' | 'communication' | 'disclosure_item' | 'evidence_item',
+        sourceRecordId,
+        sourceLabel: option.label,
+      });
+      setSourceChoices(current => ({ ...current, [requirementId]: '' }));
+    } catch {
+      // The mutation's onError handler presents the server validation message.
+    }
+  };
+
+  const openSource = (sourceType: string) => {
+    if (sourceType === 'task') onNavigate('tasks');
+    else if (sourceType === 'document') onNavigate('documents');
+    else if (sourceType === 'matter_event') onNavigate('dates');
+    else if (sourceType === 'communication') onNavigate('activity');
+    else if (sourceType === 'disclosure_item') onNavigate('disclosure');
+    else if (sourceType === 'evidence_item') onNavigate('evidence');
+    else onNavigate('overview');
+  };
+
+  return <section className="matter-invoice-card mt-4" aria-labelledby="matter-requirements-heading">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 id="matter-requirements-heading" className="font-semibold flex items-center gap-2"><CalendarClock size={16}/> Tracked requirements</h3>
+        <p className="muted-copy mt-1 text-sm">Matter-specific actions and information, with timing and source history. Unassessed items are not treated as missing.</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => void refresh()} disabled={query.isFetching}><RefreshCw size={14}/> Refresh</Button>
+        <Button size="sm" onClick={() => setAdding(value => !value)}><Plus size={14}/> Add requirement</Button>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-3 gap-2 mt-4">
+      <div className="rounded-md border p-2"><div className="muted-copy text-xs">Needs attention</div><strong className="text-lg tabular-nums">{attentionCount}</strong></div>
+      <div className="rounded-md border p-2"><div className="muted-copy text-xs">Waiting</div><strong className="text-lg tabular-nums">{waitingCount}</strong></div>
+      <div className="rounded-md border p-2"><div className="muted-copy text-xs">Not assessed</div><strong className="text-lg tabular-nums">{unassessedCount}</strong></div>
+    </div>
+
+    {adding && <form className="mt-4 rounded-md border p-3 space-y-3" onSubmit={submitNew}>
+      <div><label className="field-label" htmlFor="requirement-title">What needs to be done or confirmed?</label><input id="requirement-title" className="field mt-1 w-full" value={title} onChange={event => setTitle(event.target.value)} maxLength={200} required placeholder="e.g. Confirm client instructions"/></div>
+      <div><label className="field-label" htmlFor="requirement-description">Context (optional)</label><textarea id="requirement-description" className="field mt-1 w-full min-h-16" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} placeholder="Why is this relevant? What are we waiting for?"/></div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div><label className="field-label" htmlFor="requirement-expected">Expected response (optional)</label><input id="requirement-expected" type="datetime-local" className="field mt-1 w-full" value={expectedInput} onChange={event => setExpectedInput(event.target.value)}/><p className="muted-copy text-xs mt-1">An expectation is not an overdue deadline.</p></div>
+        <div><label className="field-label" htmlFor="requirement-due">Actual due date/time (optional)</label><input id="requirement-due" type="datetime-local" className="field mt-1 w-full" value={dueInput} onChange={event => setDueInput(event.target.value)}/></div>
+      </div>
+      <div><label className="field-label" htmlFor="requirement-assignee">Responsible person</label><select id="requirement-assignee" className="select-field mt-1 w-full" value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">Unassigned</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select></div>
+      <p className="muted-copy text-xs">This manually added requirement is marked applicable and active because you are explicitly creating it. LegalOS does not generate missing-information alerts for unrecorded fields.</p>
+      <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" size="sm" disabled={createMutation.isPending || !title.trim()}>{createMutation.isPending ? 'Adding…' : 'Add requirement'}</Button></div>
+    </form>}
+
+    {query.isLoading && <p className="muted-copy py-5 text-sm">Loading tracked requirements…</p>}
+    {query.error && <div role="alert" className="mt-3 rounded-md border border-destructive/30 p-3 text-sm">Requirements could not be loaded: {errorText(query.error)} <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Try again</Button></div>}
+    {!query.isLoading && !query.error && evaluated.length === 0 && <div className="empty-state compact mt-3"><CircleHelp className="mx-auto"/><h3>No tracked requirements yet</h3><p>LegalOS is not assuming anything is missing. Add a requirement when it becomes relevant to this matter.</p></div>}
+
+    <div className="mt-3 space-y-3">
+      {evaluated.map(({ requirement, timing }) => {
+        const activeSources = sources.filter(source => source.requirement_id === requirement.id && !source.detached_at);
+        const zoneForItem = requirement.time_zone || zone;
+        const displayTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' }) : null;
+        const assigned = members.find(member => member.user_id === requirement.assigned_to);
+        const isResolved = requirement.progress_state === 'completed' || requirement.progress_state === 'dismissed';
+        const isPending = updateMutation.isPending || linkMutation.isPending || detachMutation.isPending;
+        return <article key={requirement.id} className="rounded-md border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h4 className="font-medium">{requirement.title}</h4>
+              {requirement.description && <p className="muted-copy text-sm mt-1 whitespace-pre-wrap">{requirement.description}</p>}
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
+                <span className={`rounded-full border px-2 py-1 ${timing.attentionRequired ? 'border-destructive/40 text-destructive' : 'border-current/15'}`}>{statusLabels[timing.state] ?? timing.state}</span>
+                <span className="muted-copy">{requirement.origin.replaceAll('_', ' ')}</span>
+                {assigned && <span className="muted-copy">· {assigned.full_name || assigned.email}</span>}
+              </div>
+            </div>
+            {isResolved && <span className="muted-copy text-xs">{requirement.progress_state === 'completed' ? 'Resolved' : 'Dismissed'}</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs muted-copy">
+            {requirement.expected_at && <span>Expected: {displayTime(requirement.expected_at)}</span>}
+            {requirement.due_at && <span>Due: {displayTime(requirement.due_at)}</span>}
+            {requirement.follow_up_at && <span>Follow-up: {displayTime(requirement.follow_up_at)}</span>}
+            {requirement.review_at && <span>Review: {displayTime(requirement.review_at)}</span>}
+            {requirement.waiting_on && <span>Waiting on: {requirement.waiting_on}</span>}
+          </div>
+          {!isResolved && <div className="flex flex-wrap gap-2 mt-3">
+            {requirement.applicability_state === 'unassessed' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'applicable', activationState: 'active' })}>Mark applicable</Button>}
+            {requirement.applicability_state !== 'not_applicable' && <Button size="sm" variant="ghost" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'not_applicable', activationState: 'not_triggered', progressState: 'not_started', waitingOn: null, followUpAt: null })}>Not applicable</Button>}
+            {requirement.applicability_state === 'not_applicable' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => updateRequirement(requirement.id, { applicabilityState: 'applicable', activationState: 'active' })}>Reassess applicability</Button>}
+            {requirement.applicability_state === 'applicable' && requirement.activation_state === 'not_triggered' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { activationState: 'active' })}>Activate</Button>}
+            {requirement.activation_state === 'active' && requirement.progress_state === 'not_started' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'in_progress' })}>Start</Button>}
+            {requirement.activation_state === 'active' && requirement.progress_state !== 'waiting' && <Button size="sm" variant="outline" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'waiting' })}>Waiting</Button>}
+            {requirement.activation_state === 'active' && <Button size="sm" disabled={isPending} onClick={() => void updateRequirement(requirement.id, { progressState: 'completed' })}><CheckCircle2 size={14}/> Complete</Button>}
+          </div>}
+          {!isResolved && requirement.progress_state === 'waiting' && <div className="mt-3 rounded-md bg-muted/30 p-3 space-y-2">
+            <div className="text-sm font-medium flex items-center gap-2"><Clock3 size={14}/> Waiting and follow-up</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input className="field" aria-label={`Who are we waiting on for ${requirement.title}`} placeholder="Waiting on (e.g. prosecution)" value={waitingChoices[requirement.id]?.party ?? requirement.waiting_on ?? ''} onChange={event => setWaitingChoices(current => ({ ...current, [requirement.id]: { party: event.target.value, followUp: current[requirement.id]?.followUp ?? '' } }))}/>
+              <input className="field" aria-label={`Follow-up time for ${requirement.title}`} type="datetime-local" value={waitingChoices[requirement.id]?.followUp ?? ''} onChange={event => setWaitingChoices(current => ({ ...current, [requirement.id]: { party: current[requirement.id]?.party ?? requirement.waiting_on ?? '', followUp: event.target.value } }))}/>
+            </div>
+            <Button size="sm" variant="outline" disabled={isPending} onClick={() => void saveWaiting(requirement)}>Save waiting details</Button>
+          </div>}
+          <div className="mt-3 border-t pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium flex items-center gap-2"><Link2 size={13}/> Sources ({activeSources.length})</span>
+              {activeSources.map(source => <span key={source.id} className="inline-flex items-center gap-1 text-xs"><Button size="sm" variant="ghost" className="h-auto px-1 py-0 text-xs" onClick={() => openSource(source.source_type)}>{source.source_label}</Button><button type="button" className="muted-copy" aria-label={`Detach ${source.source_label}`} disabled={isPending} onClick={() => detachMutation.mutate({ firmId, matterId, sourceLinkId: source.id })}><X size={12}/></button></span>)}
+            </div>
+            {sourceOptions.length > 0 && <div className="flex flex-wrap items-center gap-2 mt-2">
+              <select className="select-field min-w-0 flex-1" aria-label={`Select a source for ${requirement.title}`} value={sourceChoices[requirement.id] ?? ''} onChange={event => setSourceChoices(current => ({ ...current, [requirement.id]: event.target.value }))}>
+                <option value="">Link an existing task, document or court event…</option>
+                {sourceOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              <Button size="sm" variant="outline" disabled={!sourceChoices[requirement.id] || isPending} onClick={() => void addSource(requirement.id)}>Link source</Button>
+            </div>}
+          </div>
+          <details className="mt-3 border-t pt-2">
+            <summary className="cursor-pointer text-xs muted-copy">History ({history.filter(item => item.requirement_id === requirement.id).length})</summary>
+            <ol className="mt-2 space-y-1">
+              {history.filter(item => item.requirement_id === requirement.id).map(item => <li key={item.id} className="text-xs muted-copy">
+                {new Date(item.created_at).toLocaleString('en-AU', { timeZone: zoneForItem, dateStyle: 'medium', timeStyle: 'short' })} · {item.event_type.replaceAll('_', ' ')}
+                {typeof item.after_state.source_label === 'string' ? ` · ${item.after_state.source_label}` : ''}
+              </li>)}
+            </ol>
+          </details>
+        </article>;
+      })}
+    </div>
+    <p className="muted-copy mt-3 text-xs">Checked against {new Date(checkedAt).toLocaleString('en-AU', { timeZone: zone })} · {zone}. Timing is workflow tracking, not a legal readiness assessment.</p>
+  </section>;
+}
