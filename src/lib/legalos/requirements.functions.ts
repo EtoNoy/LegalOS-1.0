@@ -14,6 +14,12 @@ import {
   buildFirmAwarenessSnapshot,
   linkMatterRequirementSourceInputSchema,
   updateMatterRequirementInputSchema,
+  getFirmRequirementTemplatesInputSchema,
+  createFirmRequirementTemplateInputSchema,
+  createFirmRequirementTemplateVersionInputSchema,
+  updateFirmRequirementTemplateDraftInputSchema,
+  publishFirmRequirementTemplateVersionInputSchema,
+  applyFirmRequirementTemplateVersionInputSchema,
 } from '@/lib/legalos/requirements-utils';
 
 function fail(error: { message: string } | null) {

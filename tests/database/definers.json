@@ -29,6 +29,7 @@
     "get_invoice_payment_totals(uuid, uuid[])",
     "has_firm_role(uuid, firm_role[])",
     "is_firm_member(uuid)",
+    "publish_firm_requirement_template_version(uuid, uuid, integer)",
     "issue_firm_invoice(uuid, uuid)",
     "record_cost_revision(uuid, uuid, uuid, text, integer, text, text, jsonb)",
     "record_document_download_link(uuid, uuid, uuid)",

@@ -201,7 +201,15 @@ export const requirementTemplateItemSchema = z.object({
   description: clean(2000).optional(),
   category: z.string().trim().max(80).optional(),
 }).strict();
-export const requirementTemplateItemsSchema = z.array(requirementTemplateItemSchema).min(1).max(50);
+export const requirementTemplateItemsSchema = z.array(requirementTemplateItemSchema).min(1).max(50).superRefine((items, context) => {
+  const seen = new Set<string>();
+  items.forEach((item, index) => {
+    if (seen.has(item.key)) {
+      context.addIssue({ code: 'custom', path: [index, 'key'], message: 'Each stable item key must be unique within a template version.' });
+    }
+    seen.add(item.key);
+  });
+});
 
 export const getFirmRequirementTemplatesInputSchema = z.object({ firmId: z.uuid() }).strict();
 export const createFirmRequirementTemplateInputSchema = z.object({

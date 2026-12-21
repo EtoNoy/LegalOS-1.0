@@ -206,7 +206,7 @@ describe('firm requirement template contracts', () => {
     expect(requirementTemplateItemsSchema.parse(templateBase.items)).toHaveLength(1);
     expect(requirementTemplateItemsSchema.safeParse([
       { key: 'same', title: 'First' }, { key: 'same', title: 'Second' },
-    ]).success).toBe(true); // Uniqueness is enforced transactionally by PostgreSQL.
+    ]).success).toBe(false);
     expect(requirementTemplateItemsSchema.safeParse([{ key: 'bad key', title: 'Invalid' }]).success).toBe(false);
     expect(requirementTemplateItemsSchema.safeParse([]).success).toBe(false);
     expect(requirementTemplateItemsSchema.safeParse(
