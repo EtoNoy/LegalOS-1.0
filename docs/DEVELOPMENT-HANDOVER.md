@@ -997,13 +997,13 @@ Not yet implemented:
 ### Verification and deployment boundary
 
 - The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
-- The disposable PostgreSQL suite replays both migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. The first run caught a missing trigger-function allowlist entry (`record_matter_requirement_history()`); the allowlist is now corrected and the next CI run will verify the complete suite.
+- The disposable PostgreSQL suite replays both migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. The first run caught a missing trigger-function allowlist entry (`record_matter_requirement_history()`); the allowlist was corrected. The second run reached the new requirement tests and caught a fixture setup issue: its auxiliary matter was created using the solicitor principal despite the existing matter-creation policy. The fixture now uses the owner principal for that auxiliary record while continuing to test requirement writes as the solicitor.
 - Generated Supabase TypeScript database types have not been regenerated; no application code currently queries the new tables.
 - No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
 
 ### Remaining work
 
-1. Re-run the disposable PostgreSQL CI suite after the trigger-function allowlist correction; fix every remaining failure before proceeding.
+1. Re-run the disposable PostgreSQL CI suite after the fixture-principal correction; fix every remaining failure before proceeding.
 2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
 3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
 4. Build application-side requirement services and UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources.

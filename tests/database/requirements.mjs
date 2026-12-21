@@ -89,10 +89,10 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     `insert into matter_events(firm_id,matter_id,title,starts_at)
      values(${firm},${matter},'Mention',now()+interval '30 days') returning id`,
   );
-  const otherMatter = await solicitor.query(
+  const otherMatter = await owner.query(
     `insert into matters(firm_id,title) values(${firm},'Separate matter') returning id`,
   );
-  const otherEvent = await solicitor.query(
+  const otherEvent = await owner.query(
     `insert into matter_events(firm_id,matter_id,title,starts_at)
      values(${firm},$1,'Other matter mention',now()+interval '35 days') returning id`,
     [otherMatter.rows[0].id],
