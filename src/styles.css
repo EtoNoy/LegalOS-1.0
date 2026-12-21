@@ -3640,6 +3640,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 
 :root[data-accent] {
   --primary: color-mix(in oklch, var(--palette-color) 68%, #172019);
+  --ring: var(--primary);
   --primary-foreground: #fff;
   --background: color-mix(in oklch, #f7f8f6 96%, var(--palette-color));
   --foreground: #202720;
@@ -3654,9 +3655,11 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   --success-surface: color-mix(in oklch, #edf1ed 76%, var(--palette-color));
   --chart-fill: color-mix(in srgb, var(--palette-color) 10%, transparent);
   --shadow-overlay: 0 16px 60px color-mix(in oklch, var(--palette-color) 13%, transparent);
+  --overlay: color-mix(in oklch, #172019 35%, var(--palette-color));
 }
 :root.dark[data-accent] {
   --primary: color-mix(in oklch, var(--palette-color) 62%, white);
+  --ring: var(--primary);
   --primary-foreground: #111713;
   --background: color-mix(in oklch, #101312 96%, var(--palette-color));
   --foreground: #eef2ed;
@@ -3671,6 +3674,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   --success-surface: color-mix(in oklch, #202722 74%, var(--palette-color));
   --chart-fill: color-mix(in srgb, var(--palette-color) 13%, transparent);
   --shadow-overlay: 0 18px 64px color-mix(in oklch, var(--palette-color) 18%, transparent);
+  --overlay: color-mix(in oklch, #080b09 52%, var(--palette-color));
 }
 :root[data-accent] body {
   background-color: var(--background);
