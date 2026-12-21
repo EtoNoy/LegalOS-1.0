@@ -145,12 +145,12 @@ describe('firm-wide awareness aggregation', () => {
     expect(result.attentionCount).toBe(1);
     expect(result.upcomingCount).toBe(1);
     expect(result.items.map(item => item.id)).toEqual([overdue.id, upcoming.id]);
-    expect(result.items[0].state).toBe('overdue');
-    expect(result.items[0].matterTitle).toBe('Smith v R');
-    expect(result.items[0].sourceLabels).toEqual(['Court attendance note']);
-    expect(result.items[1].state).toBe('upcoming');
-    expect(result.items[1].nextRelevantLabel).toBe('Expected response');
-    expect(result.items[1].timeZone).toBe('Australia/Sydney');
+    expect(result.items[0]!.state).toBe('overdue');
+    expect(result.items[0]!.matterTitle).toBe('Smith v R');
+    expect(result.items[0]!.sourceLabels).toEqual(['Court attendance note']);
+    expect(result.items[1]!state).toBe('upcoming');
+    expect(result.items[1]!nextRelevantLabel).toBe('Expected response');
+    expect(result.items[1]!timeZone).toBe('Australia/Sydney');
   });
 
   it('labels future follow-ups and does not let an expected date alone become overdue', () => {
@@ -161,8 +161,8 @@ describe('firm-wide awareness aggregation', () => {
       follow_up_at: '2026-12-23T12:00:00.000Z',
     });
     const result = buildFirmAwarenessSnapshot([followUp], new Map(), new Map(), now, 'Australia/Sydney');
-    expect(result.items[0].state).toBe('upcoming');
-    expect(result.items[0].nextRelevantLabel).toBe('Follow-up');
+    expect(result.items[0]!.state).toBe('upcoming');
+    expect(result.items[0]!.nextRelevantLabel).toBe('Follow-up');
     expect(result.attentionCount).toBe(0);
   });
 });
