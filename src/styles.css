@@ -3690,3 +3690,58 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) 7%, transparent), transparent 42%);
   background-attachment: fixed;
 }
+
+
+/* Palette controls: intensity scales the selected colour; monochrome removes it. */
+:root[data-accent="terracotta"] { --palette-base:#a65e3d; }
+:root[data-accent="slate"] { --palette-base:#64748b; }
+:root[data-accent="forest"] { --palette-base:#47765e; }
+:root[data-accent="ocean"] { --palette-base:#397c9a; }
+:root[data-accent="custom"] { --palette-base:var(--custom-theme-color, #47765e); }
+:root[data-accent] {
+  --palette-color: color-mix(in oklch, var(--palette-base) calc(var(--palette-intensity, 55) * 1%), #858585);
+}
+:root[data-accent] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.09%), transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.05%), transparent), transparent 42%);
+}
+:root.dark[data-accent] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.13%), transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--palette-color) calc(var(--palette-intensity, 55) * 0.07%), transparent), transparent 42%);
+}
+:root[data-palette-mode="monochrome"] {
+  --palette-color:#777777;
+  --primary:#292929;
+  --primary-foreground:#ffffff;
+  --ring:#555555;
+  --accent:#ededed;
+  --success:#444444;
+  --success-surface:#eeeeee;
+  --chart-fill:rgb(55 55 55 / 9%);
+  --border:#dedede;
+  --sidebar:#f1f1f1;
+  --shadow-overlay:0 16px 60px rgb(0 0 0 / 8%);
+  --overlay:rgb(0 0 0 / 35%);
+}
+:root.dark[data-palette-mode="monochrome"] {
+  --palette-color:#a0a0a0;
+  --primary:#dedede;
+  --primary-foreground:#171717;
+  --ring:#c2c2c2;
+  --accent:#292929;
+  --success:#d0d0d0;
+  --success-surface:#252525;
+  --chart-fill:rgb(220 220 220 / 11%);
+  --border:#353535;
+  --sidebar:#151515;
+  --shadow-overlay:0 18px 64px rgb(0 0 0 / 25%);
+  --overlay:rgb(0 0 0 / 55%);
+}
+:root[data-palette-mode="monochrome"] body,
+:root.dark[data-palette-mode="monochrome"] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, rgb(120 120 120 / 3%), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, rgb(120 120 120 / 2%), transparent 42%);
+}
