@@ -201,7 +201,8 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
     ]);
     fail(matterResult.error);
     fail(sourceResult.error);
-    const matters = new Map((matterResult.data ?? []).map((matter: any) => [matter.id, matter]));
+    const matters = new Map<string, { title?: string; reference?: string | null }>();
+    for (const matter of matterResult.data ?? []) matters.set(matter.id, matter);
     const sourceMap = new Map<string, string[]>();
     for (const source of sourceResult.data ?? []) {
       const labels = sourceMap.get(source.requirement_id) ?? [];
