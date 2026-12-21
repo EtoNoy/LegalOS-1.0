@@ -10,15 +10,14 @@ alter table public.matter_requirements
   add column template_reviewed_by uuid references auth.users(id) on delete set null;
 
 update public.matter_requirements r
-set template_id = matched.id
-from lateral (
+set template_id = (
   select t.id
   from public.firm_requirement_templates t
   where t.firm_id = r.firm_id
     and r.template_key like t.template_key || '.%'
   order by char_length(t.template_key) desc
   limit 1
-) matched
+)
 where r.origin = 'firm_template' and r.template_id is null;
 
 alter table public.matter_requirements
