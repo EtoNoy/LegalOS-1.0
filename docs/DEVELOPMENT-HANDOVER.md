@@ -1004,12 +1004,13 @@ Not yet implemented:
 - `src/components/legalos/matter-preparation.tsx`
 - `src/components/legalos/client-matter-workspace.tsx`
 - `src/components/legalos/firm-overview.tsx`
-- `src/components/legalos/client-matter-workspace.tsx`
 - `src/components/legalos/matter-preparation.test.tsx`
 - `src/lib/legalos/requirements-utils.test.ts` (new)
 - `src/lib/legalos/temporal-awareness.ts`
 - `src/lib/legalos/temporal-awareness.test.ts`
+- `src/lib/legalos/matter-preparation.test.ts`
 - `docs/INTELLIGENT-AWARENESS-ENGINE.md`
+- `docs/README.md`
 - `docs/DEVELOPMENT-ROADMAP.md`
 - `docs/ARCHITECTURE.md`
 - This handover update.
@@ -1017,7 +1018,7 @@ Not yet implemented:
 ### Verification and deployment boundary
 
 - The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
-- The disposable PostgreSQL suite replays both migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. The first run caught a missing trigger-function allowlist entry (`record_matter_requirement_history()`); the allowlist was corrected. The second run reached the new requirement tests and caught a fixture setup issue: directly inserting an auxiliary matter is correctly denied by the restrictive matter-insert policy. The test now reuses the second matter created by the preceding enquiry-conversion fixture, avoiding a bypass of the normal matter-creation workflow. The third run validated the trusted-origin guard; the cross-matter event FK assertion is now executed under the trusted database principal so it isolates the FK check from the authenticated-origin restriction.
+- The disposable PostgreSQL suite replays all five forward-only migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. Earlier iterations caught and corrected a missing trigger-function allowlist entry, a fixture that attempted to bypass the restrictive matter-insert policy, a trusted-origin test assumption, TypeScript contract mismatches and malformed test assertions. The passing [run 1814](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50731602924) validates the requirement lifecycle, source/timing provenance, same-matter source and court-event binding, origin restrictions, dismissal/reopening and existing ethical-wall/write-contention tests. No tests were disabled.
 - Generated Supabase TypeScript database types have not been regenerated. The new server functions currently use a narrowly scoped `any` cast for the new tables until the established Supabase CLI type-generation workflow is run; regenerate types before expanding the integration.
 - No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
 
