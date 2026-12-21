@@ -160,3 +160,17 @@ it('gives Today a distinctive briefing and a unified metric rail', () => {
   expect(styles).toContain('border-right:1px solid var(--border)');
   expect(styles).toContain('@media(max-width:900px)');
 });
+
+it('scopes the editorial page heading treatment to Today only', () => {
+  const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
+  expect(overview).toContain('className="today-page"');
+  expect(overview).toContain('subtitle="Your practice at a glance"');
+  expect(styles).toContain('.today-page>.page-heading{');
+  expect(styles).toContain('.today-page .today-side-panel-quiet{background:transparent}');
+});
+
+it('keeps the experimental editorial typography expressive but readable', () => {
+  expect(styles).toContain('font-family:Georgia,"Times New Roman",serif;');
+  expect(styles).toContain('.today-page .today-metric-label{font-size:11px;line-height:1.4}');
+  expect(styles).toContain('.today-page .today-side-record span,.today-page .today-side-record small{font-size:11px;');
+});
