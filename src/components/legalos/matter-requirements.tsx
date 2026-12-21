@@ -195,7 +195,11 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const templateVersions = (templateQuery.data?.versions ?? []) as FirmTemplateVersion[];
   const publishedTemplates = firmTemplates.filter(template => template.current_version !== null
     && templateVersions.some(version => version.template_id === template.id && version.version === template.current_version && version.status === 'published'));
-  const selectedTemplate = publishedTemplates.find(template => template.id === selectedTemplateId);
+  const selectedTemplateEvent = events.find(event => event.id === selectedTemplateEventId);
+  const compatibleTemplates = selectedTemplateEvent
+    ? publishedTemplates.filter(template => template.appearance_type === selectedTemplateEvent.kind)
+    : publishedTemplates;
+  const selectedTemplate = compatibleTemplates.find(template => template.id === selectedTemplateId);
   const sources = (query.data?.sources ?? []) as RequirementSource[];
   const history = (query.data?.history ?? []) as { id: string; requirement_id: string; event_type: string; created_at: string; actor_id: string | null; after_state: Record<string, unknown> }[];
   const evaluated = useMemo(() => requirements.map(requirement => ({
@@ -366,17 +370,18 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         <label className="text-xs muted-copy">Firm template
           <select className="select-field mt-1 w-full" value={selectedTemplateId} onChange={event => setSelectedTemplateId(event.target.value)}>
             <option value="">Choose a template…</option>
-            {publishedTemplates.map(template => <option key={template.id} value={template.id}>{template.name} · {template.court || template.appearance_type} · v{template.current_version}</option>)}
+            {compatibleTemplates.map(template => <option key={template.id} value={template.id}>{template.name} · {template.court || template.appearance_type} · v{template.current_version}</option>)}
           </select>
         </label>
         <label className="text-xs muted-copy">Court appearance
-          <select className="select-field mt-1 w-full" value={selectedTemplateEventId} onChange={event => setSelectedTemplateEventId(event.target.value)}>
+          <select className="select-field mt-1 w-full" value={selectedTemplateEventId} onChange={event => { setSelectedTemplateEventId(event.target.value); setSelectedTemplateId(''); }}>
             <option value="">Choose an appearance…</option>
             {events.map(item => <option key={item.id} value={item.id}>{item.title}{item.starts_at ? ' · '+new Date(item.starts_at).toLocaleDateString('en-AU', { timeZone: zone }) : ''}</option>)}
           </select>
         </label>
       </div>}
       {publishedTemplates.length > 0 && events.length === 0 && <p className="muted-copy text-xs">Add a court appearance in Matter dates before applying an appearance-specific template.</p>}
+      {selectedTemplateEventId && compatibleTemplates.length === 0 && <p className="muted-copy text-xs">No published workflow matches this appearance type. Ask a firm owner to create a matching template, or select a different appearance.</p>}
       {selectedTemplate && <p className="muted-copy text-xs">Template scope: {[selectedTemplate.court, selectedTemplate.matter_type, selectedTemplate.appearance_type, selectedTemplate.procedural_stage].filter(Boolean).join(' · ')}. Check that this scope fits the selected appearance; LegalOS does not assume the template applies automatically.</p>}
       <div className="flex justify-end"><Button size="sm" disabled={!selectedTemplate || !selectedTemplateEventId || applyTemplateMutation.isPending} onClick={() => selectedTemplate && applyTemplateMutation.mutate({ firmId, matterId, matterEventId: selectedTemplateEventId, templateId: selectedTemplate.id, version: selectedTemplate.current_version! })}>{applyTemplateMutation.isPending ? 'Applying…' : 'Apply template'}</Button></div>
     </div>}

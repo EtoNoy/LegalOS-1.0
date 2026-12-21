@@ -70,7 +70,20 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
     [firm, matter],
   );
   const eventId = event.rows[0].id;
+  const wrongAppearance = await solicitor.query(
+    "insert into matter_events(firm_id,matter_id,kind,title,starts_at) values($1,$2,'hearing','Defended hearing',now()+interval '60 days') returning id",
+    [firm, matter],
+  );
   const apply = "select apply_firm_requirement_template_version($1,$2,$3,$4,$5) result";
+  await assert.rejects(
+    solicitor.query(apply, [firm, matter, wrongAppearance.rows[0].id, templateId, 1]),
+    { code: '23514' },
+  );
+  assert.equal(
+    (await solicitor.query("select count(*)::int n from matter_requirements where matter_event_id=$1", [wrongAppearance.rows[0].id])).rows[0].n,
+    0,
+    "A mismatched appearance type must roll back all generated requirements.",
+  );
   const firstApply = (await solicitor.query(apply, [firm, matter, eventId, templateId, 1])).rows[0].result;
   assert.equal(firstApply.inserted_count, 2);
   assert.equal(firstApply.already_present_count, 0);

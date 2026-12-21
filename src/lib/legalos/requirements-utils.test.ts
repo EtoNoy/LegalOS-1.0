@@ -256,18 +256,18 @@ describe('persistent template reconciliation queue', () => {
 
   it('removes decisions already reviewed at the applied version', () => {
     const reviewed = [
-      { ...requirements[0], template_reviewed_version: 2, template_review_decision: 'kept_current' },
-      { ...requirements[1], template_reviewed_version: 2, template_review_decision: 'marked_not_applicable' },
+      { ...requirements[0]!, template_reviewed_version: 2, template_review_decision: 'kept_current' },
+      { ...requirements[1]!, template_reviewed_version: 2, template_review_decision: 'marked_not_applicable' },
     ];
     expect(buildTemplateReconciliationQueue(reviewed, [application])).toEqual([]);
   });
 
   it('does not repeatedly prompt about an item already retained after removal', () => {
     const reviewedRemoved = {
-      ...requirements[1], template_reviewed_version: 2, template_review_decision: 'retained_removed',
+      ...requirements[1]!, template_reviewed_version: 2, template_review_decision: 'retained_removed',
     };
     const newerApplication = { ...application, template_version: 3 };
-    const queue = buildTemplateReconciliationQueue([requirements[0], reviewedRemoved], [application, newerApplication]);
+    const queue = buildTemplateReconciliationQueue([requirements[0]!, reviewedRemoved], [application, newerApplication]);
     expect(queue.some(item => item.requirementId === 'removed')).toBe(false);
   });
 

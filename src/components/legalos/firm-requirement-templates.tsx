@@ -25,6 +25,17 @@ type Editor = {
   court: string; matterType: string; appearanceType: string; proceduralStage: string;
   items: RequirementTemplateItem[];
 };
+const APPEARANCE_TYPES = [
+  { value: 'mention', label: 'Mention' },
+  { value: 'hearing', label: 'Hearing' },
+  { value: 'sentence', label: 'Sentence' },
+  { value: 'bail', label: 'Bail application' },
+  { value: 'trial', label: 'Trial' },
+  { value: 'conference', label: 'Conference' },
+  { value: 'filing_deadline', label: 'Filing deadline' },
+  { value: 'disclosure_due', label: 'Disclosure due' },
+  { value: 'other', label: 'Other' },
+] as const;
 const blankItem = (): RequirementTemplateItem => ({ key: '', title: '', description: '' });
 const blankEditor = (): Editor => ({
   templateId: null, version: null, templateKey: '', name: '', description: '',
@@ -165,7 +176,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
         <label className="text-sm">Jurisdiction<input required maxLength={100} className="field mt-1 w-full" value={editor.jurisdiction} onChange={e=>setEditor(v=>v?{...v,jurisdiction:e.target.value}:v)}/></label>
         <label className="text-sm">Court / registry<input maxLength={160} className="field mt-1 w-full" value={editor.court} onChange={e=>setEditor(v=>v?{...v,court:e.target.value}:v)} placeholder="Local Court"/></label>
         <label className="text-sm">Matter type<input maxLength={100} className="field mt-1 w-full" value={editor.matterType} onChange={e=>setEditor(v=>v?{...v,matterType:e.target.value}:v)} placeholder="Criminal"/></label>
-        <label className="text-sm">Appearance type<input required maxLength={100} className="field mt-1 w-full" value={editor.appearanceType} onChange={e=>setEditor(v=>v?{...v,appearanceType:e.target.value}:v)} placeholder="Mention"/></label>
+        <label className="text-sm">Appearance type<select required className="field mt-1 w-full" value={editor.appearanceType} onChange={e=>setEditor(v=>v?{...v,appearanceType:e.target.value}:v)}><option value="">Choose an appearance type</option>{APPEARANCE_TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="text-sm sm:col-span-2">Procedural stage<input maxLength={100} className="field mt-1 w-full" value={editor.proceduralStage} onChange={e=>setEditor(v=>v?{...v,proceduralStage:e.target.value}:v)} placeholder="Pre-hearing"/></label>
         <label className="text-sm sm:col-span-2">Purpose and scope<textarea maxLength={2000} className="field mt-1 w-full" rows={2} value={editor.description} onChange={e=>setEditor(v=>v?{...v,description:e.target.value}:v)} placeholder="Describe when this workflow is useful and its limitations."/></label>
       </div>}

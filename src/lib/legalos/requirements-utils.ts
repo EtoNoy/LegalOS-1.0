@@ -195,6 +195,8 @@ export function buildFirmAwarenessSnapshot(
 }
 
  
+export const requirementTemplateAppearanceTypeSchema = z.enum(['mention','hearing','sentence','bail','trial','conference','filing_deadline','disclosure_due','other']);
+
 export const requirementTemplateItemSchema = z.object({
   key: z.string().trim().min(1).max(60).regex(/^[a-z0-9]+([.-][a-z0-9]+)*$/),
   title: z.string().trim().min(1).max(200),
@@ -220,7 +222,7 @@ export const createFirmRequirementTemplateInputSchema = z.object({
   jurisdiction: z.string().trim().min(1).max(100).default('Australia'),
   court: z.string().trim().max(160).optional(),
   matterType: z.string().trim().max(100).optional(),
-  appearanceType: z.string().trim().min(1).max(100),
+  appearanceType: requirementTemplateAppearanceTypeSchema,
   proceduralStage: z.string().trim().max(100).optional(),
   items: requirementTemplateItemsSchema,
 }).strict();
