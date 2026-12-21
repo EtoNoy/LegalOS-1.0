@@ -43,7 +43,7 @@ export function MatterDirectoryWorkspace() {
   const [responsibleFilter, setResponsibleFilter] = useState('all');
   const [openOnly, setOpenOnly] = useState(true);
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null);
-  const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>('overview');
+  const [selectedMatterTab, setSelectedMatterTab] = useState<'overview' | 'preparation' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>('overview');
   const [createOpen, setCreateOpen] = useState(false);
   const [createClientId, setCreateClientId] = useState('');
   const [createTitle, setCreateTitle] = useState('');
