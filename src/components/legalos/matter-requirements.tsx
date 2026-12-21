@@ -17,7 +17,7 @@ import {
   linkMatterRequirementSource,
   updateMatterRequirement,
 } from '@/lib/legalos/requirements.functions';
-import { buildTemplateReconciliationQueue } from '@/lib/legalos/requirements-utils';
+import { buildTemplateReconciliationQueue, normalizeRequirementTemplateAppearanceType } from '@/lib/legalos/requirements-utils';
 import type { TemplateReconciliationApplication, TemplateReconciliationRequirement } from '@/lib/legalos/requirements-utils';
 import type {
   CreateMatterRequirementInput,
@@ -197,7 +197,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     && templateVersions.some(version => version.template_id === template.id && version.version === template.current_version && version.status === 'published'));
   const selectedTemplateEvent = events.find(event => event.id === selectedTemplateEventId);
   const compatibleTemplates = selectedTemplateEvent
-    ? publishedTemplates.filter(template => template.appearance_type === selectedTemplateEvent.kind)
+    ? publishedTemplates.filter(template => normalizeRequirementTemplateAppearanceType(template.appearance_type) === selectedTemplateEvent.kind)
     : publishedTemplates;
   const selectedTemplate = compatibleTemplates.find(template => template.id === selectedTemplateId);
   const sources = (query.data?.sources ?? []) as RequirementSource[];

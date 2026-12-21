@@ -9,6 +9,7 @@ import {
   requirementTemplateItemsSchema,
   buildTemplateReconciliationQueue,
   type TemplateReconciliationRequirement,
+  normalizeRequirementTemplateAppearanceType,
 } from './requirements-utils';
 
 const base = {
@@ -186,6 +187,13 @@ describe('firm-wide awareness aggregation', () => {
 
 
 describe('firm requirement template contracts', () => {
+  it('normalises legacy appearance labels to the matter-event kinds', () => {
+    expect(normalizeRequirementTemplateAppearanceType('Mention')).toBe('mention');
+    expect(normalizeRequirementTemplateAppearanceType('Bail application')).toBe('bail');
+    expect(normalizeRequirementTemplateAppearanceType('Filing deadline')).toBe('filing_deadline');
+    expect(normalizeRequirementTemplateAppearanceType('Old custom appearance')).toBe(null);
+  });
+
   const templateBase = {
     firmId: base.firmId,
     templateKey: 'local-court-mention',

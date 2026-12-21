@@ -197,6 +197,12 @@ export function buildFirmAwarenessSnapshot(
  
 export const requirementTemplateAppearanceTypeSchema = z.enum(['mention','hearing','sentence','bail','trial','conference','filing_deadline','disclosure_due','other']);
 export type RequirementTemplateAppearanceType = z.infer<typeof requirementTemplateAppearanceTypeSchema>;
+export function normalizeRequirementTemplateAppearanceType(value: string): RequirementTemplateAppearanceType | null {
+  const normalized = value.trim().toLowerCase().replace(/[ -]+/g, '_');
+  const canonical = normalized === 'bail_application' ? 'bail' : normalized;
+  const parsed = requirementTemplateAppearanceTypeSchema.safeParse(canonical);
+  return parsed.success ? parsed.data : null;
+}
 
 export const requirementTemplateItemSchema = z.object({
   key: z.string().trim().min(1).max(60).regex(/^[a-z0-9]+([.-][a-z0-9]+)*$/),

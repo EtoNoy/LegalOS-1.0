@@ -11,7 +11,7 @@ import {
   publishFirmRequirementTemplateVersion,
   updateFirmRequirementTemplateDraft,
 } from '@/lib/legalos/requirements.functions';
-import type { RequirementTemplateAppearanceType, RequirementTemplateItem } from '@/lib/legalos/requirements-utils';
+import { normalizeRequirementTemplateAppearanceType, type RequirementTemplateAppearanceType, type RequirementTemplateItem } from '@/lib/legalos/requirements-utils';
 
 type Template = {
   id: string; template_key: string; name: string; description: string | null;
@@ -36,13 +36,12 @@ const APPEARANCE_TYPES = [
   { value: 'disclosure_due', label: 'Disclosure due' },
   { value: 'other', label: 'Other' },
 ] as const;
-const appearanceTypeValue = (value: string): RequirementTemplateAppearanceType => {
-  const normalized = value.trim().toLowerCase().replace(/[ -]+/g, '_');
-  const canonical = normalized === 'bail_application' ? 'bail' : normalized;
-  return APPEARANCE_TYPES.find(item => item.value === canonical)?.value ?? 'other';
+const appearanceTypeLabel = (value: string) => {
+  const normalized = normalizeRequirementTemplateAppearanceType(value);
+  return normalized
+    ? APPEARANCE_TYPES.find(item => item.value === normalized)?.label ?? value
+    : value;
 };
-const appearanceTypeLabel = (value: string) =>
-  APPEARANCE_TYPES.find(item => item.value === appearanceTypeValue(value))?.label ?? value;
 const blankItem = (): RequirementTemplateItem => ({ key: '', title: '', description: '' });
 const blankEditor = (): Editor => ({
   templateId: null, version: null, templateKey: '', name: '', description: '',
@@ -111,7 +110,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
     setEditor({
       templateId: template.id, version: null, templateKey: template.template_key, name: template.name,
       description: template.description ?? '', jurisdiction: template.jurisdiction, court: template.court ?? '',
-      matterType: template.matter_type ?? '', appearanceType: appearanceTypeValue(template.appearance_type),
+      matterType: template.matter_type ?? '', appearanceType: normalizeRequirementTemplateAppearanceType(template.appearance_type) ?? 'other',
       proceduralStage: template.procedural_stage ?? '',
       items: latest?.items?.map(item => ({ ...item })) ?? [blankItem()],
     });
@@ -119,7 +118,7 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
   const openDraft = (template: Template, version: Version) => setEditor({
     templateId: template.id, version: version.version, templateKey: template.template_key, name: template.name,
     description: template.description ?? '', jurisdiction: template.jurisdiction, court: template.court ?? '',
-    matterType: template.matter_type ?? '', appearanceType: appearanceTypeValue(template.appearance_type),
+    matterType: template.matter_type ?? '', appearanceType: normalizeRequirementTemplateAppearanceType(template.appearance_type) ?? 'other',
     proceduralStage: template.procedural_stage ?? '', items: version.items.map(item => ({ ...item })),
   });
   const save = (event: FormEvent) => {
