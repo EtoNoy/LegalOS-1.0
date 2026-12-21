@@ -20,6 +20,8 @@ type WorkspacePreferences = NonNullable<Awaited<ReturnType<typeof getUserPrefere
 const defaultWorkspacePreferences: WorkspacePreferences = {
   theme: 'system',
   accent: 'forest',
+  customThemes: [],
+  customThemeId: null,
   density: 'comfortable',
   timezone: 'Australia/Sydney',
   weekStart: 'monday',
@@ -89,6 +91,9 @@ export function Workspace({ children }: { children: ReactNode }) {
     const darkMode = preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches);
     setDark(darkMode);
     document.documentElement.dataset['accent'] = preferences.accent;
+    const selectedCustomTheme = preferences.customThemes?.find(theme => theme.id === preferences.customThemeId);
+    if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
+    else document.documentElement.style.removeProperty('--custom-theme-color');
     document.documentElement.dataset['density'] = preferences.density;
     document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
     document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
