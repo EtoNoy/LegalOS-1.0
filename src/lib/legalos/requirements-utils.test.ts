@@ -192,6 +192,7 @@ describe('firm requirement template contracts', () => {
     expect(normalizeRequirementTemplateAppearanceType('Bail application')).toBe('bail');
     expect(normalizeRequirementTemplateAppearanceType('Filing deadline')).toBe('filing_deadline');
     expect(normalizeRequirementTemplateAppearanceType('Old custom appearance')).toBe(null);
+    expect(normalizeRequirementTemplateAppearanceType('Bail-application')).toBe(null);
   });
 
   const templateBase = {
