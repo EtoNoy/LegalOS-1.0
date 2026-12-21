@@ -127,6 +127,8 @@ function ClientExperience() {
 type PersonalPreferenceState = {
   theme: 'system' | 'light' | 'dark';
   accent: 'terracotta' | 'slate' | 'forest' | 'ocean';
+  customThemes: { id: string; name: string; color: string }[];
+  customThemeId: string | null;
   density: 'comfortable' | 'compact';
   timezone: string;
   weekStart: 'monday' | 'sunday';
@@ -137,7 +139,7 @@ type PersonalPreferenceState = {
   highContrast: boolean;
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
-  theme: 'system', accent: 'forest', density: 'comfortable', timezone: 'Australia/Sydney',
+  theme: 'system', accent: 'forest', customThemes: [], customThemeId: null, density: 'comfortable', timezone: 'Australia/Sydney',
   weekStart: 'monday', calendarView: 'week', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
   reducedMotion: false,
@@ -193,7 +195,9 @@ export function PersonalSettings() {
           next = {
             ...defaultPersonalPreferences, ...parsed,
             theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
-            accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
+            accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' || parsed.accent === 'custom' ? parsed.accent : 'terracotta',
+            customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes.filter((theme): theme is { id: string; name: string; color: string } => !!theme && typeof theme.id === 'string' && typeof theme.name === 'string' && typeof theme.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.color)) : [],
+            customThemeId: typeof parsed.customThemeId === 'string' ? parsed.customThemeId : null,
             density: parsed.density === 'compact' ? 'compact' : 'comfortable',
             weekStart: parsed.weekStart === 'sunday' ? 'sunday' : 'monday',
             calendarView: parsed.calendarView === 'day' || parsed.calendarView === 'month' || parsed.calendarView === 'agenda' ? parsed.calendarView : 'week',
@@ -260,15 +264,31 @@ export function PersonalSettings() {
   useEffect(() => {
     if (!loaded) return;
     document.documentElement.dataset['accent'] = preferences.accent;
+    const selectedCustomTheme = preferences.customThemes.find(theme => theme.id === preferences.customThemeId);
+    if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
+    else document.documentElement.style.removeProperty('--custom-theme-color');
     document.documentElement.dataset['density'] = preferences.density;
     document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
     document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
-  }, [loaded, preferences.accent, preferences.density, preferences.reducedMotion, preferences.highContrast]);
+  }, [loaded, preferences.accent, preferences.customThemes, preferences.customThemeId, preferences.density, preferences.reducedMotion, preferences.highContrast]);
   const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
     setPreferences(current => ({ ...current, [key]: value }));
     setSaved(false);
     setSaveError(false);
   };
+  const [customThemeName, setCustomThemeName] = useState('');
+  const [customThemeColor, setCustomThemeColor] = useState('#47765e');
+  const [editingCustomThemeId, setEditingCustomThemeId] = useState<string | null>(null);
+  const saveCustomTheme = () => {
+    const name = customThemeName.trim();
+    if (!name || !/^#[0-9a-fA-F]{6}$/.test(customThemeColor)) return;
+    const id = editingCustomThemeId ?? crypto.randomUUID();
+    const theme = { id, name, color: customThemeColor.toLowerCase() };
+    setPreferences(current => ({ ...current, accent: 'custom', customThemeId: id, customThemes: editingCustomThemeId ? current.customThemes.map(item => item.id === id ? theme : item) : [...current.customThemes, theme] }));
+    setCustomThemeName(''); setEditingCustomThemeId(null); setSaved(false); setSaveError(false);
+  };
+  const editCustomTheme = (theme: PersonalPreferenceState['customThemes'][number]) => { setEditingCustomThemeId(theme.id); setCustomThemeName(theme.name); setCustomThemeColor(theme.color); };
+  const deleteCustomTheme = (id: string) => setPreferences(current => { const customThemes = current.customThemes.filter(theme => theme.id !== id); return { ...current, customThemes, ...(current.customThemeId === id ? { accent: 'forest' as const, customThemeId: null } : {}) }; });
   const toggleNotification = (key: keyof PersonalPreferenceState['notifications'], checked: boolean) => {
     setPreferences(current => ({ ...current, notifications: { ...current.notifications, [key]: checked } }));
     setSaved(false);
@@ -295,7 +315,8 @@ export function PersonalSettings() {
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Appearance & personalisation" subtitle="These preferences follow your account across browsers and devices. They do not change other members' workspaces."/>
       <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
-      <div className="settings-preference-row"><div><h3>Accent colour</h3><p>Change the highlight colour used across the workspace.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>update('accent',option.key)} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}</div></div>
+      <div className="settings-preference-row"><div><h3>Colour palette</h3><p>Choose a complete workspace colour family. Background tints, accents, gradients, chart fills and atmospheric highlights follow your selection.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>{update('accent',option.key);update('customThemeId',null);}} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}<button type="button" aria-pressed={preferences.accent==='custom'} onClick={()=>update('accent','custom')} className="settings-accent-choice" data-selected={preferences.accent==='custom'}><span className="grid place-items-center text-sm" style={{background:'conic-gradient(from 20deg,#d97757,#d9b44a,#68a77a,#5797c2,#9b78c8,#d97757)'}}>✦</span><small>Custom</small></button></div></div>
+      <div className="mt-4 rounded-lg border border-border bg-muted/20 p-4 space-y-3"><div><h3 className="text-sm font-medium">Create your own palette</h3><p className="mt-1 text-xs text-muted-foreground">Choose a base colour and give this palette a name. LegalOS builds coordinated light and dark shades around it.</p></div><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_110px_auto] sm:items-end"><label className="form-stack text-sm">Palette name<input className="field w-full" maxLength={40} placeholder="e.g. Midnight teal" value={customThemeName} onChange={event=>setCustomThemeName(event.target.value)}/></label><label className="form-stack text-sm">Base colour<input aria-label="Custom palette colour" type="color" className="field h-10 w-full p-1" value={customThemeColor} onChange={event=>setCustomThemeColor(event.target.value)}/></label><Button type="button" size="sm" disabled={!customThemeName.trim()} onClick={saveCustomTheme}>{editingCustomThemeId?'Update palette':'Save palette'}</Button></div>{editingCustomThemeId&&<Button type="button" size="sm" variant="ghost" onClick={()=>{setEditingCustomThemeId(null);setCustomThemeName('');}}>Cancel editing</Button>}{preferences.customThemes.length>0&&<div className="border-t border-border pt-3"><p className="mb-2 text-xs font-medium text-muted-foreground">Your saved palettes</p><div className="flex flex-wrap gap-2">{preferences.customThemes.map(theme=><div key={theme.id} className="flex items-center gap-1 rounded-lg border border-border p-1" data-selected={preferences.customThemeId===theme.id}><button type="button" onClick={()=>{setPreferences(current=>({...current,accent:'custom',customThemeId:theme.id}));setSaved(false);}} aria-pressed={preferences.accent==='custom'&&preferences.customThemeId===theme.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs"><span className="size-4 rounded-full border border-border" style={{backgroundColor:theme.color}}/><span>{theme.name}</span></button><Button type="button" size="icon" variant="ghost" title={`Edit ${theme.name}`} aria-label={`Edit ${theme.name}`} onClick={()=>editCustomTheme(theme)}><Settings2 size={13}/></Button><Button type="button" size="icon" variant="ghost" title={`Delete ${theme.name}`} aria-label={`Delete ${theme.name}`} onClick={()=>deleteCustomTheme(theme.id)}><span aria-hidden="true">×</span></Button></div>)}</div></div>}</div>
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>
