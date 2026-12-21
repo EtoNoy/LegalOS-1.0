@@ -877,6 +877,8 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 ## 38. Awareness Engine and temporal foundation — 21 December 2026
 
+> Historical snapshot of the initial temporal foundation. The persistent requirement layer, Matter Preparation UI and Today awareness queue were added in Section 39; that section is the current status.
+
 ### Repository inspection
 
 - Inspected the latest `main` branch, continuation playbook, agent rules, product blueprint, roadmap, architecture, current handover, task workflows, task templates, court events, disclosure/evidence registers and the existing Matter Preparation workspace.
@@ -917,9 +919,9 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 ### Verification
 
 - Application and architecture/documentation commit before this handover refresh: `f0bd6a48eb85e9ddd1b53df2e19fcf44ed35326c`.
-- GitHub Actions [run 50725283326](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50725283326) passed for that exact commit.
-- Automated tests: **157 test files, 833 tests passed**.
-- Lint: **0 errors, 8 existing React Fast Refresh warnings**.
+- GitHub Actions [run 50731602924](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50731602924) passed for the code commit `e976bc5e8f3ef03b4a2cf31bcfdef3ef9a9d65a2`; the subsequent commit `0a10920dfe3c95877df9bbb1057c32624263943b` changes documentation only.
+- Automated tests: **158 test files, 846 tests passed**.
+- Lint: **0 errors, 9 warnings** (React Fast Refresh warnings).
 - Production build: passed.
 - TypeScript check: passed.
 - PostgreSQL migration replay, isolated RLS/access tests and offline restore verification: passed. No database migration was added by this work.
@@ -928,16 +930,15 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 
 ### Current implementation boundary
 
-The temporal evaluator is a tested deterministic foundation and is currently used for task deadline evaluation in the Matter Preparation snapshot. It is **not** a completed Awareness Engine.
+The temporal evaluator, persistent matter requirement records, authenticated server functions, Matter Preparation requirement UI and first firm-wide Today awareness queue are implemented and covered by CI. This is a meaningful vertical slice, not a completed Awareness Engine.
 
 Not yet implemented:
-- Persistent requirement records and source/resolution history.
-- Versioned appearance-specific requirement templates and applicability rules.
-- Event-triggered requirement activation and reassessment.
-- Links from requirements to existing tasks, documents, communications and evidence.
-- Scheduled follow-up/review processing.
-- Unified prioritised awareness across Today and matter workspaces.
+- Versioned firm-owned appearance template definitions, trusted template application and non-destructive version reconciliation.
+- Event-triggered requirement activation and reassessment when court dates/orders, tasks, documents or communications change.
+- Automatic document/email matching and extracted-information confirmation workflows.
+- Scheduled follow-up and review processing/notifications.
 - AI-based extraction, matching or completion suggestions.
+- Reopen history presentation beyond the existing append-only snapshots and richer lawyer-confirmation UX.
 
 ### Next priorities
 
@@ -959,9 +960,9 @@ Not yet implemented:
 - Chose a matter-scoped requirement record with independent origin, applicability, activation, progress and timing fields. New rows default to unassessed, not_triggered, not_started so creating a matter or a requirement does not create immediate missing-information alerts.
 - Kept expected response, actual due, explicit follow-up and review instants separate. Only an explicit due/follow-up/review time can cause the temporal evaluator to request attention.
 - Added typed source links with same-firm/same-matter validation and a short provenance label; document and communication bodies are not copied. Source identity is immutable, but an authorised user can soft-detach an incorrect link; detachment is retained in history.
-- Added append-only lifecycle/source history snapshots that omit descriptions and source contents. Source links retain per-field timing provenance, optional validated IANA timezone context, and explicit link/detach events. Existing generic audit logging remains in place.
+- Added append-only lifecycle/source history snapshots that include requirement context and resolution notes but never copy document or communication bodies. Source links retain per-field timing provenance, optional validated IANA timezone context, and explicit link/detach events. Existing generic audit logging remains in place.
 - Kept the requirement matter identity immutable, validated assignees against active firm membership, and reused the established matter-row locking trigger to serialize writes against ethical-wall changes.
-- Template keys are unique per matter or per court appearance, supporting idempotent generation without duplicate requirements.
+- Template-key uniqueness constraints are present for future per-matter/per-appearance generation. Template definitions, trusted application and reconciliation are not implemented yet.
 
 ### Implemented
 
@@ -980,16 +981,20 @@ Not yet implemented:
   - timing-source values remain lawyer-recorded provenance labels; LegalOS does not claim to independently verify that a recorded date came from a court order or procedural rule
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
 - Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
-- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The first UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal/reopening, optional direct court-appearance association and per-appearance filtering, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history. Dismissal reasons are now included in history snapshots.
+- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal/reopening, direct court-appearance association and per-appearance filtering, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history. Dismissal reasons are included in history snapshots.
 - Added `buildFirmAwarenessSnapshot` as a pure, unit-tested aggregation layer; `getFirmAwareness` supplies RLS-filtered matter/source records and integrates a firm-wide attention panel into `FirmOverview` (Today). It surfaces overdue, follow-up, review and near-term items and links to the relevant matter Preparation tab; expected response dates alone and unassessed/inactive records do not trigger alerts.
 - Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
-- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, lawyer-supplied timing provenance, task/event source links, same-matter source validation, court-event binding, template idempotency through a trusted database principal, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
+- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, lawyer-supplied timing provenance, task/event source links, same-matter source validation and direct court-event binding, source soft-detachment/relinking, audited dismissal reasons and reopening, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention. Template-key uniqueness constraints exist in the schema; end-to-end trusted-template generation tests are deferred until that service exists.
 - Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
 - Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
 
 ### Files changed
 
 - `supabase/migrations/20261221133000_matter_requirement_lifecycle.sql` (new)
+- `supabase/migrations/20261221140000_matter_requirement_provenance_and_source_detachment.sql` (new)
+- `supabase/migrations/20261221150000_enforce_requirement_origin_provenance.sql` (new)
+- `supabase/migrations/20261221160000_allow_lawyer_timing_provenance_updates.sql` (new)
+- `supabase/migrations/20261221170000_audit_requirement_resolution_notes.sql` (new)
 - `tests/database/requirements.mjs` (new)
 - `tests/database/verify.mjs`
 - `tests/database/definers.json`
@@ -997,6 +1002,8 @@ Not yet implemented:
 - `src/lib/legalos/requirements-utils.ts` (new)
 - `src/components/legalos/matter-requirements.tsx` (new)
 - `src/components/legalos/matter-preparation.tsx`
+- `src/components/legalos/client-matter-workspace.tsx`
+- `src/components/legalos/firm-overview.tsx`
 - `src/components/legalos/client-matter-workspace.tsx`
 - `src/components/legalos/matter-preparation.test.tsx`
 - `src/lib/legalos/requirements-utils.test.ts` (new)
@@ -1016,11 +1023,11 @@ Not yet implemented:
 
 ### Remaining work
 
-1. Re-run the disposable PostgreSQL CI suite after the fixture now reuses the legitimate conversion-created matter; fix every remaining failure before proceeding.
-2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
-3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
-4. Add reopen/restore workflows and explicit lawyer confirmation; the first Matter Preparation panel now supports reasoned dismissal and source history.
-5. Implement versioned appearance templates and idempotent requirement reconciliation; do not infer legal applicability from a generic checklist.
-6. Add event-driven reassessment and scheduled follow-up/review processing.
-7. Surface deduplicated, correctly timed requirements in Today and matter workspaces.
-8. Continue Document Centre integrity, ethical-wall adversarial testing, Australian data residency and backup/restore release gates before real client data is used.
+1. Inspect the current Supabase migration ledger and schema in an authorised environment before applying these migrations. Verify exact migration versions and object/policy state; repository commits do not mean hosted deployment.
+2. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow; remove the narrowly scoped `any` casts once generated types are available.
+3. Build firm-owned, versioned appearance templates and a trusted application service with idempotent, non-destructive reconciliation. Do not ship a universal legal checklist or silently rewrite lawyer-reviewed requirements.
+4. Add event-driven reassessment when court dates/orders, tasks, documents and communications change.
+5. Add automatic document/email matching with source provenance and lawyer confirmation; do not mark a document reviewed merely because it was received.
+6. Add scheduled follow-up/review processing and richer Today prioritisation/deduplication.
+7. Validate the workflow with synthetic matters and a criminal-defence practitioner before any real client data is considered.
+8. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates before real client data is used.
