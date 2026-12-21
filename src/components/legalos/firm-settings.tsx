@@ -126,7 +126,9 @@ function ClientExperience() {
 
 type PersonalPreferenceState = {
   theme: 'system' | 'light' | 'dark';
-  accent: 'terracotta' | 'slate' | 'forest' | 'ocean';
+  accent: 'terracotta' | 'slate' | 'forest' | 'ocean' | 'custom';
+  paletteMode: 'colour' | 'monochrome';
+  accentIntensity: number;
   customThemes: { id: string; name: string; color: string }[];
   customThemeId: string | null;
   density: 'comfortable' | 'compact';
@@ -139,7 +141,7 @@ type PersonalPreferenceState = {
   highContrast: boolean;
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
-  theme: 'system', accent: 'forest', customThemes: [], customThemeId: null, density: 'comfortable', timezone: 'Australia/Sydney',
+  theme: 'system', accent: 'forest', paletteMode: 'colour', accentIntensity: 55, customThemes: [], customThemeId: null, density: 'comfortable', timezone: 'Australia/Sydney',
   weekStart: 'monday', calendarView: 'week', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
   reducedMotion: false,
@@ -196,6 +198,8 @@ export function PersonalSettings() {
             ...defaultPersonalPreferences, ...parsed,
             theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
             accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' || parsed.accent === 'custom' ? parsed.accent : 'terracotta',
+            paletteMode: parsed.paletteMode === 'monochrome' ? 'monochrome' : 'colour',
+            accentIntensity: typeof parsed.accentIntensity === 'number' && Number.isFinite(parsed.accentIntensity) ? Math.min(100, Math.max(0, parsed.accentIntensity)) : 55,
             customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes.filter((theme): theme is { id: string; name: string; color: string } => !!theme && typeof theme.id === 'string' && typeof theme.name === 'string' && typeof theme.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.color)) : [],
             customThemeId: typeof parsed.customThemeId === 'string' ? parsed.customThemeId : null,
             density: parsed.density === 'compact' ? 'compact' : 'comfortable',
