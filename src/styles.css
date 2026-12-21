@@ -3601,3 +3601,26 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     radial-gradient(ellipse at 96% 18%, color-mix(in oklch, var(--primary) 6%, transparent), transparent 42%);
   background-attachment: fixed;
 }
+
+
+/* Preset palettes tint the workspace chrome and surfaces as well as controls. */
+:root[data-accent="terracotta"] { --primary:#a65e3d; --primary-foreground:#fff; --accent:#f3e9e3; --sidebar:color-mix(in oklch,var(--background) 96%,#a65e3d); --success:#a65e3d; --success-surface:#f3e9e3; --chart-fill:rgb(166 94 61 / 9%); --border:color-mix(in oklch,var(--border) 92%,#a65e3d); }
+:root[data-accent="slate"] { --primary:#64748b; --primary-foreground:#fff; --accent:#e9edf2; --sidebar:color-mix(in oklch,var(--background) 96%,#64748b); --success:#64748b; --success-surface:#e9edf2; --chart-fill:rgb(100 116 139 / 9%); --border:color-mix(in oklch,var(--border) 92%,#64748b); }
+:root[data-accent="forest"] { --primary:#426d4d; --primary-foreground:#fff; --accent:#e8eee7; --sidebar:color-mix(in oklch,var(--background) 96%,#426d4d); --success:#426d4d; --success-surface:#e8f0e8; --chart-fill:rgb(66 109 77 / 9%); --border:color-mix(in oklch,var(--border) 92%,#426d4d); }
+:root[data-accent="ocean"] { --primary:#397c9a; --primary-foreground:#fff; --accent:#e7f0f4; --sidebar:color-mix(in oklch,var(--background) 96%,#397c9a); --success:#397c9a; --success-surface:#e7f0f4; --chart-fill:rgb(57 124 154 / 9%); --border:color-mix(in oklch,var(--border) 92%,#397c9a); }
+:root.dark[data-accent="terracotta"] { --primary:#d69a79; --primary-foreground:#1b1512; --accent:#3a2921; --sidebar:color-mix(in oklch,var(--background) 92%,#a65e3d); --success:#d69a79; --success-surface:#3a2921; --chart-fill:rgb(214 154 121 / 11%); --border:color-mix(in oklch,var(--border) 84%,#a65e3d); }
+:root.dark[data-accent="slate"] { --primary:#aab7c8; --primary-foreground:#171b20; --accent:#29323d; --sidebar:color-mix(in oklch,var(--background) 92%,#64748b); --success:#aab7c8; --success-surface:#29323d; --chart-fill:rgb(170 183 200 / 11%); --border:color-mix(in oklch,var(--border) 84%,#64748b); }
+:root.dark[data-accent="forest"] { --primary:#86a98b; --primary-foreground:#111713; --accent:#25362b; --sidebar:#131815; --success:#91b99a; --success-surface:#233329; --chart-fill:rgb(134 169 139 / 11%); --border:color-mix(in oklch,var(--border) 84%,#426d4d); }
+:root.dark[data-accent="ocean"] { --primary:#82b8d0; --primary-foreground:#111a20; --accent:#203440; --sidebar:color-mix(in oklch,var(--background) 92%,#397c9a); --success:#82b8d0; --success-surface:#203440; --chart-fill:rgb(130 184 208 / 11%); --border:color-mix(in oklch,var(--border) 84%,#397c9a); }
+:root[data-accent] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch,var(--primary) 7%,transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch,var(--primary) 3.5%,transparent), transparent 42%);
+  background-attachment: fixed;
+}
+:root.dark[data-accent] body {
+  background-image:
+    radial-gradient(ellipse at 3% 0%, color-mix(in oklch,var(--primary) 10%,transparent), transparent 48%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in oklch,var(--primary) 5%,transparent), transparent 42%);
+  background-attachment: fixed;
+}
