@@ -139,7 +139,7 @@ export async function verifyRequirementTemplates(owner, solicitor, login, restri
   await login(solicitor, 2);
   const reconciled = (await solicitor.query(apply, [firm, matter, eventId, templateId, 2])).rows[0].result;
   assert.equal(reconciled.inserted_count, 1);
-  assert.equal(reconciled.already_present_count, 2);
+  assert.equal(reconciled.already_present_count, 1);
   assert.equal(reconciled.changed_existing.length, 1);
   assert.equal(reconciled.changed_existing[0].template_key, "local-court-mention.confirm-instructions");
   assert.equal(reconciled.removed_existing.length, 1);

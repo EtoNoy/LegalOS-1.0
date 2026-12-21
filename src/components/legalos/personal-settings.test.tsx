@@ -8,6 +8,19 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("./firm-context", () => ({ useFirm: () => ({ userId: "user" }) }));
 vi.mock("./intake-settings", () => ({}));
 vi.mock("./firm-configuration-settings", () => ({}));
+vi.mock("@/lib/legalos/requirements.functions", () => ({
+  getFirmRequirementTemplates: vi.fn(),
+  createFirmRequirementTemplate: vi.fn(),
+  createFirmRequirementTemplateVersion: vi.fn(),
+  updateFirmRequirementTemplateDraft: vi.fn(),
+  publishFirmRequirementTemplateVersion: vi.fn(),
+  applyFirmRequirementTemplateVersion: vi.fn(),
+  getMatterRequirements: vi.fn(),
+  createMatterRequirement: vi.fn(),
+  updateMatterRequirement: vi.fn(),
+  linkMatterRequirementSource: vi.fn(),
+  detachMatterRequirementSource: vi.fn(),
+}));
 vi.mock("@/lib/legalos/firm.functions", () => ({
   getUserPreferences: async () => null,
   saveUserPreferences: save,
