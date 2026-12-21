@@ -1,11 +1,8 @@
 {
   "authenticated": [
     "add_firm_member(uuid, text, firm_role)",
-    "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
-    "create_firm_requirement_template(uuid, text, text, text, text, text, text, text, text, jsonb)",
-    "create_firm_requirement_template_version(uuid, uuid, jsonb)",
-    "update_firm_requirement_template_draft(uuid, uuid, integer, jsonb)",
     "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
+    "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
     "can_access_document(uuid, uuid)",
     "can_access_matter(uuid)",
     "complete_failed_document_version_cleanup(uuid, uuid)",
@@ -15,6 +12,8 @@
     "create_document_with_initial_version(uuid, text, text, text, uuid, uuid, uuid, bigint, text, text[], text, text)",
     "create_firm(text, text, text)",
     "create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid)",
+    "create_firm_requirement_template(uuid, text, text, text, text, text, text, text, text, jsonb)",
+    "create_firm_requirement_template_version(uuid, uuid, jsonb)",
     "draft_time_invoice(uuid, uuid, uuid, date, text, numeric, jsonb, text)",
     "fail_document_version(uuid, uuid)",
     "finalize_document_version(uuid, uuid)",
@@ -29,8 +28,8 @@
     "get_invoice_payment_totals(uuid, uuid[])",
     "has_firm_role(uuid, firm_role[])",
     "is_firm_member(uuid)",
-    "publish_firm_requirement_template_version(uuid, uuid, integer)",
     "issue_firm_invoice(uuid, uuid)",
+    "publish_firm_requirement_template_version(uuid, uuid, integer)",
     "record_cost_revision(uuid, uuid, uuid, text, integer, text, text, jsonb)",
     "record_document_download_link(uuid, uuid, uuid)",
     "record_document_preview_link(uuid, uuid, uuid)",
@@ -39,7 +38,8 @@
     "record_matter_time_entry(uuid, uuid, text, integer, date, boolean)",
     "record_sign_in()",
     "revoke_calendar_feed_token(uuid)",
-    "set_matter_access(uuid, uuid, boolean, uuid[])"
+    "set_matter_access(uuid, uuid, boolean, uuid[])",
+    "update_firm_requirement_template_draft(uuid, uuid, integer, jsonb)"
   ],
   "anon": [
     "calendar_feed_events(text)",
