@@ -343,7 +343,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         <label className="text-xs muted-copy">Firm template
           <select className="select-field mt-1 w-full" value={selectedTemplateId} onChange={event => setSelectedTemplateId(event.target.value)}>
             <option value="">Choose a template…</option>
-            {publishedTemplates.map(template => <option key={template.id} value={template.id}>{template.name} · v{template.current_version}</option>)}
+            {publishedTemplates.map(template => <option key={template.id} value={template.id}>{template.name} · {template.court || template.appearance_type} · v{template.current_version}</option>)}
           </select>
         </label>
         <label className="text-xs muted-copy">Court appearance
@@ -354,6 +354,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
         </label>
       </div>}
       {publishedTemplates.length > 0 && events.length === 0 && <p className="muted-copy text-xs">Add a court appearance in Matter dates before applying an appearance-specific template.</p>}
+      {selectedTemplate && <p className="muted-copy text-xs">Template scope: {[selectedTemplate.court, selectedTemplate.matter_type, selectedTemplate.appearance_type, selectedTemplate.procedural_stage].filter(Boolean).join(' · ')}. Check that this scope fits the selected appearance; LegalOS does not assume the template applies automatically.</p>}
       <div className="flex justify-end"><Button size="sm" disabled={!selectedTemplate || !selectedTemplateEventId || applyTemplateMutation.isPending} onClick={() => selectedTemplate && applyTemplateMutation.mutate({ firmId, matterId, matterEventId: selectedTemplateEventId, templateId: selectedTemplate.id, version: selectedTemplate.current_version! })}>{applyTemplateMutation.isPending ? 'Applying…' : 'Apply template'}</Button></div>
     </div>}
     {lastTemplateResult && (lastTemplateResult.changed_existing.length > 0 || lastTemplateResult.removed_existing.length > 0) && <div className="mt-3 rounded-md border border-amber-500/30 bg-muted/30 p-3">
