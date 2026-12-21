@@ -19,7 +19,7 @@ const instant = z.string()
     'Enter a valid date and time with an explicit time zone.')
   .transform(value => new Date(value).toISOString());
 const optionalInstant = instant.nullable().optional();
-const timingSource = z.enum(['lawyer_set', 'expected_response']);
+const timingSource = z.enum(REQUIREMENT_TIMING_SOURCES);
 
 export const requirementTimingSourcesSchema = z.object({
   expected_at: timingSource.optional(),

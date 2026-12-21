@@ -58,15 +58,19 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     solicitor.query("update matter_requirements set time_zone='Mars/Olympus_Mons' where id=$1", [requirement.id]),
     /valid IANA time zone/,
   );
-  await assert.rejects(
-    solicitor.query("update matter_requirements set timing_sources=$2::jsonb where id=$1", [requirement.id, JSON.stringify({ due_at: "court_order" })]),
-    { code: "42501" },
+  await solicitor.query(
+    "update matter_requirements set timing_sources=$2::jsonb where id=$1",
+    [requirement.id, JSON.stringify({ due_at: "court_order" })],
+  );
+  assert.equal(
+    (await solicitor.query("select timing_sources->>'due_at' source from matter_requirements where id=$1", [requirement.id])).rows[0].source,
+    "court_order",
   );
   await assert.rejects(
     solicitor.query("update matter_requirements set origin='court_order' where id=$1", [requirement.id]),
     /origin and template identity are immutable/,
   );
-  assert.equal((await history(requirement.id)).length, 2);
+  assert.equal((await history(requirement.id)).length, 3);
 
   // Requirements link to existing operational records; they do not duplicate them.
   const task = await solicitor.query(

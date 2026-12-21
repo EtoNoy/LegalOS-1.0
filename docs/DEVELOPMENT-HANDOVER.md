@@ -965,7 +965,7 @@ Not yet implemented:
 
 ### Implemented
 
-- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql` and `20261221150000_enforce_requirement_origin_provenance.sql`:
+- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql`, `20261221150000_enforce_requirement_origin_provenance.sql` and `20261221160000_allow_lawyer_timing_provenance_updates.sql`:
   - `matter_requirements`
   - `matter_requirement_sources`
   - `matter_requirement_history`
@@ -976,12 +976,13 @@ Not yet implemented:
   - matter-write serialization and query indexes
   - per-field timing provenance and validated IANA time-zone context
   - immutable source identity with audited soft-detachment/relinking
-  - authenticated-origin restriction: ordinary users can create lawyer-origin requirements only; court/procedural/template/AI origins and higher-authority timing provenance are reserved for trusted generators
+  - authenticated-origin restriction: ordinary users can create lawyer-origin requirements only; court/procedural/template/AI origins and template identity are reserved for trusted generators
+  - timing-source values remain lawyer-recorded provenance labels; LegalOS does not claim to independently verify that a recorded date came from a court order or procedural rule
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
 - Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
 - Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The first UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history.
 - Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
-- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, task/event source links, same-matter source validation, court-event binding, template idempotency through a trusted database principal, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
+- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, lawyer-supplied timing provenance, task/event source links, same-matter source validation, court-event binding, template idempotency through a trusted database principal, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
 - Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
 - Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
 

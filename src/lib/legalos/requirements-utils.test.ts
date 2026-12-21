@@ -45,9 +45,9 @@ describe('matter requirement input contracts', () => {
     expect(createMatterRequirementInputSchema.safeParse({
       ...base, title: 'Invalid key', timingSources: { arbitrary: 'lawyer_set' },
     }).success).toBe(false);
-    expect(createMatterRequirementInputSchema.safeParse({
-      ...base, title: 'Untrusted timing origin', timingSources: { due_at: 'court_order' },
-    }).success).toBe(false);
+    expect(createMatterRequirementInputSchema.parse({
+      ...base, title: 'Court-ordered deadline', timingSources: { due_at: 'court_order' },
+    }).timingSources?.due_at).toBe('court_order');
   });
 
   it('requires a reason when a requirement is initially dismissed', () => {
