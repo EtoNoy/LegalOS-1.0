@@ -130,6 +130,7 @@ The Awareness Engine is the shared domain capability for understanding requireme
 - Typed source links validate that the referenced existing matter/client/event/task/document/communication/disclosure/evidence record belongs to the same firm and matter. They store a short label, not copied source content. Link identity is immutable; authorised users can soft-detach a link, and that action is retained in history.
 - Database triggers validate active assignees, immutable creation identity, resolution metadata, timezone names, source-to-matter relationships, and serialize writes with ethical-wall changes.
 - RLS policies independently enforce active firm membership and matter access. Authenticated users can read/create/update requirements, append source links, detach active source links and read history; ordinary users cannot delete requirements, change source identity or write history directly.
+- `src/lib/legalos/requirements.functions.ts` exposes authenticated server functions for scoped reads, create/update, source linking and detachment. Strict schemas require timezone-qualified instants and preserve quiet defaults.
 
 ### Not yet implemented
 

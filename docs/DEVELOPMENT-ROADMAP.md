@@ -171,7 +171,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [x] Design and implement the first persistent requirement schema, typed source provenance, lifecycle history and firm/matter access model in migrations `20261221133000_matter_requirement_lifecycle.sql` and `20261221140000_matter_requirement_provenance_and_source_detachment.sql`.
 - [x] Add database-enforced creation, applicability, activation, progress, waiting-party, resolution timestamp and audit/history persistence; new requirements default to quiet, unassessed states.
 - [x] Add validated links to existing matters, clients, court events, tasks, documents, communications, disclosure and evidence records without copying their contents or creating duplicate work records; incorrect links can be soft-detached with history.
-- [ ] Build application-side requirement creation, assessment, confirmation, resolution and source-navigation workflows.
+- [x] Add authenticated server functions and strict input contracts for matter-scoped requirement reads, creation, updates, source linking and source detachment.
+- [ ] Build matter workspace UI for requirement assessment, confirmation, resolution and source navigation.
 - [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
 - [ ] Introduce explicit follow-up and review scheduling with timezone-aware business-day rules where required.
 - [ ] Replace static court-preparation completeness checks with appearance-specific, source-grounded requirements and lawyer confirmation.

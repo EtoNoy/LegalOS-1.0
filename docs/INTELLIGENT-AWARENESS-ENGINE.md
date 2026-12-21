@@ -333,6 +333,7 @@ As of the first persistent requirement slice:
 - Assignment validation, immutable creation identity, resolution timestamps, source-to-matter validation, firm membership, matter ethical walls and matter-write serialization are enforced in PostgreSQL.
 - Requirement history is written by a restricted trigger and omits document/communication bodies and free-form descriptions.
 - Source-link identity is immutable; authorised users can soft-detach an incorrect link, and the detach is recorded in history. A corrected link is a new row. Ordinary users cannot delete requirement records, edit source identity or write history directly.
-- Event-driven activation, application-side workflows/UI, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
+- Authenticated server functions now support matter-scoped requirement reads, creation, updates, source linking and audited source detachment; strict input schemas reject invalid states and timezone-free instants.
+- Matter workspace UI, event-driven activation, automatic document/email matching, AI interpretation and the unified Today awareness queue are **not yet implemented**.
 
 This is a persistence and security foundation, not a completed Awareness Engine or a claim that the migration is deployed to a hosted project.

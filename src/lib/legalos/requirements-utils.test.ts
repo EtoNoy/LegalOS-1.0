@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createMatterRequirementInputSchema,
+  linkMatterRequirementSourceInputSchema,
+  updateMatterRequirementInputSchema,
+} from './requirements-utils';
+
+const base = {
+  firmId: '00000000-0000-4000-8000-000000000001',
+  matterId: '00000000-0000-4000-8000-000000000002',
+};
+
+describe('matter requirement input contracts', () => {
+  it('defaults a newly created requirement to quiet, unassessed states', () => {
+    const parsed = createMatterRequirementInputSchema.parse({ ...base, title: 'Confirm instructions' });
+    expect(parsed.applicabilityState).toBe('unassessed');
+    expect(parsed.activationState).toBe('not_triggered');
+    expect(parsed.progressState).toBe('not_started');
+    expect(parsed.origin).toBe('lawyer');
+  });
+
+  it('requires explicit timezone offsets for every stored instant', () => {
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Confirm instructions', dueAt: '2026-12-22T17:00:00',
+    }).success).toBe(false);
+    const parsed = createMatterRequirementInputSchema.parse({
+      ...base, title: 'Confirm instructions', dueAt: '2026-12-22T17:00:00+11:00',
+    });
+    expect(parsed.dueAt).toBe('2026-12-22T06:00:00.000Z');
+  });
+
+  it('keeps timing provenance per field and rejects unknown keys', () => {
+    const parsed = createMatterRequirementInputSchema.parse({
+      ...base, title: 'Await prosecution material',
+      expectedAt: '2026-12-22T17:00:00+11:00',
+      timingSources: { expected_at: 'expected_response' },
+    });
+    expect(parsed.timingSources?.expected_at).toBe('expected_response');
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Invalid', timingSources: { arbitrary: 'lawyer_set' },
+    }).success).toBe(false);
+  });
+
+  it('requires a reason when a requirement is initially dismissed', () => {
+    expect(createMatterRequirementInputSchema.safeParse({
+      ...base, title: 'Not applicable', progressState: 'dismissed',
+    }).success).toBe(false);
+    expect(createMatterRequirementInputSchema.parse({
+      ...base, title: 'Not applicable', progressState: 'dismissed',
+      resolutionNote: 'Confirmed not relevant',
+    }).progressState).toBe('dismissed');
+  });
+
+  it('does not let update inputs change origin, template identity or matter scope', () => {
+    expect(updateMatterRequirementInputSchema.safeParse({
+      ...base, id: base.matterId, origin: 'ai_suggestion',
+    }).success).toBe(false);
+    expect(updateMatterRequirementInputSchema.safeParse({
+      ...base, id: base.matterId, matterId: base.firmId,
+    }).success).toBe(false);
+  });
+
+  it('validates typed source references before the database checks their matter relationship', () => {
+    expect(linkMatterRequirementSourceInputSchema.parse({
+      ...base, requirementId: base.matterId, sourceType: 'task',
+      sourceRecordId: base.firmId, sourceLabel: 'Review disclosure task',
+    }).sourceType).toBe('task');
+    expect(linkMatterRequirementSourceInputSchema.safeParse({
+      ...base, requirementId: base.matterId, sourceType: 'invoice',
+      sourceRecordId: base.firmId, sourceLabel: 'Invoice',
+    }).success).toBe(false);
+  });
+});

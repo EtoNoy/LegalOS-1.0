@@ -977,6 +977,8 @@ Not yet implemented:
   - per-field timing provenance and validated IANA time-zone context
   - immutable source identity with audited soft-detachment/relinking
 - Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
+- Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
+- Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
 - Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, task/event source links, same-matter source validation, court-event binding, template idempotency, source soft-detachment/relinking, dismissal reason, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention.
 - Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
 - Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
@@ -987,6 +989,9 @@ Not yet implemented:
 - `tests/database/requirements.mjs` (new)
 - `tests/database/verify.mjs`
 - `tests/database/definers.json`
+- `src/lib/legalos/requirements.functions.ts` (new)
+- `src/lib/legalos/requirements-utils.ts` (new)
+- `src/lib/legalos/requirements-utils.test.ts` (new)
 - `src/lib/legalos/temporal-awareness.ts`
 - `src/lib/legalos/temporal-awareness.test.ts`
 - `docs/INTELLIGENT-AWARENESS-ENGINE.md`
@@ -1006,7 +1011,7 @@ Not yet implemented:
 1. Re-run the disposable PostgreSQL CI suite after the fixture-principal correction; fix every remaining failure before proceeding.
 2. Inspect the current Supabase migration ledger and schema in an authorised environment before applying the migration. Verify the exact assigned migration version and object/policy state; do not assume repository commit means deployment.
 3. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow before application code consumes the new tables.
-4. Build application-side requirement services and UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources.
+4. Build matter workspace UI for create, assess, activate, wait, follow up, review, complete, dismiss, mark not applicable and navigate to sources; the authenticated server functions and strict input contracts now exist.
 5. Implement versioned appearance templates and idempotent requirement reconciliation; do not infer legal applicability from a generic checklist.
 6. Add event-driven reassessment and scheduled follow-up/review processing.
 7. Surface deduplicated, correctly timed requirements in Today and matter workspaces.

@@ -1,0 +1,154 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Requirement tables await regeneration of Supabase database types. */
+
+import { createServerFn } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { attachFirmSession } from '@/lib/legalos/auth-attachment';
+import {
+  createMatterRequirementInputSchema,
+  detachMatterRequirementSourceInputSchema,
+  getMatterRequirementsInputSchema,
+  linkMatterRequirementSourceInputSchema,
+  updateMatterRequirementInputSchema,
+} from '@/lib/legalos/requirements-utils';
+
+function fail(error: { message: string } | null) {
+  if (error) throw new Error(error.message);
+}
+
+async function assertMatterAccess(db: any, firmId: string, matterId: string) {
+  const [member, access] = await Promise.all([
+    db.rpc('is_firm_member', { _firm: firmId }),
+    db.rpc('can_access_matter', { _matter_id: matterId }),
+  ]);
+  fail(member.error);
+  fail(access.error);
+  if (!member.data || !access.data) {
+    throw new Error('Matter not found or you do not have permission to access it.');
+  }
+}
+
+const dbFields: Record<string, string> = {
+  matterEventId: 'matter_event_id',
+  title: 'title',
+  description: 'description',
+  origin: 'origin',
+  templateKey: 'template_key',
+  templateVersion: 'template_version',
+  applicabilityState: 'applicability_state',
+  activationState: 'activation_state',
+  progressState: 'progress_state',
+  waitingOn: 'waiting_on',
+  expectedAt: 'expected_at',
+  dueAt: 'due_at',
+  followUpAt: 'follow_up_at',
+  reviewAt: 'review_at',
+  timingSources: 'timing_sources',
+  timeZone: 'time_zone',
+  assignedTo: 'assigned_to',
+  resolutionNote: 'resolution_note',
+};
+
+function toDatabaseFields(value: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key in dbFields)
+      .map(([key, entry]) => [dbFields[key], entry]),
+  );
+}
+
+export const getMatterRequirements = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => getMatterRequirementsInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const [requirements, sources, history] = await Promise.all([
+      db.from('matter_requirements').select('*')
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 199),
+      db.from('matter_requirement_sources').select('*')
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 499),
+      db.from('matter_requirement_history').select('*')
+        .eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 499),
+    ]);
+    fail(requirements.error);
+    fail(sources.error);
+    fail(history.error);
+    return {
+      requirements: requirements.data ?? [],
+      sources: sources.data ?? [],
+      history: history.data ?? [],
+    };
+  });
+
+export const createMatterRequirement = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => createMatterRequirementInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const payload = toDatabaseFields(data as unknown as Record<string, unknown>);
+    payload.firm_id = data.firmId;
+    payload.matter_id = data.matterId;
+    const result = await db.from('matter_requirements').insert(payload)
+      .select('id,matter_id,title,origin,applicability_state,activation_state,progress_state,created_at')
+      .single();
+    fail(result.error);
+    return result.data;
+  });
+
+export const updateMatterRequirement = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => updateMatterRequirementInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const patch = toDatabaseFields(data as unknown as Record<string, unknown>);
+    delete patch.firm_id;
+    delete patch.matter_id;
+    if (!Object.keys(patch).length) throw new Error('Nothing to update.');
+    const result = await db.from('matter_requirements').update(patch)
+      .eq('id', data.id).eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+      .select('id,matter_id,title,applicability_state,activation_state,progress_state,resolved_at,updated_at')
+      .maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('Requirement not found or you do not have permission to update it.');
+    return result.data;
+  });
+
+export const linkMatterRequirementSource = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => linkMatterRequirementSourceInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const result = await db.from('matter_requirement_sources').insert({
+      firm_id: data.firmId,
+      matter_id: data.matterId,
+      requirement_id: data.requirementId,
+      source_type: data.sourceType,
+      source_record_id: data.sourceRecordId,
+      source_label: data.sourceLabel,
+    }).select('id,requirement_id,source_type,source_record_id,source_label,created_at').single();
+    fail(result.error);
+    return result.data;
+  });
+
+export const detachMatterRequirementSource = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => detachMatterRequirementSourceInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const result = await db.from('matter_requirement_sources')
+      .update({ detached_at: new Date().toISOString() })
+      .eq('id', data.sourceLinkId).eq('firm_id', data.firmId).eq('matter_id', data.matterId)
+      .is('detached_at', null).select('id,detached_at,detached_by').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('Source link not found or it has already been detached.');
+    return result.data;
+  });
