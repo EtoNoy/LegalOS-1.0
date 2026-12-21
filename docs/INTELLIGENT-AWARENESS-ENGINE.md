@@ -154,6 +154,34 @@ The upcoming window is a presentation rule, not a legal deadline calculation. Ju
 - **Court date changes:** affected deadlines, priorities and dependencies are reassessed.
 - **Requirement no longer applies:** it is marked not applicable or retired with history, not left as a permanent warning.
 
+### 5.4 Matter age, activation windows and event-relative timing
+
+Elapsed time must be interpreted in context. A matter being six months old does not, by itself, mean that its client information is missing, its preparation is overdue or that the lawyer has neglected it. Matters can remain open for months or years while information is progressively gathered, requested, confirmed or becomes relevant.
+
+LegalOS must keep these clocks separate:
+
+- **Matter age:** how long the matter has existed. Useful for reporting and configurable inactivity review, never a missing-information deadline by itself.
+- **Time since request:** how long a client, court, prosecution or third party has had to respond. This is context, not automatically a deadline.
+- **Expected response:** when a response is anticipated. Passing this date alone does not create an overdue status.
+- **Follow-up window:** the date the lawyer or firm chooses to check or chase an outstanding response.
+- **Procedural due date:** an actual deadline supported by an order, rule or lawyer-confirmed target.
+- **Next event horizon:** time remaining until a court appearance or other milestone, which may change the relevance and priority of preparation items.
+- **Last substantive activity:** a signal for a review suggestion, subject to matter type, stage and firm policy—not an automatic conclusion that a matter is neglected.
+
+Templates should be able to express when an item becomes relevant, not merely list it. Examples include:
+- Only after a court appearance is scheduled.
+- When a court order or direction is recorded.
+- When disclosure is requested or received.
+- After a client conference or instruction request.
+- A configurable number of days before a particular court event.
+- At a lawyer-selected review or follow-up date.
+
+Where timing is relative to an event, store the rule/anchor and source, not just a copied timestamp. If an appearance is adjourned or rescheduled, recalculate event-relative dates and show the lawyer what changed. Do not silently move an independent court-ordered deadline or lawyer-entered date. An item that is not yet triggered remains quiet; an item that is triggered but unassessed is still not a confirmed omission.
+
+An inactivity prompt must be framed as a question ("This matter has had no recorded activity for the firm's review interval") with the last activity and relevant context shown. It must not be worded as "overdue" or "missing" unless an actual, applicable deadline or follow-up date supports that conclusion.
+
+**Implementation status:** the current schema and evaluator already separate applicability, activation, expected/due/follow-up/review timing and keep new template items unassessed/not triggered. Configurable activation conditions, event-relative offsets, reliable rescheduling and inactivity review policies remain planned work; do not imply they are implemented yet.
+
 ## 6. Requirement, task and evidence are different records
 
 The domain model must distinguish:

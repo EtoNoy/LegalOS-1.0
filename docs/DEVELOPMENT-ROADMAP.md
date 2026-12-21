@@ -177,7 +177,7 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [x] Add a firm-wide Today awareness queue for explicitly timed active requirements, with matter navigation and no alerts for unassessed/inactive records.
 - [x] Build firm-owned, versioned appearance templates with idempotent additive application and non-destructive change/removal comparison.
 - [x] Restrict template matching to the selected court-event kind in the UI and database.
-- [ ] Add typed per-item applicability, activation, dependency and relative timing rules.
+- [ ] Add typed per-item applicability, activation, dependency and event-relative timing rules, including rescheduling behaviour and matter-age/inactivity semantics.
 - [x] Add explicit lawyer reconciliation decisions for changed/removed items, with durable review history and a reviewed-version marker.
 - [ ] Add automated event-driven reassessment for court-date/order changes, document receipt, communications and task completion.
 - [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
