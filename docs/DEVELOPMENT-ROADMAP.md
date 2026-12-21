@@ -1,6 +1,6 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 20 December 2026
+**Last reviewed:** 21 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
@@ -158,6 +158,28 @@ These changes are source-level improvements, not evidence of a completed visual 
 **Usability acceptance criteria:** A lawyer can identify the correct workspace, understand the current record context, locate the primary action and recover from ordinary validation errors without needing technical knowledge. Common tasks should avoid duplicate entry and unnecessary navigation. Do not claim usability has been validated solely from automated tests.
 
 **Phase 1 exit criteria:** The initial firm can complete real-world workflows in a controlled test environment; tenant and ethical-wall controls have adversarial evidence; document backup/recovery is tested; data-residency and vendor requirements are resolved; outstanding security limitations are explicitly accepted or fixed.
+
+## Phase 1.5 — Awareness and temporal foundations (deterministic, pre-AI)
+
+**Objective:** Establish a reusable, explainable requirement lifecycle and timing model before adding AI-driven practice awareness. This work must extend existing matter, task, event, disclosure and document workflows rather than create parallel checklists. It does not remove the Phase 1 Document Centre, security, residency or recovery release gates.
+
+### Product and domain foundations
+- [x] Define the Awareness Engine's purpose, requirement states, provenance, timing semantics, event triggers and court-preparation application in [Intelligent Awareness Engine](INTELLIGENT-AWARENESS-ENGINE.md).
+- [x] Add a deterministic temporal evaluator that distinguishes unassessed, not applicable, not triggered, in progress, waiting, upcoming, follow-up, review due and overdue states.
+- [x] Ensure an expected response date passing does not itself become an overdue alert; an explicit follow-up date is required.
+- [x] Remove the fixed matter-opening readiness score that treated unrecorded fields as failed checks; show matter context neutrally instead.
+- [ ] Design and review the persistent requirement schema, source provenance, resolution history and firm/matter access model before migration.
+- [ ] Implement requirement creation, applicability assessment, activation, progress, waiting-party, resolution and audit workflows.
+- [ ] Connect requirements to existing tasks and evidence without duplicating task, document or communication records.
+- [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
+- [ ] Introduce explicit follow-up and review scheduling with timezone-aware business-day rules where required.
+- [ ] Replace static court-preparation completeness checks with appearance-specific, source-grounded requirements and lawyer confirmation.
+- [ ] Surface only appropriately timed, deduplicated issues in Today and matter workspaces; keep monitoring and upcoming items distinct from attention-required items.
+- [ ] Add synthetic end-to-end scenarios for newly opened, long-running, waiting, changed-date, completed and no-longer-applicable matters.
+
+**Design constraints:** An empty field is not automatically missing; an expected date is not a legal deadline; AI suggestions are not authoritative procedural requirements; receiving a document is not the same as reviewing it; and a workflow progress indicator is not a legal-readiness score.
+
+**Exit criteria:** Requirements can be represented and evaluated without premature alerts, every surfaced issue has a reason and source, changes trigger reliable reassessment, and lawyers can confirm, correct, dismiss or mark requirements not applicable. The full workflow must pass access-control, audit, time-boundary and realistic synthetic-data tests before being used in a live practice.
 
 ## Phase 2 — AI foundation
 
