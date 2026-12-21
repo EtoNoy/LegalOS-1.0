@@ -65,7 +65,7 @@ describe('firm dashboard attention centre', () => {
     expect(overview).toContain("label: 'Overdue tasks'");
     expect(overview).toContain("label: 'Urgent enquiries'");
     expect(overview).toContain("label: 'New enquiries'");
-    expect(overview).toContain("countLabel(counts.openTasks, 'open task')");
+    expect(overview).toContain("countLabel(counts?.openTasks, 'open task')");
     expect(overview).toContain('<Link to="/tasks"');
     expect(overview).not.toContain('DAILY BRIEFING');
     expect(overview).not.toContain('PRIORITY CHECK');
