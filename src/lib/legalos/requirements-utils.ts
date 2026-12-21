@@ -193,3 +193,46 @@ export function buildFirmAwarenessSnapshot(
     items: items.slice(0, 20),
   };
 }
+
+ 
+export const requirementTemplateItemSchema = z.object({
+  key: z.string().trim().min(1).max(60).regex(/^[a-z0-9]+([.-][a-z0-9]+)*$/),
+  title: z.string().trim().min(1).max(200),
+  description: clean(2000).optional(),
+  category: z.string().trim().max(80).optional(),
+}).strict();
+export const requirementTemplateItemsSchema = z.array(requirementTemplateItemSchema).min(1).max(50);
+
+export const getFirmRequirementTemplatesInputSchema = z.object({ firmId: z.uuid() }).strict();
+export const createFirmRequirementTemplateInputSchema = z.object({
+  firmId: z.uuid(),
+  templateKey: z.string().trim().min(1).max(50).regex(/^[a-z0-9]+([.-][a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(160),
+  description: clean(2000).optional(),
+  jurisdiction: z.string().trim().min(1).max(100).default('Australia'),
+  court: z.string().trim().max(160).optional(),
+  matterType: z.string().trim().max(100).optional(),
+  appearanceType: z.string().trim().min(1).max(100),
+  proceduralStage: z.string().trim().max(100).optional(),
+  items: requirementTemplateItemsSchema,
+}).strict();
+export const createFirmRequirementTemplateVersionInputSchema = z.object({
+  firmId: z.uuid(), templateId: z.uuid(), items: requirementTemplateItemsSchema,
+}).strict();
+export const updateFirmRequirementTemplateDraftInputSchema = z.object({
+  firmId: z.uuid(), templateId: z.uuid(), version: z.number().int().positive(), items: requirementTemplateItemsSchema,
+}).strict();
+export const publishFirmRequirementTemplateVersionInputSchema = z.object({
+  firmId: z.uuid(), templateId: z.uuid(), version: z.number().int().positive(),
+}).strict();
+export const applyFirmRequirementTemplateVersionInputSchema = z.object({
+  firmId: z.uuid(), matterId: z.uuid(), matterEventId: z.uuid(),
+  templateId: z.uuid(), version: z.number().int().positive(),
+}).strict();
+
+export type RequirementTemplateItem = z.output<typeof requirementTemplateItemSchema>;
+export type CreateFirmRequirementTemplateInput = z.output<typeof createFirmRequirementTemplateInputSchema>;
+export type CreateFirmRequirementTemplateVersionInput = z.output<typeof createFirmRequirementTemplateVersionInputSchema>;
+export type UpdateFirmRequirementTemplateDraftInput = z.output<typeof updateFirmRequirementTemplateDraftInputSchema>;
+export type PublishFirmRequirementTemplateVersionInput = z.output<typeof publishFirmRequirementTemplateVersionInputSchema>;
+export type ApplyFirmRequirementTemplateVersionInput = z.output<typeof applyFirmRequirementTemplateVersionInputSchema>;

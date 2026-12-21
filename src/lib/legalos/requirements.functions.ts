@@ -205,3 +205,98 @@ export const getFirmAwareness = createServerFn({ method: 'GET' })
 
     return buildFirmAwarenessSnapshot(rows, matters, sourceMap, checkedAt, data.zone, rows.length === 500);
   });
+
+
+export const getFirmRequirementTemplates = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => getFirmRequirementTemplatesInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const db = context.supabase as any;
+    const membership = await db.rpc('is_firm_member', { _firm: data.firmId });
+    fail(membership.error);
+    if (!membership.data) throw new Error('You do not have access to this firm.');
+    const [templates, versions] = await Promise.all([
+      db.from('firm_requirement_templates').select('*')
+        .eq('firm_id', data.firmId).eq('status', 'active')
+        .order('name', { ascending: true }).range(0, 199),
+      db.from('firm_requirement_template_versions').select('*')
+        .eq('firm_id', data.firmId)
+        .order('version', { ascending: false }).range(0, 499),
+    ]);
+    fail(templates.error);
+    fail(versions.error);
+    return { templates: templates.data ?? [], versions: versions.data ?? [] };
+  });
+
+export const createFirmRequirementTemplate = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => createFirmRequirementTemplateInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const result = await db.rpc('create_firm_requirement_template', {
+      _firm_id: data.firmId, _template_key: data.templateKey, _name: data.name,
+      _description: data.description ?? null, _jurisdiction: data.jurisdiction,
+      _court: data.court ?? null, _matter_type: data.matterType ?? null,
+      _appearance_type: data.appearanceType, _procedural_stage: data.proceduralStage ?? null,
+      _items: data.items,
+    });
+    fail(result.error);
+    return result.data as string;
+  });
+
+export const createFirmRequirementTemplateVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => createFirmRequirementTemplateVersionInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const result = await db.rpc('create_firm_requirement_template_version', {
+      _firm_id: data.firmId, _template_id: data.templateId, _items: data.items,
+    });
+    fail(result.error);
+    return result.data as number;
+  });
+
+export const updateFirmRequirementTemplateDraft = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => updateFirmRequirementTemplateDraftInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const result = await db.rpc('update_firm_requirement_template_draft', {
+      _firm_id: data.firmId, _template_id: data.templateId, _version: data.version, _items: data.items,
+    });
+    fail(result.error);
+    return result.data as number;
+  });
+
+export const publishFirmRequirementTemplateVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => publishFirmRequirementTemplateVersionInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const result = await db.rpc('publish_firm_requirement_template_version', {
+      _firm_id: data.firmId, _template_id: data.templateId, _version: data.version,
+    });
+    fail(result.error);
+    return result.data as number;
+  });
+
+export const applyFirmRequirementTemplateVersion = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => applyFirmRequirementTemplateVersionInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const result = await db.rpc('apply_firm_requirement_template_version', {
+      _firm_id: data.firmId, _matter_id: data.matterId, _matter_event_id: data.matterEventId,
+      _template_id: data.templateId, _version: data.version,
+    });
+    fail(result.error);
+    return result.data as {
+      template_name: string; template_key: string; template_version: number;
+      inserted_count: number; already_present_count: number;
+      changed_existing: Array<Record<string, unknown>>;
+      removed_existing: Array<Record<string, unknown>>;
+      requirement_ids: string[];
+    };
+  });
