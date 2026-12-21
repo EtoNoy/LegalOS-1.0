@@ -1059,7 +1059,8 @@ Not yet implemented:
 - Standardised template appearance kinds against the existing court-event enum. The template editor uses a controlled choice list; the matter application UI filters templates to the selected event kind; a database trigger rejects mismatched applications and rolls back any generated rows. Migration: `20261221220000_validate_template_appearance_type.sql`.
 
 - Added authenticated server functions and strict Zod contracts for listing, creating, versioning, publishing, applying and reviewing firm templates.
-- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matching court-event kind, matter-event binding and ethical-wall/revocation checks.
+- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matching court-event kind (including legacy labels), matter-event binding and ethical-wall/revocation checks.
+- Added temporal regression coverage proving unassessed/not-triggered items remain quiet even when a stored date is years in the past; a passed expected-response date without an explicit follow-up is not overdue.
 
 ### Migration correction before hosted application
 
@@ -1094,7 +1095,9 @@ Not yet implemented:
 
 - The initial template table migration replayed successfully in CI.
 - The first full template test run reached the migration-history check and then the disposable PostgreSQL suite. It caught the invalid lateral backfill reference; that was corrected before any hosted migration operation.
-- GitHub Actions run 1849 passed the isolated PostgreSQL migration/RLS suite and the application tests, lint, production build and TypeScript check for commit `4ffb7f6`. Run 1851 also passed all checks for commit `8866113`, including the appearance-scope editor changes. The documentation-only follow-up is run 1852; its final status must be checked before claiming the current main head is fully green.
+- GitHub Actions run 1853 passed the isolated PostgreSQL migration/RLS suite and the application tests, lint, production build and TypeScript check for commit `cea8783`.
+- Run 1855 passed all checks for commit `3c202d8`, including legacy appearance-label matching in the matter template selector.
+- Run 1856 passed all checks for current code commit `0a73329`, including the shared legacy-label normalizer and regression test. The latest verified code head is green.
 - No hosted Supabase schema, Auth, Storage, project setting or client data was changed or verified.
 
 ### Next priorities
