@@ -17,6 +17,8 @@ import {
   linkMatterRequirementSource,
   updateMatterRequirement,
 } from '@/lib/legalos/requirements.functions';
+import { buildTemplateReconciliationQueue } from '@/lib/legalos/requirements-utils';
+import type { TemplateReconciliationApplication, TemplateReconciliationRequirement } from '@/lib/legalos/requirements-utils';
 import type {
   CreateMatterRequirementInput,
   UpdateMatterRequirementInput,
@@ -33,13 +35,17 @@ type EvidenceOption = { id: string; title: string };
 type MemberOption = { user_id: string; full_name: string | null; email: string | null };
 type FirmTemplate = { id: string; name: string; court: string | null; matter_type: string | null; appearance_type: string; procedural_stage: string | null; current_version: number | null };
 type FirmTemplateVersion = { template_id: string; version: number; status: 'draft' | 'published'; items: Array<{ key: string; title: string }> };
-type TemplateApplyResult = { template_name: string; template_version: number; inserted_count: number; already_present_count: number; changed_existing: Array<{ requirement_id: string; previous_title: string; proposed_title: string; proposed_description: string | null }>; removed_existing: Array<{ requirement_id: string; title: string }> };
 type Requirement = PersistedRequirementTimingInput & {
   id: string;
   title: string;
   description: string | null;
   origin: string;
   template_key: string | null;
+  template_id: string | null;
+  template_version: number | null;
+  template_reviewed_version: number | null;
+  template_review_decision: string | null;
+  applicability_state: string;
   waiting_on: string | null;
   assigned_to: string | null;
   resolution_note: string | null;
@@ -124,7 +130,6 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [showTemplateApply, setShowTemplateApply] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [selectedTemplateEventId, setSelectedTemplateEventId] = useState('');
-  const [lastTemplateResult, setLastTemplateResult] = useState<TemplateApplyResult | null>(null);
   const query = useQuery({
     queryKey,
     queryFn: () => load({ data: { firmId, matterId } }),
@@ -161,7 +166,6 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const applyTemplateMutation = useMutation({
     mutationFn: (data: { firmId: string; matterId: string; matterEventId: string; templateId: string; version: number }) => applyTemplate({ data }),
     onSuccess: async result => {
-      setLastTemplateResult(result as TemplateApplyResult);
       await refresh();
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'awareness'] });
       toast.success(`Added ${result.inserted_count} new requirement${result.inserted_count === 1 ? '' : 's'}. Existing items were preserved.`);
@@ -170,12 +174,7 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   });
   const reviewTemplateMutation = useMutation({
     mutationFn: (data: { firmId: string; matterId: string; requirementId: string; version: number; decision: 'kept_current' | 'updated_to_template' | 'retained_removed' | 'marked_not_applicable' }) => reviewTemplateItem({ data }),
-    onSuccess: async result => {
-      setLastTemplateResult(current => current ? {
-        ...current,
-        changed_existing: current.changed_existing.filter(item => item.requirement_id !== result.requirement_id),
-        removed_existing: current.removed_existing.filter(item => item.requirement_id !== result.requirement_id),
-      } : current);
+    onSuccess: async () => {
       await refresh();
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'awareness'] });
       toast.success('Template decision recorded in requirement history.');
@@ -184,6 +183,14 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   });
 
   const requirements = (query.data?.requirements ?? []) as Requirement[];
+  const applications = (query.data?.applications ?? []) as TemplateReconciliationApplication[];
+  const reconciliationQueue = useMemo(
+    () => buildTemplateReconciliationQueue(
+      requirements as TemplateReconciliationRequirement[],
+      applications,
+    ),
+    [requirements, applications],
+  );
   const firmTemplates = (templateQuery.data?.templates ?? []) as FirmTemplate[];
   const templateVersions = (templateQuery.data?.versions ?? []) as FirmTemplateVersion[];
   const publishedTemplates = firmTemplates.filter(template => template.current_version !== null
@@ -373,27 +380,26 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
       {selectedTemplate && <p className="muted-copy text-xs">Template scope: {[selectedTemplate.court, selectedTemplate.matter_type, selectedTemplate.appearance_type, selectedTemplate.procedural_stage].filter(Boolean).join(' · ')}. Check that this scope fits the selected appearance; LegalOS does not assume the template applies automatically.</p>}
       <div className="flex justify-end"><Button size="sm" disabled={!selectedTemplate || !selectedTemplateEventId || applyTemplateMutation.isPending} onClick={() => selectedTemplate && applyTemplateMutation.mutate({ firmId, matterId, matterEventId: selectedTemplateEventId, templateId: selectedTemplate.id, version: selectedTemplate.current_version! })}>{applyTemplateMutation.isPending ? 'Applying…' : 'Apply template'}</Button></div>
     </div>}
-    {lastTemplateResult && (lastTemplateResult.changed_existing.length > 0 || lastTemplateResult.removed_existing.length > 0) && <div className="mt-3 rounded-md border border-amber-500/30 bg-muted/30 p-3">
-      <h4 className="text-sm font-medium">Template update needs review</h4>
-      <p className="muted-copy mt-1 text-xs">The new version added {lastTemplateResult.inserted_count} item(s). Existing matter requirements were not changed or removed. Compare these items with the current matter before deciding what to update.</p>
-      {lastTemplateResult.changed_existing.map(item => <div key={item.requirement_id} className="mt-3 rounded border p-2">
-        <p className="text-xs"><strong>Changed:</strong> {item.previous_title} → {item.proposed_title}</p>
-        <p className="muted-copy mt-1 text-xs">Choose whether to keep the existing matter wording or adopt the new template wording. Progress, timing and assignment are preserved either way.</p>
+    {reconciliationQueue.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-muted/30 p-3">
+      <h4 className="text-sm font-medium">Template changes awaiting your decision</h4>
+      <p className="muted-copy mt-1 text-xs">These items remain attached to this matter. Review each change and record whether to keep the current wording, adopt the template wording, retain a removed item or mark it not applicable. Decisions are saved to requirement history.</p>
+      {reconciliationQueue.filter(item => item.kind === 'changed').map(item => <div key={item.requirementId} className="mt-3 rounded border p-2">
+        <p className="text-xs"><strong>Changed:</strong> {item.previousTitle} → {item.proposedTitle}</p>
+        {item.proposedDescription && <p className="muted-copy mt-1 text-xs">{item.proposedDescription}</p>}
+        <p className="muted-copy mt-1 text-xs">Progress, timing and assignment are preserved either way.</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirement_id, version: lastTemplateResult.template_version, decision: 'kept_current' })}>Keep current</Button>
-          <Button size="sm" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirement_id, version: lastTemplateResult.template_version, decision: 'updated_to_template' })}>Update to template</Button>
+          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirementId, version: item.templateVersion, decision: 'kept_current' })}>Keep current</Button>
+          <Button size="sm" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirementId, version: item.templateVersion, decision: 'updated_to_template' })}>Update to template</Button>
         </div>
       </div>)}
-      {lastTemplateResult.removed_existing.map(item => <div key={item.requirement_id} className="mt-3 rounded border p-2">
+      {reconciliationQueue.filter(item => item.kind === 'removed').map(item => <div key={item.requirementId} className="mt-3 rounded border p-2">
         <p className="text-xs"><strong>Removed from template:</strong> {item.title}</p>
         <p className="muted-copy mt-1 text-xs">The requirement remains on this matter until a lawyer decides otherwise.</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirement_id, version: lastTemplateResult.template_version, decision: 'retained_removed' })}>Keep on matter</Button>
-          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirement_id, version: lastTemplateResult.template_version, decision: 'marked_not_applicable' })}>Mark not applicable</Button>
+          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirementId, version: item.templateVersion, decision: 'retained_removed' })}>Keep on matter</Button>
+          <Button size="sm" variant="outline" disabled={reviewTemplateMutation.isPending} onClick={() => reviewTemplateMutation.mutate({ firmId, matterId, requirementId: item.requirementId, version: item.templateVersion, decision: 'marked_not_applicable' })}>Mark not applicable</Button>
         </div>
       </div>)}
-      <p className="muted-copy mt-2 text-xs">Each decision is recorded in the requirement's history. LegalOS does not delete a requirement or change its progress state as part of template reconciliation.</p>
-      <Button size="sm" variant="ghost" className="mt-2" onClick={() => setLastTemplateResult(null)}>Dismiss summary</Button>
     </div>}
     <div className="grid grid-cols-3 gap-2 mt-4">
       <div className="rounded-md border p-2"><div className="muted-copy text-xs">Needs attention</div><strong className="text-lg tabular-nums">{attentionCount}</strong></div>
