@@ -87,9 +87,6 @@ export function FirmRequirementTemplates({ firmId }: { firmId: string }) {
 
   const templates = (query.data?.templates ?? []) as Template[];
   const versions = (query.data?.versions ?? []) as Version[];
-  const latestVersion = (templateId: string) => versions
-    .filter(version => version.template_id === templateId)
-    .sort((a, b) => b.version - a.version)[0];
   const openNew = () => { setKeyTouched(false); setEditor(blankEditor()); };
   const openVersion = (template: Template) => {
     const latest = versions.filter(item => item.template_id === template.id && item.status === 'published').sort((a,b)=>b.version-a.version)[0];

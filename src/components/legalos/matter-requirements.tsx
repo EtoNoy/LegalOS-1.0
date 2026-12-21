@@ -1,15 +1,17 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarClock, CheckCircle2, CircleHelp, Clock3, Link2, Plus, RefreshCw, X } from 'lucide-react';
+import { CalendarClock, CheckCircle2, CircleHelp, Clock3, Link2, Plus, RefreshCw, X, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useScheduleZone } from '@/components/legalos/schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { evaluatePersistedRequirementTiming, type PersistedRequirementTimingInput, type RequirementTimingSource } from '@/lib/legalos/temporal-awareness';
 import {
+  applyFirmRequirementTemplateVersion,
   createMatterRequirement,
   detachMatterRequirementSource,
+  getFirmRequirementTemplates,
   getMatterRequirements,
   linkMatterRequirementSource,
   updateMatterRequirement,
@@ -28,6 +30,9 @@ type CommunicationOption = { id: string; channel: string; subject: string | null
 type DisclosureOption = { id: string; title: string };
 type EvidenceOption = { id: string; title: string };
 type MemberOption = { user_id: string; full_name: string | null; email: string | null };
+type FirmTemplate = { id: string; name: string; court: string | null; matter_type: string | null; appearance_type: string; procedural_stage: string | null; current_version: number | null };
+type FirmTemplateVersion = { template_id: string; version: number; status: 'draft' | 'published'; items: Array<{ key: string; title: string }> };
+type TemplateApplyResult = { template_name: string; template_version: number; inserted_count: number; already_present_count: number; changed_existing: Array<{ previous_title: string; proposed_title: string }>; removed_existing: Array<{ title: string }> };
 type Requirement = PersistedRequirementTimingInput & {
   id: string;
   title: string;
@@ -97,6 +102,8 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const update = useServerFn(updateMatterRequirement);
   const link = useServerFn(linkMatterRequirementSource);
   const detach = useServerFn(detachMatterRequirementSource);
+  const loadTemplates = useServerFn(getFirmRequirementTemplates);
+  const applyTemplate = useServerFn(applyFirmRequirementTemplateVersion);
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -112,6 +119,10 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
   const [selectedEventFilter, setSelectedEventFilter] = useState('all');
   const [sourceChoices, setSourceChoices] = useState<Record<string, string>>({});
   const [waitingChoices, setWaitingChoices] = useState<Record<string, { party: string; followUp: string }>>({});
+  const [showTemplateApply, setShowTemplateApply] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [selectedTemplateEventId, setSelectedTemplateEventId] = useState('');
+  const [lastTemplateResult, setLastTemplateResult] = useState<TemplateApplyResult | null>(null);
   const query = useQuery({
     queryKey,
     queryFn: () => load({ data: { firmId, matterId } }),
@@ -119,6 +130,12 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     staleTime: 15_000,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey });
+  const templateQuery = useQuery({
+    queryKey: ['firm', firmId, 'requirement-templates'],
+    queryFn: () => loadTemplates({ data: { firmId } }),
+    enabled: !!firmId,
+    staleTime: 30_000,
+  });
   const createMutation = useMutation({
     mutationFn: (data: CreateMatterRequirementInput) => create({ data }),
     onSuccess: async () => { await refresh(); toast.success('Requirement added.'); },
@@ -139,8 +156,23 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     onSuccess: async () => { await refresh(); toast.success('Source link detached.'); },
     onError: error => toast.error(errorText(error)),
   });
+  const applyTemplateMutation = useMutation({
+    mutationFn: (data: { firmId: string; matterId: string; matterEventId: string; templateId: string; version: number }) => applyTemplate({ data }),
+    onSuccess: async result => {
+      setLastTemplateResult(result as TemplateApplyResult);
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'awareness'] });
+      toast.success(`Added ${result.inserted_count} new requirement${result.inserted_count === 1 ? '' : 's'}. Existing items were preserved.`);
+    },
+    onError: error => toast.error(errorText(error)),
+  });
 
   const requirements = (query.data?.requirements ?? []) as Requirement[];
+  const firmTemplates = (templateQuery.data?.templates ?? []) as FirmTemplate[];
+  const templateVersions = (templateQuery.data?.versions ?? []) as FirmTemplateVersion[];
+  const publishedTemplates = firmTemplates.filter(template => template.current_version !== null
+    && templateVersions.some(version => version.template_id === template.id && version.version === template.current_version && version.status === 'published'));
+  const selectedTemplate = publishedTemplates.find(template => template.id === selectedTemplateId);
   const sources = (query.data?.sources ?? []) as RequirementSource[];
   const history = (query.data?.history ?? []) as { id: string; requirement_id: string; event_type: string; created_at: string; actor_id: string | null; after_state: Record<string, unknown> }[];
   const evaluated = useMemo(() => requirements.map(requirement => ({
@@ -298,6 +330,39 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
       </div>
     </div>
 
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <p className="muted-copy text-xs">Firm workflows can be applied to a specific court appearance when relevant.</p>
+      <Button size="sm" variant="outline" onClick={() => setShowTemplateApply(value => !value)}><ClipboardList size={14}/> {showTemplateApply ? 'Close templates' : 'Apply firm template'}</Button>
+    </div>
+    {showTemplateApply && <div className="mt-3 rounded-md border p-3 space-y-3">
+      <div><h4 className="text-sm font-medium">Apply a preparation template</h4><p className="muted-copy mt-1 text-xs">Choose a published firm workflow and the appearance it relates to. New items begin unassessed and inactive; this does not mark anything as missing or legally required.</p></div>
+      {templateQuery.isLoading && <p className="muted-copy text-sm">Loading published templates…</p>}
+      {templateQuery.error && <p className="text-sm text-destructive" role="alert">Templates could not be loaded: {errorText(templateQuery.error)}</p>}
+      {!templateQuery.isLoading && !templateQuery.error && publishedTemplates.length === 0 && <p className="muted-copy text-sm">No published firm templates are available. An owner can create them in Settings → Workflows & automation.</p>}
+      {publishedTemplates.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs muted-copy">Firm template
+          <select className="select-field mt-1 w-full" value={selectedTemplateId} onChange={event => setSelectedTemplateId(event.target.value)}>
+            <option value="">Choose a template…</option>
+            {publishedTemplates.map(template => <option key={template.id} value={template.id}>{template.name} · v{template.current_version}</option>)}
+          </select>
+        </label>
+        <label className="text-xs muted-copy">Court appearance
+          <select className="select-field mt-1 w-full" value={selectedTemplateEventId} onChange={event => setSelectedTemplateEventId(event.target.value)}>
+            <option value="">Choose an appearance…</option>
+            {events.map(item => <option key={item.id} value={item.id}>{item.title}{item.starts_at ? ' · '+new Date(item.starts_at).toLocaleDateString('en-AU', { timeZone: zone }) : ''}</option>)}
+          </select>
+        </label>
+      </div>}
+      {publishedTemplates.length > 0 && events.length === 0 && <p className="muted-copy text-xs">Add a court appearance in Matter dates before applying an appearance-specific template.</p>}
+      <div className="flex justify-end"><Button size="sm" disabled={!selectedTemplate || !selectedTemplateEventId || applyTemplateMutation.isPending} onClick={() => selectedTemplate && applyTemplateMutation.mutate({ firmId, matterId, matterEventId: selectedTemplateEventId, templateId: selectedTemplate.id, version: selectedTemplate.current_version! })}>{applyTemplateMutation.isPending ? 'Applying…' : 'Apply template'}</Button></div>
+    </div>}
+    {lastTemplateResult && (lastTemplateResult.changed_existing.length > 0 || lastTemplateResult.removed_existing.length > 0) && <div className="mt-3 rounded-md border border-amber-500/30 bg-muted/30 p-3">
+      <h4 className="text-sm font-medium">Template update needs review</h4>
+      <p className="muted-copy mt-1 text-xs">The new version added {lastTemplateResult.inserted_count} item(s). Existing matter requirements were not changed or removed. Compare these items with the current matter before deciding what to update.</p>
+      {lastTemplateResult.changed_existing.map((item,index) => <p key={'changed-'+index} className="mt-2 text-xs"><strong>Changed in template:</strong> {item.previous_title} → {item.proposed_title}</p>)}
+      {lastTemplateResult.removed_existing.map((item,index) => <p key={'removed-'+index} className="mt-1 text-xs"><strong>No longer in template:</strong> {item.title} (retained on this matter)</p>)}
+      <Button size="sm" variant="ghost" className="mt-2" onClick={() => setLastTemplateResult(null)}>Dismiss summary</Button>
+    </div>}
     <div className="grid grid-cols-3 gap-2 mt-4">
       <div className="rounded-md border p-2"><div className="muted-copy text-xs">Needs attention</div><strong className="text-lg tabular-nums">{attentionCount}</strong></div>
       <div className="rounded-md border p-2"><div className="muted-copy text-xs">Waiting</div><strong className="text-lg tabular-nums">{waitingCount}</strong></div>
