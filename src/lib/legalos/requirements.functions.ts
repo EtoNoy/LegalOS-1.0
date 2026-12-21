@@ -302,8 +302,16 @@ export const applyFirmRequirementTemplateVersion = createServerFn({ method: 'POS
     return result.data as {
       template_name: string; template_key: string; template_version: number;
       inserted_count: number; already_present_count: number;
-      changed_existing: Array<Record<string, unknown>>;
-      removed_existing: Array<Record<string, unknown>>;
+      changed_existing: Array<{
+        requirement_id: string; template_key: string; previous_version: number; new_version: number;
+        previous_title: string; proposed_title: string; previous_description: string | null;
+        proposed_description: string | null; progress_state: string; applicability_state: string;
+        template_reviewed_version: number | null; activation_state: string;
+      }>;
+      removed_existing: Array<{
+        requirement_id: string; template_key: string; title: string; template_version: number;
+        template_reviewed_version: number | null; progress_state: string;
+      }>;
       requirement_ids: string[];
     };
   });
