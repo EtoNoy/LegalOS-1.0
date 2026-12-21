@@ -37,6 +37,7 @@
     "record_invoice_payment(uuid, uuid, bigint, text, date, uuid)",
     "record_matter_time_entry(uuid, uuid, text, integer, date, boolean)",
     "record_sign_in()",
+    "review_matter_requirement_template_item(uuid, uuid, uuid, integer, text)",
     "revoke_calendar_feed_token(uuid)",
     "set_matter_access(uuid, uuid, boolean, uuid[])",
     "update_firm_requirement_template_draft(uuid, uuid, integer, jsonb)"

@@ -20,6 +20,7 @@ import {
   updateFirmRequirementTemplateDraftInputSchema,
   publishFirmRequirementTemplateVersionInputSchema,
   applyFirmRequirementTemplateVersionInputSchema,
+  reviewMatterRequirementTemplateItemInputSchema,
 } from '@/lib/legalos/requirements-utils';
 
 function fail(error: { message: string } | null) {
@@ -304,5 +305,24 @@ export const applyFirmRequirementTemplateVersion = createServerFn({ method: 'POS
       changed_existing: Array<Record<string, unknown>>;
       removed_existing: Array<Record<string, unknown>>;
       requirement_ids: string[];
+    };
+  });
+
+
+export const reviewMatterRequirementTemplateItem = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => reviewMatterRequirementTemplateItemInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    await assertMatterAccess(db, data.firmId, data.matterId);
+    const result = await db.rpc('review_matter_requirement_template_item', {
+      _firm_id: data.firmId, _matter_id: data.matterId, _requirement_id: data.requirementId,
+      _version: data.version, _decision: data.decision,
+    });
+    fail(result.error);
+    return result.data as {
+      requirement_id: string; title: string; applicability_state: string;
+      template_reviewed_version: number; template_review_decision: string;
+      template_reviewed_at: string; template_reviewed_by: string;
     };
   });

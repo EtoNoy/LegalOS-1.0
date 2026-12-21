@@ -244,3 +244,10 @@ export type CreateFirmRequirementTemplateVersionInput = z.output<typeof createFi
 export type UpdateFirmRequirementTemplateDraftInput = z.output<typeof updateFirmRequirementTemplateDraftInputSchema>;
 export type PublishFirmRequirementTemplateVersionInput = z.output<typeof publishFirmRequirementTemplateVersionInputSchema>;
 export type ApplyFirmRequirementTemplateVersionInput = z.output<typeof applyFirmRequirementTemplateVersionInputSchema>;
+
+export const reviewMatterRequirementTemplateItemInputSchema = z.object({
+  firmId: z.uuid(), matterId: z.uuid(), requirementId: z.uuid(),
+  version: z.number().int().positive(),
+  decision: z.enum(['kept_current','updated_to_template','retained_removed','marked_not_applicable']),
+}).strict();
+export type ReviewMatterRequirementTemplateItemInput = z.output<typeof reviewMatterRequirementTemplateItemInputSchema>;
