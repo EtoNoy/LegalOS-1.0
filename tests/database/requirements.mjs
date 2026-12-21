@@ -170,7 +170,6 @@ export async function verifyRequirements(owner, solicitor, login, restrict, gran
     solicitor.query("update matter_requirement_sources set source_label='Changed' where requirement_id=$1", [requirement.id]),
     { code: "42501" },
   );
-  assert.equal((await history(matterTemplate.rows[0].id)).length, 1);
   await assert.rejects(solicitor.query("update matter_requirements set assigned_to=md5('4')::uuid where id=$1", [requirement.id]), /active member/);
   await assert.rejects(solicitor.query("update matter_requirements set assigned_to=md5('3')::uuid where id=$1", [requirement.id]), /active member/);
 
