@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 23 December 2026 (Sydney) — Hosted mixed PDF processing and document classification
+
+Application commit `d19b61d8668aa3da1da1a44896093efd4016b4fb` follows 57d78f0 on `work/matter-document-search` (previous CI 51168817777 passed). Check the latest documentation commit for final CI.
+
+- Applied 20261222212400_matter_ai_ocr.sql and 20261222212845_matter_ai_classification.sql to the synthetic Tokyo project. All 114 migrations replayed locally with 61 definer signatures. Grants still deny direct authenticated chunk reads and completion, and anonymous matching. The existing JSON RPC signatures are unchanged.
+- Deployed JWT-verified worker v9. Confirmed all six files match. Temporary v8 verified private Storage, real digital extraction, scanned-page OCR and embedding. The test object was removed. Verified authenticated database retrieval separately in rollback. Four normal jobs ready with 43 excerpts. No PDF remains from the smoke test.
+- Changed matter-index, private derived columns and RPCs, server retrieval and generation checks, source contracts, evidence analysis, MatterSearch, Deno smoke and regression tests. See [hosted operations](MATTER-AI-HOSTED.md) for verification and constraints.
+- Deno checks and a real two-page local OCR smoke passed. The web interface remains on the development branch. No public release or live client use.
+- Next verify signed-in upload, retrieval and download, benchmark OCR resource limits and error rates, evaluate classification across a wider corpus and review asset hosting and Australian data processing before real client use.
+
 ## 23 December 2026 (Sydney) — Hosted page citations and review checks
 
 Application commit `2f61f559f2c199d71515a94f4101daaf4ca08100` on `work/matter-document-search` follows 0088043 (CI 51166524655 passed). Check CI on the documentation commit for the final suite.
