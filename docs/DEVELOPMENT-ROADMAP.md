@@ -192,9 +192,11 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 ## Phase 2 — AI foundation
 
+**Development branch update, 22 December 2026** — Matter AI can search current digital PDFs, DOCX, TXT and CSV files on demand with exact version citations. The synthetic-only implementation needs a staging migration, authenticated browser and live gateway verification. Next prioritise isolated parsers, OCR, durable version-aware indexing, retrieval quality evaluation and provider approval. See [architecture and rollout](LEGALOS-INTELLIGENCE-ARCHITECTURE.md#9-working-path-for-a-synthetic-test-firm).
+
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
-- [ ] Define a server-only AI orchestration service and typed task interface. (Provider-neutral contracts and a matter-scoped orchestration foundation are now in the initial implementation branch; authenticated server wiring remains open.)
+- [ ] Define a server-only AI orchestration service and typed task interface. (Provider-neutral contracts and a matter-scoped orchestration foundation are now in the initial implementation branch; authenticated search and a gated gateway adapter are implemented on work/matter-document-search.)
 - [ ] Define provider adapters (initial candidates: OpenAI and Anthropic) without exposing provider secrets to the browser.
 - [ ] Define firm-level provider configuration and model/task routing.
 - [ ] Define a permission-aware context assembly service for clients, matters, documents and firm records.

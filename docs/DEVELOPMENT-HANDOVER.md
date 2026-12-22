@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 22 December 2026 — Matter AI synthetic integration
+
+Implementation commit `3bd4d55` on `work/matter-document-search` extends draft #92 at f56aa54 from main a271320. Both existing drafts are untouched. See the [operating steps](LEGALOS-INTELLIGENCE-ARCHITECTURE.md#9-working-path-for-a-synthetic-test-firm). Check the LegalOS checks run for the branch head for hosted CI results.
+
+- Changed client-matter-workspace, MatterSearch and its tests, src/lib/legalos/ai orchestration, parsers, adapter, server function and tests. Added fflate, saxes and unpdf in package.json and bun.lock. Updated database verification, definer inventory, roadmap and architecture.
+- Migration 20261222120000_matter_ai_access.sql adds matter_ai_access and record_matter_ai_access. Applied only in disposable local PostgreSQL. Connected project lxrairlqtdyfdoasuytw in ap-northeast-1 reported 97 versions through 20261220001543. Ten main migrations from 20261221133000 through 20261221220000 are also absent. No live-only versions. Reconcile before rollout. Live document bucket private, RLS enabled on matters, memberships, documents and versions.
+- Local checks passed with 876 tests in 161 files, TypeScript, production build and lint (11 warnings, zero errors). PostgreSQL replay passed 108 migrations and 57 definer signatures including access tests. Cold restore drill passed. Synthetic component and HTTP fixture tests do not establish hosted authentication, model availability or lawyer usability.
+- Next verify in an isolated synthetic project, regenerate types, test authenticated downloads and gateway compatibility, evaluate extraction and retrieval on a larger corpus and complete the privacy review. Do not use client files.
+
 **Last updated:** 21 December 2026 (see section 34 for the latest product and verification update)
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 

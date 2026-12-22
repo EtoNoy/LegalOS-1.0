@@ -1,6 +1,6 @@
 # LegalOS Intelligence — Technical Architecture
 
-**Status:** Initial implementation contract  
+**Status:** Synthetic test implementation on `work/matter-document-search`
 **Decision:** Provider-flexible; firm-wide knowledge target; matter-scoped first release  
 **Initial implementation branch:** `ai/matter-intelligence-foundation`
 
@@ -89,7 +89,7 @@ Audit records should capture actor, firm, matter, task, provider/model, request/
 7. Restricted, deleted, stale or cross-matter sources cannot be retrieved or cited.
 8. The workflow is auditable, cancellable, rate-limited and evaluated on synthetic/redacted data.
 
-The first code foundation adds provider-neutral request, source, adapter and orchestration contracts plus tests for access ordering, matter isolation, citation validation and no-source behaviour. It does not yet include a concrete provider adapter, document extraction/indexing, database schema, UI or live provider calls.
+The first code foundation adds provider-neutral request, source, adapter and orchestration contracts plus tests for access ordering, matter isolation, citation validation and no-source behaviour. The follow-on development branch adds the on-demand path described below.
 
 ## 8. Delivery sequence
 
@@ -100,3 +100,22 @@ The first code foundation adds provider-neutral request, source, adapter and orc
 - **Matter UI:** matter chat, source drawer, citations, empty/error states and request history.
 - **Firm knowledge:** separate approved firm-library scope, firm precedent controls, templates and access-aware search.
 - **Drafting/research:** editable document outputs, legal authority integrations and citation verification.
+
+## 9. Working path for a synthetic test firm
+
+The Matter AI tab in ClientMatterWorkspace calls a strict TanStack POST under the existing firm session. The server accepts a firm, matter, question and generation choice. It selects the matter record separately from the document evidence using the caller's JWT. Matter metadata stays outside the model. The existing Document Centre owns original bytes and version downloads. No service key, browser-supplied passages, persistent extracted text, embedding service or new storage bucket is involved.
+
+The server reads up to 12 recently updated non-archived current versions within the requested firm and matter. It checks the file path, size and SHA-256 before parsing. Limits are 1 MiB per file, 3 MiB per request and 30 seconds of cooperative cancellation. TXT and CSV use UTF-8 line numbers, DOCX uses main story paragraph positions, and digital PDF uses physical page numbers up to 50 pages. Unsupported or unreadable inputs can reduce coverage. Search ranks up to eight overlapping excerpts by distinct matching keywords. Ordinary edits, archival, deletion and access changes affect the next request without a reindex. Already displayed excerpts remain visible until the view is cleared. Citations open the exact version through the audited download flow.
+
+The access RPC checks active owner/solicitor membership, ethical walls and current version links under locks before Storage reads, again for selected versions before model dispatch and again before returning results. Each transaction ends before subsequent network I/O. A revocation cannot recall bytes already sent. Access receipts record the caller, scope, phase, versions and time. They attest to an authorised check only. They do not establish provider delivery or success. An authenticated caller can invoke the RPC directly. Add trusted dispatch telemetry, distributed rate limits and audit retention before wider use.
+
+Search does not call an AI provider. A separate Generate answer action reruns retrieval and can send changed excerpts. The adapter replaces document names with source labels and transmits the question, instructions, passage content and locators. Excerpts may still contain names and confidential data. No matches suppress generation. JSON format, nonempty citation lists and membership of cited IDs are checked. These checks cannot prove the answer is faithful. Review the original sources. PDF hidden text, Word revision markup and hostile prompts remain risks. Run parsers in isolated workers with malware screening and hard resource limits before handling untrusted uploads.
+
+### Validation and rollout
+
+1. Use an isolated synthetic project. Replay the migration chain through 20261222120000, then regenerate Supabase types and replace the temporary narrow RPC extension. Never bypass a missing receipt function.
+2. Set LEGALOS_AI_TEST_FIRM to that test firm's UUID in server environment settings. Leave LEGALOS_AI_APPROVED_MODEL unset for search only. Use a synthetic matter and upload a text file containing “Interview at 9 am on 12 May”. Search for “interview” and verify the cited download. Replace the file and repeat. Restrict the matter, revoke the test solicitor and verify a new search fails.
+3. For synthetic generation only, choose a JSON-capable model in Lovable workspace Connectors → AI Gateway. Confirm the project-managed LOVABLE_API_KEY exists in the server runtime and set LEGALOS_AI_APPROVED_MODEL to the reviewed model ID. Keep both outside VITE variables. Verify a supported answer, conflicting accounts, no-match behaviour, gateway error handling and audit events. Unset the approved model to disable generation. Unset the test firm to disable retrieval.
+4. Before client use, obtain documented approval of every processing location, retention period, deletion process, training exclusion and subprocessor. The connected Tokyo database and private Storage bucket provide no Australian residency assurance. Verify backup replicas and restores, application runtime, monitoring and log exports separately. Require a reviewed Australian deployment and migration plan if Australian residency is mandatory. OCR, embeddings and third-party research integrations remain disconnected and need their own reviews.
+
+[Lovable AI](https://docs.lovable.dev/integrations/ai) documents project-managed keys and provider-specific retention. [Workspace privacy settings](https://docs.lovable.dev/features/privacy-and-security-settings) describe extended retention of prompts and outputs for up to 30 days for some models. Neither the actual workspace policy, gateway logging, model training exclusions nor Australian processing was verified. A backend region setting alone cannot establish any of them.
