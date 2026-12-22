@@ -1,6 +1,16 @@
 # LegalOS Development Handover
 
-## 22 December 2026 — Local Matter AI verification and hosted alignment
+## 23 December 2026 (Sydney) — Hosted indexing and source comparison
+
+Application commit `23f197f01ba2f2f7bb3fec2d06ef24e1282b1369` on `work/matter-document-search` follows de47299 (CI 51017284331 passed). The branch head includes the [hosted operations guide](MATTER-AI-HOSTED.md). Check the push run for the exact branch head.
+
+- Deployed JWT-verified Supabase Edge Function matter-index v4, enabled pgvector, pg_net and pg_cron, and enrolled the existing synthetic firm. Migrations 20261222120100, 20261222120200 and 20261222120300 applied to lxrairlqtdyfdoasuytw with runner versions aligned to repository filenames. Verified 111 versions with zero drift. Regenerated Supabase types.
+- Files include supabase/functions/matter-index, the three forward migrations, database access tests and signature inventory, the shared extractor, hosted query adapter, comparison engine, MatterSearch UI and tests. The existing Document Centre owns originals and version downloads.
+- With permission, linked one unfiled DOCX to its same-client matter. Hosted processing verified the stored bytes and indexed 37 passages. Two synthetic descriptions in a separate verification matter are ready. A third probe was archived. Verified semantic matching, edit invalidation, re-indexing, cross-firm denial and citation version identity. Last five observed cron runs passed with zero failed jobs. Twelve embeddings per request hit a CPU limit. Two per request succeeded.
+- Local verification passed 885 tests across 162 files, lint with 11 warnings, TypeScript, production build, Deno type checking, clean PostgreSQL migration replay, 61 definer signatures and cold restore. The web branch has not been deployed. Hosted browser authentication through the query function remains unverified.
+- Next verify signed-in hosted web search and download, evaluate false matches with broader synthetic matters, add isolated hosted PDF/OCR processing, improve throughput and review Australian processing requirements. Keep real client data out.
+
+## Earlier on 22 December 2026 — Local Matter AI verification and hosted alignment
 
 Application commit `dac01976a4b467ca1501a1d24959dc9c83274001` on `work/matter-document-search` builds on 0d126f2. The original integration note below is historical. The preceding CI run 51004036416 passed. Check the latest push run for the documentation commit.
 

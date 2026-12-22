@@ -123,3 +123,7 @@ Search does not call an AI provider. A separate Generate answer action reruns re
 ## 10. Local semantic and OCR extension
 
 The hosted synthetic schema now includes the access RPC and generated types. Section 9 describes the original keyword path. [Local verification](MATTER-AI-LOCAL.md) describes the optional loopback OCR, embedding index and extractive QA adapter. Local inference uses the read phase for its pre-answer check. The gateway phase is reserved for external dispatch. No external model is called in local mode.
+
+## 11. Hosted background processing
+
+[Hosted operations](MATTER-AI-HOSTED.md) supersedes the earlier deployment status. The synthetic firm now has a private, version-aware queue, JWT-verified Edge Function, GTE-small embeddings and a pgvector HNSW index. The web branch supports opt-in hosted retrieval. Its source comparison rules operate on retrieved passages and leave discrepancies for human review.

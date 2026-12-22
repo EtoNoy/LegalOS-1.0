@@ -192,7 +192,7 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 ## Phase 2 — AI foundation
 
-**Development branch update, 22 December 2026** — Hosted synthetic schema aligned at 108 migrations. Local browser and service tests passed for Matter AI. Local OCR, SQLite vector indexing, hybrid ranking and extractive answers are implemented. Next address isolated ingestion, invalidation on deletion, wider retrieval evaluation, provider policy and hosted worker deployment. See [verification and limitations](MATTER-AI-LOCAL.md).
+**Development branch update, 23 December 2026** — Hosted background indexing and automatic re-indexing are verified on the synthetic firm. Search supports GTE-small embeddings and pgvector, with cited comparisons of event times, invoice totals and due dates. The web changes remain on the development branch. Next verify hosted browser access, evaluate retrieval and extend local-only PDF/OCR support to isolated hosted processing. See [hosted operations](MATTER-AI-HOSTED.md).
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
