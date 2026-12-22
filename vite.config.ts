@@ -10,6 +10,45 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    plugins: [
+      {
+        name: "legalos-isolated-supabase",
+        apply: "serve",
+        enforce: "pre",
+        transform(code, id) {
+          if (
+            !id.endsWith("/src/integrations/supabase/client.ts") ||
+            process.env["LEGALOS_LOCAL_DEV"] !== "1"
+          )
+            return;
+          if (
+            !code.includes('export const SUPABASE_URL = "') ||
+            !code.includes('export const SUPABASE_PUBLISHABLE_KEY = "')
+          )
+            throw Error("Generated Supabase configuration changed. Refusing hosted fallback.");
+          const url = process.env["SUPABASE_URL"] ?? "";
+          const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "";
+          if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !key || key.startsWith("sb_secret_"))
+            throw Error("Specify the local Supabase URL and anon key");
+          if (
+            !key.startsWith("sb_publishable_") &&
+            JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString()).role !== "anon"
+          )
+            throw Error("Only publishable keys are allowed");
+          return code
+            .replace(
+              /export const SUPABASE_URL = "[^"]+";/,
+              "export const SUPABASE_URL = " + JSON.stringify(url) + ";",
+            )
+            .replace(
+              /export const SUPABASE_PUBLISHABLE_KEY = "[^"]+";/,
+              "export const SUPABASE_PUBLISHABLE_KEY = " + JSON.stringify(key) + ";",
+            );
+        },
+      },
+    ],
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

@@ -86,8 +86,10 @@ export type SourceFile = {
   versionId: string;
   name: string;
   filename: string;
+  ocrPages?: number[];
 };
-export function rank(files: { file: SourceFile; lines: string[] }[], query: string, limit = 8) {
+type Files = { file: SourceFile; lines: string[] }[];
+export function chunks(files: Files, query: string) {
   const terms = [...new Set(tokens(query))].slice(0, 32);
   const best: { score: number; passage: RetrievedMatterPassage }[] = [];
   for (const { file, lines } of files) {
@@ -103,8 +105,9 @@ export function rank(files: { file: SourceFile; lines: string[] }[], query: stri
         const content = text.slice(offset, offset + 900).trim();
         const words = new Set(tokens(content));
         const score = terms.filter((t) => words.has(t)).length;
-        if (!score || (best.length >= limit && score <= best[limit - 1]!.score)) continue;
+        if (!content) continue;
         const heading =
+          (file.ocrPages?.includes(start + 1) ? "OCR · " : "") +
           unit +
           " " +
           (start + 1) +
@@ -128,11 +131,19 @@ export function rank(files: { file: SourceFile; lines: string[] }[], query: stri
             },
           },
         });
-        best.sort((a, b) => b.score - a.score);
-        best.length = Math.min(limit, best.length);
       }
     }
   }
+  return best;
+}
+export function rank(files: Files, query: string, limit = 8) {
+  return select(chunks(files, query), limit);
+}
+export function select(items: ReturnType<typeof chunks>, limit = 8) {
+  const best = items
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
   return best.map(({ passage }, i) => ({
     ...passage,
     source: { ...passage.source, sourceId: "S" + (i + 1) },

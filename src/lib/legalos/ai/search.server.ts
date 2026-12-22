@@ -1,3 +1,4 @@
+import { localAI } from "./local.server";
 import { pdfPages } from "./pdf.server";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -55,9 +56,13 @@ export async function search(client: Client, userId: string, input: Request, sig
     throw Error("Unavailable");
   active.add(userId);
   try {
+    const token = process.env["LEGALOS_LOCAL_AI_TOKEN"];
+    const local = token ? localAI(token, signal) : null;
+    let remainingOCR = 4;
+    let incompleteOCR = false;
     const key = process.env["LOVABLE_API_KEY"];
     const model = process.env["LEGALOS_AI_APPROVED_MODEL"];
-    if (generate && (!key || !model)) throw Error("Disabled");
+    if (generate && !local && (!key || !model)) throw Error("Disabled");
     const matter = await client
       .from("matters")
       .select("id,title,reference,status,court")
@@ -80,22 +85,9 @@ export async function search(client: Client, userId: string, input: Request, sig
     if (docs.error) throw Error("Unavailable");
     const scope = docs.data.slice(0, 12);
     const ids = scope.map((d) => d.current_version_id!);
-    // Narrow extension until the hosted schema is migrated and types regenerated.
-    type AuditDb = {
-      public: {
-        Tables: Record<never, never>;
-        Views: Record<never, never>;
-        Functions: {
-          record_matter_ai_access: {
-            Args: { _firm: string; _matter: string; _versions: string[]; _phase: string };
-            Returns: string;
-          };
-        };
-      };
-    };
     async function check(phase: "read" | "gateway" | "return", versions: string[]) {
       signal.throwIfAborted();
-      const audit = await (client as unknown as SupabaseClient<AuditDb>)
+      const audit = await client
         .rpc("record_matter_ai_access", {
           _firm: firmId,
           _matter: matterId,
@@ -130,7 +122,8 @@ export async function search(client: Client, userId: string, input: Request, sig
           v.file_size < 1 ||
           v.file_size > Math.min(fileLimit, budget) ||
           !v.content_sha256 ||
-          !/[.](txt|csv|docx|pdf)$/i.test(v.original_filename)
+          (!/[.](txt|csv|docx|pdf)$/i.test(v.original_filename) &&
+            !(local && /[.](png|jpe?g)$/i.test(v.original_filename)))
         )
           continue;
         if (
@@ -141,9 +134,32 @@ export async function search(client: Client, userId: string, input: Request, sig
         budget -= v.file_size;
         const bytes = await read(client, v.storage_path, v.file_size, v.content_sha256, signal);
         try {
-          const lines = /[.]pdf$/i.test(v.original_filename)
-            ? await pdfPages(bytes, signal)
-            : extract(bytes, v.original_filename);
+          const pdf = /[.]pdf$/i.test(v.original_filename);
+          const image = /[.](png|jpe?g)$/i.test(v.original_filename);
+          const lines = pdf
+            ? await pdfPages(local ? bytes.slice() : bytes, signal)
+            : image
+              ? [""]
+              : extract(bytes, v.original_filename);
+          const ocrPages: number[] = [];
+          if (local && (pdf || image)) {
+            for (let i = 0; i < lines.length; i++) {
+              if (lines[i]!.trim()) continue;
+              if (!remainingOCR) {
+                incompleteOCR = true;
+                break;
+              }
+              remainingOCR--;
+              try {
+                lines[i] = await local.ocr(bytes, pdf ? i + 1 : 0);
+                if (lines[i]) ocrPages.push(i + 1);
+                else incompleteOCR = true;
+              } catch {
+                signal.throwIfAborted();
+                incompleteOCR = true;
+              }
+            }
+          }
           if (
             lines.length > 30000 ||
             lines.some((l) => l.length > 50000) ||
@@ -158,6 +174,7 @@ export async function search(client: Client, userId: string, input: Request, sig
               versionId: v.id,
               name: doc.name + " · v" + v.version_number,
               filename: v.original_filename,
+              ocrPages,
             },
             lines,
           });
@@ -166,10 +183,11 @@ export async function search(client: Client, userId: string, input: Request, sig
         }
       }
     }
-    const passages = rank(files, prompt);
+    const hybrid = local ? await local.rank(firmId + "/" + matterId, files, prompt) : null;
+    const passages = hybrid?.passages ?? rank(files, prompt);
     let result: MatterAiResult | null = null;
-    if (generate && key && model) {
-      const provider = gateway(key, model);
+    if (generate) {
+      const provider = local ? local.provider(prompt, passages) : gateway(key!, model!);
       const ask = createMatterAiService({
         resolveAuthorisedContext: async () => ({
           firmId,
@@ -185,7 +203,9 @@ export async function search(client: Client, userId: string, input: Request, sig
         provider: {
           id: provider.id,
           generate: async (request) => {
-            await check("gateway", [...new Set(passages.map((p) => p.source.documentVersionId))]);
+            await check(local ? "read" : "gateway", [
+              ...new Set(passages.map((p) => p.source.documentVersionId)),
+            ]);
             return provider.generate(request);
           },
         },
@@ -201,7 +221,11 @@ export async function search(client: Client, userId: string, input: Request, sig
       searched: files.length,
       total: scope.length,
       more: docs.data.length > 12,
-      enabled: Boolean(key && model),
+      enabled: Boolean(local || (key && model)),
+      local: !!local,
+      indexed: hybrid?.indexed ?? 0,
+      hits: hybrid?.hits ?? 0,
+      partial: !!hybrid?.partial || incompleteOCR,
     };
   } finally {
     active.delete(userId);

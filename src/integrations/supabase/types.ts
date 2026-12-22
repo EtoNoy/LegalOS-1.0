@@ -942,6 +942,189 @@ export type Database = {
           },
         ]
       }
+      firm_requirement_template_applications: {
+        Row: {
+          applied_at: string
+          applied_by: string | null
+          firm_id: string
+          id: string
+          matter_event_id: string
+          matter_id: string
+          result_summary: NonNullable<Json>
+          template_id: string
+          template_version: number
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string
+          applied_by?: string | null
+          firm_id: string
+          id?: string
+          matter_event_id: string
+          matter_id: string
+          result_summary?: NonNullable<Json>
+          template_id: string
+          template_version: number
+        }
+        Update: {
+          applied_at?: string
+          applied_by?: string | null
+          firm_id?: string
+          id?: string
+          matter_event_id?: string
+          matter_id?: string
+          result_summary?: NonNullable<Json>
+          template_id?: string
+          template_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_requirement_template_applications_event_fk"
+            columns: ["matter_event_id", "matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matter_events"
+            referencedColumns: ["id", "matter_id", "firm_id"]
+          },
+          {
+            foreignKeyName: "firm_requirement_template_applications_matter_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "firm_requirement_template_applications_version_fk"
+            columns: ["template_id", "firm_id", "template_version"]
+            isOneToOne: false
+            referencedRelation: "firm_requirement_template_versions"
+            referencedColumns: ["template_id", "firm_id", "version"]
+          },
+        ]
+      }
+      firm_requirement_template_versions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          firm_id: string
+          id: string
+          items: NonNullable<Json>
+          published_at: string | null
+          published_by: string | null
+          status: string
+          template_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          firm_id: string
+          id?: string
+          items: NonNullable<Json>
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          template_id: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          firm_id?: string
+          id?: string
+          items?: NonNullable<Json>
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          template_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_requirement_template_versions_template_fk"
+            columns: ["template_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "firm_requirement_templates"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      firm_requirement_templates: {
+        Row: {
+          appearance_type: string
+          court: string | null
+          created_at: string
+          created_by: string | null
+          current_version: number | null
+          description: string | null
+          firm_id: string
+          id: string
+          jurisdiction: string
+          matter_type: string | null
+          name: string
+          procedural_stage: string | null
+          status: string
+          template_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          appearance_type: string
+          court?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_version?: number | null
+          description?: string | null
+          firm_id: string
+          id?: string
+          jurisdiction?: string
+          matter_type?: string | null
+          name: string
+          procedural_stage?: string | null
+          status?: string
+          template_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          appearance_type?: string
+          court?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_version?: number | null
+          description?: string | null
+          firm_id?: string
+          id?: string
+          jurisdiction?: string
+          matter_type?: string | null
+          name?: string
+          procedural_stage?: string | null
+          status?: string
+          template_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_requirement_templates_current_version_fk"
+            columns: ["id", "firm_id", "current_version"]
+            isOneToOne: false
+            referencedRelation: "firm_requirement_template_versions"
+            referencedColumns: ["template_id", "firm_id", "version"]
+          },
+          {
+            foreignKeyName: "firm_requirement_templates_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_settings: {
         Row: {
           billing: NonNullable<Json>
@@ -1296,6 +1479,37 @@ export type Database = {
           },
         ]
       }
+      matter_ai_access: {
+        Row: {
+          actor_id: string
+          created_at: string
+          firm_id: string
+          id: string
+          matter_id: string
+          phase: string
+          version_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          firm_id: string
+          id?: string
+          matter_id: string
+          phase: string
+          version_ids: string[]
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          phase?: string
+          version_ids?: string[]
+        }
+        Relationships: []
+      }
       matter_disclosure_items: {
         Row: {
           created_at: string
@@ -1635,6 +1849,255 @@ export type Database = {
             columns: ["matter_id", "firm_id"]
             isOneToOne: false
             referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      matter_requirement_history: {
+        Row: {
+          actor_id: string | null
+          after_state: NonNullable<Json>
+          before_state: Json | null
+          created_at: string
+          event_type: string
+          firm_id: string
+          id: string
+          matter_id: string
+          requirement_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          after_state: NonNullable<Json>
+          before_state?: Json | null
+          created_at?: string
+          event_type: string
+          firm_id: string
+          id?: string
+          matter_id: string
+          requirement_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          after_state?: NonNullable<Json>
+          before_state?: Json | null
+          created_at?: string
+          event_type?: string
+          firm_id?: string
+          id?: string
+          matter_id?: string
+          requirement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_requirement_history_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_requirement_history_requirement_fk"
+            columns: ["requirement_id", "matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matter_requirements"
+            referencedColumns: ["id", "matter_id", "firm_id"]
+          },
+        ]
+      }
+      matter_requirement_sources: {
+        Row: {
+          created_at: string
+          detached_at: string | null
+          detached_by: string | null
+          firm_id: string
+          id: string
+          linked_by: string | null
+          matter_id: string
+          requirement_id: string
+          source_label: string
+          source_record_id: string
+          source_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detached_at?: string | null
+          detached_by?: string | null
+          firm_id: string
+          id?: string
+          linked_by?: string | null
+          matter_id: string
+          requirement_id: string
+          source_label: string
+          source_record_id: string
+          source_type: string
+        }
+        Update: {
+          created_at?: string
+          detached_at?: string | null
+          detached_by?: string | null
+          firm_id?: string
+          id?: string
+          linked_by?: string | null
+          matter_id?: string
+          requirement_id?: string
+          source_label?: string
+          source_record_id?: string
+          source_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_requirement_sources_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_requirement_sources_matter_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_requirement_sources_requirement_fk"
+            columns: ["requirement_id", "matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matter_requirements"
+            referencedColumns: ["id", "matter_id", "firm_id"]
+          },
+        ]
+      }
+      matter_requirements: {
+        Row: {
+          activation_state: string
+          applicability_state: string
+          assigned_to: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_at: string | null
+          expected_at: string | null
+          firm_id: string
+          follow_up_at: string | null
+          id: string
+          matter_event_id: string | null
+          matter_id: string
+          origin: string
+          progress_state: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          review_at: string | null
+          template_id: string | null
+          template_key: string | null
+          template_review_decision: string | null
+          template_reviewed_at: string | null
+          template_reviewed_by: string | null
+          template_reviewed_version: number | null
+          template_version: number | null
+          time_zone: string | null
+          timing_sources: NonNullable<Json>
+          title: string
+          updated_at: string
+          waiting_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activation_state?: string
+          applicability_state?: string
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          expected_at?: string | null
+          firm_id: string
+          follow_up_at?: string | null
+          id?: string
+          matter_event_id?: string | null
+          matter_id: string
+          origin?: string
+          progress_state?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          review_at?: string | null
+          template_id?: string | null
+          template_key?: string | null
+          template_review_decision?: string | null
+          template_reviewed_at?: string | null
+          template_reviewed_by?: string | null
+          template_reviewed_version?: number | null
+          template_version?: number | null
+          time_zone?: string | null
+          timing_sources?: NonNullable<Json>
+          title: string
+          updated_at?: string
+          waiting_on?: string | null
+        }
+        Update: {
+          activation_state?: string
+          applicability_state?: string
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          expected_at?: string | null
+          firm_id?: string
+          follow_up_at?: string | null
+          id?: string
+          matter_event_id?: string | null
+          matter_id?: string
+          origin?: string
+          progress_state?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          review_at?: string | null
+          template_id?: string | null
+          template_key?: string | null
+          template_review_decision?: string | null
+          template_reviewed_at?: string | null
+          template_reviewed_by?: string | null
+          template_reviewed_version?: number | null
+          template_version?: number | null
+          time_zone?: string | null
+          timing_sources?: NonNullable<Json>
+          title?: string
+          updated_at?: string
+          waiting_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_requirements_event_fk"
+            columns: ["matter_event_id", "matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matter_events"
+            referencedColumns: ["id", "matter_id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_requirements_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matter_requirements_matter_firm_fk"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "matter_requirements_template_identity_fk"
+            columns: ["template_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "firm_requirement_templates"
             referencedColumns: ["id", "firm_id"]
           },
         ]
@@ -2019,6 +2482,16 @@ export type Database = {
         }
         Returns: string
       }
+      apply_firm_requirement_template_version: {
+        Args: {
+          _firm_id: string
+          _matter_event_id: string
+          _matter_id: string
+          _template_id: string
+          _version: number
+        }
+        Returns: Json
+      }
       calendar_feed_events: {
         Args: { _token: string }
         Returns: {
@@ -2140,6 +2613,25 @@ export type Database = {
           _notes: string
         }
         Returns: string
+      }
+      create_firm_requirement_template: {
+        Args: {
+          _appearance_type: string
+          _court: string
+          _description: string
+          _firm_id: string
+          _items: Json
+          _jurisdiction: string
+          _matter_type: string
+          _name: string
+          _procedural_stage: string
+          _template_key: string
+        }
+        Returns: string
+      }
+      create_firm_requirement_template_version: {
+        Args: { _firm_id: string; _items: Json; _template_id: string }
+        Returns: number
       }
       create_firm_tasks_batch: {
         Args: {
@@ -2352,6 +2844,10 @@ export type Database = {
           phone: string
         }[]
       }
+      publish_firm_requirement_template_version: {
+        Args: { _firm_id: string; _template_id: string; _version: number }
+        Returns: number
+      }
       record_cost_revision: {
         Args: {
           _action: string
@@ -2403,6 +2899,15 @@ export type Database = {
             }
             Returns: string
           }
+      record_matter_ai_access: {
+        Args: {
+          _firm: string
+          _matter: string
+          _phase: string
+          _versions: string[]
+        }
+        Returns: string
+      }
       record_matter_time_entry: {
         Args: {
           _billable?: boolean
@@ -2415,6 +2920,16 @@ export type Database = {
         Returns: Json
       }
       record_sign_in: { Args: Record<PropertyKey, never>; Returns: undefined }
+      review_matter_requirement_template_item: {
+        Args: {
+          _decision: string
+          _firm_id: string
+          _matter_id: string
+          _requirement_id: string
+          _version: number
+        }
+        Returns: Json
+      }
       revoke_calendar_feed_token: {
         Args: { _firm: string }
         Returns: undefined
@@ -2453,6 +2968,15 @@ export type Database = {
           _website?: string
         }
         Returns: boolean
+      }
+      update_firm_requirement_template_draft: {
+        Args: {
+          _firm_id: string
+          _items: Json
+          _template_id: string
+          _version: number
+        }
+        Returns: number
       }
       update_matter_time_entry: {
         Args: {

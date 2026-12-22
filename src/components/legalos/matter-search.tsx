@@ -48,9 +48,9 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
     <section className="profile-section space-y-4">
       <h2>Matter AI · Test workspace</h2>
       <p>
-        Use synthetic files only. Search matches keywords in up to 12 recently updated, non-archived
-        files. Supports verified digital PDF (up to 50 pages), TXT, CSV and DOCX body text up to 1
-        MiB each and 3 MiB total.
+        Use synthetic files only. Search looks for matching passages in up to 12 recently updated,
+        non-archived files. Supports verified digital PDF (up to 50 pages), TXT, CSV and DOCX body
+        text up to 1 MiB each and 3 MiB total.
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -82,6 +82,13 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
       {error && <p role="alert">{error}</p>}
       {result && (
         <>
+          {result.local && (
+            <p>
+              Local semantic search · {result.indexed} passages indexed · {result.hits} reused. OCR
+              covers up to four scanned pages or images. Verify recognised text against the
+              original. {result.partial && "Some passages or pages were skipped."}
+            </p>
+          )}
           <p role="status">
             Searched {result.searched} of {result.total} recent files.{" "}
             {result.more && "Older files excluded."} Results may be incomplete.
@@ -108,8 +115,9 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
           ) : result.enabled ? (
             <div>
               <p>
-                Generating an answer repeats the search and sends the question and matching excerpts
-                through Lovable AI.
+                {result.local
+                  ? "The local model selects one excerpt. Check for conflicting accounts in the remaining sources."
+                  : "Generating an answer repeats the search and sends the question and matching excerpts through Lovable AI."}
               </p>
               <Button onClick={() => run(true)}>Generate answer</Button>
             </div>

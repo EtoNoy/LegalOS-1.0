@@ -43,6 +43,7 @@ it("ranks matching terms and preserves locators on long lines", () => {
   expect(rank([{ file, lines }], "hearing adjourned", 1)[0]?.source.heading).toContain("800");
 });
 function fixture(deny = "", content = "abc", citation = "S1") {
+  vi.stubEnv("LEGALOS_LOCAL_AI_TOKEN", undefined);
   vi.stubEnv("LEGALOS_AI_TEST_FIRM", firmId);
   vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "test");
   vi.stubEnv("LOVABLE_API_KEY", "synthetic");
@@ -136,4 +137,37 @@ it("keeps exact page provenance for a digital PDF", async () => {
   const results = rank([{ file: { ...file, filename: "brief.pdf" }, lines }], "hearing");
   expect(results[0]?.source).toMatchObject({ pageStart: 2, pageEnd: 2, heading: "Page 2" });
   expect(results[0]?.content).not.toContain("Cover");
+});
+
+it("keeps retrieval lexical below the semantic cutoff and rejects unrelated model spans", async () => {
+  const { localAI } = await import("./local.server");
+  const worker = localAI("x".repeat(32), new AbortController().signal);
+  const mock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ scores: [0.1], hits: 0 }))
+    .mockResolvedValueOnce(Response.json({ scores: [0.73], hits: 1 }))
+    .mockResolvedValueOnce(Response.json({ index: 0, span: "fabricated" }));
+  vi.stubGlobal("fetch", mock);
+  const files = [{ file, lines: ["A stolen automobile"] }];
+  expect((await worker.rank("scope", files, "satellite")).passages).toHaveLength(0);
+  const { passages, hits } = await worker.rank("scope", files, "car theft");
+  expect(hits).toBe(1);
+  expect(passages[0]?.content).toBe("A stolen automobile");
+  await expect(
+    worker
+      .provider("car theft", passages)
+      .generate({ task: "matter_question", systemInstruction: "", prompt: "" }),
+  ).rejects.toThrow("Unsupported answer");
+});
+it("rejects a missing semantic score and disallows short worker tokens", async () => {
+  const { localAI } = await import("./local.server");
+  expect(() => localAI("bad", new AbortController().signal)).toThrow();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ scores: [], hits: 0 })));
+  await expect(
+    localAI("x".repeat(32), new AbortController().signal).rank(
+      "scope",
+      [{ file, lines: ["Evidence"] }],
+      "query",
+    ),
+  ).rejects.toThrow();
 });
