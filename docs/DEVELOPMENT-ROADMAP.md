@@ -192,7 +192,7 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 ## Phase 2 — AI foundation
 
-**Development branch update, 23 December 2026** — Hosted background indexing and automatic re-indexing are verified on the synthetic firm. Search supports GTE-small embeddings and pgvector, with cited comparisons of event times, invoice totals and due dates. The web changes remain on the development branch. Next verify hosted browser access, evaluate retrieval and extend local-only PDF/OCR support to isolated hosted processing. See [hosted operations](MATTER-AI-HOSTED.md).
+**Development branch update, 23 December 2026** — Hosted background indexing and automatic re-indexing are verified on the synthetic firm. Search supports GTE-small embeddings and pgvector, with cited comparisons of event times, invoice totals and due dates. The web changes remain on the development branch. A cited chronology of dated statements is available on the branch. Worker v5 adds digital PDFs. Next verify hosted PDF ingestion and browser access, evaluate retrieval and plan isolated hosted OCR. See [hosted operations](MATTER-AI-HOSTED.md).
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 

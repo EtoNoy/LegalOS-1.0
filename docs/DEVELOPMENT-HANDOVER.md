@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 23 December 2026 (Sydney) — Digital PDF worker and recorded chronology
+
+Application commit `660563e5e2973c79a6385ab1155d6f4b2f8524df` on `work/matter-document-search` follows 753da47 (CI 51147721594 passed). See [hosted operations](MATTER-AI-HOSTED.md) for limits and the remaining Storage check.
+
+- Shared the existing server PDF reader with supabase/functions/matter-index. Worker v5 is active with JWT verification. All five deployed files match. No schema changes. The scheduler refreshed the synthetic attendance description in one attempt and all 39 passages were ready. No current PDF was available in the hosted database.
+- Extended comparison.ts, search.server.ts and MatterSearch with a cited chronology of explicit event starts and invoice deadlines from retrieved evidence. It does not modify the matter chronology. The web branch remains unpublished.
+- Local checks passed 888 tests across 163 files before adding the final UI test, then all four MatterSearch tests. Production build, TypeScript, lint (11 warnings), Deno check and a Deno worker smoke test with simulated Storage, RPCs and embeddings passed. A mismatched digest produced no chunks.
+- Next verify a synthetic PDF through hosted Storage, test authenticated web retrieval on an approved deployment, evaluate OCR isolation and measure queue throughput. Keep real client data out.
+
 ## 23 December 2026 (Sydney) — Hosted indexing and source comparison
 
 Application commit `23f197f01ba2f2f7bb3fec2d06ef24e1282b1369` on `work/matter-document-search` follows de47299 (CI 51017284331 passed). The branch head includes the [hosted operations guide](MATTER-AI-HOSTED.md). Check the push run for the exact branch head.
