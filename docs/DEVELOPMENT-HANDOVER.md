@@ -1109,3 +1109,29 @@ Not yet implemented:
 5. Improve Today prioritisation and deduplication across requirements, tasks, court events and communications.
 6. Validate the workflow using synthetic matters and practitioner feedback; do not use real confidential client data in the current unapproved environment.
 7. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates.
+
+## 12. LegalOS Intelligence — initial matter AI foundation (22 December 2026)
+
+### Product decisions confirmed
+- Provider strategy: flexible/provider-independent.
+- Knowledge scope: firm-wide target, including authorised matter documents, firm-approved precedents, templates and internal knowledge.
+- First build: matter-scoped document Q&A.
+
+### Repository implementation started
+- Created draft PR [#92 — Add provider-neutral matter AI foundation](https://github.com/EtoNoy/LegalOS-1.0/pull/92) from branch `ai/matter-intelligence-foundation`. It is not merged; `main` remains unchanged.
+- Added `src/lib/legalos/ai/contracts.ts` with typed AI tasks, requests, provider adapter contracts, trusted matter context and document/version/page citation provenance.
+- Added `src/lib/legalos/ai/matter-ai.ts` with a testable matter Q&A orchestration core. It resolves authorised context before retrieval, constrains retrieved passages to the authorised firm/matter/document set, treats document text as untrusted evidence and rejects unknown citation IDs.
+- Added `src/lib/legalos/ai/matter-ai.test.ts` for access ordering, cross-matter rejection, citation validation, prompt boundaries and no-source behaviour.
+- Added `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` and recorded the initial implementation state in the Phase 2 roadmap.
+
+### Verification
+- CI run [50998833877](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50998833877), commit `8bddfc172cab9d50afa447b1f1b8a80bb92f858f`: application tests, lint, production build, TypeScript check and PostgreSQL migration/access tests all passed.
+- No database migration, live Supabase change, provider account, API key, paid service or real client document was used.
+- This is an orchestration contract/foundation, not a live AI feature. There is no concrete provider adapter, extraction/OCR/indexing pipeline, authenticated server function, matter UI or persistent AI audit store yet.
+
+### Next implementation priorities
+1. Implement the server-side access/context resolver using existing firm membership, `can_access_matter` and document-level access checks; never trust browser-supplied document allow-lists.
+2. Design the derived document-text/chunk index and its RLS/ethical-wall behaviour against the existing immutable document/version model.
+3. Implement synthetic-only extraction and indexing tests, including version replacement, deletion and access revocation.
+4. Add a provider adapter only after selecting the initial provider and reviewing data-processing terms, Australian residency, retention, training and subprocessors.
+5. Add matter UI and persistent audit/usage controls after the secure retrieval path is proven.
