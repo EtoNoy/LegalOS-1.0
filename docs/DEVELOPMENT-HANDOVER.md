@@ -1,6 +1,16 @@
 # LegalOS Development Handover
 
-## 22 December 2026 — Matter AI synthetic integration
+## 22 December 2026 — Local Matter AI verification and hosted alignment
+
+Application commit `dac01976a4b467ca1501a1d24959dc9c83274001` on `work/matter-document-search` builds on 0d126f2. The original integration note below is historical. The preceding CI run 51004036416 passed. Check the latest push run for the documentation commit.
+
+- Verified the existing Document Centre and Matter AI path against real local Auth, PostgreSQL, PostgREST and Storage. Docker layer capacity required running services natively. The [local guide](MATTER-AI-LOCAL.md) records setup, coverage and operational limits.
+- Updated vite.config.ts, .gitignore, regenerated Supabase types, MatterSearch, AI extraction, local adapter, search and regression tests. Added scripts/matter-ai worker, model checksums, dependencies, setup and synthetic end-to-end test.
+- Applied ten previously pending migrations from 20261221133000 to 20261221220000 and 20261222120000 to the owner-confirmed synthetic Tokyo project. Aligned each newly assigned runner timestamp with its published repository version immediately after application. No existing migration files changed. Verified 108 versions with no drift, RLS, grants, appearance trigger and a rollback-only authorised receipt and invalid version rejection. Hosted model processing remains off.
+- Local results were 878 tests across 161 files, TypeScript and production build passed, lint zero errors and 11 warnings. The isolated acceptance script passed, including a changed answer on version replacement and access revocation. Chromium reached the local cited answer after sign-in. External fonts were blocked in the smoke test. No hosted app or external model verification.
+- Next isolate parsers and queue ingestion, add durable index lifecycle and immediate deletion, evaluate conflicting and unanswerable questions, then review hosting and provider controls before any client use.
+
+## Earlier on 22 December 2026 — Matter AI synthetic integration
 
 Implementation commit `3bd4d55` on `work/matter-document-search` extends draft #92 at f56aa54 from main a271320. Both existing drafts are untouched. See the [operating steps](LEGALOS-INTELLIGENCE-ARCHITECTURE.md#9-working-path-for-a-synthetic-test-firm). Check the LegalOS checks run for the branch head for hosted CI results.
 
@@ -9,7 +19,7 @@ Implementation commit `3bd4d55` on `work/matter-document-search` extends draft #
 - Local checks passed with 876 tests in 161 files, TypeScript, production build and lint (11 warnings, zero errors). PostgreSQL replay passed 108 migrations and 57 definer signatures including access tests. Cold restore drill passed. Synthetic component and HTTP fixture tests do not establish hosted authentication, model availability or lawyer usability.
 - Next verify in an isolated synthetic project, regenerate types, test authenticated downloads and gateway compatibility, evaluate extraction and retrieval on a larger corpus and complete the privacy review. Do not use client files.
 
-**Last updated:** 21 December 2026 (see section 34 for the latest product and verification update)
+**Last updated:** 22 December 2026
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.

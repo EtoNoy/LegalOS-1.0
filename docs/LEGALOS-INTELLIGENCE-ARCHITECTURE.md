@@ -119,3 +119,7 @@ Search does not call an AI provider. A separate Generate answer action reruns re
 4. Before client use, obtain documented approval of every processing location, retention period, deletion process, training exclusion and subprocessor. The connected Tokyo database and private Storage bucket provide no Australian residency assurance. Verify backup replicas and restores, application runtime, monitoring and log exports separately. Require a reviewed Australian deployment and migration plan if Australian residency is mandatory. OCR, embeddings and third-party research integrations remain disconnected and need their own reviews.
 
 [Lovable AI](https://docs.lovable.dev/integrations/ai) documents project-managed keys and provider-specific retention. [Workspace privacy settings](https://docs.lovable.dev/features/privacy-and-security-settings) describe extended retention of prompts and outputs for up to 30 days for some models. Neither the actual workspace policy, gateway logging, model training exclusions nor Australian processing was verified. A backend region setting alone cannot establish any of them.
+
+## 10. Local semantic and OCR extension
+
+The hosted synthetic schema now includes the access RPC and generated types. Section 9 describes the original keyword path. [Local verification](MATTER-AI-LOCAL.md) describes the optional loopback OCR, embedding index and extractive QA adapter. Local inference uses the read phase for its pre-answer check. The gateway phase is reserved for external dispatch. No external model is called in local mode.

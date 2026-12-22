@@ -192,7 +192,7 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 ## Phase 2 — AI foundation
 
-**Development branch update, 22 December 2026** — Matter AI can search current digital PDFs, DOCX, TXT and CSV files on demand with exact version citations. The synthetic-only implementation needs a staging migration, authenticated browser and live gateway verification. Next prioritise isolated parsers, OCR, durable version-aware indexing, retrieval quality evaluation and provider approval. See [architecture and rollout](LEGALOS-INTELLIGENCE-ARCHITECTURE.md#9-working-path-for-a-synthetic-test-firm).
+**Development branch update, 22 December 2026** — Hosted synthetic schema aligned at 108 migrations. Local browser and service tests passed for Matter AI. Local OCR, SQLite vector indexing, hybrid ranking and extractive answers are implemented. Next address isolated ingestion, invalidation on deletion, wider retrieval evaluation, provider policy and hosted worker deployment. See [verification and limitations](MATTER-AI-LOCAL.md).
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
