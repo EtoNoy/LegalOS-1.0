@@ -65,3 +65,32 @@ it("does not offer generation without retrieved evidence", async () => {
   await screen.findByText(/No matching passages/);
   expect(screen.queryByText("Generate answer")).toBeNull();
 });
+
+it("displays processing coverage and conflicting times with both citations", async () => {
+  search.mockResolvedValueOnce({
+    ...result,
+    useIndex: true,
+    enabled: false,
+    coverage: { ready: 2, total: 4, pending: 1, failed: 1 },
+    comparisons: [
+      {
+        kind: "times",
+        label: "interview · 12 May",
+        conflict: true,
+        entries: [
+          { sourceId: "S1", value: "09:00", quote: "interview started at 09:00" },
+          { sourceId: "S2", value: "09:45", quote: "interview started at 09:45" },
+        ],
+      },
+    ],
+  });
+  submit();
+  await screen.findByText(/Different recorded times/);
+  expect(screen.getByText(/Hosted index/)).toHaveTextContent("2 of 4 records ready");
+  expect(screen.getByRole("link", { name: "S1 · 09:00" })).toHaveAttribute(
+    "href",
+    "#matter-source-S1",
+  );
+  expect(screen.getByText(/S2 · 09:45/)).toBeVisible();
+  expect(screen.queryByText("Generate answer")).toBeNull();
+});

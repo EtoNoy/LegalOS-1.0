@@ -2,6 +2,8 @@
   "authenticated": [
     "add_firm_member(uuid, text, firm_role)",
     "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
+    "ai_coverage(uuid, uuid)",
+    "ai_match(uuid, uuid, real[], text)",
     "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
     "can_access_document(uuid, uuid)",
     "can_access_matter(uuid)",
@@ -60,6 +62,8 @@
     "write_audit_event()"
   ],
   "internal": [
+    "ai_claim(uuid)",
+    "ai_finish(uuid, jsonb, text)",
     "mark_failed_document_version_cleaned(uuid, uuid)",
     "record_failed_document_file_removal(uuid, uuid)",
     "record_invoice_payment(uuid, uuid, bigint, text, date)"

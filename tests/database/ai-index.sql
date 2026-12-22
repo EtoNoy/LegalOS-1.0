@@ -1,0 +1,43 @@
+begin;
+insert into private.ai_firms values(md5('firm')::uuid);
+insert into public.documents(id,firm_id,matter_id,name,description)
+values(md5('source')::uuid,md5('firm')::uuid,md5('matter')::uuid,'Source','Original interview');
+do $$
+declare token uuid:=gen_random_uuid(); work jsonb; q real[]:=array_fill(0.0::real,array[384]); payload jsonb;
+begin
+ q[1]:=1;
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('source')::uuid;
+ work:=public.ai_claim(token);
+ if work->>'description' is distinct from 'Original interview' or public.ai_claim(token) is not null then raise exception 'ticket reuse'; end if;
+ update documents set description='Revised interview' where id=md5('source')::uuid;
+ payload:=jsonb_build_array(jsonb_build_object('body','Revised interview','embedding',q));
+ if public.ai_finish((work->>'lease')::uuid,payload,null) then raise exception 'stale result'; end if;
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('source')::uuid;
+ work:=public.ai_claim(token);
+ if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',0,'more',true),null) then raise exception 'batch rejected';end if;
+ if jsonb_array_length(public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'interview'))<>0 then raise exception 'partial publication';end if;
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('source')::uuid;
+ work:=public.ai_claim(token);
+ if (work->>'offset')::int is distinct from 1 then raise exception 'lost offset';end if;
+ payload:=jsonb_build_object('parts',payload,'offset',1,'more',false);
+ if not public.ai_finish((work->>'lease')::uuid,payload,null) or public.ai_finish((work->>'lease')::uuid,payload,null) then raise exception 'completion'; end if;
+ if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'interview')->0->>'body' is distinct from 'Revised interview' then raise exception 'retrieval';end if;
+ update matters set is_restricted=true where id=md5('matter')::uuid;
+ perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+ begin
+  perform public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'interview');
+  raise exception 'Access bypass';
+ exception when raise_exception then if sqlerrm<>'Unavailable' then raise; end if;end;
+ perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+ update documents set status='archived' where id=md5('source')::uuid;
+ if exists(select from private.ai_chunks) or exists(select from private.ai_jobs) then raise exception 'archive retained chunks';end if;
+ insert into document_versions(firm_id,document_id,version_number,storage_path,original_filename,uploaded_by,status,content_sha256,file_size)
+ select firm_id,id,5,firm_id||'/'||id||'/5.txt','Revision.txt',auth.uid(),'available',repeat('a',64),12 from documents where id=md5('doc')::uuid;
+ update documents set current_version_id=(select id from document_versions where version_number=5) where id=md5('doc')::uuid;
+ if not exists(select from private.ai_jobs where document_id=md5('doc')::uuid and state='queued' and version_id is not null) then raise exception 'version did not enqueue';end if;
+ if public.ai_coverage(md5('firm')::uuid,md5('matter')::uuid)->>'pending' is distinct from '1' then raise exception 'missing pending';end if;
+ update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
+ if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
+ if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;
+end $$;
+rollback;

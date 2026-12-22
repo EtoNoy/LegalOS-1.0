@@ -48,9 +48,9 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
     <section className="profile-section space-y-4">
       <h2>Matter AI · Test workspace</h2>
       <p>
-        Use synthetic files only. Search looks for matching passages in up to 12 recently updated,
-        non-archived files. Supports verified digital PDF (up to 50 pages), TXT, CSV and DOCX body
-        text up to 1 MiB each and 3 MiB total.
+        Use synthetic files only. Hosted search returns up to eight indexed excerpts. On-demand
+        search covers up to 12 recently updated, non-archived files. Supports verified digital PDF
+        (up to 50 pages), TXT, CSV and DOCX body text up to 1 MiB each and 3 MiB total.
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -82,6 +82,12 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
       {error && <p role="alert">{error}</p>}
       {result && (
         <>
+          {result.coverage && (
+            <p>
+              Hosted index · {result.coverage.ready} of {result.coverage.total} records ready ·{" "}
+              {result.coverage.pending} processing · {result.coverage.failed} failed or unsupported
+            </p>
+          )}
           {result.local && (
             <p>
               Local semantic search · {result.indexed} passages indexed · {result.hits} reused. OCR
@@ -90,8 +96,14 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
             </p>
           )}
           <p role="status">
-            Searched {result.searched} of {result.total} recent files.{" "}
-            {result.more && "Older files excluded."} Results may be incomplete.
+            {result.useIndex ? (
+              "Showing indexed matches. Pending and unsupported files may be missing."
+            ) : (
+              <>
+                Searched {result.searched} of {result.total} recent files.{" "}
+              </>
+            )}
+            {!result.useIndex && result.more && "Older files excluded."} Results may be incomplete.
           </p>
           <p>
             <strong>Matter record</strong> ·{" "}
@@ -104,6 +116,28 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {result.comparisons?.map((group) => (
+            <article key={group.kind + group.label} className="rounded-lg border p-4">
+              <h3>
+                {group.conflict ? "Different recorded" : "Matching recorded"} {group.kind} ·{" "}
+                {group.label}
+              </h3>
+              <ul className="my-3 space-y-2">
+                {group.entries.map((e) => (
+                  <li key={e.sourceId + e.value}>
+                    <a className="underline" href={"#matter-source-" + e.sourceId}>
+                      {e.sourceId} · {e.value}
+                    </a>
+                    <span className="ml-2">“{e.quote}”</span>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Check that the sources describe the same{" "}
+                {group.kind === "times" ? "event" : "invoice"} before relying on this comparison.
+              </p>
+            </article>
+          ))}
           {!result.passages.length ? (
             <p>No matching passages. Try specific names, dates or terms from the file.</p>
           ) : result.answer ? (
@@ -122,17 +156,26 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
               <Button onClick={() => run(true)}>Generate answer</Button>
             </div>
           ) : (
-            <p>AI answers are disabled. Search results are excerpts from the files.</p>
+            <p>
+              Review the cited excerpts. Generation is disabled for conflicting values and register
+              descriptions, or when no model is configured.
+            </p>
           )}
           {result.passages.map(({ source, content }) => (
-            <article key={source.chunkId} className="rounded-lg border p-4 space-y-2">
+            <article
+              id={"matter-source-" + source.sourceId}
+              key={source.chunkId}
+              className="rounded-lg border p-4 space-y-2"
+            >
               <h3>
                 {source.sourceId} · {source.documentName} · {source.heading}
               </h3>
               <blockquote className="whitespace-pre-wrap break-words">{content}</blockquote>
-              <Button variant="outline" size="sm" onClick={() => open(source.documentVersionId)}>
-                Download cited version
-              </Button>
+              {source.documentVersionId && (
+                <Button variant="outline" size="sm" onClick={() => open(source.documentVersionId!)}>
+                  Download cited version
+                </Button>
+              )}
             </article>
           ))}
         </>

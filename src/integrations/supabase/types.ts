@@ -2482,6 +2482,21 @@ export type Database = {
         }
         Returns: string
       }
+      ai_claim: { Args: { _ticket: string }; Returns: Json }
+      ai_coverage: { Args: { _firm: string; _matter: string }; Returns: Json }
+      ai_finish: {
+        Args: { _chunks: Json; _failure: string; _lease: string }
+        Returns: boolean
+      }
+      ai_match: {
+        Args: {
+          _firm: string
+          _matter: string
+          _query: number[]
+          _terms: string
+        }
+        Returns: Json
+      }
       apply_firm_requirement_template_version: {
         Args: {
           _firm_id: string

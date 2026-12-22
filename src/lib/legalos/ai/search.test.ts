@@ -44,6 +44,7 @@ it("ranks matching terms and preserves locators on long lines", () => {
 });
 function fixture(deny = "", content = "abc", citation = "S1") {
   vi.stubEnv("LEGALOS_LOCAL_AI_TOKEN", undefined);
+  vi.stubEnv("LEGALOS_HOSTED_INDEX", undefined);
   vi.stubEnv("LEGALOS_AI_TEST_FIRM", firmId);
   vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "test");
   vi.stubEnv("LOVABLE_API_KEY", "synthetic");

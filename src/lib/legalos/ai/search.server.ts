@@ -1,3 +1,5 @@
+import { indexedSearch, coverageForMatter } from "./indexed.server";
+import { compareSources } from "./comparison";
 import { localAI } from "./local.server";
 import { pdfPages } from "./pdf.server";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -71,6 +73,12 @@ export async function search(client: Client, userId: string, input: Request, sig
       .abortSignal(signal)
       .single();
     if (matter.error || !matter.data) throw Error("Unavailable");
+    const hosted = !local && process.env["LEGALOS_HOSTED_INDEX"] === "1";
+    const coverage = hosted ? await coverageForMatter(client, firmId, matterId, signal) : null;
+    const indexed = coverage?.ready
+      ? await indexedSearch(client, firmId, matterId, prompt, signal)
+      : [];
+    const useIndex = indexed.length > 0;
     const docs = await client
       .from("documents")
       .select("id,name,current_version_id")
@@ -83,8 +91,16 @@ export async function search(client: Client, userId: string, input: Request, sig
       .limit(13)
       .abortSignal(signal);
     if (docs.error) throw Error("Unavailable");
-    const scope = docs.data.slice(0, 12);
-    const ids = scope.map((d) => d.current_version_id!);
+    const scope = useIndex ? [] : docs.data.slice(0, 12);
+    const ids = useIndex
+      ? [
+          ...new Set(
+            indexed.flatMap((p) =>
+              p.source.documentVersionId ? [p.source.documentVersionId] : [],
+            ),
+          ),
+        ]
+      : scope.map((d) => d.current_version_id!);
     async function check(phase: "read" | "gateway" | "return", versions: string[]) {
       signal.throwIfAborted();
       const audit = await client
@@ -184,7 +200,11 @@ export async function search(client: Client, userId: string, input: Request, sig
       }
     }
     const hybrid = local ? await local.rank(firmId + "/" + matterId, files, prompt) : null;
-    const passages = hybrid?.passages ?? rank(files, prompt);
+    const passages = useIndex ? indexed : (hybrid?.passages ?? rank(files, prompt));
+    const comparisons = compareSources(passages);
+    const allowInference =
+      passages.every((p) => !!p.source.documentVersionId) && !comparisons.some((c) => c.conflict);
+    if (generate && !allowInference) throw Error("Review the sources first");
     let result: MatterAiResult | null = null;
     if (generate) {
       const provider = local ? local.provider(prompt, passages) : gateway(key!, model!);
@@ -193,7 +213,9 @@ export async function search(client: Client, userId: string, input: Request, sig
           firmId,
           matterId,
           userId,
-          authorisedDocumentIds: scope.map((d) => d.id),
+          authorisedDocumentIds: useIndex
+            ? indexed.map((p) => p.source.documentId)
+            : scope.map((d) => d.id),
         }),
         retrieveMatterPassages: async () =>
           passages.map((p) => ({
@@ -204,7 +226,7 @@ export async function search(client: Client, userId: string, input: Request, sig
           id: provider.id,
           generate: async (request) => {
             await check(local ? "read" : "gateway", [
-              ...new Set(passages.map((p) => p.source.documentVersionId)),
+              ...new Set(passages.map((p) => p.source.documentVersionId!)),
             ]);
             return provider.generate(request);
           },
@@ -221,7 +243,10 @@ export async function search(client: Client, userId: string, input: Request, sig
       searched: files.length,
       total: scope.length,
       more: docs.data.length > 12,
-      enabled: Boolean(local || (key && model)),
+      enabled: allowInference && Boolean(local || (key && model)),
+      comparisons,
+      useIndex,
+      coverage,
       local: !!local,
       indexed: hybrid?.indexed ?? 0,
       hits: hybrid?.hits ?? 0,

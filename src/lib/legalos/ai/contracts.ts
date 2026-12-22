@@ -30,7 +30,7 @@ export const aiSourceReferenceSchema = z
   .strictObject({
     sourceId: z.string().min(1).max(100),
     documentId: z.uuid(),
-    documentVersionId: z.uuid(),
+    documentVersionId: z.uuid().nullable(),
     chunkId: z.string().min(1).max(160),
     documentName: z.string().min(1).max(500),
     pageStart: z.number().int().positive().nullable(),
