@@ -138,6 +138,27 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
               </p>
             </article>
           ))}
+          {result.timeline?.length > 1 && (
+            <details className="rounded-lg border p-4">
+              <summary className="cursor-pointer">
+                Recorded chronology · {result.timeline.length} entries
+              </summary>
+              <p className="my-2">
+                Only explicit dates with years from these excerpts are shown. Invoice deadlines have
+                no assumed time. Check each account against its source.
+              </p>
+              <ol className="space-y-2">
+                {result.timeline.map((item, i) => (
+                  <li key={i}>
+                    <a className="underline" href={"#matter-source-" + item.sourceId}>
+                      {item.sourceId}
+                    </a>{" "}
+                    · “{item.quote}”
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           {!result.passages.length ? (
             <p>No matching passages. Try specific names, dates or terms from the file.</p>
           ) : result.answer ? (

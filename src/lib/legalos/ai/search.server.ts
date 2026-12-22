@@ -1,5 +1,5 @@
 import { indexedSearch, coverageForMatter } from "./indexed.server";
-import { compareSources } from "./comparison";
+import { analyseSources } from "./comparison";
 import { localAI } from "./local.server";
 import { pdfPages } from "./pdf.server";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -201,7 +201,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     }
     const hybrid = local ? await local.rank(firmId + "/" + matterId, files, prompt) : null;
     const passages = useIndex ? indexed : (hybrid?.passages ?? rank(files, prompt));
-    const comparisons = compareSources(passages);
+    const { comparisons, timeline } = analyseSources(passages);
     const allowInference =
       passages.every((p) => !!p.source.documentVersionId) && !comparisons.some((c) => c.conflict);
     if (generate && !allowInference) throw Error("Review the sources first");
@@ -245,6 +245,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       more: docs.data.length > 12,
       enabled: allowInference && Boolean(local || (key && model)),
       comparisons,
+      timeline,
       useIndex,
       coverage,
       local: !!local,

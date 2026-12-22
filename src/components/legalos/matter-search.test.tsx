@@ -94,3 +94,19 @@ it("displays processing coverage and conflicting times with both citations", asy
   expect(screen.getByText(/S2 · 09:45/)).toBeVisible();
   expect(screen.queryByText("Generate answer")).toBeNull();
 });
+
+it("links the recorded chronology back to retrieved evidence", async () => {
+  search.mockResolvedValueOnce({
+    ...result,
+    timeline: [
+      { sourceId: "S1", quote: "Invoice 14 due on 3 May 2026" },
+      { sourceId: "S1", quote: "Hearing started at 12:00 on 5 May 2026" },
+    ],
+  });
+  submit();
+  fireEvent.click(await screen.findByText(/Recorded chronology/));
+  const list = screen.getByRole("list");
+  expect(list.textContent).toMatch(/Invoice 14.*Hearing started/);
+  expect(list.querySelector("a")).toHaveAttribute("href", "#matter-source-S1");
+  expect(document.getElementById("matter-source-S1")).toBeTruthy();
+});

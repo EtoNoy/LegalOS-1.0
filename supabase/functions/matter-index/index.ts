@@ -1,3 +1,5 @@
+import { passages, Unsupported } from "./passages.ts";
+import { pdfPages } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
 
@@ -34,15 +36,20 @@ type Job = {
   digest: string;
   description: string;
 };
-class Unsupported extends Error {}
+
 async function read(job: Job, client: { storage: ReturnType<typeof createClient>["storage"] }) {
-  if (!job.version) return job.description;
+  if (!job.version) return [job.description];
   if (
     !job.path.startsWith(job.firm + "/" + job.doc + "/") ||
     job.path.split("/").some((p) => !p || p === "." || p === ".." || /[\\?#%]/.test(p))
   )
     throw new Unsupported("path");
-  if (!job.digest || !job.size || job.size > fileLimit || !/[.](txt|csv|docx)$/i.test(job.filename))
+  if (
+    !job.digest ||
+    !job.size ||
+    job.size > fileLimit ||
+    !/[.](txt|csv|docx|pdf)$/i.test(job.filename)
+  )
     throw new Unsupported("format");
   const { data, error } = await client.storage.from("legal-documents").download(job.path);
   if (error || !data || data.size !== job.size) throw Error("storage");
@@ -51,7 +58,11 @@ async function read(job: Job, client: { storage: ReturnType<typeof createClient>
     x.toString(16).padStart(2, "0"),
   ).join("");
   if (digest !== job.digest) throw new Unsupported("digest");
-  return extract(new Uint8Array(buffer), job.filename).join("\n");
+  const bytes = new Uint8Array(buffer);
+  if (/\.pdf$/i.test(job.filename)) {
+    return pdfPages(bytes, AbortSignal.timeout(10000));
+  }
+  return [extract(bytes, job.filename).join("\n")];
 }
 async function work(ticket: string) {
   // A gateway JWT alone cannot select a file. Only an unexpired database ticket can.
@@ -66,15 +77,7 @@ async function work(ticket: string) {
   let more = false;
   let stage = "extraction";
   try {
-    const text = (await read(job, service)).trim();
-    if (!text) throw new Unsupported("empty");
-    const pieces: string[] = [];
-    for (let offset = 0; offset < text.length; offset += 800) {
-      const body = text.slice(offset, offset + 900).trim();
-      if (body) pieces.push(body);
-      if (pieces.length > 512) throw new Unsupported("too_large");
-      if (offset + 900 >= text.length) break;
-    }
+    const pieces = passages(await read(job, service));
     const batch = pieces.slice(job.offset, job.offset + 2);
     more = job.offset + batch.length < pieces.length;
     stage = "embedding";

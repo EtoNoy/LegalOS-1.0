@@ -24,9 +24,21 @@ function dateKey(day: string, month: string, year?: string) {
 
 // Surface potential discrepancies. Explicit anchors prevent comparing unrelated amounts or dates.
 export function compareSources(passages: RetrievedMatterPassage[]) {
+  return analyseSources(passages).comparisons;
+}
+
+export function analyseSources(passages: RetrievedMatterPassage[]) {
+  const timeline: { day: number; minutes: number; sourceId: string; quote: string }[] = [];
   const groups = new Map<string, Group>();
   for (const { source, content } of passages) {
-    function add(kind: Kind, label: string, value: string, normalized: string, quote: string) {
+    function add(
+      kind: Kind,
+      label: string,
+      value: string,
+      normalized: string,
+      quote: string,
+      dayStamp?: number,
+    ) {
       const key = kind + "/" + label;
       const group = groups.get(key) ?? { kind, label, entries: [] as Entry[] };
       if (
@@ -35,6 +47,13 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
         )
       )
         return;
+      if (dayStamp !== undefined)
+        timeline.push({
+          day: dayStamp,
+          minutes: kind === "times" ? Number(normalized) : -1,
+          sourceId: source.sourceId,
+          quote,
+        });
       group.entries.push({
         sourceId: source.sourceId,
         documentId: source.documentId,
@@ -61,6 +80,7 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
         hour + ":" + minute + (meridiem ? " " + meridiem : ""),
         String(h * 60 + Number(minute)),
         match[0],
+        year ? stamp(day!, month!, year) : undefined,
       );
     }
 
@@ -87,10 +107,17 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
       const [, reference, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (date && /\d/.test(reference!))
-        add("due dates", "Invoice " + reference!.toUpperCase(), date, date, match[0]);
+        add(
+          "due dates",
+          "Invoice " + reference!.toUpperCase(),
+          date,
+          date,
+          match[0],
+          stamp(day!, month!, year!),
+        );
     }
   }
-  return [...groups.values()]
+  const comparisons = [...groups.values()]
     .flatMap(({ kind, label, entries }) => {
       if (new Set(entries.map((row) => row.documentId)).size < 2) return [];
       return [
@@ -103,4 +130,15 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
       ];
     })
     .sort((a, b) => Number(b.conflict) - Number(a.conflict));
+  timeline.sort((a, b) => a.day - b.day || a.minutes - b.minutes);
+  return { comparisons, timeline: timeline.map(({ sourceId, quote }) => ({ sourceId, quote })) };
+}
+
+// Only called after dateKey validates the calendar date. No local timezone conversion.
+function stamp(day: string, month: string, year: string) {
+  return (
+    Number(year) * 10000 +
+    (months.findIndex((name) => name.toLowerCase() === month.toLowerCase()) + 1) * 100 +
+    Number(day)
+  );
 }

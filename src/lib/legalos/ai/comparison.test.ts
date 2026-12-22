@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { compareSources } from "./comparison";
+import { analyseSources, compareSources } from "./comparison";
 import { rank } from "./extraction";
 import { indexedSearch } from "./indexed.server";
 import { createClient } from "@supabase/supabase-js";
@@ -106,4 +106,25 @@ it("flags invoice total differences without rounding cents", () => {
       ),
     )[0]?.conflict,
   ).toBe(true);
+});
+
+it("orders dated claims without inferring years, resolving conflicts or duplicating overlaps", () => {
+  const a = entry("1:00 pm", "2 March 2026");
+  const b = entry("09:00", "2 March 2026");
+  const due = "Invoice 82 due on 30 December 2025";
+  const hits = rank(
+    [
+      document("a", [a, a, entry("08:00"), due].join(" ")),
+      document("b", b + " " + entry("12:00", "29 February 2026")),
+    ],
+    "interview",
+  );
+  const { timeline, comparisons } = analyseSources(hits);
+  expect(timeline.map((t) => t.quote)).toEqual([due, b.slice(4, -1), a.slice(4, -1)]);
+  expect(timeline.map((t) => t.sourceId)).toEqual([
+    hits[0]!.source.sourceId,
+    hits[1]!.source.sourceId,
+    hits[0]!.source.sourceId,
+  ]);
+  expect(comparisons[0]?.conflict).toBe(true);
 });
