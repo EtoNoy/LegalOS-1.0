@@ -22,7 +22,8 @@ export const matterAiRequestSchema = z
     prompt: z.string().trim().min(1).max(12_000),
   });
 
-export type MatterAiRequest = z.infer<typeof matterAiRequestSchema>;
+export type MatterAiRequest = z.input<typeof matterAiRequestSchema>;
+export type ParsedMatterAiRequest = z.output<typeof matterAiRequestSchema>;
 export type MatterAiTask = z.infer<typeof matterAiTaskSchema>;
 
 export const aiSourceReferenceSchema = z
@@ -103,7 +104,7 @@ export type MatterAiResult = {
 export interface MatterAiDependencies {
   /** Must verify active firm membership and matter ethical-wall access. */
   resolveAuthorisedContext(
-    request: MatterAiRequest,
+    request: ParsedMatterAiRequest,
   ): Promise<AuthorisedMatterAiContext>;
   /** Must query only the document index for the authorised matter. */
   retrieveMatterPassages(
