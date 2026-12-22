@@ -11,6 +11,7 @@ const rows = z
       version: z.uuid().nullable(),
       version_number: z.number().int().nullable(),
       body: z.string().min(1).max(1200),
+      page_number: z.number().int().min(1).max(50).nullish(),
       ordinal: z.number().int().positive(),
     }),
   )
@@ -46,6 +47,7 @@ export async function indexedSearch(
     const doc = docs.data.find((d) => d.id === row.id && d.current_version_id === row.version);
     if (!doc || (!row.version && !doc.description?.includes(row.body)))
       throw Error("Source changed");
+    const page = row.version ? (row.page_number ?? null) : null;
     return {
       firmId,
       matterId,
@@ -56,9 +58,11 @@ export async function indexedSearch(
         documentVersionId: row.version,
         chunkId: row.generation + "/" + row.ordinal,
         documentName: doc.name + (row.version ? " · v" + row.version_number : ""),
-        pageStart: null,
-        pageEnd: null,
-        heading: (row.version ? "File excerpt " : "Register description · excerpt ") + row.ordinal,
+        pageStart: page,
+        pageEnd: page,
+        heading: page
+          ? "Page " + page + " · excerpt " + row.ordinal
+          : (row.version ? "File excerpt " : "Register description · excerpt ") + row.ordinal,
       },
     };
   });

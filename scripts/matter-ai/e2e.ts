@@ -71,8 +71,17 @@ async function upload(name: string, mime: string, bytes: Buffer) {
 }
 const text = Buffer.from("The interview was held in Melbourne. The witness arrived at noon.");
 const doc = await upload("Interview.txt", "text/plain", text);
-const ask = (prompt: string, generate = false) =>
-  search(lawyer.db, lawyer.id, { firmId, matterId, prompt, generate }, AbortSignal.timeout(30000));
+const ask = async (prompt: string, generate = false) => {
+  const query = (generate: boolean, reviewed?: string) =>
+    search(
+      lawyer.db,
+      lawyer.id,
+      { firmId, matterId, prompt, generate, reviewed },
+      AbortSignal.timeout(30000),
+    );
+  const preview = await query(false);
+  return generate ? query(true, preview.evidenceId) : preview;
+};
 const response = await ask("Where was the interview held?", true);
 assert.ok(response.answer?.includes("Melbourne"));
 assert.deepEqual(response.cited, ["S1"]);

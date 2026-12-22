@@ -11,6 +11,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 const result = {
+  evidenceId: "a".repeat(64),
   searched: 1,
   total: 2,
   more: true,
@@ -51,6 +52,7 @@ it("separates search and generation, displays coverage and downloads the cited r
   fireEvent.click(screen.getByText("Generate answer"));
   await screen.findByText("Review this");
   expect(search.mock.calls[1]?.[0].data.generate).toBe(true);
+  expect(search.mock.calls[1]?.[0].data.reviewed).toBe(result.evidenceId);
   fireEvent.click(screen.getByText("Download cited version"));
   expect(download).toHaveBeenCalledWith({ data: { firmId: "f", versionId: "v2" } });
   expect(await screen.findByRole("alert")).not.toHaveTextContent("private path");
@@ -109,4 +111,15 @@ it("links the recorded chronology back to retrieved evidence", async () => {
   expect(list.textContent).toMatch(/Invoice 14.*Hearing started/);
   expect(list.querySelector("a")).toHaveAttribute("href", "#matter-source-S1");
   expect(document.getElementById("matter-source-S1")).toBeTruthy();
+});
+
+it("clears reviewed evidence and question when changing matters", async () => {
+  search.mockResolvedValueOnce(result);
+  const view = render(<MatterSearch firmId="f" matterId="a" />);
+  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "witness" } });
+  fireEvent.click(screen.getByText("Search documents"));
+  await screen.findByText("Witness statement");
+  view.rerender(<MatterSearch firmId="f" matterId="b" />);
+  expect(screen.queryByText("Witness statement")).toBeNull();
+  expect(screen.getByLabelText("Question or keywords")).toHaveValue("");
 });

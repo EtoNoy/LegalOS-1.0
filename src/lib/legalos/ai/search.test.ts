@@ -49,15 +49,16 @@ function fixture(deny = "", content = "abc", citation = "S1") {
   vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "test");
   vi.stubEnv("LOVABLE_API_KEY", "synthetic");
   const phases: string[] = [];
+  let version = "v";
   const request = vi.fn<typeof fetch>(async (url, options) => {
     const path = new URL(String(url)).pathname;
     if (path.endsWith("/matters")) return Response.json({ id: matterId });
     if (path.endsWith("/documents"))
-      return Response.json([{ id: "d", name: "Private", current_version_id: "v" }]);
+      return Response.json([{ id: "d", name: "Private", current_version_id: version }]);
     if (path.endsWith("/document_versions"))
       return Response.json([
         {
-          id: "v",
+          id: version,
           version_number: 1,
           document_id: "d",
           original_filename: "a.txt",
@@ -69,7 +70,7 @@ function fixture(deny = "", content = "abc", citation = "S1") {
     if (path.endsWith("/record_matter_ai_access")) {
       const phase = JSON.parse(String(options?.body))._phase;
       phases.push(phase);
-      return phase === deny
+      return phase === deny && (phase !== "return" || phases.includes("gateway"))
         ? Response.json({ message: "Denied" }, { status: 403 })
         : Response.json("receipt");
     }
@@ -88,18 +89,31 @@ function fixture(deny = "", content = "abc", citation = "S1") {
     }),
   );
   vi.stubGlobal("fetch", provider);
+  const query = (prompt: string, generate: boolean, reviewed?: string) =>
+    search(
+      client,
+      "actor",
+      { firmId, matterId, prompt, generate, reviewed },
+      new AbortController().signal,
+    );
   return {
+    query,
+    replaceVersion: () => {
+      version = "new-version";
+    },
     phases,
     request,
     provider,
-    run: (prompt = "abc", generate = true) =>
-      search(client, "actor", { firmId, matterId, prompt, generate }, new AbortController().signal),
+    run: async (prompt = "abc", generate = true) => {
+      const preview = await query(prompt, false);
+      return generate ? query(prompt, true, preview.evidenceId) : preview;
+    },
   };
 }
 it("checks all phases and withholds filenames from the model", async () => {
   const f = fixture();
   expect(await f.run()).toMatchObject({ cited: ["S1"], answer: "Supported" });
-  expect(f.phases).toEqual(["read", "gateway", "return"]);
+  expect(f.phases).toEqual(["read", "return", "read", "gateway", "return"]);
   expect(JSON.stringify(f.provider.mock.calls)).not.toContain("Private");
 });
 it.each(["read", "gateway", "return"])("fails closed on %s revocation", async (phase) => {
@@ -171,4 +185,27 @@ it("rejects a missing semantic score and disallows short worker tokens", async (
       "query",
     ),
   ).rejects.toThrow();
+});
+
+it("prevents model calls for missing, superseded or unrelated evidence", async () => {
+  const f = fixture();
+  const preview = await f.query("abc", false);
+  await expect(f.query("abc", true)).rejects.toThrow("Evidence changed");
+  await expect(f.query("abc", true, "f".repeat(64))).rejects.toThrow("Evidence changed");
+  await expect(f.query("abc?", true, preview.evidenceId)).rejects.toThrow("Evidence changed");
+  vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "different");
+  await expect(f.query("abc", true, preview.evidenceId)).rejects.toThrow("Evidence changed");
+  expect(f.provider).not.toHaveBeenCalled();
+  expect(f.phases).not.toContain("gateway");
+});
+
+it("requires fresh review when identical text is uploaded as a new version", async () => {
+  const f = fixture();
+  const first = await f.query("abc", false);
+  f.replaceVersion();
+  await expect(f.query("abc", true, first.evidenceId)).rejects.toThrow("Evidence changed");
+  expect(f.provider).not.toHaveBeenCalled();
+  const latest = await f.query("abc", false);
+  expect(latest.evidenceId).not.toBe(first.evidenceId);
+  expect((await f.query("abc", true, latest.evidenceId)).answer).toBe("Supported");
 });

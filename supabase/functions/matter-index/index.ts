@@ -81,7 +81,9 @@ async function work(ticket: string) {
     const batch = pieces.slice(job.offset, job.offset + 2);
     more = job.offset + batch.length < pieces.length;
     stage = "embedding";
-    for (const body of batch) chunks.push({ body, embedding: await embed(body) });
+    const pdf = job.version && /[.]pdf$/i.test(job.filename);
+    for (const { body, page } of batch)
+      chunks.push({ body, page: pdf ? page : null, embedding: await embed(body) });
   } catch (e) {
     failure =
       e instanceof Unsupported

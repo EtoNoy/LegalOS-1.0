@@ -12,7 +12,13 @@ import { createMatterAiService } from "./matter-ai";
 import type { MatterAiResult } from "./contracts";
 
 type Client = SupabaseClient<Database>;
-type Request = { firmId: string; matterId: string; prompt: string; generate: boolean };
+type Request = {
+  firmId: string;
+  matterId: string;
+  prompt: string;
+  generate: boolean;
+  reviewed?: string | undefined;
+};
 const active = new Set<string>();
 
 async function read(
@@ -201,6 +207,22 @@ export async function search(client: Client, userId: string, input: Request, sig
     }
     const hybrid = local ? await local.rank(firmId + "/" + matterId, files, prompt) : null;
     const passages = useIndex ? indexed : (hybrid?.passages ?? rank(files, prompt));
+    // A consistency check only. Access checks still run independently for each request.
+    const evidenceId = bytesToHex(
+      sha256(
+        new TextEncoder().encode(
+          JSON.stringify([
+            firmId,
+            matterId,
+            userId,
+            prompt,
+            local ? ["local"] : ["gateway", model ?? null],
+            passages,
+          ]),
+        ),
+      ),
+    );
+    if (generate && input.reviewed !== evidenceId) throw Error("Evidence changed");
     const { comparisons, timeline } = analyseSources(passages);
     const allowInference =
       passages.every((p) => !!p.source.documentVersionId) && !comparisons.some((c) => c.conflict);
@@ -238,6 +260,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     return {
       matter: matter.data,
       passages,
+      evidenceId,
       answer: result?.answer ?? null,
       cited: result?.citations.map((c) => c.source.sourceId) ?? [],
       searched: files.length,

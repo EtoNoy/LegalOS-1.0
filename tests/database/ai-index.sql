@@ -32,10 +32,20 @@ begin
  update documents set status='archived' where id=md5('source')::uuid;
  if exists(select from private.ai_chunks) or exists(select from private.ai_jobs) then raise exception 'archive retained chunks';end if;
  insert into document_versions(firm_id,document_id,version_number,storage_path,original_filename,uploaded_by,status,content_sha256,file_size)
- select firm_id,id,5,firm_id||'/'||id||'/5.txt','Revision.txt',auth.uid(),'available',repeat('a',64),12 from documents where id=md5('doc')::uuid;
+ select firm_id,id,5,firm_id||'/'||id||'/5.pdf','Revision.pdf',auth.uid(),'available',repeat('a',64),12 from documents where id=md5('doc')::uuid;
  update documents set current_version_id=(select id from document_versions where version_number=5) where id=md5('doc')::uuid;
  if not exists(select from private.ai_jobs where document_id=md5('doc')::uuid and state='queued' and version_id is not null) then raise exception 'version did not enqueue';end if;
  if public.ai_coverage(md5('firm')::uuid,md5('matter')::uuid)->>'pending' is distinct from '1' then raise exception 'missing pending';end if;
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+ work:=public.ai_claim(token);
+ payload:=jsonb_build_array(jsonb_build_object('body','Hearing notice','embedding',q,'page',51));
+ begin
+  perform public.ai_finish((work->>'lease')::uuid,payload,null);
+  raise exception 'invalid page accepted';
+ exception when check_violation then null; end;
+ payload:=jsonb_set(payload,'{0,page}','3');
+ if not public.ai_finish((work->>'lease')::uuid,payload,null) then raise exception 'page completion';end if;
+ if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->>'page_number' is distinct from '3' then raise exception 'page citation';end if;
  update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
  if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
  if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;

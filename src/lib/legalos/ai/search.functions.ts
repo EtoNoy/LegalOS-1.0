@@ -9,6 +9,10 @@ const schema = z.strictObject({
   matterId: z.uuid(),
   prompt: z.string().trim().min(1).max(500),
   generate: z.boolean(),
+  reviewed: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 export const searchMatter = createServerFn({ method: "POST" })
   .middleware([attachFirmSession, requireSupabaseAuth])

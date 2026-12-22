@@ -5,6 +5,10 @@ import { searchMatter } from "@/lib/legalos/ai/search.functions";
 import { createFirmDocumentVersionDownloadUrl } from "@/lib/legalos/firm.functions";
 
 export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: string }) {
+  return <MatterSearchSession key={firmId + "/" + matterId} firmId={firmId} matterId={matterId} />;
+}
+
+function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: string }) {
   const search = useServerFn(searchMatter);
   const download = useServerFn(createFirmDocumentVersionDownloadUrl);
   const [question, setQuestion] = useState("");
@@ -22,12 +26,22 @@ export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: s
     try {
       setResult(
         await search({
-          data: { firmId, matterId, prompt: question, generate },
+          data: {
+            firmId,
+            matterId,
+            prompt: question,
+            generate,
+            ...(generate ? { reviewed: result?.evidenceId } : {}),
+          },
           signal: controller.signal,
         }),
       );
     } catch {
-      setError("Search unavailable. Check your matter access and test workspace configuration.");
+      setError(
+        generate
+          ? "Answer unavailable. Search again and review the current sources before retrying."
+          : "Search unavailable. Check your matter access and test workspace configuration.",
+      );
     } finally {
       setBusy(false);
     }

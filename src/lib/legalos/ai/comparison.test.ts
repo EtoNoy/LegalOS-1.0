@@ -46,6 +46,7 @@ it("checks current versions under the requested matter before returning hosted h
     version_number: 1,
     body: "Evidence",
     ordinal: 1,
+    page_number: null as number | null,
   };
   const request = vi.fn<typeof fetch>(async (url) => {
     if (String(url).includes("/functions/v1/")) return Response.json([result]);
@@ -60,6 +61,16 @@ it("checks current versions under the requested matter before returning hosted h
   });
   const run = () => indexedSearch(db, firmId, matterId, "Evidence", new AbortController().signal);
   expect((await run())[0]?.source.documentVersionId).toBe(version);
+  expect((await run())[0]?.source.heading).toBe("File excerpt 1");
+  result.page_number = 3;
+  expect((await run())[0]?.source).toMatchObject({
+    pageStart: 3,
+    pageEnd: 3,
+    heading: "Page 3 · excerpt 1",
+  });
+  result.page_number = 51;
+  await expect(run()).rejects.toThrow();
+  result.page_number = null;
   result.version = crypto.randomUUID();
   await expect(run()).rejects.toThrow("Source changed");
 });
