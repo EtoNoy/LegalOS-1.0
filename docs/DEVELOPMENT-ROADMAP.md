@@ -194,7 +194,7 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
-- [ ] Define a server-only AI orchestration service and typed task interface.
+- [ ] Define a server-only AI orchestration service and typed task interface. (Provider-neutral contracts and a matter-scoped orchestration foundation are now in the initial implementation branch; authenticated server wiring remains open.)
 - [ ] Define provider adapters (initial candidates: OpenAI and Anthropic) without exposing provider secrets to the browser.
 - [ ] Define firm-level provider configuration and model/task routing.
 - [ ] Define a permission-aware context assembly service for clients, matters, documents and firm records.
@@ -206,6 +206,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 - [ ] Add AI audit events, usage metering, cost limits, quotas, latency/error metrics and safe retries.
 - [ ] Create evaluation datasets and regression tests using synthetic or approved redacted legal material.
 - [ ] Add user controls for provider/model selection where appropriate; do not expose unsafe technical complexity.
+
+**Initial implementation:** `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` records the provider-flexible, firm-wide target and matter-first vertical slice. The initial branch adds provider-neutral contracts and a testable matter orchestration core. It does not yet connect a provider, document index, database, UI or audit store.
 
 **Exit criteria:** A user can make a controlled test request and receive a source-grounded result from authorised context; unauthorised and ethical-wall-restricted material is never included; costs, errors and provenance are observable.
 
