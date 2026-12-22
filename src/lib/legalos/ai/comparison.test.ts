@@ -47,6 +47,8 @@ it("checks current versions under the requested matter before returning hosted h
     body: "Evidence",
     ordinal: 1,
     page_number: null as number | null,
+    is_ocr: false,
+    opening: { kind: "Witness statement", reference: "TEST-420", page: 1, ocr: true },
   };
   const request = vi.fn<typeof fetch>(async (url) => {
     if (String(url).includes("/functions/v1/")) return Response.json([result]);
@@ -68,6 +70,12 @@ it("checks current versions under the requested matter before returning hosted h
     pageEnd: 3,
     heading: "Page 3 · excerpt 1",
   });
+  expect((await run())[0]?.opening).toEqual(result.opening);
+  result.is_ocr = true;
+  expect((await run())[0]?.source.heading).toBe("OCR · Page 3 · excerpt 1");
+  result.page_number = null;
+  await expect(run()).rejects.toThrow("Missing OCR page");
+  result.is_ocr = false;
   result.page_number = 51;
   await expect(run()).rejects.toThrow();
   result.page_number = null;
@@ -138,4 +146,29 @@ it("orders dated claims without inferring years, resolving conflicts or duplicat
     hits[0]!.source.sourceId,
   ]);
   expect(comparisons[0]?.conflict).toBe(true);
+});
+
+it("reports conflicting times across pages of one file without treating repeats as corroboration", () => {
+  const a = rank([document("a", entry("09:00", "12 May 2026"))], "interview")[0]!;
+  const b = {
+    ...a,
+    content: entry("09:45", "12 May 2026"),
+    source: { ...a.source, sourceId: "S2", pageStart: 2, pageEnd: 2 },
+  };
+  expect(compareSources([a, a])).toEqual([]);
+  expect(compareSources([a, b])).toMatchObject([
+    { withinDocument: true, conflict: true, entries: [{ sourceId: "S1" }, { sourceId: "S2" }] },
+  ]);
+});
+it("separates issue dates from payment deadlines and compares equivalent references", () => {
+  const hits = rank(
+    [
+      document("a", "Invoice F-21 issued on 1 March 2026. Invoice F-21 due on 30 March 2026."),
+      document("b", "Invoice #f-21 was issued 3 March 2026."),
+    ],
+    "invoice",
+  );
+  expect(compareSources(hits)).toMatchObject([
+    { kind: "issue dates", conflict: true, withinDocument: false },
+  ]);
 });

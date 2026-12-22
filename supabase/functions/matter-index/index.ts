@@ -37,7 +37,11 @@ type Job = {
   description: string;
 };
 
-async function read(job: Job, client: { storage: ReturnType<typeof createClient>["storage"] }) {
+async function read(
+  job: Job,
+  scanned: Set<number>,
+  client: { storage: ReturnType<typeof createClient>["storage"] },
+) {
   if (!job.version) return [job.description];
   if (
     !job.path.startsWith(job.firm + "/" + job.doc + "/") ||
@@ -60,7 +64,17 @@ async function read(job: Job, client: { storage: ReturnType<typeof createClient>
   if (digest !== job.digest) throw new Unsupported("digest");
   const bytes = new Uint8Array(buffer);
   if (/\.pdf$/i.test(job.filename)) {
-    return pdfPages(bytes, AbortSignal.timeout(10000));
+    const pages = await pdfPages(bytes.slice(), AbortSignal.timeout(10000));
+    const missing = pages.flatMap((text, i) => (text.trim() ? [] : [i]));
+    if (missing.length) {
+      const { recognise } = await import("./ocr.ts");
+      const recovered = await recognise(bytes, missing);
+      missing.forEach((i, n) => {
+        pages[i] = recovered[n]!;
+        scanned.add(i + 1);
+      });
+    }
+    return pages;
   }
   return [extract(bytes, job.filename).join("\n")];
 }
@@ -77,13 +91,19 @@ async function work(ticket: string) {
   let more = false;
   let stage = "extraction";
   try {
-    const pieces = passages(await read(job, service));
+    const scanned = new Set<number>();
+    const pieces = passages(await read(job, scanned, service));
     const batch = pieces.slice(job.offset, job.offset + 2);
     more = job.offset + batch.length < pieces.length;
     stage = "embedding";
     const pdf = job.version && /[.]pdf$/i.test(job.filename);
     for (const { body, page } of batch)
-      chunks.push({ body, page: pdf ? page : null, embedding: await embed(body) });
+      chunks.push({
+        body,
+        ocr: scanned.has(page),
+        page: pdf ? page : null,
+        embedding: await embed(body),
+      });
   } catch (e) {
     failure =
       e instanceof Unsupported

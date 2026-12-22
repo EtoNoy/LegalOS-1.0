@@ -7,7 +7,7 @@ type Entry = {
   normalized: string;
   quote: string;
 };
-type Kind = "times" | "totals" | "due dates";
+type Kind = "times" | "totals" | "due dates" | "issue dates";
 type Group = { kind: Kind; label: string; entries: Entry[] };
 
 const months =
@@ -101,14 +101,14 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       );
     }
     const deadlines = content.matchAll(
-      /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?due\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
+      /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     );
     for (const match of deadlines) {
-      const [, reference, day, month, year] = match;
+      const [, reference, action, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (date && /\d/.test(reference!))
         add(
-          "due dates",
+          action!.toLowerCase() === "issued" ? "issue dates" : "due dates",
           "Invoice " + reference!.toUpperCase(),
           date,
           date,
@@ -119,12 +119,15 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
   }
   const comparisons = [...groups.values()]
     .flatMap(({ kind, label, entries }) => {
-      if (new Set(entries.map((row) => row.documentId)).size < 2) return [];
+      const withinDocument = new Set(entries.map((row) => row.documentId)).size === 1;
+      const conflict = new Set(entries.map((row) => row.normalized)).size > 1;
+      if (withinDocument && (!conflict || label.endsWith("(year unspecified)"))) return [];
       return [
         {
           kind,
           label,
-          conflict: new Set(entries.map((row) => row.normalized)).size > 1,
+          conflict,
+          withinDocument,
           entries: entries.map(({ sourceId, value, quote }) => ({ sourceId, value, quote })),
         },
       ];

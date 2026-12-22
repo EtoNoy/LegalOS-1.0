@@ -130,11 +130,18 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {(result.hasOCR || result.partial) && (
+            <p role="status">
+              Some pages may be missing or contain OCR errors. Check the originals. Answer
+              generation is disabled for these results.
+            </p>
+          )}
           {result.comparisons?.map((group) => (
             <article key={group.kind + group.label} className="rounded-lg border p-4">
               <h3>
                 {group.conflict ? "Different recorded" : "Matching recorded"} {group.kind} ·{" "}
                 {group.label}
+                {group.withinDocument ? " · within one document" : ""}
               </h3>
               <ul className="my-3 space-y-2">
                 {group.entries.map((e) => (
@@ -158,8 +165,8 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                 Recorded chronology · {result.timeline.length} entries
               </summary>
               <p className="my-2">
-                Only explicit dates with years from these excerpts are shown. Invoice deadlines have
-                no assumed time. Check each account against its source.
+                Only explicit dates with years from these excerpts are shown. Invoice dates have no
+                assumed time. Check each account against its source.
               </p>
               <ol className="space-y-2">
                 {result.timeline.map((item, i) => (
@@ -196,7 +203,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               descriptions, or when no model is configured.
             </p>
           )}
-          {result.passages.map(({ source, content }) => (
+          {result.passages.map(({ source, content, opening }) => (
             <article
               id={"matter-source-" + source.sourceId}
               key={source.chunkId}
@@ -205,6 +212,32 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               <h3>
                 {source.sourceId} · {source.documentName} · {source.heading}
               </h3>
+              {opening && (
+                <p className="text-sm">
+                  Suggested from {opening.page ? "page " + opening.page : "the opening excerpt"}
+                  {opening.ocr ? " (OCR, verify original)" : ""}
+                  {opening.kind && " · " + opening.kind}
+                  {opening.reference && " · Reference " + opening.reference}
+                </p>
+              )}
+              {result.metadata
+                ?.filter((item) => item.sourceId === source.sourceId)
+                .map((item) => (
+                  <details key={item.sourceId} className="text-sm">
+                    <summary className="cursor-pointer">
+                      Suggested classification and recorded details · {item.fields.length}
+                    </summary>
+                    <p>Extracted from this excerpt. Verify dates and identifiers before use.</p>
+                    <ul>
+                      {item.fields.map((field) => (
+                        <li key={field.label + field.value}>
+                          <strong>{field.label}</strong> · {field.value}{" "}
+                          <span className="text-muted-foreground">“{field.quote}”</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
               <blockquote className="whitespace-pre-wrap break-words">{content}</blockquote>
               {source.documentVersionId && (
                 <Button variant="outline" size="sm" onClick={() => open(source.documentVersionId!)}>

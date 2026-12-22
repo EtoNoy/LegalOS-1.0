@@ -123,3 +123,24 @@ it("clears reviewed evidence and question when changing matters", async () => {
   expect(screen.queryByText("Witness statement")).toBeNull();
   expect(screen.getByLabelText("Question or keywords")).toHaveValue("");
 });
+
+it("presents OCR limitations and attributed metadata beside the source", async () => {
+  search.mockResolvedValueOnce({
+    ...result,
+    hasOCR: true,
+    enabled: false,
+    metadata: [
+      {
+        sourceId: "S1",
+        fields: [
+          { label: "Possible type", value: "witness statement", quote: "Witness statement" },
+        ],
+      },
+    ],
+  });
+  submit();
+  await screen.findByText(/OCR errors/);
+  fireEvent.click(screen.getByText(/Suggested classification/));
+  expect(screen.getByText("Possible type")).toBeVisible();
+  expect(screen.queryByText("Generate answer")).toBeNull();
+});

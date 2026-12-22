@@ -60,6 +60,7 @@ export function chunks(files: Files, query: string) {
               documentVersionId: versionId,
               chunkId: [versionId, start, offset].join("/"),
               documentName: name.slice(0, 500),
+              ocr: file.ocrPages?.includes(start + 1) ?? false,
               pageStart: pdf ? start + 1 : null,
               pageEnd: pdf ? start + 1 : null,
               heading,

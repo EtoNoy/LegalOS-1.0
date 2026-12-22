@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import type { RetrievedMatterPassage } from "./contracts";
+import { openingSchema, type RetrievedMatterPassage } from "./contracts";
 
 const rows = z
   .array(
@@ -11,6 +11,8 @@ const rows = z
       version: z.uuid().nullable(),
       version_number: z.number().int().nullable(),
       body: z.string().min(1).max(1200),
+      opening: openingSchema.nullish(),
+      is_ocr: z.boolean().optional(),
       page_number: z.number().int().min(1).max(50).nullish(),
       ordinal: z.number().int().positive(),
     }),
@@ -48,20 +50,23 @@ export async function indexedSearch(
     if (!doc || (!row.version && !doc.description?.includes(row.body)))
       throw Error("Source changed");
     const page = row.version ? (row.page_number ?? null) : null;
+    if (row.is_ocr && !page) throw Error("Missing OCR page");
     return {
       firmId,
       matterId,
       content: row.body,
+      ...(row.version && row.opening ? { opening: row.opening } : {}),
       source: {
         sourceId: "S" + (i + 1),
         documentId: row.id,
         documentVersionId: row.version,
         chunkId: row.generation + "/" + row.ordinal,
         documentName: doc.name + (row.version ? " · v" + row.version_number : ""),
+        ocr: row.is_ocr ?? false,
         pageStart: page,
         pageEnd: page,
         heading: page
-          ? "Page " + page + " · excerpt " + row.ordinal
+          ? (row.is_ocr ? "OCR · " : "") + "Page " + page + " · excerpt " + row.ordinal
           : (row.version ? "File excerpt " : "Register description · excerpt ") + row.ordinal,
       },
     };

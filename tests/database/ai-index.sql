@@ -38,7 +38,7 @@ begin
  if public.ai_coverage(md5('firm')::uuid,md5('matter')::uuid)->>'pending' is distinct from '1' then raise exception 'missing pending';end if;
  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
  work:=public.ai_claim(token);
- payload:=jsonb_build_array(jsonb_build_object('body','Hearing notice','embedding',q,'page',51));
+ payload:=jsonb_build_array(jsonb_build_object('body','Witness statement Reference: TEST-420 Hearing notice','embedding',q,'page',51,'ocr',true));
  begin
   perform public.ai_finish((work->>'lease')::uuid,payload,null);
   raise exception 'invalid page accepted';
@@ -46,6 +46,9 @@ begin
  payload:=jsonb_set(payload,'{0,page}','3');
  if not public.ai_finish((work->>'lease')::uuid,payload,null) then raise exception 'page completion';end if;
  if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->>'page_number' is distinct from '3' then raise exception 'page citation';end if;
+ if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->>'is_ocr' is distinct from 'true' then raise exception 'lost OCR flag';end if;
+ if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->'opening' is distinct from
+ '{"kind":"Witness statement","reference":"TEST-420","page":3,"ocr":true}'::jsonb then raise exception 'opening metadata';end if;
  update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
  if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
  if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;

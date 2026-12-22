@@ -14,13 +14,12 @@ export const matterAiTaskSchema = z.enum([
   "draft",
 ]);
 
-export const matterAiRequestSchema = z
-  .strictObject({
-    firmId: z.uuid(),
-    matterId: z.uuid(),
-    task: matterAiTaskSchema.default("matter_question"),
-    prompt: z.string().trim().min(1).max(12_000),
-  });
+export const matterAiRequestSchema = z.strictObject({
+  firmId: z.uuid(),
+  matterId: z.uuid(),
+  task: matterAiTaskSchema.default("matter_question"),
+  prompt: z.string().trim().min(1).max(12_000),
+});
 
 export type MatterAiRequest = z.input<typeof matterAiRequestSchema>;
 export type ParsedMatterAiRequest = z.output<typeof matterAiRequestSchema>;
@@ -36,18 +35,24 @@ export const aiSourceReferenceSchema = z
     pageStart: z.number().int().positive().nullable(),
     pageEnd: z.number().int().positive().nullable(),
     heading: z.string().max(500).nullable(),
+    ocr: z.boolean().optional(),
   })
   .refine(
     (source) =>
-      source.pageStart === null ||
-      source.pageEnd === null ||
-      source.pageEnd >= source.pageStart,
+      source.pageStart === null || source.pageEnd === null || source.pageEnd >= source.pageStart,
     { message: "Source page range is invalid." },
   );
 
 export type AiSourceReference = z.infer<typeof aiSourceReferenceSchema>;
 
+export const openingSchema = z.strictObject({
+  kind: z.string().min(1).max(80).nullable(),
+  reference: z.string().min(1).max(40).nullable(),
+  page: z.number().int().positive().max(50).nullable(),
+  ocr: z.boolean(),
+});
 export type RetrievedMatterPassage = {
+  opening?: z.infer<typeof openingSchema>;
   firmId: string;
   matterId: string;
   source: AiSourceReference;
@@ -103,9 +108,7 @@ export type MatterAiResult = {
 
 export interface MatterAiDependencies {
   /** Must verify active firm membership and matter ethical-wall access. */
-  resolveAuthorisedContext(
-    request: ParsedMatterAiRequest,
-  ): Promise<AuthorisedMatterAiContext>;
+  resolveAuthorisedContext(request: ParsedMatterAiRequest): Promise<AuthorisedMatterAiContext>;
   /** Must query only the document index for the authorised matter. */
   retrieveMatterPassages(
     context: AuthorisedMatterAiContext,

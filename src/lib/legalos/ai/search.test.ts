@@ -209,3 +209,48 @@ it("requires fresh review when identical text is uploaded as a new version", asy
   expect(latest.evidenceId).not.toBe(first.evidenceId);
   expect((await f.query("abc", true, latest.evidenceId)).answer).toBe("Supported");
 });
+
+it("preserves OCR provenance separately from the displayed page heading", () => {
+  const hits = rank(
+    [
+      {
+        file: { ...file, filename: "mixed.pdf", ocrPages: [2] },
+        lines: ["Witness one", "Witness two"],
+      },
+    ],
+    "witness",
+  );
+  expect(hits.map((p) => [p.source.pageStart, p.source.ocr])).toEqual([
+    [1, false],
+    [2, true],
+  ]);
+});
+
+it("blocks generation on unverified OCR even when the supplied review digest matches", async () => {
+  const f = fixture();
+  vi.stubEnv("LEGALOS_HOSTED_INDEX", "1");
+  const hosted = await import("./indexed.server");
+  const coverage = vi
+    .spyOn(hosted, "coverageForMatter")
+    .mockResolvedValue({ total: 1, ready: 1, pending: 0, failed: 0 });
+  const matches = vi
+    .spyOn(hosted, "indexedSearch")
+    .mockResolvedValue(
+      rank(
+        [{ file: { ...file, filename: "a.pdf", ocrPages: [1] }, lines: ["Witness statement"] }],
+        "witness",
+      ),
+    );
+  try {
+    const preview = await f.query("witness", false);
+    expect(preview).toMatchObject({ enabled: false, hasOCR: true });
+    await expect(f.query("witness", true, preview.evidenceId)).rejects.toThrow(
+      "Review the sources first",
+    );
+    expect(f.phases).not.toContain("gateway");
+    expect(f.provider).not.toHaveBeenCalled();
+  } finally {
+    coverage.mockRestore();
+    matches.mockRestore();
+  }
+});

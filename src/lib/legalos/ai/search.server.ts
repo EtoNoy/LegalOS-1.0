@@ -1,3 +1,4 @@
+import { describeEvidence } from "./metadata";
 import { indexedSearch, coverageForMatter } from "./indexed.server";
 import { analyseSources } from "./comparison";
 import { localAI } from "./local.server";
@@ -164,6 +165,7 @@ export async function search(client: Client, userId: string, input: Request, sig
               ? [""]
               : extract(bytes, v.original_filename);
           const ocrPages: number[] = [];
+          if (!local && pdf && lines.some((line) => !line.trim())) incompleteOCR = true;
           if (local && (pdf || image)) {
             for (let i = 0; i < lines.length; i++) {
               if (lines[i]!.trim()) continue;
@@ -224,8 +226,13 @@ export async function search(client: Client, userId: string, input: Request, sig
     );
     if (generate && input.reviewed !== evidenceId) throw Error("Evidence changed");
     const { comparisons, timeline } = analyseSources(passages);
+    const hasOCR = passages.some((p) => p.source.ocr === true);
     const allowInference =
-      passages.every((p) => !!p.source.documentVersionId) && !comparisons.some((c) => c.conflict);
+      !hasOCR &&
+      !incompleteOCR &&
+      !hybrid?.partial &&
+      passages.every((p) => !!p.source.documentVersionId) &&
+      !comparisons.some((c) => c.conflict);
     if (generate && !allowInference) throw Error("Review the sources first");
     let result: MatterAiResult | null = null;
     if (generate) {
@@ -261,6 +268,8 @@ export async function search(client: Client, userId: string, input: Request, sig
       matter: matter.data,
       passages,
       evidenceId,
+      hasOCR,
+      metadata: passages.map(describeEvidence).filter((item) => item !== null),
       answer: result?.answer ?? null,
       cited: result?.citations.map((c) => c.source.sourceId) ?? [],
       searched: files.length,
