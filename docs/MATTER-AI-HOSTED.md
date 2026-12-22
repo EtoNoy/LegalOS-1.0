@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 5), pgvector, pg_net and pg_cron. The application changes live on `work/matter-document-search`. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 6), pgvector, pg_net and pg_cron. The application changes live on `work/matter-document-search`. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 
@@ -11,12 +11,13 @@ The hosted database has these forward migrations.
 | 20261222120100 | Private jobs, chunks, opt-in and dispatch configuration, HNSW cosine index and access-checked retrieval |
 | 20261222120200 | Batch offsets, retries and atomic visibility |
 | 20261222120300 | Private document refresh, version eligibility and authenticated coverage |
+| 20261222205851 | Optional physical PDF page on private excerpts and in authenticated results |
 
 ## How it works
 
 1. A document insert, matter move, status or description change, or current version switch invalidates the old job and its chunks in the same transaction. Eligible records in an enabled firm receive a new generation. Unfiled and archived records are excluded. A fileless register description is labelled separately and has no download or external generation.
 2. Once a minute the scheduler dispatches up to four due jobs using short-lived random tickets. Workers claim one ticket once. Only the service role may claim or finish. The request cannot specify a Storage path. The database resolves the version and the worker checks path, size and SHA-256 before extraction. Do not log tickets or document contents.
-3. Digital PDF, TXT, CSV and the main story in DOCX are read up to 1 MiB. DOCX expansion is bounded to 2 MiB for the story. PDFs are limited to 50 pages and 1 MiB of extracted text. Each passage stays within one page. A page with no extractable text, including a blank separator, fails the entire hosted job. A page with only a text header may still omit scanned content. Check the original. Hosted citations identify the version and excerpt ordinal without a page number. English GTE-small produces 384-dimensional vectors from overlapping excerpts of up to 900 characters. At most 512 excerpts are accepted. Each invocation rereads the source and embeds two passages. A 37-passage file takes 19 successful invocations. A larger batch exhausted hosted CPU during testing. The temporary faster verification schedule has been restored to one minute.
+3. Digital PDF, TXT, CSV and the main story in DOCX are read up to 1 MiB. DOCX expansion is bounded to 2 MiB for the story. PDFs are limited to 50 pages and 1 MiB of extracted text. Each passage stays within one page. A page with no extractable text, including a blank separator, fails the entire hosted job. A page with only a text header may still omit scanned content. Check the original. Worker v6 records the physical PDF page (starting at one) with each excerpt. Printed labels may differ. Older excerpts without metadata show the ordinal alone until refreshed. English GTE-small produces 384-dimensional vectors from overlapping excerpts of up to 900 characters. At most 512 excerpts are accepted. Each invocation rereads the source and embeds two passages. A 37-passage file takes 19 successful invocations. A larger batch exhausted hosted CPU during testing. The temporary faster verification schedule has been restored to one minute.
 4. Worker leases expire after three minutes. Stale completion cannot publish after a change. A batch may be attempted three times. Permanent errors stop immediately. Incomplete chunks are excluded from search until the final batch commits. Existing rows can remain in a failed generation until refresh or removal.
 5. Queries require a signed-in owner or solicitor, current active membership, an accessible matter and accessible documents. The service role is reserved for the worker. `ai_match` ranks up to 48 vector candidates with lexical evidence and returns up to eight excerpts, favouring distinct documents. The application checks current document links and versions again. Coverage shows ready, pending, failed and total non-archived records. Ineligible records may appear only in the total.
 6. The web branch lists explicit event starts and invoice due dates in chronological order when at least two statements include a year. It links back to excerpts and does not write to the matter chronology. Same-day deadlines appear before timed events for display only. The UI highlights explicit differences and agreements in start times by event and date, and invoice totals and due dates by reference. Bare dollar amounts stay separate from AUD. Comparisons include quotations and source links. A possible conflict suppresses generation. Similar events or reused invoice numbers can be unrelated. The checks cannot determine which account is correct, and they miss paraphrases and facts outside retrieved passages.
@@ -46,3 +47,11 @@ The hosted worker and authenticated database retrieval were exercised separately
 ## Version 5 checks
 
 A generated digital PDF was read in Deno. Tests cover extraction across two pages, rejection of an additional blank page, Unicode boundaries and the excerpt limit. The deployed worker files matched the source and the scheduler rebuilt the synthetic attendance description on its first attempt. This exercises the worker and embeddings. Verify the PDF-specific path separately using a small text PDF in the opted-in synthetic matter. Check its current version, ready state and excerpt count, then compare a unique phrase against the original. Use a blank-page fixture to check that no partial result publishes.
+
+## Version 6 checks and review behaviour
+
+Worker v6 preserves page identity across batch offsets. The database accepts page numbers from 1 to 50 for PDF versions. It discards page labels for register descriptions and other files. Search sends the physical page to the citation view and model context.
+
+The web branch computes a SHA-256 digest over the requesting user, firm, matter, question, provider selection and ordered passages including revision identities. Generation reruns authorised retrieval and compares the digest before inference. A changed result requires another search. This check does not grant access or prove that a human read a passage. The matter component clears results when changing matter or firm.
+
+A rollback-only hosted database test returned the expected version and page 3 under the authenticated role. The worker separately processed a generated PDF in Deno with simulated services and rejected a wrong digest. A hosted register refresh left four ready records and 43 passages. No hosted PDF was available for a complete Storage test.

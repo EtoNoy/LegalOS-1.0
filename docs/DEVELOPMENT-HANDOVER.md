@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 23 December 2026 (Sydney) — Hosted page citations and review checks
+
+Application commit `2f61f559f2c199d71515a94f4101daaf4ca08100` on `work/matter-document-search` follows 0088043 (CI 51166524655 passed). Check CI on the documentation commit for the final suite.
+
+- Applied 20261222205851_matter_ai_pages.sql to synthetic project lxrairlqtdyfdoasuytw. The ledger contains 112 entries. Added private.ai_chunks.page_number and updated the JSON inside ai_finish and ai_match. Public signatures and access grants are unchanged. No public types changed.
+- Deployed JWT-verified matter-index v6. All five files match source. Refreshed the synthetic attendance record and verified 43 passages across four ready records. An authenticated rollback probe retrieved page 3 and left no document. Anonymous match and authenticated completion remain denied.
+- Updated the hosted adapter, search function, MatterSearch, local E2E script and database and application tests. Generation checks the reviewed evidence digest. Changing matters clears results. See [operations](MATTER-AI-HOSTED.md).
+- Verified 112 isolated migrations, 61 definer signatures, Deno check and simulated PDF processing. The local AI stack and signed-in hosted web flow were not run in this pass.
+- Next test an uploaded digital PDF through hosted Storage, verify signed-in branch search and generation, evaluate isolated OCR and add document classification. No frontend publication or client data.
+
 ## 23 December 2026 (Sydney) — Digital PDF worker and recorded chronology
 
 Application commit `660563e5e2973c79a6385ab1155d6f4b2f8524df` on `work/matter-document-search` follows 753da47 (CI 51147721594 passed). See [hosted operations](MATTER-AI-HOSTED.md) for limits and the remaining Storage check.
