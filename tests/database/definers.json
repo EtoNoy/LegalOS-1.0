@@ -35,6 +35,7 @@
     "record_document_preview_link(uuid, uuid, uuid)",
     "record_document_version_checksum(uuid, uuid, text)",
     "record_invoice_payment(uuid, uuid, bigint, text, date, uuid)",
+    "record_matter_ai_access(uuid, uuid, uuid[], text)",
     "record_matter_time_entry(uuid, uuid, text, integer, date, boolean)",
     "record_sign_in()",
     "review_matter_requirement_template_item(uuid, uuid, uuid, integer, text)",

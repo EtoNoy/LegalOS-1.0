@@ -1,3 +1,4 @@
+import { MatterSearch } from "./matter-search";
 import { CostReview } from './cost-review';
 import { MatterChronology } from './matter-chronology';
 import { BriefBuilder } from './brief-builder';
@@ -89,7 +90,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterLegalAidReference, setEditMatterLegalAidReference] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'ai' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterDuplicateConfirmed, setMatterDuplicateConfirmed] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
@@ -371,8 +372,9 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}</>}
     </section>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
+      {([{ id: 'overview', label: 'Overview' }, ...(canManage ? [{ id: 'ai' as const, label: 'Matter AI' }] : []), { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
+    {canManage && activeMatterId && focusedMatter && activeMatterTab === "ai" && <MatterSearch key={[userId,firmId,activeMatterId].join('-')} firmId={firmId} matterId={activeMatterId}/>}
     {!activeMatterId && <ClientMatterFinder firmId={firmId} clientId={clientId} action="Open workspace" choose={item=>{setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);setOpenedMatterId(item.id);setActiveMatterTab("overview");}}/>}
     {!activeMatterId && <ProfilePages label="Matters" offset={matterOffset} size={100} shown={matters.length} total={profile.data.matterCount}
       change={offset => {setMatterOffset(offset);setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);}}/>}

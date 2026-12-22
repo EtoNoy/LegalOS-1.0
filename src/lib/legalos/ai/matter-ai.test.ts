@@ -151,6 +151,7 @@ describe("matter AI foundation", () => {
       prompt: "What does the brief say?",
     });
     expect(result.grounding).toBe("no_sources");
+    expect(provider.generate).not.toHaveBeenCalled();
     expect(result.citations).toEqual([]);
   });
 });

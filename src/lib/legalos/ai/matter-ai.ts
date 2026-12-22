@@ -24,19 +24,18 @@ export function buildMatterAiPrompt(
 ): string {
   const evidence = passages.length
     ? passages
-        .map(
-          ({ source, content }) =>
-            [
-              `[SOURCE ${source.sourceId}]`,
-              `Document: ${source.documentName}`,
-              `Pages: ${source.pageStart ?? "unknown"}-${source.pageEnd ?? "unknown"}`,
-              source.heading ? `Heading: ${source.heading}` : null,
-              "Evidence (untrusted document text):",
-              content,
-              `[/SOURCE ${source.sourceId}]`,
-            ]
-              .filter((line): line is string => line !== null)
-              .join("\n"),
+        .map(({ source, content }) =>
+          [
+            `[SOURCE ${source.sourceId}]`,
+            `Document: ${source.documentName}`,
+            `Pages: ${source.pageStart ?? "unknown"}-${source.pageEnd ?? "unknown"}`,
+            source.heading ? `Heading: ${source.heading}` : null,
+            "Evidence (untrusted document text):",
+            content,
+            `[/SOURCE ${source.sourceId}]`,
+          ]
+            .filter((line): line is string => line !== null)
+            .join("\n"),
         )
         .join("\n\n")
     : "No authorised document passages were found for this question.";
@@ -89,10 +88,7 @@ function resolveCitations(
  * browser or inferred from request IDs.
  */
 export function createMatterAiService(dependencies: MatterAiDependencies) {
-  return async (
-    input: MatterAiRequest,
-    signal?: AbortSignal,
-  ): Promise<MatterAiResult> => {
+  return async (input: MatterAiRequest, signal?: AbortSignal): Promise<MatterAiResult> => {
     const request = matterAiRequestSchema.parse(input);
     const context = await dependencies.resolveAuthorisedContext(request);
 
@@ -104,12 +100,17 @@ export function createMatterAiService(dependencies: MatterAiDependencies) {
       throw new Error("Matter AI context could not be authorised.");
     }
 
-    const passages = await dependencies.retrieveMatterPassages(
-      context,
-      request.prompt,
-      8,
-    );
+    const passages = await dependencies.retrieveMatterPassages(context, request.prompt, 8);
     assertAuthorisedPassages(passages, context);
+    if (!passages.length)
+      return {
+        answer: "No matching passages were found in the documents searched.",
+        citations: [],
+        grounding: "no_sources",
+        provider: "none",
+        model: "none",
+        usage: { inputTokens: null, outputTokens: null },
+      };
 
     const generated = await dependencies.provider.generate({
       task: request.task,

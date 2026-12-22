@@ -1,0 +1,209 @@
+import { pdfPages } from "./pdf.server";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { extract, fileLimit, rank, type SourceFile } from "./extraction";
+import { gateway } from "./gateway.server";
+import { createMatterAiService } from "./matter-ai";
+import type { MatterAiResult } from "./contracts";
+
+type Client = SupabaseClient<Database>;
+type Request = { firmId: string; matterId: string; prompt: string; generate: boolean };
+const active = new Set<string>();
+
+async function read(
+  client: Client,
+  path: string,
+  size: number,
+  digest: string,
+  signal: AbortSignal,
+) {
+  const storage = await client.storage
+    .from("legal-documents")
+    .download(path, {}, { cache: "no-store", signal })
+    .asStream();
+  if (storage.error || !storage.data) throw Error("Unavailable");
+  const reader = storage.data.getReader();
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      bytes.set(value, offset);
+      offset += value.length;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  if (offset !== size || bytesToHex(sha256(bytes)) !== digest)
+    throw Error("Integrity check failed");
+  return bytes;
+}
+
+export async function search(client: Client, userId: string, input: Request, signal: AbortSignal) {
+  const { firmId, matterId, prompt, generate } = input;
+  if (
+    !userId ||
+    active.has(userId) ||
+    active.size >= 3 ||
+    process.env["LEGALOS_AI_TEST_FIRM"] !== firmId
+  )
+    throw Error("Unavailable");
+  active.add(userId);
+  try {
+    const key = process.env["LOVABLE_API_KEY"];
+    const model = process.env["LEGALOS_AI_APPROVED_MODEL"];
+    if (generate && (!key || !model)) throw Error("Disabled");
+    const matter = await client
+      .from("matters")
+      .select("id,title,reference,status,court")
+      .eq("firm_id", firmId)
+      .eq("id", matterId)
+      .abortSignal(signal)
+      .single();
+    if (matter.error || !matter.data) throw Error("Unavailable");
+    const docs = await client
+      .from("documents")
+      .select("id,name,current_version_id")
+      .eq("firm_id", firmId)
+      .eq("matter_id", matterId)
+      .neq("status", "archived")
+      .not("current_version_id", "is", null)
+      .order("updated_at", { ascending: false })
+      .order("id")
+      .limit(13)
+      .abortSignal(signal);
+    if (docs.error) throw Error("Unavailable");
+    const scope = docs.data.slice(0, 12);
+    const ids = scope.map((d) => d.current_version_id!);
+    // Narrow extension until the hosted schema is migrated and types regenerated.
+    type AuditDb = {
+      public: {
+        Tables: Record<never, never>;
+        Views: Record<never, never>;
+        Functions: {
+          record_matter_ai_access: {
+            Args: { _firm: string; _matter: string; _versions: string[]; _phase: string };
+            Returns: string;
+          };
+        };
+      };
+    };
+    async function check(phase: "read" | "gateway" | "return", versions: string[]) {
+      signal.throwIfAborted();
+      const audit = await (client as unknown as SupabaseClient<AuditDb>)
+        .rpc("record_matter_ai_access", {
+          _firm: firmId,
+          _matter: matterId,
+          _versions: versions,
+          _phase: phase,
+        })
+        .abortSignal(signal);
+      if (audit.error || !audit.data) throw Error("Unavailable");
+    }
+    await check("read", ids);
+    const files: { file: SourceFile; lines: string[] }[] = [];
+    let budget = 3 * fileLimit;
+    if (ids.length) {
+      const versions = await client
+        .from("document_versions")
+        .select(
+          "id,document_id,original_filename,storage_path,file_size,content_sha256,version_number",
+        )
+        .eq("firm_id", firmId)
+        .eq("status", "available")
+        .is("storage_cleaned_at", null)
+        .in("id", ids)
+        .abortSignal(signal);
+      if (versions.error) throw Error("Unavailable");
+      for (const doc of scope) {
+        const v = versions.data.find(
+          (x) => x.id === doc.current_version_id && x.document_id === doc.id,
+        );
+        if (
+          !v ||
+          !v.file_size ||
+          v.file_size < 1 ||
+          v.file_size > Math.min(fileLimit, budget) ||
+          !v.content_sha256 ||
+          !/[.](txt|csv|docx|pdf)$/i.test(v.original_filename)
+        )
+          continue;
+        if (
+          !v.storage_path.startsWith(firmId + "/" + doc.id + "/") ||
+          v.storage_path.split("/").some((s) => !s || s === "." || s === ".." || /[\\?#%]/.test(s))
+        )
+          throw Error("Invalid path");
+        budget -= v.file_size;
+        const bytes = await read(client, v.storage_path, v.file_size, v.content_sha256, signal);
+        try {
+          const lines = /[.]pdf$/i.test(v.original_filename)
+            ? await pdfPages(bytes, signal)
+            : extract(bytes, v.original_filename);
+          if (
+            lines.length > 30000 ||
+            lines.some((l) => l.length > 50000) ||
+            !lines.some((l) => l.trim())
+          )
+            continue;
+          files.push({
+            file: {
+              firmId,
+              matterId,
+              documentId: doc.id,
+              versionId: v.id,
+              name: doc.name + " · v" + v.version_number,
+              filename: v.original_filename,
+            },
+            lines,
+          });
+        } catch {
+          continue;
+        }
+      }
+    }
+    const passages = rank(files, prompt);
+    let result: MatterAiResult | null = null;
+    if (generate && key && model) {
+      const provider = gateway(key, model);
+      const ask = createMatterAiService({
+        resolveAuthorisedContext: async () => ({
+          firmId,
+          matterId,
+          userId,
+          authorisedDocumentIds: scope.map((d) => d.id),
+        }),
+        retrieveMatterPassages: async () =>
+          passages.map((p) => ({
+            ...p,
+            source: { ...p.source, documentName: "Document " + p.source.sourceId },
+          })),
+        provider: {
+          id: provider.id,
+          generate: async (request) => {
+            await check("gateway", [...new Set(passages.map((p) => p.source.documentVersionId))]);
+            return provider.generate(request);
+          },
+        },
+      });
+      result = await ask({ firmId, matterId, prompt }, signal);
+    }
+    await check("return", ids);
+    return {
+      matter: matter.data,
+      passages,
+      answer: result?.answer ?? null,
+      cited: result?.citations.map((c) => c.source.sourceId) ?? [],
+      searched: files.length,
+      total: scope.length,
+      more: docs.data.length > 12,
+      enabled: Boolean(key && model),
+    };
+  } finally {
+    active.delete(userId);
+  }
+}
