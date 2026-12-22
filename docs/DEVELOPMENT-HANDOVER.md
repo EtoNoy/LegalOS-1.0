@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 23 December 2026 (Sydney) — Resumable PDFs and authenticated frontend
+
+Application commit `f07c7afb631373697aeede26f9acb86fb2fe9738` on `work/matter-document-search` follows 0a40a9f (CI 51175012131 passed). See the final push for the documentation commit and CI.
+
+- Applied 20261222214621_matter_ai_pdf_resume.sql to the synthetic Tokyo project. All 115 migrations replayed locally. Verified 61 definer signatures, denied browser worker grants and denied anonymous search. The public JSON signatures are unchanged.
+- Deployed JWT-verified worker v10. All six files matched. Verified a 60-page file locally with four actual scans and hosted cursor progress separately in a rollback test. See [operations](MATTER-AI-HOSTED.md) for limits.
+- Updated the PDF reader, worker, batch logic, citation validation, comparison engine, generation checks, MatterSearch and regression tests. Reconciliation links repeated accounts and flags date or time inversions.
+- Private Node build deployed on Cloud port 3000 with restart on wake. The launcher needs the Cloud network proxy for Supabase. After correcting that setting the existing signed-in session loaded, searched and downloaded the cited revision. No public Lovable release or model generation. Local suite passed 905 tests across 164 files, Node production build, TypeScript, Deno check and lint with 11 warnings.
+- Next verify a large PDF from browser upload to final publication, reduce repeated downloads, assess chronology across wider synthetic matters and review regional processing requirements.
+
 ## 23 December 2026 (Sydney) — Hosted mixed PDF processing and document classification
 
 Application commit `d19b61d8668aa3da1da1a44896093efd4016b4fb` follows 57d78f0 on `work/matter-document-search` (previous CI 51168817777 passed). Check the latest documentation commit for final CI.
