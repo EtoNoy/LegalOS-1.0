@@ -48,7 +48,7 @@ export type AiSourceReference = z.infer<typeof aiSourceReferenceSchema>;
 export const openingSchema = z.strictObject({
   kind: z.string().min(1).max(80).nullable(),
   reference: z.string().min(1).max(40).nullable(),
-  page: z.number().int().positive().max(50).nullable(),
+  page: z.number().int().positive().max(200).nullable(),
   ocr: z.boolean(),
 });
 export type RetrievedMatterPassage = {

@@ -18,3 +18,18 @@ export function passages(pages: string[]) {
   }
   return pieces;
 }
+
+// A PDF lease consumes at most one physical page. Its last excerpt advances the cursor.
+export function pageBatch(text: string, page: number, skip: number, last: boolean, offset: number) {
+  const pieces = passages([text]);
+  if (!Number.isSafeInteger(skip) || skip < 0 || skip >= pieces.length || skip > offset)
+    throw new Unsupported("unsupported");
+  const ends = skip + 2 >= pieces.length;
+  const batch = pieces
+    .slice(skip, skip + 2)
+    .map(({ body }, i) => ({ body, page, pageEnd: skip + i + 1 === pieces.length }));
+  const more = !last || !ends;
+  if (offset + batch.length > 512 || (more && offset + batch.length === 512))
+    throw new Unsupported("too_large");
+  return { batch, more };
+}

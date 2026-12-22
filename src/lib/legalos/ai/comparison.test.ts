@@ -76,7 +76,7 @@ it("checks current versions under the requested matter before returning hosted h
   result.page_number = null;
   await expect(run()).rejects.toThrow("Missing OCR page");
   result.is_ocr = false;
-  result.page_number = 51;
+  result.page_number = 201;
   await expect(run()).rejects.toThrow();
   result.page_number = null;
   result.version = crypto.randomUUID();
@@ -171,4 +171,36 @@ it("separates issue dates from payment deadlines and compares equivalent referen
   expect(compareSources(hits)).toMatchObject([
     { kind: "issue dates", conflict: true, withinDocument: false },
   ]);
+});
+
+it("reconciles corroborating times while preserving conflicting accounts and sequence warnings", () => {
+  const analysis = analyseSources(
+    rank(
+      [
+        document("a", entry("13:00", "1 May 2026")),
+        document("b", entry("1:00 pm", "1 May 2026")),
+        document("c", entry("09:00", "1 May 2026") + " Interview ended at 11:00 on 1 May 2026."),
+      ],
+      "interview",
+    ),
+  );
+  expect(analysis.timeline).toHaveLength(3);
+  expect(analysis.timeline[2]?.support).toHaveLength(1);
+  expect(analysis.timeline[2]?.disputed).toBe(true);
+  expect(analysis.sequenceIssues[0]?.reason).toBe("End time precedes start time");
+});
+it("checks invoice date order across documents without joining unrelated invoices", () => {
+  const check = (ref: string, day: number) =>
+    analyseSources(
+      rank(
+        [
+          document("a", "Invoice 77 issued on 4 April 2026."),
+          document("b", "Invoice " + ref + " due on " + day + " April 2026."),
+        ],
+        "invoice",
+      ),
+    ).sequenceIssues;
+  expect(check("77", 3)).toMatchObject([{ reason: "Due date precedes issue date" }]);
+  expect(check("78", 3)).toEqual([]);
+  expect(check("77", 4)).toEqual([]);
 });

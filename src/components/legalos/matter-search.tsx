@@ -62,9 +62,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
     <section className="profile-section space-y-4">
       <h2>Matter AI · Test workspace</h2>
       <p>
-        Use synthetic files only. Hosted search returns up to eight indexed excerpts. On-demand
-        search covers up to 12 recently updated, non-archived files. Supports verified digital PDF
-        (up to 50 pages), TXT, CSV and DOCX body text up to 1 MiB each and 3 MiB total.
+        Use synthetic files only. Hosted search returns up to eight excerpts. Hosted PDF indexing
+        accepts up to 8 MiB, 200 pages and 512 excerpts, including scanned pages. On-demand search
+        covers up to 12 recently updated, non-archived files. Supports verified digital PDF (up to
+        50 pages), TXT, CSV and DOCX body text up to 1 MiB each and 3 MiB total.
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -136,6 +137,20 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               generation is disabled for these results.
             </p>
           )}
+          {result.sequenceIssues?.map((issue) => (
+            <article key={issue.reason + issue.label} className="rounded-lg border p-4 space-y-2">
+              <h3>Check sequence · {issue.label}</h3>
+              <p>{issue.reason}. Verify that both records refer to the same occurrence.</p>
+              {issue.entries.map((e) => (
+                <p key={e.sourceId + e.quote}>
+                  <a className="underline" href={"#matter-source-" + e.sourceId}>
+                    {e.sourceId}
+                  </a>{" "}
+                  · “{e.quote}”
+                </p>
+              ))}
+            </article>
+          ))}
           {result.comparisons?.map((group) => (
             <article key={group.kind + group.label} className="rounded-lg border p-4">
               <h3>
@@ -155,7 +170,8 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               </ul>
               <p>
                 Check that the sources describe the same{" "}
-                {group.kind === "times" ? "event" : "invoice"} before relying on this comparison.
+                {group.kind.endsWith("times") ? "event" : "invoice"} before relying on this
+                comparison.
               </p>
             </article>
           ))}
@@ -175,6 +191,12 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                       {item.sourceId}
                     </a>{" "}
                     · “{item.quote}”
+                    {item.support?.map((id) => (
+                      <a key={id} href={"#matter-source-" + id} className="ml-2 underline">
+                        Also recorded in {id}
+                      </a>
+                    ))}
+                    {item.disputed && <strong className="ml-2">Accounts differ</strong>}
                   </li>
                 ))}
               </ol>

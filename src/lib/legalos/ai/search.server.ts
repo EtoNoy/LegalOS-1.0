@@ -225,13 +225,14 @@ export async function search(client: Client, userId: string, input: Request, sig
       ),
     );
     if (generate && input.reviewed !== evidenceId) throw Error("Evidence changed");
-    const { comparisons, timeline } = analyseSources(passages);
+    const { comparisons, timeline, sequenceIssues } = analyseSources(passages);
     const hasOCR = passages.some((p) => p.source.ocr === true);
     const allowInference =
       !hasOCR &&
       !incompleteOCR &&
       !hybrid?.partial &&
       passages.every((p) => !!p.source.documentVersionId) &&
+      !sequenceIssues.length &&
       !comparisons.some((c) => c.conflict);
     if (generate && !allowInference) throw Error("Review the sources first");
     let result: MatterAiResult | null = null;
@@ -277,6 +278,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       more: docs.data.length > 12,
       enabled: allowInference && Boolean(local || (key && model)),
       comparisons,
+      sequenceIssues,
       timeline,
       useIndex,
       coverage,

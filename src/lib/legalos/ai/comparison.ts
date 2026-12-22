@@ -5,9 +5,10 @@ type Entry = {
   documentId: string;
   value: string;
   normalized: string;
+  order: number;
   quote: string;
 };
-type Kind = "times" | "totals" | "due dates" | "issue dates";
+type Kind = "times" | "end times" | "totals" | "due dates" | "issue dates";
 type Group = { kind: Kind; label: string; entries: Entry[] };
 
 const months =
@@ -28,7 +29,14 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
 }
 
 export function analyseSources(passages: RetrievedMatterPassage[]) {
-  const timeline: { day: number; minutes: number; sourceId: string; quote: string }[] = [];
+  const timeline: {
+    day: number;
+    minutes: number;
+    sourceId: string;
+    quote: string;
+    key: string;
+    normalized: string;
+  }[] = [];
   const groups = new Map<string, Group>();
   for (const { source, content } of passages) {
     function add(
@@ -50,7 +58,9 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       if (dayStamp !== undefined)
         timeline.push({
           day: dayStamp,
-          minutes: kind === "times" ? Number(normalized) : -1,
+          minutes: kind.endsWith("times") ? Number(normalized) : -1,
+          key,
+          normalized,
           sourceId: source.sourceId,
           quote,
         });
@@ -59,23 +69,24 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         documentId: source.documentId,
         value,
         normalized,
+        order: kind.endsWith("times") ? Number(normalized) : (dayStamp ?? 0),
         quote,
       });
       groups.set(key, group);
     }
 
     const events = content.matchAll(
-      /\b(interview|hearing|meeting|trial)\s+(?:began|started|commenced)\s+at\s+([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\s+on\s+(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?\b/gi,
+      /\b(interview|hearing|meeting|trial)\s+(began|started|commenced|ended|finished|concluded)\s+at\s+([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\s+on\s+(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?\b/gi,
     );
     for (const match of events) {
-      const [, event, hour, minute, meridiem, day, month, year] = match;
+      const [, event, action, hour, minute, meridiem, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (!date || (meridiem && (!Number(hour) || Number(hour) > 12))) continue;
       const h = meridiem
         ? (Number(hour) % 12) + (meridiem.toLowerCase() === "pm" ? 12 : 0)
         : Number(hour);
       add(
-        "times",
+        /^(ended|finished|concluded)$/i.test(action!) ? "end times" : "times",
         event!.toLowerCase() + " · " + date,
         hour + ":" + minute + (meridiem ? " " + meridiem : ""),
         String(h * 60 + Number(minute)),
@@ -117,6 +128,23 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         );
     }
   }
+  const sequenceIssues = [];
+  for (const group of groups.values()) {
+    const event = group.kind === "end times";
+    if (!event && group.kind !== "due dates") continue;
+    if (event && group.label.endsWith("(year unspecified)")) continue;
+    const start = groups.get((event ? "times" : "issue dates") + "/" + group.label);
+    if (!start) continue;
+    // Flag one representative inversion per anchor, even when accounts disagree.
+    const latest = start.entries.reduce((a, b) => (a.order > b.order ? a : b));
+    const earliest = group.entries.reduce((a, b) => (a.order < b.order ? a : b));
+    if (earliest.order < latest.order)
+      sequenceIssues.push({
+        label: group.label,
+        reason: event ? "End time precedes start time" : "Due date precedes issue date",
+        entries: [latest, earliest].map(({ sourceId, quote }) => ({ sourceId, quote })),
+      });
+  }
   const comparisons = [...groups.values()]
     .flatMap(({ kind, label, entries }) => {
       const withinDocument = new Set(entries.map((row) => row.documentId)).size === 1;
@@ -134,7 +162,21 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     })
     .sort((a, b) => Number(b.conflict) - Number(a.conflict));
   timeline.sort((a, b) => a.day - b.day || a.minutes - b.minutes);
-  return { comparisons, timeline: timeline.map(({ sourceId, quote }) => ({ sourceId, quote })) };
+  const reconciled = new Map<
+    string,
+    { sourceId: string; quote: string; support: string[]; disputed: boolean }
+  >();
+  for (const { key, normalized, sourceId, quote } of timeline) {
+    const id = key + "/" + normalized;
+    const record = reconciled.get(id);
+    if (record) {
+      record.support.push(sourceId);
+      continue;
+    }
+    const disputed = groups.get(key)!.entries.some((e) => e.normalized !== normalized);
+    reconciled.set(id, { sourceId, quote, support: [], disputed });
+  }
+  return { comparisons, sequenceIssues, timeline: [...reconciled.values()] };
 }
 
 // Only called after dateKey validates the calendar date. No local timezone conversion.

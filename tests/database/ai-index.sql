@@ -38,7 +38,7 @@ begin
  if public.ai_coverage(md5('firm')::uuid,md5('matter')::uuid)->>'pending' is distinct from '1' then raise exception 'missing pending';end if;
  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
  work:=public.ai_claim(token);
- payload:=jsonb_build_array(jsonb_build_object('body','Witness statement Reference: TEST-420 Hearing notice','embedding',q,'page',51,'ocr',true));
+ payload:=jsonb_build_array(jsonb_build_object('body','Witness statement Reference: TEST-420 Hearing notice','embedding',q,'page',201,'ocr',true));
  begin
   perform public.ai_finish((work->>'lease')::uuid,payload,null);
   raise exception 'invalid page accepted';
@@ -49,6 +49,15 @@ begin
  if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->>'is_ocr' is distinct from 'true' then raise exception 'lost OCR flag';end if;
  if public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'hearing')->0->'opening' is distinct from
  '{"kind":"Witness statement","reference":"TEST-420","page":3,"ocr":true}'::jsonb then raise exception 'opening metadata';end if;
+ perform private.ai_refresh(md5('doc')::uuid);
+ for i in 0..2 loop
+  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+  work:=public.ai_claim(token);
+  if (work->>'pdfPage')::int is distinct from (case when i=2 then 2 else 1 end)
+   or (work->>'pageOffset')::int is distinct from (i%2) then raise exception 'wrong PDF resume position';end if;
+  payload:=jsonb_build_array(jsonb_build_object('body','Page continuation','embedding',q,'page',work->'pdfPage','pageEnd',i>0));
+  if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i,'more',i<2),null) then raise exception 'PDF resume failed'; end if;
+ end loop;
  update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
  if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
  if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;

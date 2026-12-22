@@ -144,3 +144,21 @@ it("presents OCR limitations and attributed metadata beside the source", async (
   expect(screen.getByText("Possible type")).toBeVisible();
   expect(screen.queryByText("Generate answer")).toBeNull();
 });
+
+it("links date inversions and distinguishes support from disagreement", async () => {
+  const entries = [
+    { sourceId: "S1", quote: "Invoice 9 issued on 2 May 2026" },
+    { sourceId: "S2", quote: "Invoice 9 due on 1 May 2026" },
+  ];
+  search.mockResolvedValueOnce({
+    ...result,
+    enabled: false,
+    sequenceIssues: [{ label: "Invoice 9", reason: "Due date precedes issue date", entries }],
+    timeline: [entries[1], { ...entries[0], support: ["S3"], disputed: true }],
+  });
+  submit();
+  expect(await screen.findByText(/Due date precedes issue date/)).toBeVisible();
+  fireEvent.click(screen.getByText(/Recorded chronology/));
+  expect(screen.getByText("Also recorded in S3")).toHaveAttribute("href", "#matter-source-S3");
+  expect(screen.getByText("Accounts differ")).toBeVisible();
+});

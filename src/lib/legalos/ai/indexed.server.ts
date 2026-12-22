@@ -13,7 +13,7 @@ const rows = z
       body: z.string().min(1).max(1200),
       opening: openingSchema.nullish(),
       is_ocr: z.boolean().optional(),
-      page_number: z.number().int().min(1).max(50).nullish(),
+      page_number: z.number().int().min(1).max(200).nullish(),
       ordinal: z.number().int().positive(),
     }),
   )

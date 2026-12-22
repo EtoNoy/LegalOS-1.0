@@ -1,5 +1,5 @@
-import { passages, Unsupported } from "./passages.ts";
-import { pdfPages } from "./pdf.ts";
+import { pageBatch, passages, Unsupported } from "./passages.ts";
+import { pdfPage, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
 
@@ -26,6 +26,8 @@ async function embed(text: string) {
 
 type Job = {
   offset: number;
+  pdfPage: number;
+  pageOffset: number;
   lease: string;
   doc: string;
   firm: string;
@@ -42,7 +44,14 @@ async function read(
   scanned: Set<number>,
   client: { storage: ReturnType<typeof createClient>["storage"] },
 ) {
-  if (!job.version) return [job.description];
+  function plain(text: string) {
+    const pieces = passages([text]);
+    const batch = pieces
+      .slice(job.offset, job.offset + 2)
+      .map(({ body }) => ({ body, page: null, pageEnd: false }));
+    return { batch, more: job.offset + batch.length < pieces.length };
+  }
+  if (!job.version) return plain(job.description);
   if (
     !job.path.startsWith(job.firm + "/" + job.doc + "/") ||
     job.path.split("/").some((p) => !p || p === "." || p === ".." || /[\\?#%]/.test(p))
@@ -51,7 +60,7 @@ async function read(
   if (
     !job.digest ||
     !job.size ||
-    job.size > fileLimit ||
+    job.size > (/\.pdf$/i.test(job.filename) ? hostedPdfLimit : fileLimit) ||
     !/[.](txt|csv|docx|pdf)$/i.test(job.filename)
   )
     throw new Unsupported("format");
@@ -64,19 +73,16 @@ async function read(
   if (digest !== job.digest) throw new Unsupported("digest");
   const bytes = new Uint8Array(buffer);
   if (/\.pdf$/i.test(job.filename)) {
-    const pages = await pdfPages(bytes.slice(), AbortSignal.timeout(10000));
-    const missing = pages.flatMap((text, i) => (text.trim() ? [] : [i]));
-    if (missing.length) {
+    const { text, last } = await pdfPage(bytes.slice(), AbortSignal.timeout(10000), job.pdfPage);
+    let body = text;
+    if (!text.trim()) {
       const { recognise } = await import("./ocr.ts");
-      const recovered = await recognise(bytes, missing);
-      missing.forEach((i, n) => {
-        pages[i] = recovered[n]!;
-        scanned.add(i + 1);
-      });
+      body = (await recognise(bytes, [job.pdfPage - 1]))[0]!;
+      scanned.add(job.pdfPage);
     }
-    return pages;
+    return pageBatch(body, job.pdfPage, job.pageOffset, last, job.offset);
   }
-  return [extract(bytes, job.filename).join("\n")];
+  return plain(extract(bytes, job.filename).join("\n"));
 }
 async function work(ticket: string) {
   // A gateway JWT alone cannot select a file. Only an unexpired database ticket can.
@@ -92,17 +98,14 @@ async function work(ticket: string) {
   let stage = "extraction";
   try {
     const scanned = new Set<number>();
-    const pieces = passages(await read(job, scanned, service));
-    const batch = pieces.slice(job.offset, job.offset + 2);
-    more = job.offset + batch.length < pieces.length;
+    const result = await read(job, scanned, service);
+    more = result.more;
     stage = "embedding";
-    const pdf = job.version && /[.]pdf$/i.test(job.filename);
-    for (const { body, page } of batch)
+    for (const item of result.batch)
       chunks.push({
-        body,
-        ocr: scanned.has(page),
-        page: pdf ? page : null,
-        embedding: await embed(body),
+        ...item,
+        ocr: item.page !== null && scanned.has(item.page),
+        embedding: await embed(item.body),
       });
   } catch (e) {
     failure =
