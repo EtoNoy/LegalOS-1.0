@@ -10,7 +10,7 @@ export const searchMatter = createServerFn({ method: "POST" })
   .validator((input) =>
     conversationInput
       .omit({ previousQuestions: true })
-      .extend({ threadId: z.uuid(), turnId: z.uuid() })
+      .extend({ threadId: z.uuid(), turnId: z.uuid(), assessment: z.boolean().optional() })
       .parse(input),
   )
   .handler(async ({ data, context }) => {

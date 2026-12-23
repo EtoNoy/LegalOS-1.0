@@ -95,11 +95,12 @@ function fixture(deny = "", content = "abc", citation = "S1") {
     generate: boolean,
     reviewed?: string,
     previousQuestions?: string[],
+    assessment = false,
   ) =>
     search(
       client,
       "actor",
-      { firmId, matterId, prompt, generate, reviewed, previousQuestions },
+      { firmId, matterId, prompt, generate, reviewed, previousQuestions, assessment },
       new AbortController().signal,
     );
   return {
@@ -296,4 +297,58 @@ it("rejects a cited echo instead of presenting the question as an answer", async
     }),
   );
   await expect(f.run()).rejects.toThrow("echoed");
+});
+
+it("requires reviewed and distinct citations and blocks disputed assessments before the gateway", async () => {
+  const f = fixture();
+  vi.stubEnv("LEGALOS_HOSTED_INDEX", "1");
+  const hosted = await import("./indexed.server");
+  const hits = rank(
+    [
+      "Casey attended the interview on 12 May 2026.",
+      "Casey was present at the interview on 12 May 2026.",
+    ].map((text, i) => ({
+      file: { ...file, documentId: "d" + i, versionId: "v" + i },
+      lines: [text],
+    })),
+    "interview",
+  );
+  const coverage = vi
+    .spyOn(hosted, "coverageForMatter")
+    .mockResolvedValue({ total: 2, ready: 2, pending: 0, failed: 0 });
+  const index = vi.spyOn(hosted, "indexedSearch").mockResolvedValue(hits);
+  try {
+    const preview = await f.query("interview", false);
+    expect(preview.canAssess).toBe(true);
+    const assess = (id: string) => f.query("interview", true, id, undefined, true);
+    await expect(assess(preview.evidenceId)).rejects.toThrow("Insufficient cited");
+    f.provider.mockResolvedValueOnce(
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                text: "Both records report attendance. Verify the recording.",
+                citedSourceIds: ["S1", "S2"],
+              }),
+            },
+          },
+        ],
+      }),
+    );
+    const result = await assess(preview.evidenceId);
+    expect(result.report).toContain("Both records report attendance");
+    expect(result.report).toContain("Matching accounts");
+    expect(result.answer).toContain("Provisional case assessment");
+    hits[1]!.content = "Casey did not attend the interview on 12 May 2026.";
+    await expect(assess(preview.evidenceId)).rejects.toThrow("Evidence changed");
+    const conflict = await f.query("interview", false);
+    expect(conflict.report).toContain("Potential discrepancy");
+    expect(conflict.enabled).toBe(false);
+    await expect(assess(conflict.evidenceId)).rejects.toThrow("Review the sources");
+    expect(f.provider).toHaveBeenCalledTimes(2);
+  } finally {
+    index.mockRestore();
+    coverage.mockRestore();
+  }
 });

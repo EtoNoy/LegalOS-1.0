@@ -108,3 +108,39 @@ for (const [prompt, expected] of [
   assert.match(restored.brief.summary, /2 active documents/);
   assert.deepEqual(phases.splice(0), ["read", "return"]);
 }
+
+// Use two complementary accounts, then a conflicting one. No live data.
+docs[1]!.body =
+  "The custody log records Casey arriving for interview at Parramatta on 12 May 2026.";
+const issue = {
+  firmId,
+  matterId,
+  prompt:
+    "Compare both documents about Casey's interview. What do they support and what remains uncertain?",
+};
+const preview = await search(
+  client,
+  userId,
+  { ...issue, generate: false },
+  AbortSignal.timeout(5000),
+);
+assert.ok(preview.canAssess);
+const assessed = await search(
+  client,
+  userId,
+  { ...issue, generate: true, assessment: true, reviewed: preview.evidenceId },
+  AbortSignal.timeout(90000),
+);
+assert.match(assessed.answer ?? "", /Parramatta|Casey/i);
+assert.deepEqual(new Set(assessed.cited), new Set(["S1", "S2"]));
+assert.ok(assessed.report?.includes(assessed.answer!));
+console.log(assessed.answer);
+docs[1]!.body = "The interview with Casey took place in Sydney on 12 May 2026.";
+const disputed = await search(
+  client,
+  userId,
+  { ...issue, generate: false },
+  AbortSignal.timeout(5000),
+);
+assert.equal(disputed.canAssess, false);
+assert.match(disputed.report ?? "", /Potential discrepancy/);

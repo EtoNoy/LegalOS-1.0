@@ -4,6 +4,15 @@ import { Button } from "@/components/ui/button";
 import { loadMatterWorkspace, searchMatter } from "@/lib/legalos/ai/search.functions";
 import { createFirmDocumentVersionDownloadUrl } from "@/lib/legalos/firm.functions";
 
+function downloadReport(report: string, name: string) {
+  const url = URL.createObjectURL(new Blob([report], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: string }) {
   return <MatterSearchSession key={firmId + "/" + matterId} firmId={firmId} matterId={matterId} />;
 }
@@ -63,7 +72,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  async function run(generate = false) {
+  async function run(generate = false, assessment = false) {
     const prompt = question.trim();
     if (!prompt || request.current || (generate && !result?.enabled)) return;
     const previous = (
@@ -85,6 +94,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
           turnId,
           prompt,
           generate,
+          ...(assessment ? { assessment: true } : {}),
 
           ...(generate ? { reviewed: result?.evidenceId } : {}),
         },
@@ -132,9 +142,11 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       setCurrent(undefined);
       setResult(undefined);
       setError(
-        generate
-          ? "Answer unavailable. Search again and review the current sources before retrying."
-          : "Search unavailable. Check your matter access and test workspace configuration.",
+        assessment
+          ? "Assessment unavailable. Two distinct cited documents are required. Search again and check your access and sources."
+          : generate
+            ? "Answer unavailable. Search again and review the current sources before retrying."
+            : "Search unavailable. Check your matter access and test workspace configuration.",
       );
     } finally {
       if (request.current === controller) {
@@ -199,16 +211,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
             <Button
               size="sm"
               variant="outline"
-              onClick={() => {
-                const url = URL.createObjectURL(
-                  new Blob([snapshot.brief.report], { type: "text/plain;charset=utf-8" }),
-                );
-                const link = document.createElement("a");
-                link.download = "matter-briefing.txt";
-                link.href = url;
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }}
+              onClick={() => downloadReport(snapshot.brief.report, "matter-briefing.txt")}
             >
               Download briefing
             </Button>
@@ -388,6 +391,55 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               generation is disabled for these results.
             </p>
           )}
+          {result.report && (
+            <article className="rounded-lg border p-4 space-y-2 break-words">
+              <h3>Evidence briefing · {result.scopeInfo.documents} documents</h3>
+              <p>
+                {result.scopeInfo.distinct} distinct excerpts. Check whether the accounts are
+                independent.
+              </p>
+              {result.scopeInfo.duplicates.map((ids) => (
+                <p key={ids.join()}>Repeated text · {ids.join(", ")}</p>
+              ))}
+              {!result.scopeInfo.multiple && (
+                <p>Find a second document with different text to assess this issue.</p>
+              )}
+              {result.scopeInfo.multiple && !result.enabled && (
+                <p>
+                  AI assessment unavailable. Review discrepancies, source quality and provider
+                  settings.
+                </p>
+              )}
+              <details>
+                <summary>Review evidence briefing</summary>
+                <pre className="font-sans whitespace-pre-wrap text-sm">{result.report}</pre>
+              </details>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => downloadReport(result.report!, "evidence-briefing.txt")}
+              >
+                Download evidence briefing
+              </Button>
+            </article>
+          )}
+          {!!result.singleSource?.length && (
+            <details className="rounded-lg border p-4 space-y-2 break-words">
+              <summary>Claims to verify · {result.singleSource.length}</summary>
+              <p>
+                These patterns matched only one document in the retrieved excerpts. Other accounts
+                may use different wording.
+              </p>
+              {result.singleSource.map((item, i) => (
+                <p key={i}>
+                  <a className="underline" href={"#matter-source-" + item.sourceId}>
+                    {item.sourceId}
+                  </a>{" "}
+                  · “{item.quote}” {item.check}
+                </p>
+              ))}
+            </details>
+          )}
           {result.sequenceIssues?.map((issue) => (
             <article key={issue.reason + issue.label} className="rounded-lg border p-4 space-y-2">
               <h3>Check sequence · {issue.label}</h3>
@@ -421,7 +473,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               </ul>
               <p>
                 Check that the sources describe the same{" "}
-                {group.kind.endsWith("times") ? "event" : "invoice"} before relying on this
+                {group.label.startsWith("Invoice ") ? "invoice" : "event"} before relying on this
                 comparison.
               </p>
             </article>
@@ -457,7 +509,9 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
             <p>No matching passages. Try specific names, dates or terms from the file.</p>
           ) : result.answer ? (
             <article className="rounded-lg border p-4">
-              <h3>AI answer · Verify against the sources</h3>
+              <h3>
+                {result.assessed ? "AI case assessment" : "AI answer"} · Verify against the sources
+              </h3>
               <p className="whitespace-pre-wrap">{result.answer}</p>
               <p>
                 Cited sources ·{" "}
@@ -499,6 +553,17 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                     ))}
                   </ol>
                 </details>
+              )}
+              {result.canAssess && (
+                <div className="my-3 space-y-2">
+                  <p>
+                    Compare the reviewed documents for support, limitations and questions to verify.
+                    The draft will be included in your evidence briefing.
+                  </p>
+                  <Button disabled={busy} variant="outline" onClick={() => run(true, true)}>
+                    Generate case assessment
+                  </Button>
+                </div>
               )}
               <Button disabled={busy} onClick={() => run(true)}>
                 Generate answer

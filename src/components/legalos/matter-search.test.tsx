@@ -261,3 +261,73 @@ it("discloses the actual server-side context before generation", async () => {
   expect(screen.getByText("Which interview?")).toBeVisible();
   expect(search.mock.calls[0]?.[0].data).not.toHaveProperty("previousQuestions");
 });
+
+it("requests an assessment only after review and renders the cited briefing", async () => {
+  const preview = {
+    ...result,
+    report: "Evidence only",
+    canAssess: true,
+    scopeInfo: { documents: 2, distinct: 2, duplicates: [] as string[][], multiple: true },
+  };
+  search.mockResolvedValueOnce(preview).mockResolvedValueOnce({
+    ...preview,
+    assessed: true,
+    answer: "Draft finding",
+    cited: ["S1", "S2"],
+    report: "Draft evidence report",
+  });
+  await submit();
+  fireEvent.click(await screen.findByText("Generate case assessment"));
+  expect(await screen.findByText("Draft finding")).toBeVisible();
+  expect(search.mock.calls[1]?.[0].data).toMatchObject({
+    assessment: true,
+    generate: true,
+    reviewed: result.evidenceId,
+  });
+  fireEvent.click(screen.getByText("Review evidence briefing"));
+  expect(screen.getByText("Draft evidence report")).toBeVisible();
+  expect(screen.getByText("Download evidence briefing")).toBeVisible();
+});
+
+it("exports the current evidence draft as plain text even when synthesis is blocked", async () => {
+  const report = "Disputed · verify both accounts";
+  search.mockResolvedValueOnce({
+    ...result,
+    enabled: false,
+    report,
+    scopeInfo: { documents: 2, distinct: 2, duplicates: [], multiple: true },
+  });
+  await submit();
+  const button = await screen.findByText("Download evidence briefing");
+  expect(screen.queryByText("Generate case assessment")).toBeNull();
+  let file: Blob | undefined;
+  const revokeObjectURL = vi.fn();
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static override createObjectURL(blob: Blob) {
+        file = blob;
+        return "blob:synthetic";
+      }
+      static override revokeObjectURL = revokeObjectURL;
+    },
+  );
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    expect(this.download).toBe("evidence-briefing.txt");
+  });
+  try {
+    fireEvent.click(button);
+    expect(click).toHaveBeenCalledOnce();
+    expect(file?.type).toBe("text/plain;charset=utf-8");
+    expect(file?.size).toBe(new Blob([report]).size);
+    vi.advanceTimersByTime(1000);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:synthetic");
+  } finally {
+    click.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});

@@ -1,3 +1,4 @@
+import { evidenceScope, evidenceReport, assessmentPrompt, assessedText } from "./assessment";
 import { describeEvidence } from "./metadata";
 import { indexedSearch, coverageForMatter } from "./indexed.server";
 import { analyseSources } from "./comparison";
@@ -19,6 +20,7 @@ type Request = {
   matterId: string;
   prompt: string;
   generate: boolean;
+  assessment?: boolean | undefined;
   previousQuestions?: string[] | undefined;
   reviewed?: string | undefined;
 };
@@ -230,7 +232,8 @@ export async function search(client: Client, userId: string, input: Request, sig
       ),
     );
     if (generate && input.reviewed !== evidenceId) throw Error("Evidence changed");
-    const { comparisons, timeline, sequenceIssues } = analyseSources(passages);
+    const analysis = analyseSources(passages);
+    const { comparisons, timeline, sequenceIssues, singleSource } = analysis;
     const hasOCR = passages.some((p) => p.source.ocr === true);
     const allowInference =
       !hasOCR &&
@@ -240,6 +243,12 @@ export async function search(client: Client, userId: string, input: Request, sig
       !sequenceIssues.length &&
       !comparisons.some((c) => c.conflict);
     if (generate && !allowInference) throw Error("Review the sources first");
+    const scopeInfo = evidenceScope(passages);
+    const canAssess = scopeInfo.multiple && allowInference && !!remote;
+    if (input.assessment && (!generate || !canAssess)) throw Error("Assessment unavailable");
+    const aliases = new Map<string, number>();
+    for (const { source } of passages)
+      if (!aliases.has(source.documentId)) aliases.set(source.documentId, aliases.size + 1);
     let result: MatterAiResult | null = null;
     if (generate) {
       const provider = local ? local.provider(query.retrieval, passages) : remote!.adapter;
@@ -257,7 +266,7 @@ export async function search(client: Client, userId: string, input: Request, sig
             ...p,
             source: {
               ...p.source,
-              documentName: "Document " + p.source.sourceId.slice(1),
+              documentName: "Document " + aliases.get(p.source.documentId),
               heading: null,
             },
           })),
@@ -272,10 +281,23 @@ export async function search(client: Client, userId: string, input: Request, sig
           },
         },
       });
-      result = await ask({ firmId, matterId, prompt: query.prompt }, signal);
+      result = await ask(
+        {
+          firmId,
+          matterId,
+          task: input.assessment ? "matter_summary" : "matter_question",
+          prompt: input.assessment ? assessmentPrompt(query.prompt) : query.prompt,
+        },
+        signal,
+      );
       if (result.answer.trim().toLowerCase() === prompt.trim().toLowerCase())
         throw Error("Question echoed without an answer");
     }
+    const cited = result?.citations.map((c) => c.source.sourceId) ?? [];
+    const answer =
+      input.assessment && result
+        ? assessedText(result.answer, cited, passages)
+        : (result?.answer ?? null);
     await check("return", ids);
     return {
       matter: matter.data,
@@ -283,8 +305,33 @@ export async function search(client: Client, userId: string, input: Request, sig
       evidenceId,
       hasOCR,
       metadata: passages.map(describeEvidence).filter((item) => item !== null),
-      answer: result?.answer ?? null,
-      cited: result?.citations.map((c) => c.source.sourceId) ?? [],
+      answer,
+      cited,
+      canAssess,
+      scopeInfo,
+      singleSource,
+      assessed: !!input.assessment,
+      report: passages.length
+        ? evidenceReport(
+            matter.data.title,
+            prompt,
+            passages,
+            analysis,
+            input.assessment ? answer : null,
+            (useIndex && coverage
+              ? "Hosted index · " +
+                coverage.ready +
+                " of " +
+                coverage.total +
+                " ready · " +
+                coverage.pending +
+                " pending · " +
+                coverage.failed +
+                " failed or unsupported."
+              : "On-demand · " + files.length + " of " + scope.length + " recent files searched.") +
+              (incompleteOCR || hybrid?.partial || hasOCR ? " Check skipped or OCR pages." : ""),
+          )
+        : null,
       searched: files.length,
       total: scope.length,
       more: docs.data.length > 12,

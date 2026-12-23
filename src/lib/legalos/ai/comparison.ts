@@ -8,7 +8,15 @@ type Entry = {
   order: number;
   quote: string;
 };
-type Kind = "times" | "end times" | "totals" | "due dates" | "issue dates";
+type Kind =
+  | "locations"
+  | "attendance"
+  | "interview dates"
+  | "times"
+  | "end times"
+  | "totals"
+  | "due dates"
+  | "issue dates";
 type Group = { kind: Kind; label: string; entries: Entry[] };
 
 const months =
@@ -95,6 +103,59 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       );
     }
 
+    // Compare named events only with a full calendar date. A location
+    // mismatch is a review lead, never a determination of credibility.
+    const places = content.matchAll(
+      /\b(interview|hearing|meeting|trial)\s+(?:with|of|for)\s+([\p{L}’'-]+(?:[ \t]+[\p{L}’'-]+){0,3}?)\s+(?:was held|took place|occurred)\s+(?:in|at)\s+([\p{L}’'-]+(?:[ \t]+[\p{L}’'-]+){0,5}?)\s+on\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/giu,
+    );
+    const keyText = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ");
+    for (const match of places) {
+      const [, event, who, place, day, month, year] = match;
+      const date = dateKey(day!, month!, year);
+      if (!date) continue;
+      const label = keyText(event!) + " · " + keyText(who!);
+      add(
+        "locations",
+        label + " · " + date,
+        place!,
+        keyText(place!),
+        match[0],
+        stamp(day!, month!, year!),
+      );
+    }
+    // Only a specifically numbered interview can safely be compared across dates.
+    for (const match of content.matchAll(
+      /\binterview\s+#?(\d{1,8})\s+(?:was held|occurred|took place)\s+on\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
+    )) {
+      const [, number, day, month, year] = match;
+      const date = dateKey(day!, month!, year);
+      if (date)
+        add(
+          "interview dates",
+          "Interview " + number,
+          date,
+          date,
+          match[0],
+          stamp(day!, month!, year!),
+        );
+    }
+    for (const match of content.matchAll(
+      /(?:^|[.!?\n])\s*([\p{Lu}][\p{L}’'-]*(?:[ \t]+[\p{Lu}][\p{L}’'-]*){0,3})\s+(attended|did not attend|was present at|was absent from)\s+(?:the\s+)?(interview|hearing|meeting|trial)\s+on\s+(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/gu,
+    )) {
+      const [, who, action, event, day, month, year] = match;
+      const date = dateKey(day!, month!, year);
+      if (!date) continue;
+      const value = action === "attended" || action === "was present at" ? "present" : "absent";
+      add(
+        "attendance",
+        keyText(who!) + " · " + event + " · " + date,
+        value,
+        value,
+        match[0].replace(/^[.!?\s]+/, ""),
+        stamp(day!, month!, year!),
+      );
+    }
+
     const amounts = content.matchAll(
       /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:total(?:led|s)?|amount)\s*(?:was|is|:)?\s*(AUD\s*\$?|A\$|\$)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)(?![\d\w]|[.,]\d)/gi,
     );
@@ -176,7 +237,23 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     const disputed = groups.get(key)!.entries.some((e) => e.normalized !== normalized);
     reconciled.set(id, { sourceId, quote, support: [], disputed });
   }
-  return { comparisons, sequenceIssues, timeline: [...reconciled.values()] };
+  const checks: Record<Kind, string> = {
+    locations:
+      "Does a recording or venue record confirm where the event took place? Arrival alone does not establish participation.",
+    attendance: "Can an attendance register or recording confirm who was present?",
+    "interview dates": "Does the original recording confirm the interview number and date?",
+    times: "Does the original record confirm the start time and time zone?",
+    "end times": "Does the original record confirm the end time and date?",
+    totals: "Does the original invoice confirm the total, currency and tax treatment?",
+    "due dates": "Do the payment terms confirm the stated due date?",
+    "issue dates": "Does the issued copy confirm the invoice date?",
+  };
+  const singleSource = [...groups.values()].flatMap(({ kind, entries }) => {
+    if (entries.length !== 1) return [];
+    const { sourceId, quote } = entries[0]!;
+    return [{ sourceId, quote, check: checks[kind] }];
+  });
+  return { comparisons, sequenceIssues, singleSource, timeline: [...reconciled.values()] };
 }
 
 // Only called after dateKey validates the calendar date. No local timezone conversion.
