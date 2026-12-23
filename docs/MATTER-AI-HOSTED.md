@@ -107,3 +107,9 @@ The 2.2 MiB fixture has 196 text pages and scans on pages 4, 22, 51 and 200. Che
 ## Version 11 verification
 
 The hosted synthetic five-page scan returned to ready with five ordered passages including four OCR passages. All six deployed files matched the repository and JWT verification remained enabled. The synthetic 200-page local fixture required 103 leases, down from 200. That test included real extraction and OCR with four scans. A separate local handler run simulated Storage, database and model responses and rejected a mismatched digest. The 103-lease result measures work on that fixture, not elapsed time on hosted infrastructure. Dense pages, scans, retries and the dispatch interval still affect completion time.
+
+## Hosted 200-page verification
+
+Uploaded LegalOS-QA-200.pdf (2,241,659 bytes) through the signed-in Document Centre. The existing v11 worker produced 200 ordered page numbers and 200 embeddings with no page-label mismatches. OCR covered pages 4, 22, 51 and 200. A temporary three-second dispatcher for this synthetic job expired on completion. Confirmed its removal. This run does not establish ordinary one-minute schedule latency.
+
+The private preview required both the synthetic firm allowlist and hosted index flag. With those enabled, Matter AI reported four ready records and no pending or failed records. Searching for “Witness statement page 200” returned the final OCR page first. The cited version downloaded through the browser matched the uploaded SHA-256 digest. This verifies retrieval and original-file access. Answer generation was disabled.

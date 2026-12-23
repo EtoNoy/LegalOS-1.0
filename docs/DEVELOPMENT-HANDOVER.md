@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Quick Add and hosted verification
+
+Application commit `f8e7e74b4dd1c5c0922585d73ab9f81ac4a168ff` on main. Check the immediately following documentation commit for the GitHub Actions result.
+
+- Quick Add now uses a Radix portal outside the blurred toolbar, a desktop action grid, a compact selector and separately scrolling fields. Updated quick-add.css, upload counts, dashboard wording and matter upload guidance. Split shared contexts, hooks and UI variants into dedicated modules. Added rendered dialog and role tests.
+- Authenticated Chrome verified all ten modes at 320, 390, 410 and 1212 CSS pixels. Checked short 360×440 and landscape 740×320 frames. Fixed the tablet toolbar going 41 pixels beyond its available width. Saved and completed one synthetic task after switching modes. Tested client search, additional matter confirmation, filters, dashboard next actions (three, matched SQL), mobile document details and overdue CSV download. The partial-payment queue had no hosted rows.
+- Synthetic Supabase verified 200 pages and vectors, four scans, final-page retrieval and a matching citation download. See MATTER-AI-HOSTED.md. No migration or worker change. Temporary faster test dispatch removed. Private Node release10 uses the existing synthetic firm and hosted index flags.
+- Local results include 917 passing tests, 116 migrations replayed in PostgreSQL, production build and TypeScript successful, zero ESLint warnings or errors. Next check physical iOS and Android keyboards, larger firm datasets and throughput at the ordinary schedule. Keep Tokyo synthetic-only.
+
 ## 24 December 2026 (Sydney) — Review fixes
 
 Application commit `af731b6fd0371b1b4beab4033b5af44cfe4573c1` on main. The following documentation commit is the CI target for this push.

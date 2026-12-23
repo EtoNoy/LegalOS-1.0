@@ -46,7 +46,8 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Require clear conflict status for new enquiry conversions. Preserve existing records and atomic retries.
 - [x] Include overdue partial invoices in both queues and require complete payment totals before invoice export.
 - [x] Open search results directly by ID, page client choices and check existing matters for the chosen client.
-- [ ] Verify hosted authenticated directory and dashboard counts with a large synthetic firm and benchmark paired digital PDF processing on hosted infrastructure.
+- [x] Verify responsive Quick Add, signed-in matter and billing checks, and a hosted 200-page mixed PDF through cited download.
+- [ ] Repeat at large firm scale, benchmark the normal dispatch cadence and check real phone keyboards.
 
 **Objective:** Make existing core workflows dependable for the initial Australian law-firm use case.
 
