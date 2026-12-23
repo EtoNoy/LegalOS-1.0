@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 11), pgvector, pg_net and pg_cron. A Node production build of `work/matter-document-search` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 11), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 
@@ -113,3 +113,22 @@ The hosted synthetic five-page scan returned to ready with five ordered passages
 Uploaded LegalOS-QA-200.pdf (2,241,659 bytes) through the signed-in Document Centre. The existing v11 worker produced 200 ordered page numbers and 200 embeddings with no page-label mismatches. OCR covered pages 4, 22, 51 and 200. A temporary three-second dispatcher for this synthetic job expired on completion. Confirmed its removal. This run does not establish ordinary one-minute schedule latency.
 
 The private preview required both the synthetic firm allowlist and hosted index flag. With those enabled, Matter AI reported four ready records and no pending or failed records. Searching for “Witness statement page 200” returned the final OCR page first. The cited version downloaded through the browser matched the uploaded SHA-256 digest. This verifies retrieval and original-file access. Answer generation was disabled.
+
+## Conversational generation on synthetic matters
+
+Keep the test firm and hosted index settings above. Unset LEGALOS_LOCAL_AI_TOKEN because the legacy extractive worker takes precedence. Choose a single provider on the server with LEGALOS_AI_PROVIDER and set LEGALOS_AI_APPROVED_MODEL to an approved Chat Completions model supporting JSON responses. The default lovable uses LOVABLE_API_KEY. An independently configured openai deployment uses OPENAI_API_KEY and requests store=false. Keep credentials in server secrets. There is no automatic provider failover. Obtain separate approval before enabling external processing, including for retention and residency.
+
+The reviewer sees the destination and sources before generation. Up to three previous questions are used for context. The provider receives questions and selected passages. Earlier generated answers are never evidence. Each turn checks access and refreshes evidence. Citation IDs establish provenance only. Check factual support manually. The chat is held in component memory. The per-user generation limit of ten per minute is process-local.
+
+For an isolated Linux x64 synthetic smoke test use a private runtime directory outside the checkout. Obtain qwen2.5-1.5b-instruct-q4_k_m.gguf from Qwen/Qwen2.5-1.5B-Instruct-GGUF. The worker checks its SHA-256 before loading. With RUNTIME and GGUF set to absolute paths, run from the checkout in a private shell with tracing disabled.
+
+```sh
+npm install --prefix "$RUNTIME" --ignore-scripts --omit=optional node-llama-cpp@3.14.0 @node-llama-cpp/linux-x64@3.14.0
+cp scripts/matter-ai/chat.mjs "$RUNTIME/"
+export LEGALOS_CHAT_TOKEN="$(openssl rand -hex 32)"
+export LEGALOS_AI_PROVIDER=loopback
+export LEGALOS_AI_APPROVED_MODEL=qwen2.5-1.5b-instruct-q4_k_m
+node "$RUNTIME/chat.mjs" "$GGUF" &
+```
+
+After loading, run `bun scripts/matter-ai/check-chat.ts` from that shell. It uses synthetic retrieval fixtures and real local inference. Start the private Node app with the same server variables. Keep port 8766 on loopback. This single-request worker is for testing only.

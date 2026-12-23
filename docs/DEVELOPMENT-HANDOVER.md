@@ -1,5 +1,12 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Conversational Matter AI
+
+Application commit `c9e18ca2fed80a8f538b71565c28f6202cd8bd7a`. Server-selected gateways, session-only follow-ups, evidence review and citation checks. See MATTER-AI-HOSTED.md for setup. Private Node release12 uses a temporary loopback worker. No hosted migration, Edge Function change or public release.
+
+- Local verification passed 926 tests, lint, TypeScript, production build and database checks with 116 migrations. Private auth route returned 200. Unauthenticated worker access returned 403.
+- Real local Qwen with synthetic retrieval fixtures answered Parramatta and 12 May 2026 with S1 across two turns. External provider tests used mocks. Next verify signed-in browser turns and approved hosted inference with synthetic data before extending retention. No real client data.
+
 ## 24 December 2026 (Sydney) — Quick Add and hosted verification
 
 Application commit `f8e7e74b4dd1c5c0922585d73ab9f81ac4a168ff` on main. Check the immediately following documentation commit for the GitHub Actions result.
