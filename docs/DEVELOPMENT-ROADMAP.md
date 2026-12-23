@@ -57,6 +57,10 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Verify account time zones in hosted browsers and audit remaining device-local reporting, billing and document displays.
 
 ### 1B. Document Centre — highest-priority product subsystem
+
+- [x] Give the register the full workspace by default, group filing context, and expose current version preview, download and refiling in the details header on the development branch.
+- [x] Verify browser upload through hosted OCR and authenticated retrieval above the former 1 MiB and three-scan limits using synthetic data.
+- [ ] Exercise large multi-client libraries, phone layouts, keyboard-only filing and a full 200-page synthetic upload with practitioners before wider release.
 - [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.
 - [x] Immutable document versions and upload finalisation workflow.
 - [x] Resumable upload support and upload recovery foundations.

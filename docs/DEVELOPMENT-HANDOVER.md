@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 23 December 2026 (Sydney) — Practice workspace and hosted scan verification
+
+Application commit `73695e64bd02295b078b88a89240c9708fa2e167` on `work/matter-document-search`. Previous head 842b094 passed run 51179339350. Check the documentation head for final CI.
+
+- Updated documents-workspace, firm-overview, crm-workspace, client-matter-workspace, matter-directory-workspace, matter-search, billing-workspace, firm-settings, workspace and styles.css. Added register-views and tests. Board counts and CSV now use the selected pipeline and visible stages. Closed matters can be selected directly.
+- Verified 907 Vitest tests across 165 files, TypeScript, Node production build and lint with 11 warnings, zero errors. Private port 3000 serves release5. Signed-in desktop checks included file search and reset, folders, PDF preview, Today jumps, pipeline presentation, direct client navigation, empty-stage recovery, billing tabs, calendar, tasks, communications and settings. No destructive workflows exercised.
+- Same hosted synthetic Supabase project and worker v10. No new migrations, membership changes or model generation. The five-page upload remains filed for regression checks. See MATTER-AI-HOSTED.md for the successful browser-to-OCR-to-citation run.
+- Follow up with phone and keyboard usability testing, multi-pipeline practitioner review, full-size OCR throughput and the existing regional and security checks before handling real data. No changes to main or other contributors’ branches.
+
 ## 23 December 2026 (Sydney) — Resumable PDFs and authenticated frontend
 
 Application commit `f07c7afb631373697aeede26f9acb86fb2fe9738` on `work/matter-document-search` follows 0a40a9f (CI 51175012131 passed). See the final push for the documentation commit and CI.
