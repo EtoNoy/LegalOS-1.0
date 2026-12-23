@@ -46,7 +46,7 @@ const subtitles: Record<SettingKey, string> = {
 };
 function Card({ item, onClick }: { item: SettingItem; onClick: () => void }) {
   const Icon = item.icon;
-  return <button type="button" onClick={onClick} className="flex min-h-32 flex-col rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Icon size={17}/></span><ChevronRight size={15} className="text-muted-foreground"/></div><strong className="mt-4 text-sm">{item.title}</strong><span className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</span></button>;
+  return <button type="button" onClick={onClick} className="flex flex-col rounded-lg border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Icon size={17}/></span><ChevronRight size={15} className="text-muted-foreground"/></div><strong className="mt-2 text-sm">{item.title}</strong><span className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</span></button>;
 }
 export function FirmOnboarding() {
   const client = useQueryClient(); const create = useServerFn(createFirm);
@@ -74,7 +74,7 @@ export function FirmSettings() {
   const allowed = active==='overview'||active==='personal'||owner;
   return <div className="space-y-6">
     <PageHeading eyebrow="FIRM CONFIGURATION" title="Settings" subtitle={`${firm.name} · Manage your firm and workspace preferences`}/>
-    <div className="grid items-start gap-6 xl:grid-cols-[250px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[225px_minmax(0,1fr)]">
       <aside className="rounded-xl border border-border bg-card p-3" aria-label="Settings navigation">
         <button type="button" onClick={()=>setActive('overview')} aria-current={active==='overview'?'page':undefined} className={`mb-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${active==='overview'?'bg-primary/10 font-medium text-primary':'text-muted-foreground hover:bg-muted'}`}><Settings2 size={16}/>Settings overview</button>
         <label className="mb-3 flex items-center gap-2 rounded-lg border border-border px-3"><Search size={14} className="text-muted-foreground"/><input className="h-9 min-w-0 w-full bg-transparent text-sm outline-none" aria-label="Search settings" placeholder="Find a setting…" value={search} onChange={e=>setSearch(e.target.value)}/></label>

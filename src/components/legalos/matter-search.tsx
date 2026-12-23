@@ -59,14 +59,15 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
     }
   }
   return (
-    <section className="profile-section space-y-4">
+    <section className="profile-section matter-research space-y-4">
       <h2>Matter AI · Test workspace</h2>
-      <p>
-        Use synthetic files only. Hosted search returns up to eight excerpts. Hosted PDF indexing
+      <p>Use synthetic files only.</p>
+      <details><summary>Search coverage and file limits</summary>
+        <p>Hosted search returns up to eight excerpts. Hosted PDF indexing
         accepts up to 8 MiB, 200 pages and 512 excerpts, including scanned pages. On-demand search
         covers up to 12 recently updated, non-archived files. Supports verified digital PDF (up to
         50 pages), TXT, CSV and DOCX body text up to 1 MiB each and 3 MiB total.
-      </p>
+      </p></details>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

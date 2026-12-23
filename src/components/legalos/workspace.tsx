@@ -1,6 +1,6 @@
 import { ScheduleZoneContext } from './schedule-zone';
 import { scheduleZone } from '@/lib/legalos/scheduling';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
@@ -46,6 +46,17 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [dark, setDark] = useState(false);
   const [searchRequest, setSearchRequest] = useState<GlobalSearchRequest | null>(null);
   const clearSearchRequest = useCallback(() => setSearchRequest(null), []);
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
+          document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      searchInput.current?.select();
+    }
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
@@ -153,7 +164,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       {showSamplePages && <><div className="nav-caption mt-6">SAMPLE DATA ONLY</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'preview').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav></>}
       <div className="sidebar-bottom"><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
-    <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
+    <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input ref={searchInput} aria-keyshortcuts="Control+k Meta+k" onKeyDown={event => { if (event.key === "Escape") { setSearch(""); event.currentTarget.blur(); } }} aria-label="Search LegalOS" placeholder="Search LegalOS…" value={search} onChange={event => setSearch(event.target.value)}/>{!search && <kbd>Ctrl / ⌘ K</kbd>}{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
         <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
         {pathname === '/sample' ? <>

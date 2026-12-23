@@ -72,7 +72,7 @@ export function FirmOverview() {
   ];
 
   return <>
-    <PageHeading eyebrow="PRACTICE OVERVIEW" title={greeting} subtitle={firm.name + ' · ' + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
+    <PageHeading eyebrow="TODAY" title={greeting} subtitle={firm.name + ' · ' + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
       <Button size="sm" variant="outline" asChild><Link to="/court-list"><Printer size={14}/> Court list</Link></Button>
     </PageHeading>
     {dashboard.isPending ? <div className="today-loading" role="status">Preparing your firm's day…</div> : dashboard.error ? <div className="notice-band" role="alert">{dashboard.error.message}</div> : <>
@@ -81,7 +81,29 @@ export function FirmOverview() {
           <span className="today-metric-label">{label}<Icon size={17}/></span><strong>{value}</strong><small>{note}</small>
         </Link>)}
       </section>
-      <section className="today-panel" aria-label="Matter requirements needing attention">
+      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError || awareness.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
+
+      <nav className="register-browse today-jumps" aria-label="Jump to daily work">
+        <a href="#day-dates">Schedule</a><a href="#day-requirements">Requirements</a>
+        <a href="#day-tasks">Tasks</a><a href="#day-intake">Intake</a><a href="#day-matters">Matter review</a>
+      </nav>
+      <div className="today-content-grid">
+        <div className="today-main-column">
+          <section id="day-dates" className="today-panel">
+            <div className="today-panel-heading"><div><span className="eyebrow">Your schedule</span><h2>Upcoming court dates & deadlines</h2><p>Next 21 days, in chronological order.</p></div><Link to="/calendar" className="today-panel-link">Open calendar <ArrowRight size={14}/></Link></div>
+            {events.isPending ? <p className="today-empty" role="status">Loading the firm's schedule…</p> : events.error ? <p className="today-inline-error" role="alert">{events.error.message}</p> : soon.length ? <div className="today-agenda">
+              {soon.map(event => {
+                const urgentEvent = eventUrgency(event.starts_at, now) === 'urgent';
+                return <article className="today-agenda-item" key={event.id}>
+                  <div className={'today-agenda-date' + (urgentEvent ? ' is-urgent' : '')}><strong>{new Date(event.starts_at).toLocaleDateString('en-AU', { timeZone: zone, day: '2-digit' })}</strong><span>{new Date(event.starts_at).toLocaleDateString('en-AU', { timeZone: zone, month: 'short' })}</span></div>
+                  <div className="today-agenda-detail"><strong>{event.title}</strong><span>{[event.client_name, event.matter_reference, event.matter_title, event.court].filter(Boolean).join(' · ') || EVENT_KIND_LABELS[event.kind as EventKind] || event.kind}</span><small>{formatEventWhen(event.starts_at, now, zone)} · {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></div>
+                  <Link to="/matters" className="today-record-open" onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}>Open <ArrowRight size={13}/></Link>
+                </article>;
+              })}
+            </div> : <div className="today-empty-state"><CalendarClock size={22}/><strong>No upcoming dates recorded</strong><span>New court dates and deadlines linked to matters will appear here.</span></div>}
+          </section>
+
+      <section id="day-requirements" className="today-panel" aria-label="Matter requirements needing attention">
         <div className="today-panel-heading"><div><span className="eyebrow">Matter awareness</span><h2>Requirements needing attention</h2><p>Explicit deadlines, follow-ups and review points across accessible matters.</p></div><Link to="/matters" className="today-panel-link">Open matters <ArrowRight size={14}/></Link></div>
         {awareness.isPending ? <p className="today-empty" role="status">Checking tracked matter requirements…</p> : awareness.error ? <p className="today-inline-error" role="alert">{awareness.error.message}</p> : awareness.data?.items.length ? <div className="today-task-list">
           {awareness.data.items.map(item => {
@@ -109,25 +131,7 @@ export function FirmOverview() {
         {awareness.data?.truncated && <p className="muted-copy text-xs mt-2">Showing the first 20 surfaced requirements from the current evaluation window.</p>}
       </section>
 
-      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError || awareness.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
-
-      <div className="today-content-grid">
-        <div className="today-main-column">
-          <section className="today-panel">
-            <div className="today-panel-heading"><div><span className="eyebrow">Your schedule</span><h2>Upcoming court dates & deadlines</h2><p>Next 21 days, in chronological order.</p></div><Link to="/calendar" className="today-panel-link">Open calendar <ArrowRight size={14}/></Link></div>
-            {events.isPending ? <p className="today-empty" role="status">Loading the firm's schedule…</p> : events.error ? <p className="today-inline-error" role="alert">{events.error.message}</p> : soon.length ? <div className="today-agenda">
-              {soon.map(event => {
-                const urgentEvent = eventUrgency(event.starts_at, now) === 'urgent';
-                return <article className="today-agenda-item" key={event.id}>
-                  <div className={'today-agenda-date' + (urgentEvent ? ' is-urgent' : '')}><strong>{new Date(event.starts_at).toLocaleDateString('en-AU', { timeZone: zone, day: '2-digit' })}</strong><span>{new Date(event.starts_at).toLocaleDateString('en-AU', { timeZone: zone, month: 'short' })}</span></div>
-                  <div className="today-agenda-detail"><strong>{event.title}</strong><span>{[event.client_name, event.matter_reference, event.matter_title, event.court].filter(Boolean).join(' · ') || EVENT_KIND_LABELS[event.kind as EventKind] || event.kind}</span><small>{formatEventWhen(event.starts_at, now, zone)} · {EVENT_KIND_LABELS[event.kind as EventKind] ?? event.kind}</small></div>
-                  <Link to="/matters" className="today-record-open" onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}>Open <ArrowRight size={13}/></Link>
-                </article>;
-              })}
-            </div> : <div className="today-empty-state"><CalendarClock size={22}/><strong>No upcoming dates recorded</strong><span>New court dates and deadlines linked to matters will appear here.</span></div>}
-          </section>
-
-          <section className="today-panel">
+          <section id="day-tasks" className="today-panel">
             <div className="today-panel-heading"><div><span className="eyebrow">Work queue</span><h2>Tasks to move forward</h2><p>Open tasks, with the nearest due dates first.</p></div><Link to="/tasks" className="today-panel-link">Open tasks <ArrowRight size={14}/></Link></div>
             {tasks.length ? <div className="today-task-list">{tasks.map(task => {
               const overdue = !!task.due_at && new Date(task.due_at).getTime() < Date.now();
@@ -135,13 +139,20 @@ export function FirmOverview() {
             })}</div> : <div className="today-empty-state"><ListTodo size={22}/><strong>No open tasks recorded</strong><span>Tasks assigned to the firm will appear here.</span></div>}
           </section>
 
-          <section className="today-panel">
+          <section id="day-intake" className="today-panel">
             <div className="today-panel-heading"><div><span className="eyebrow">Client intake</span><h2>Enquiries to follow up</h2><p>Recent enquiries that have not been converted or declined.</p></div><Link to="/clients" className="today-panel-link">Open CRM <ArrowRight size={14}/></Link></div>
             {enquiries.length ? <div className="today-enquiry-list">{enquiries.map(enquiry => <Link to="/clients" className="today-enquiry-item" key={enquiry.id} aria-label={`Open enquiry from ${enquiry.name}`} onClick={() => openRecord({ id: enquiry.id, kind: 'Enquiry', title: enquiry.name, destination: 'clients' })}><span className="today-enquiry-avatar">{enquiry.name.trim().split(' ').slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || 'E'}</span><div className="today-enquiry-detail"><strong>{enquiry.name}</strong><span>{enquiry.practice_area || 'Practice area not specified'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { timeZone: zone, day: 'numeric', month: 'short' })}</span><small>{[enquiry.email, enquiry.phone].filter(Boolean).join(' · ') || 'No contact details recorded'}</small></div><Status value={enquiry.status.replaceAll('_', ' ')}/><ArrowRight size={15}/></Link>)}</div> : <div className="today-empty-state"><UserRoundPlus size={22}/><strong>No enquiries awaiting follow-up</strong><span>New client enquiries will be surfaced here.</span></div>}
           </section>
         </div>
 
-        <aside className="today-side-column" aria-label="Matter attention">
+        <aside id="day-matters" className="today-side-column" aria-label="Matter attention">
+          {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">
+            <div className="today-side-heading"><div><span className="eyebrow">Schedule review</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
+            <p className="today-side-description">Record an outcome, adjournment or other resolution.</p>
+            {missed.slice(0, 3).map(event => <Link to="/matters" className="today-side-record" key={event.id} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}><strong>{event.matter_reference || event.title}</strong><span>{event.matter_title || event.client_name || 'Matter'} · {formatEventWhen(event.starts_at, now, zone)}</span><small>Outcome not recorded</small></Link>)}
+            <Link to="/court-list" className="today-side-link">Review court list <ArrowRight size={13}/></Link>
+          </section>}
+
           <section className="today-side-panel">
             <div className="today-side-heading"><div><span className="eyebrow">Matter health</span><h2>Needs a next step</h2></div><span className="today-side-count">{counts?.mattersWithoutNextAction ?? '—'}</span></div>
             <p className="today-side-description">Open matters with no outstanding task linked.</p>
@@ -174,12 +185,6 @@ export function FirmOverview() {
             </>}
           </section>
 
-          {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">
-            <div className="today-side-heading"><div><span className="eyebrow">Schedule review</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
-            <p className="today-side-description">Record an outcome, adjournment or other resolution.</p>
-            {missed.slice(0, 3).map(event => <Link to="/matters" className="today-side-record" key={event.id} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}><strong>{event.matter_reference || event.title}</strong><span>{event.matter_title || event.client_name || 'Matter'} · {formatEventWhen(event.starts_at, now, zone)}</span><small>Outcome not recorded</small></Link>)}
-            <Link to="/court-list" className="today-side-link">Review court list <ArrowRight size={13}/></Link>
-          </section>}
         </aside>
       </div>
     </>}

@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router';
+import { matterView } from './register-views';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -33,7 +35,7 @@ export function MatterDirectoryWorkspace() {
   const { firm, userId, role } = useFirm();
   const queryClient = useQueryClient();
   const canCreateMatter = role === 'owner' || role === 'solicitor';
-  const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
+  const { openRecord, request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const getDirectory = useServerFn(getFirmMatterDirectory);
   const getSettings = useServerFn(getFirmSettings);
   const getClients = useServerFn(getMatterCreationClients);
@@ -189,24 +191,29 @@ export function MatterDirectoryWorkspace() {
       </form>
     </Modal>}
     <div className="stats-row matter-directory-stats">
-      <div className="stat"><div className="stat-label">Total matters</div><div className="stat-number">{total}</div></div>
+      <div className="stat"><div className="stat-label">Matching matters</div><div className="stat-number">{total}</div></div>
       <div className="stat"><div className="stat-label">Open matters</div><div className="stat-number">{pages[0]?.counts?.open ?? 0}</div></div>
       <div className="stat"><div className="stat-label">Awaiting client</div><div className="stat-number">{pages[0]?.counts?.awaitingClient ?? 0}</div></div>
       <div className="stat"><div className="stat-label">In review</div><div className="stat-number">{pages[0]?.counts?.inReview ?? 0}</div></div>
     </div>
+    <div className="register-browse" role="group" aria-label="Filter matters by status">
+      {['open','new','in_progress','awaiting_client','in_review','closed','all'].map(view =>
+        <button key={view} aria-pressed={(openOnly ? 'open' : statusFilter) === view}
+          onClick={() => {
+            const next = matterView(view);
+            setStatusFilter(next.status);
+            setOpenOnly(next.openOnly);
+          }}>{view === 'all' ? 'All matters' : view === 'open' ? 'All open' : titleCase(view)}</button>)}
+    </div>
     <div className="filter-bar matter-directory-filters">
       <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search matters" placeholder="Search matter, reference, practice area or client…" value={search} onChange={event => setSearch(event.target.value)}/></div>
-      <select className="select-field" aria-label="Filter matters by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
-        <option value="all">All statuses</option>
-        {['new','in_progress','awaiting_client','in_review','closed'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}
-      </select>
       <select className="select-field" aria-label="Filter matters by responsible solicitor" value={responsibleFilter} onChange={event => setResponsibleFilter(event.target.value)}>
         <option value="all">Everyone</option>
         {userId && <option value={userId}>My matters</option>}
         <option value="unassigned">Unassigned</option>
         {(pages[0]?.members ?? []).filter((member: MemberRecord) => member.user_id !== userId && member.role !== 'staff').map((member: MemberRecord) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || member.role}</option>)}
       </select>
-      <label className="inline-check"><input type="checkbox" checked={openOnly} onChange={event => setOpenOnly(event.target.checked)}/> Hide closed</label>
+
     </div>
     {query.isPending ? <div className="notice-band">Loading firm matters…</div> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : visible.length ? <>
       <div className="table-wrap">
@@ -214,7 +221,9 @@ export function MatterDirectoryWorkspace() {
           <thead><tr><th>Matter</th><th>Client</th><th>Practice area</th><th>Responsible</th><th>Status</th><th>Opened</th><th/></tr></thead>
           <tbody>{visible.map(matter => <tr key={matter.id}>
             <td><div className="table-name">{matter.title} {matter.is_restricted && <span className="status-pill status-pill-warning"><ShieldAlert size={12}/> Restricted</span>}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
-            <td>{matter.client_id ? clients.get(matter.client_id) ?? 'Client unavailable' : 'No client linked'}</td>
+            <td>{matter.client_id && clients.has(matter.client_id)
+              ? <Link className="text-link" to="/clients" onClick={() => openRecord({ id: matter.client_id!, title: clients.get(matter.client_id!)!, kind: 'Client', destination: 'clients' })}>{clients.get(matter.client_id)}</Link>
+              : matter.client_id ? 'Client unavailable' : 'No client linked'}</td>
             <td>{matter.practice_area || '—'}</td>
             <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
             <td><Status value={titleCase(matter.status)}/></td>
@@ -228,8 +237,12 @@ export function MatterDirectoryWorkspace() {
         {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 matters'}</Button>}
       </div>
     </> : <div className="empty-state">
-      <BriefcaseBusiness className="mx-auto"/><h2>{matters.length ? 'No matching matters' : 'No matters yet'}</h2>
-      <p>{matters.length ? 'Try a different search or status filter.' : 'Matters appear here when they are opened from a client workspace.'}</p>
+      <BriefcaseBusiness className="mx-auto"/><h2>{statusFilter === 'closed' ? 'No closed matters match' : 'No matching matters'}</h2>
+      {search || responsibleFilter !== 'all' || openOnly || statusFilter !== 'all' ? (
+        <Button size="sm" variant="outline" onClick={() => {
+          setSearch(''); setResponsibleFilter('all'); setOpenOnly(false); setStatusFilter('all');
+        }}>Show all matters</Button>
+      ) : <p>Open a matter from an existing client profile to see it here.</p>}
       {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load next 100 matters</Button>}
     </div>}
   </>;
@@ -275,7 +288,8 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
   const activeMembers = (team.data ?? []).filter(member => member.status === 'active' && member.role !== 'owner');
   const dirty = !!access.data && (restricted !== access.data.isRestricted ||
     [...selectedUsers].sort().join('|') !== [...access.data.userIds].sort().join('|'));
-  return <section className="matter-access-panel">
+  return <details className="matter-access-panel">
+    <summary>Manage matter access · {access.isPending ? 'Checking…' : access.error ? 'Access unavailable' : access.data?.isRestricted ? 'Ethical wall active' : 'All active firm members'}{dirty && ' · Unsaved changes'}</summary>
     <div className="matter-access-heading">
       <div><div className="eyebrow">CONFIDENTIALITY</div><h2><ShieldCheck size={17}/> Matter access</h2><p>Restrict this matter to selected team members and firm owners.</p></div>
       {access.data?.isRestricted && <span className="status-pill status-pill-warning"><ShieldAlert size={12}/> Ethical wall active</span>}
@@ -315,5 +329,5 @@ function MatterAccessPanel({ firmId, matterId }: { firmId: string; matterId: str
           </div> : <p className="muted-copy">No access changes recorded.</p>}
       </div>
     </>}
-  </section>;
+  </details>;
 }

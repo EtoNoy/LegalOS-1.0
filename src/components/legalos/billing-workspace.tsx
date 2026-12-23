@@ -436,6 +436,11 @@ export function BillingWorkspace() {
       </Button>
     </PageHeading>
     {!permitted ? <div className="notice-band">Billing information is restricted to firm owners and solicitors.</div> : <>
+          <div className="billing-tabs" role="tablist" aria-label="Billing records">
+            <button type="button" role="tab" aria-selected={view === 'invoices'} className={view === 'invoices' ? 'active' : ''} onClick={() => setView('invoices')}>Invoices <span>{invoices.length}</span></button>
+            <button type="button" role="tab" aria-selected={view === 'payments'} className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}>Payments <span>{payments.length}</span></button>
+            <button type="button" role="tab" aria-selected={view === 'time'} className={view === 'time' ? 'active' : ''} onClick={() => setView('time')}>Time <span>{timeEntries.length}</span></button>
+          </div>
       {view !== 'time' && <>
       <div className="billing-metrics">
         <article className="billing-metric"><span><Wallet size={15}/> Outstanding balance</span><strong>{billingSummaryQuery.isPending ? '—' : billingSummaryQuery.isError ? 'Unavailable' : outstandingValue}</strong><small>{billingSummaryQuery.isPending ? 'Calculating firm-wide total…' : billingSummaryQuery.isError ? 'Firm-wide summary could not be loaded' : `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`}</small></article>
@@ -449,11 +454,6 @@ export function BillingWorkspace() {
       {view === 'invoices' && <Receivables key={[firmId,userId,role,today].join('-')} firmId={firmId} userId={userId} today={today} exportCsv={exportCsv}/>}
       <div className="billing-workspace">
         <div className="billing-toolbar">
-          <div className="billing-tabs" role="tablist" aria-label="Billing records">
-            <button type="button" role="tab" aria-selected={view === 'invoices'} className={view === 'invoices' ? 'active' : ''} onClick={() => setView('invoices')}>Invoices <span>{invoices.length}</span></button>
-            <button type="button" role="tab" aria-selected={view === 'payments'} className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}>Payments <span>{payments.length}</span></button>
-            <button type="button" role="tab" aria-selected={view === 'time'} className={view === 'time' ? 'active' : ''} onClick={() => setView('time')}>Time <span>{timeEntries.length}</span></button>
-          </div>
           <div className="billing-filters"><label className="billing-search"><Search size={14}/><input aria-label={view === 'time' ? 'Search time entries' : 'Search billing records'} placeholder={view === 'invoices' ? 'Search invoices, clients or matters…' : view === 'payments' ? 'Search reference, date, invoice or method…' : 'Search work, matters or staff…'} value={view === 'time' ? timeSearch : search} onChange={event => view === 'time' ? setTimeSearch(event.target.value) : setSearch(event.target.value)}/></label>{view === 'invoices' && <select aria-label="Filter invoice status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="awaiting_payment">Awaiting payment</option><option value="partially_paid">Partially paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="void">Void</option></select>}{view === 'time' && <select aria-label="Filter time entry billing type" value={timeBillableFilter} onChange={event => setTimeBillableFilter(event.target.value as typeof timeBillableFilter)}><option value="all">All time</option><option value="billable">Billable only</option><option value="non_billable">Non-billable only</option></select>}</div>
         </div>
         {view === "time" && permitted && <TimeBilling key={[firmId,userId,today,billingDefaultsQuery.data?.currency,billingDefaultsQuery.data?.taxRate].join("-")} firmId={firmId} today={today} defaults={billingDefaultsQuery.isError?undefined:billingDefaultsQuery.data}/>}

@@ -1,3 +1,4 @@
+import { inPipeline } from './register-views';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
@@ -263,6 +264,7 @@ export function CrmWorkspace() {
   const [enquiryConsultationAt, setEnquiryConsultationAt] = useState('');
   const [enquiryPipelineId, setEnquiryPipelineId] = useState('');
   const [enquiryAssigneeId, setEnquiryAssigneeId] = useState('');
+  const [wrapStages, setWrapStages] = useState(true);
   const [selectedPipelineId, setSelectedPipelineId] = useState('');
   const [followUpDue, setFollowUpDue] = useState('');
   const [followUpTitle, setFollowUpTitle] = useState('');
@@ -374,6 +376,7 @@ export function CrmWorkspace() {
       setTab('enquiries');
       const match = enquiries.find(enquiry => enquiry.id === searchRequest.id);
       if (match) {
+        setSelectedPipelineId(match.pipeline_id);
         setSearch(searchRequest.title);
         clearSearchRequest();
         return;
@@ -402,8 +405,9 @@ export function CrmWorkspace() {
     return clientSort === 'oldest' ? aDate - bDate : bDate - aDate;
   }), [clients, search, statusFilter, clientTypeFilter, clientSort]);
   const enquiryNow = Date.now();
-  const enquiryQuickViewCounts = getEnquiryQuickViewCounts(enquiries, enquiryNow);
-  const visibleEnquiries = useMemo(() => sortEnquiriesByAttention(enquiries.filter((row) => {
+  const board = useMemo(() => inPipeline(enquiries, selectedPipeline), [enquiries, selectedPipeline]);
+  const enquiryQuickViewCounts = getEnquiryQuickViewCounts(board, enquiryNow);
+  const visibleEnquiries = useMemo(() => sortEnquiriesByAttention(board.filter((row) => {
     const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
       && (practiceAreaFilter === 'all' || (row.practice_area || 'Not specified') === practiceAreaFilter)
@@ -411,7 +415,7 @@ export function CrmWorkspace() {
       && (conflictFilter === 'all' || (row.conflict_check_status || 'not_started') === conflictFilter)
       && (enquiryOwnerFilter === 'all' || (enquiryOwnerFilter === 'unassigned' ? !row.assigned_to : row.assigned_to === enquiryOwnerFilter))
       && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
-  })), [enquiries, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter, urgencyFilter, conflictFilter, enquiryOwnerFilter]);
+  })), [board, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter, urgencyFilter, conflictFilter, enquiryOwnerFilter]);
 
   const [matchInput, setMatchInput] = useState({ email: '', phone: '' });
   const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined || !!convertTarget;
@@ -590,8 +594,8 @@ export function CrmWorkspace() {
       </PageHeading>
 
       <div className="crm-tabs" role="group" aria-label="CRM sections">
-        <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
         <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
+        <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
         <Button size="sm" variant={tab === 'conflicts' ? 'default' : 'outline'} aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Conflict check</Button>
         {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
@@ -638,10 +642,13 @@ export function CrmWorkspace() {
         <Button size="sm" variant={enquiryView === 'follow_up' ? 'default' : 'outline'} aria-pressed={enquiryView === 'follow_up'} onClick={() => setEnquiryView('follow_up')}>Needs follow-up <span className="crm-quick-count">{enquiryQuickViewCounts.follow_up}</span></Button>
         <Button size="sm" variant={enquiryView === 'consultations' ? 'default' : 'outline'} aria-pressed={enquiryView === 'consultations'} onClick={() => setEnquiryView('consultations')}>Consultations <span className="crm-quick-count">{enquiryQuickViewCounts.consultations}</span></Button>
         <Button size="sm" variant={enquiryView === 'closed' ? 'default' : 'outline'} aria-pressed={enquiryView === 'closed'} onClick={() => setEnquiryView('closed')}>Closed <span className="crm-quick-count">{enquiryQuickViewCounts.closed}</span></Button>
+        <Button size="sm" variant="ghost" aria-pressed={wrapStages} onClick={() => setWrapStages(value => !value)}>
+          {wrapStages ? 'View in one row' : 'Fit stages to screen'}
+        </Button>
       </div>}
 
       {!query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
-        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{enquiries.length} loaded</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || urgencyFilter !== 'all' || conflictFilter !== 'all' || enquiryOwnerFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
+        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{board.length} loaded in this pipeline</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || urgencyFilter !== 'all' || conflictFilter !== 'all' || enquiryOwnerFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
       </div>}
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
@@ -649,7 +656,7 @@ export function CrmWorkspace() {
         </tbody></table></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 items-start" aria-label="Enquiry pipeline">
+        <div className="intake-board" data-wrap={wrapStages} aria-label="Enquiry pipeline" role="region" tabIndex={0}>
           {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
             const stageRows = visibleEnquiries.filter(row => row.pipeline_id === selectedPipeline?.id && row.pipeline_stage_id === stage.id);
             return <section key={stage.id} className="rounded-md border bg-card min-w-0">
@@ -659,15 +666,18 @@ export function CrmWorkspace() {
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
                   <p className="text-xs text-muted-foreground">Owner: {crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned')}</p>
-                  <label className="block text-xs text-muted-foreground">Assigned to<select className="select-field mt-1 w-full" aria-label={'Assign ' + row.name + ' to a firm member'} value={row.assigned_to ?? ''} disabled={changeEnquiryOwnerMutation.isPending} onChange={event => changeEnquiryOwnerMutation.mutate({ row, assignedTo: event.target.value })}>
-                    <option value="">Unassigned</option>
-                    {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
-                  </select></label>
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
                   {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
                   <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
+                  <details className="stage-controls">
+                    <summary>Assign or move</summary>
+                  <label className="block text-xs text-muted-foreground">Assigned to<select className="select-field mt-1 w-full" aria-label={'Assign ' + row.name + ' to a firm member'} value={row.assigned_to ?? ''} disabled={changeEnquiryOwnerMutation.isPending} onChange={event => changeEnquiryOwnerMutation.mutate({ row, assignedTo: event.target.value })}>
+                    <option value="">Unassigned</option>
+                    {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
+                  </select></label>
                   <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
+                  </details>
                   <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + row.name); setFollowUpAssignee(userId ?? ''); }}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}
                 {!stageRows.length && <p className="text-xs text-muted-foreground text-center py-5">No enquiries in this stage.</p>}
