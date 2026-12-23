@@ -1,5 +1,16 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Review fixes
+
+Application commit `af731b6fd0371b1b4beab4033b5af44cfe4573c1` on main. The following documentation commit is the CI target for this push.
+
+- Billing workspace and invoice-state now gate exports on all payment pages and show overdue partial payments in both queues. CRM, client profile, task, communications and matter workspaces open search results by ID. Quick Add and matter creation use paged client lookups and per-client matter review.
+- Hosted migration `20261223110753_enquiry_conversion_clearance.sql` applied and ledger matched. New conversions and links require clear conflict status. Existing records remain untouched. Verified blocked and cleared transitions in a hosted rollback. The local conversion suite covers four uncleared statuses, rollback and concurrent retry. No separate hosted staging project was available.
+- Workspace and overview share the timezone-specific dashboard cache. Firm functions count matters without pending tasks with a filtered join and search client names without the first-50 cutoff. Document bulk edits share the filing rules in bulk-filing.ts. app.css imports the original base, register and mobile styles in order.
+- Hosted matter-index v11 active with JWT verification and matching source. Verified hosted five-page OCR re-index and 200-page local synthetic processing. See MATTER-AI-HOSTED.md for scope.
+- Local checks passed for 916 Vitest tests, 11 recovery tests, 116-migration isolated PostgreSQL replay, Deno type checking, TypeScript, Node build and lint (11 existing warnings). The built auth route and bundled register, billing and mobile CSS passed a smoke check. Verify GitHub Actions for the exact documentation head.
+- Next verify signed-in large directory search, dashboard totals, mobile layouts and CSV downloads in a browser and measure hosted paired-page throughput. Continue replacing source-string checks with interaction tests. Keep Tokyo synthetic-only pending residency review.
+
 ## 24 December 2026 (Sydney) — Mobile intake and full PDF cursor range
 
 Application commit `ee0278030a0e83e61529cda545f10708feab6faf` on main follows bd27c03 (CI 51305425912 passed). Check the documentation head for this push's CI.

@@ -1,6 +1,6 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 21 December 2026
+**Last reviewed:** 24 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
@@ -42,6 +42,11 @@ Security, document integrity, reliable billing and operational readiness remain 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
 
 ## Phase 1 — Complete and validate the core practice-management product
+
+- [x] Require clear conflict status for new enquiry conversions. Preserve existing records and atomic retries.
+- [x] Include overdue partial invoices in both queues and require complete payment totals before invoice export.
+- [x] Open search results directly by ID, page client choices and check existing matters for the chosen client.
+- [ ] Verify hosted authenticated directory and dashboard counts with a large synthetic firm and benchmark paired digital PDF processing on hosted infrastructure.
 
 **Objective:** Make existing core workflows dependable for the initial Australian law-firm use case.
 
