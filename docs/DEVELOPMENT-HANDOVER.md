@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Mobile intake and full PDF cursor range
+
+Application commit `ee0278030a0e83e61529cda545f10708feab6faf` on main follows bd27c03 (CI 51305425912 passed). Check the documentation head for this push's CI.
+
+- Workspace, QuickAdd, CRM, ClientProfile, matter directory and styles now provide a phone drawer with focus return, compact filters, conflict status at conversion, direct matter navigation and labelled mobile rows. Private Cloud port 3000 serves release7.
+- Shared Chrome frames tested at 320, 390 and 410 CSS pixels. The 320-pixel Document Centre went from 361 to 305 pixels of content in a 305-pixel usable viewport. Verified the PDF drawer, navigation, Escape, filters and linked workspace. Actual devices and screen readers still need review.
+- Hosted synthetic enquiry Synthetic Intake QA 2317 progressed through Initial review to Accepted with an active client and new matter. Checked the links in Supabase and reopened the workspace from both the board and profile. Conflict status remained not started. Conversion does not establish conflict clearance. The synthetic records remain available for regression testing.
+- Added scripts/matter-ai/large-fixture.py, check-large-pdf.ts and extended tests/database/ai-index.sql. Real local 200-page OCR/extraction and separate hosted rollback passed. See MATTER-AI-HOSTED.md for boundaries and next checks. No migrations or worker changes.
+- 907 tests passed, Node build, TypeScript, Deno check, 115-migration disposable database suite and lint passed with 11 existing warnings. Continue with real-device checks, hosted throughput and residency review before handling client data.
+
 ## 23 December 2026 (Sydney) — Practice workspace and hosted scan verification
 
 Application commit `73695e64bd02295b078b88a89240c9708fa2e167` on `work/matter-document-search`. Previous head 842b094 passed run 51179339350. Check the documentation head for final CI.

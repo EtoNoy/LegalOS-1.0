@@ -50,7 +50,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Matter workspaces with overview, tasks, documents, activity and billing sections.
 - [x] Matter dates/events, defence details and related people/parties foundations.
 - [x] CRM enquiry pipeline, follow-up and conversion foundations.
-- [ ] Verify the complete enquiry-to-client-to-matter journey in a connected test environment.
+- [x] Verify the complete enquiry-to-client-to-matter journey in a connected test environment. Mobile Chrome layout and hosted synthetic records verified on 24 December 2026 (Sydney).
 - [ ] Improve matter correspondence and activity context without duplicating the communications register.
 - [ ] Complete firm onboarding, firm switching and membership lifecycle.
 - [ ] Complete professional profiles, signatures, invitation lifecycle and granular permission presets.
@@ -60,7 +60,8 @@ Security, document integrity, reliable billing and operational readiness remain 
 
 - [x] Give the register the full workspace by default, group filing context, and expose current version preview, download and refiling in the details header on the development branch.
 - [x] Verify browser upload through hosted OCR and authenticated retrieval above the former 1 MiB and three-scan limits using synthetic data.
-- [ ] Exercise large multi-client libraries, phone layouts, keyboard-only filing and a full 200-page synthetic upload with practitioners before wider release.
+- [x] Verify responsive layouts at 320, 390 and 410 CSS pixels and run separate 200-page extraction and database tests.
+- [ ] Exercise large multi-client libraries, physical phones, keyboard-only filing and a full 200-page hosted synthetic upload with practitioners before wider release.
 - [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.
 - [x] Immutable document versions and upload finalisation workflow.
 - [x] Resumable upload support and upload recovery foundations.

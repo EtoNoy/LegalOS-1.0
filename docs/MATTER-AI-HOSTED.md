@@ -90,3 +90,16 @@ For a private Node deployment build with `NITRO_PRESET=node-server npm run build
 ### Browser-to-index verification on 23 December 2026 (Sydney)
 
 A normal signed-in Document Centre upload filed LegalOS-synthetic-large-scan.pdf against the linked test matter. The 1,491,332-byte PDF has one text page and four image-only pages. The stored version digest matched the source. Cron advanced the job to ready with physical pages 1–5, four OCR flags and no failure. The authenticated Matter AI panel reported three ready records and zero failures. Searching “Witness statement page 60” returned version 1, OCR, physical page 5 as S1. The final scan carries the printed number 60 because this file is a subset of the larger fixture. The browser preview displayed five pages. This verifies the previous size and scan limits were exceeded in a real hosted job. A full 200-page hosted upload and generated legal answers remain untested. Retain the synthetic upload for regression checks.
+
+### Repeatable 200-page extraction and database checks
+
+Run from the repository root with Python 3, PyMuPDF and Deno 2. The generator writes a synthetic PDF to stdout. The verifier uses the worker's parser, OCR engine and page batching with fixed, checksum-verified software assets from jsDelivr. No document upload is involved.
+
+```sh
+python3 scripts/matter-ai/large-fixture.py > /tmp/legalos-200.pdf
+deno run --no-lock --config supabase/functions/matter-index/deno.json \
+  --allow-net=cdn.jsdelivr.net --allow-read=/tmp/legalos-200.pdf \
+  scripts/matter-ai/check-large-pdf.ts /tmp/legalos-200.pdf
+```
+
+The 2.2 MiB fixture has 196 text pages and scans on pages 4, 22, 51 and 200. Check the text and page identity of every excerpt, including the final OCR result. The disposable PostgreSQL suite separately exercises 200 worker claims and completions with synthetic embeddings, checks that the partial PDF stays unpublished at page 199 and verifies final publication. A hosted rollback test also passed 200 cycles using synthetic page bodies and vectors. After rollback the original ready job still had five excerpts and four scans. This does not measure a 200-page hosted upload, model throughput or cron latency.
