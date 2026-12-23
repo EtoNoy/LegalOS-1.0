@@ -40,3 +40,41 @@ do $$ begin
   raise exception 'Wall bypass';
 exception when raise_exception then if sqlerrm <> 'Unavailable' then raise; end if; end $$;
 rollback;
+
+begin;
+select set_config('test.version',(select current_version_id::text from documents limit 1),true);
+set local role authenticated;
+do $$
+declare
+  f uuid:=md5('firm')::uuid;
+  m uuid:=md5('matter')::uuid;
+  t uuid:=gen_random_uuid();
+  v uuid:=current_setting('test.version')::uuid;
+begin
+  perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+  insert into matter_ai_turns(firm_id,matter_id,thread_id,turn_id,question,versions,sources)
+    values(f,m,t,t,'Where?',array[v],'[]');
+  update matter_ai_turns set answer='Sydney' where thread_id=t;
+  if not exists(select from matter_ai_turns where answer='Sydney') then raise exception 'Missing turn'; end if;
+  begin
+    insert into matter_ai_turns(firm_id,matter_id,thread_id,turn_id,question,versions,sources)
+    values(md5('other')::uuid,m,t,t,'Wrong firm','{}','[]');
+    raise exception 'Wrong firm allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    update matter_ai_turns set versions=array[gen_random_uuid()];
+    raise exception 'Invalid version allowed';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+  if exists(select from matter_ai_turns) then raise exception 'Private turn leaked'; end if;
+  delete from matter_ai_turns;
+  if found then raise exception 'Private turn deleted'; end if;
+end $$;
+reset role;
+update documents set status='archived';
+set local role authenticated;
+select set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+do $$ begin
+  if exists(select from matter_ai_turns) then raise exception 'Archived evidence visible'; end if;
+end $$;
+rollback;

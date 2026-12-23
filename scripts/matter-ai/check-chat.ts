@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/integrations/supabase/types";
 import { configuredGateway } from "../../src/lib/legalos/ai/gateway.server";
+import { priorQuestions, saveTurn, workspace } from "../../src/lib/legalos/ai/memory.server";
 import { search } from "../../src/lib/legalos/ai/search.server";
 
 if (configuredGateway()?.id !== "loopback" || process.env.LEGALOS_LOCAL_AI_TOKEN)
@@ -26,13 +27,27 @@ const docs = [
   page_number: 1,
   version_number: 1,
 }));
+const turns: Record<string, unknown>[] = [];
 const phases: string[] = [];
 const client = createClient<Database>("https://test.invalid", "synthetic", {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   global: {
     fetch: async (url, options) => {
       const path = new URL(String(url)).pathname;
-      if (path.endsWith("/matters")) return Response.json({ id: matterId });
+      if (path.endsWith("/matters"))
+        return Response.json({ id: matterId, title: "Synthetic", status: "open" });
+      if (path.endsWith("/tasks") || path.endsWith("/matter_events")) return Response.json([]);
+      if (path.endsWith("/matter_ai_turns")) {
+        if (options?.method === "POST")
+          turns.unshift({
+            ...JSON.parse(String(options.body)),
+            created_at: new Date().toISOString(),
+          });
+        else if (options?.method === "PATCH")
+          Object.assign(turns[0]!, JSON.parse(String(options.body)));
+        else return Response.json(turns);
+        return Response.json(turns[0]);
+      }
       if (path.endsWith("/documents"))
         return Response.json(
           docs.map((d) => ({
@@ -53,12 +68,19 @@ const client = createClient<Database>("https://test.invalid", "synthetic", {
     },
   },
 });
-const previousQuestions: string[] = [];
+const threadId = randomUUID();
 for (const [prompt, expected] of [
   ["Where was Casey interviewed?", /Parramatta/i],
   ["On what date did that happen?", /12 May 2026|May 12,? 2026|2026-05-12/i],
 ] as const) {
-  const query = { firmId, matterId, prompt, previousQuestions };
+  const scope = { firmId, matterId, prompt, threadId, turnId: randomUUID(), generate: false };
+  const query = {
+    firmId,
+    matterId,
+    prompt,
+    previousQuestions: await priorQuestions(client, scope),
+  };
+  assert.equal(query.previousQuestions.length, turns.length);
   const preview = await search(
     client,
     userId,
@@ -66,6 +88,9 @@ for (const [prompt, expected] of [
     AbortSignal.timeout(5000),
   );
   assert.ok(preview.enabled && preview.useIndex);
+  await saveTurn(client, scope, preview);
+  const reviewed = { ...scope, generate: true };
+  query.previousQuestions = await priorQuestions(client, reviewed);
   const response = await search(
     client,
     userId,
@@ -76,5 +101,10 @@ for (const [prompt, expected] of [
   assert.match(response.answer ?? "", expected);
   assert.deepEqual(response.cited, ["S1"]);
   assert.deepEqual(phases.splice(0), ["read", "return", "read", "gateway", "return"]);
-  previousQuestions.push(prompt);
+  await saveTurn(client, reviewed, response);
+  const restored = await workspace(client, scope);
+  assert.equal(restored.rows[0]?.answer, response.answer);
+  assert.equal(restored.rows.length, turns.length);
+  assert.match(restored.brief.summary, /2 active documents/);
+  assert.deepEqual(phases.splice(0), ["read", "return"]);
 }

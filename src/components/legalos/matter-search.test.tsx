@@ -1,11 +1,25 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, it, vi, expect } from "vitest";
+import { beforeEach, afterEach, it, vi, expect } from "vitest";
 import { MatterSearch } from "./matter-search";
 
-const { search, download } = vi.hoisted(() => ({ search: vi.fn(), download: vi.fn() }));
+const { search, download, load } = vi.hoisted(() => ({
+  load: vi.fn(),
+  search: vi.fn(),
+  download: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/legalos/ai/search.functions", () => ({ searchMatter: search }));
+vi.mock("@/lib/legalos/ai/search.functions", () => ({
+  searchMatter: search,
+  loadMatterWorkspace: load,
+}));
 vi.mock("@/lib/legalos/firm.functions", () => ({ createFirmDocumentVersionDownloadUrl: download }));
+const snapshot = {
+  rows: [],
+  brief: { summary: "Automatic", stamp: "Draft", report: "Briefing text" },
+};
+beforeEach(() => {
+  load.mockResolvedValue(snapshot);
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -30,8 +44,9 @@ const result = {
     },
   ],
 };
-function submit() {
+async function submit() {
   render(<MatterSearch firmId="f" matterId="m" />);
+  await screen.findByText("Automatic");
   fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "witness" } });
   fireEvent.click(screen.getByText("Search documents"));
 }
@@ -40,12 +55,14 @@ it("separates search and generation, displays coverage and downloads the cited r
     .mockResolvedValueOnce(result)
     .mockResolvedValueOnce({ ...result, answer: "Review this", cited: ["S1"] });
   download.mockRejectedValueOnce(Error("private path"));
-  submit();
+  await submit();
   await screen.findByText("Witness statement");
   expect(screen.getByRole("status")).toHaveTextContent("1 of 2");
   expect(search.mock.calls[0]?.[0].data).toEqual({
     firmId: "f",
     matterId: "m",
+    threadId: expect.any(String),
+    turnId: expect.any(String),
     prompt: "witness",
     generate: false,
   });
@@ -63,7 +80,7 @@ it("separates search and generation, displays coverage and downloads the cited r
 });
 it("does not offer generation without retrieved evidence", async () => {
   search.mockResolvedValueOnce({ ...result, passages: [] });
-  submit();
+  await submit();
   await screen.findByText(/No matching passages/);
   expect(screen.queryByText("Generate answer")).toBeNull();
 });
@@ -86,7 +103,7 @@ it("displays processing coverage and conflicting times with both citations", asy
       },
     ],
   });
-  submit();
+  await submit();
   await screen.findByText(/Different recorded times/);
   expect(screen.getByText(/Hosted index/)).toHaveTextContent("2 of 4 records ready");
   expect(screen.getByRole("link", { name: "S1 · 09:00" })).toHaveAttribute(
@@ -105,7 +122,7 @@ it("links the recorded chronology back to retrieved evidence", async () => {
       { sourceId: "S1", quote: "Hearing started at 12:00 on 5 May 2026" },
     ],
   });
-  submit();
+  await submit();
   fireEvent.click(await screen.findByText(/Recorded chronology/));
   const list = screen.getByRole("list");
   expect(list.textContent).toMatch(/Invoice 14.*Hearing started/);
@@ -116,6 +133,7 @@ it("links the recorded chronology back to retrieved evidence", async () => {
 it("clears reviewed evidence and question when changing matters", async () => {
   search.mockResolvedValueOnce(result);
   const view = render(<MatterSearch firmId="f" matterId="a" />);
+  await screen.findByText("Automatic");
   fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "witness" } });
   fireEvent.click(screen.getByText("Search documents"));
   await screen.findByText("Witness statement");
@@ -138,7 +156,7 @@ it("presents OCR limitations and attributed metadata beside the source", async (
       },
     ],
   });
-  submit();
+  await submit();
   await screen.findByText(/OCR errors/);
   fireEvent.click(screen.getByText(/Suggested classification/));
   expect(screen.getByText("Possible type")).toBeVisible();
@@ -156,7 +174,7 @@ it("links date inversions and distinguishes support from disagreement", async ()
     sequenceIssues: [{ label: "Invoice 9", reason: "Due date precedes issue date", entries }],
     timeline: [entries[1], { ...entries[0], support: ["S3"], disputed: true }],
   });
-  submit();
+  await submit();
   expect(await screen.findByText(/Due date precedes issue date/)).toBeVisible();
   fireEvent.click(screen.getByText(/Recorded chronology/));
   expect(screen.getByText("Also recorded in S3")).toHaveAttribute("href", "#matter-source-S3");
@@ -169,7 +187,7 @@ it("keeps a bounded question thread, rechecks evidence and drops unsupported pri
     .mockResolvedValueOnce({ ...result, answer: "The witness arrived at noon.", cited: ["S1"] })
     .mockResolvedValueOnce(result)
     .mockResolvedValueOnce({ ...result, passages: [] });
-  submit();
+  await submit();
   await screen.findByText(/OpenAI/);
   fireEvent.click(screen.getByText("Generate answer"));
   await screen.findByText("The witness arrived at noon.");
@@ -185,7 +203,8 @@ it("keeps a bounded question thread, rechecks evidence and drops unsupported pri
     matterId: "m",
     prompt: "Where?",
     generate: false,
-    previousQuestions: ["witness"],
+    threadId: search.mock.calls[0]?.[0].data.threadId,
+    turnId: expect.any(String),
   });
   fireEvent.change(input, { target: { value: "How?" } });
   fireEvent.click(screen.getByText("Search documents"));
@@ -203,10 +222,42 @@ it("cannot repopulate a cleared chat with a late response", async () => {
       finish = resolve;
     }),
   );
-  submit();
+  await submit();
   fireEvent.click(screen.getByText("Stop and clear"));
   expect(search.mock.calls[0]?.[0].signal.aborted).toBe(true);
   finish(result);
   await Promise.resolve();
   expect(screen.queryByText("Witness statement")).toBeNull();
+});
+
+it("revalidates a saved thread before resuming and opens the automatic briefing", async () => {
+  const row = {
+    id: "a",
+    thread: "private",
+    at: new Date().toISOString(),
+    question: "Previous?",
+    answer: "Saved answer",
+    sources: [{ version: "v", label: "First source" }],
+  };
+  load.mockResolvedValue({ ...snapshot, rows: [row] });
+  render(<MatterSearch firmId="f" matterId="m" />);
+  await screen.findByText("Automatic");
+  fireEvent.click(screen.getByText("Briefing report"));
+  expect(screen.getByText("Briefing text")).toBeVisible();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "private" } });
+  expect(await screen.findByText("Saved answer")).toBeVisible();
+  expect(load).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("New conversation"));
+  load.mockResolvedValue(snapshot);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "private" } });
+  await screen.findByText(/conversation is no longer available/);
+  expect(screen.queryByText("Saved answer")).toBeNull();
+});
+
+it("discloses the actual server-side context before generation", async () => {
+  search.mockResolvedValueOnce({ ...result, previousQuestions: ["Which interview?"] });
+  await submit();
+  fireEvent.click(await screen.findByText("Review questions included for context"));
+  expect(screen.getByText("Which interview?")).toBeVisible();
+  expect(search.mock.calls[0]?.[0].data).not.toHaveProperty("previousQuestions");
 });

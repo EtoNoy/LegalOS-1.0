@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { searchMatter } from "@/lib/legalos/ai/search.functions";
+import { loadMatterWorkspace, searchMatter } from "@/lib/legalos/ai/search.functions";
 import { createFirmDocumentVersionDownloadUrl } from "@/lib/legalos/firm.functions";
 
 export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: string }) {
@@ -13,11 +13,48 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
   const download = useServerFn(createFirmDocumentVersionDownloadUrl);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof search>>>();
-  type Turn = {
-    question: string;
-    answer: string | null;
-    sources: { version: string; label: string }[];
-  };
+  const load = useServerFn(loadMatterWorkspace);
+  type Workspace = Awaited<ReturnType<typeof load>>;
+  type Turn = Workspace["rows"][number];
+  const [saved, setSaved] = useState<Turn[]>([]);
+  const [snapshot, setSnapshot] = useState<Workspace>();
+  const [thread, setThread] = useState(() => crypto.randomUUID() as string);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const resume = useRef("");
+  const loader = useRef(load);
+  loader.current = load;
+  useEffect(() => {
+    const controller = new AbortController();
+    loader
+      .current({ data: { firmId, matterId }, signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (resume.current) {
+          const rows = data.rows.filter((r) => r.thread === resume.current).reverse();
+          if (rows.length) {
+            setThread(resume.current);
+            setHistory(rows);
+            input.current?.focus();
+          } else setError("This conversation is no longer available.");
+          resume.current = "";
+        }
+        setSnapshot(data);
+        setSaved(data.rows);
+        setLoadError(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          resume.current = "";
+          setLoadError(true);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [firmId, matterId, refresh]);
   const [history, setHistory] = useState<Turn[]>([]);
   const [current, setCurrent] = useState<Turn>();
   const input = useRef<HTMLInputElement>(null);
@@ -29,8 +66,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
   async function run(generate = false) {
     const prompt = question.trim();
     if (!prompt || request.current || (generate && !result?.enabled)) return;
-    const previous =
-      current && current.question !== prompt ? [...history, current].slice(-3) : history;
+    const previous = (
+      current && current.question !== prompt ? [...history, current] : history
+    ).slice(-3);
+    const turnId = generate && current ? current.id : crypto.randomUUID();
     const controller = new AbortController();
     request.current = controller;
     setComposing(false);
@@ -42,9 +81,11 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
         data: {
           firmId,
           matterId,
+          threadId: thread,
+          turnId,
           prompt,
           generate,
-          ...(previous.length ? { previousQuestions: previous.map((turn) => turn.question) } : {}),
+
           ...(generate ? { reviewed: result?.evidenceId } : {}),
         },
         signal: controller.signal,
@@ -56,10 +97,13 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
         previous.map((turn) =>
           turn.sources.length && turn.sources.every((s) => versions.has(s.version))
             ? turn
-            : { question: turn.question, answer: null, sources: [] },
+            : { ...turn, answer: null, sources: [] },
         ),
       );
-      setCurrent({
+      const turn: Turn = {
+        thread,
+        id: turnId,
+        at: new Date().toISOString(),
         question: prompt,
         answer: response.answer,
         sources: response.passages.flatMap(({ source }) =>
@@ -74,10 +118,16 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               ]
             : [],
         ),
-      });
+      };
+      setCurrent(turn);
+      setSaved((rows) => [turn, ...rows.filter((row) => row.id !== turnId)].slice(0, 100));
       setResult(response);
     } catch {
       if (controller.signal.aborted) return;
+      setSnapshot(undefined);
+      setSaved([]);
+      setLoadError(true);
+      setThread(crypto.randomUUID());
       setHistory([]);
       setCurrent(undefined);
       setResult(undefined);
@@ -94,6 +144,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
     }
   }
   function clearChat() {
+    setThread(crypto.randomUUID());
     request.current?.abort();
     request.current = null;
     setBusy(false);
@@ -128,7 +179,91 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       <h2>Matter AI · Test workspace</h2>
       <p>
         Use synthetic files only. Follow-ups use up to three earlier questions and search current
-        sources again. Leaving this workspace clears the chat.
+        sources again. Searches and answers save privately to this matter. Only questions carry
+        forward.
+      </p>
+      {loading && <p role="status">Loading private conversations and briefing…</p>}
+      {loadError && (
+        <p role="alert">Saved conversations and briefing unavailable. Check access and refresh.</p>
+      )}
+      {snapshot && (
+        <div className="space-y-2 rounded-lg border p-4 break-words">
+          <h3 className="font-semibold">Matter summary</h3>
+          <p className="whitespace-pre-wrap">{snapshot.brief.summary}</p>
+          <p className="text-xs">{snapshot.brief.stamp}</p>
+          <details>
+            <summary>Briefing report</summary>
+            <pre className="whitespace-pre-wrap font-sans text-sm my-3">
+              {snapshot.brief.report}
+            </pre>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const url = URL.createObjectURL(
+                  new Blob([snapshot.brief.report], { type: "text/plain;charset=utf-8" }),
+                );
+                const link = document.createElement("a");
+                link.download = "matter-briefing.txt";
+                link.href = url;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+            >
+              Download briefing
+            </Button>
+          </details>
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        {saved.length > 0 && (
+          <label className="min-w-0 flex-auto">
+            Private conversations
+            <select
+              className="select-field w-full max-w-full"
+              value={saved.some((r) => r.thread === thread) ? thread : ""}
+              disabled={busy || loading}
+              onChange={(e) => {
+                const id = e.target.value;
+                clearChat();
+                if (id) {
+                  resume.current = id;
+                  setSaved([]);
+                  setSnapshot(undefined);
+                  setLoading(true);
+                  setRefresh((n) => n + 1);
+                }
+              }}
+            >
+              <option value="">Start a new conversation</option>
+              {saved
+                .filter((r, i) => saved.findIndex((a) => a.thread === r.thread) === i)
+                .map((r) => (
+                  <option key={r.thread} value={r.thread}>
+                    {new Date(r.at).toLocaleDateString("en-AU")} · {r.question.slice(0, 60)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={loading || busy}
+          onClick={() => {
+            clearChat();
+            setSnapshot(undefined);
+            setSaved([]);
+            setLoading(true);
+            setRefresh((n) => n + 1);
+          }}
+        >
+          Refresh records
+        </Button>
+      </div>
+      <p className="text-xs">
+        Latest 100 accessible turns. Saved answers are historical drafts. Check current sources
+        before relying on them.
       </p>
       {(current || history.length > 0 || busy) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +336,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
             }}
           />
         </label>
-        <Button disabled={busy || !question.trim()}>
+        <Button disabled={loading || busy || !question.trim()}>
           {busy ? "Working…" : "Search documents"}
         </Button>
       </form>
@@ -343,8 +478,9 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                   "The local model selects one excerpt. Check for conflicting accounts in the remaining sources."
                 ) : (
                   <>
-                    Generating repeats the search. Your question, {history.length} previous
-                    question(s) and the matching excerpts below will be sent to{" "}
+                    Generating repeats the search. Your question,{" "}
+                    {result.previousQuestions?.length ?? 0} previous question(s) and the matching
+                    excerpts below will be sent to{" "}
                     {result.providerName === "loopback"
                       ? "the private local model"
                       : result.providerName === "openai"
@@ -354,6 +490,16 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                   </>
                 )}
               </p>
+              {!!result.previousQuestions?.length && !result.local && (
+                <details className="my-2 break-words">
+                  <summary>Review questions included for context</summary>
+                  <ol className="list-decimal pl-5">
+                    {result.previousQuestions.map((q, i) => (
+                      <li key={i}>{q}</li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               <Button disabled={busy} onClick={() => run(true)}>
                 Generate answer
               </Button>
