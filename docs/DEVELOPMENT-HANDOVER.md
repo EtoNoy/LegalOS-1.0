@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Evidence reconciliation and case assessments
+
+Application commit `43a1970f1caf20151701eee3f735df89d86afc7d`. Check the following documentation commit for final CI. Updated MatterSearch, search functions, comparison, assessment, tests and the local model smoke test. See MATTER-AI-HOSTED.md for workflow and limits.
+
+- Explicit named venues, attendance, numbered interview dates, duplicate excerpts, cited single-account checks and conflict-aware plain-text evidence briefings. Assessments require two distinct cited documents and reviewed current sources. Scope remains up to eight excerpts. Rules cannot determine independence or factual truth.
+- Local suite passed 940 tests before the additional download test. Focused suite passed 73 tests including download, then UI and types passed after a test-only override fix. Lint, Node production build and 117-migration isolated PostgreSQL replay passed. Real local Qwen with synthetic Supabase responses cited S1 and S2, added rule-based verification and blocked assessment for conflicting venues.
+- Private release14 auth route returned 200. Hosted ledger remains 20261223225840. Read-only check found one synthetic matter with multiple active versioned documents. No schema or edge changes, public deployment or live external provider calls. Next verify authenticated browser export and evaluate paraphrase, negation, ambiguous names and groundedness with reviewed synthetic matters.
+
 ## 24 December 2026 (Sydney) — Saved Matter AI and briefings
 
 Application commit `fb4e0d4638898d5b527f22fc66a03d54993d4cf1`. See the following documentation commit for final CI. MatterSearch, search.functions, memory.server, brief, check-chat and SQL and UI tests now cover private turns, three-question server context, review and automatic record summaries with plain-text download. See MATTER-AI-HOSTED.md for limits.
