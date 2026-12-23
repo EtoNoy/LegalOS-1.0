@@ -69,8 +69,8 @@ export function QuickAdd() {
   if (!firmId) return null;
   return <>
     <Button size="sm" className="quick-add-trigger" aria-label={timer.startedAt ? `Quick add, timer running ${formatTimerElapsed(timerElapsedSeconds)}` : timer.accumulatedSeconds ? `Quick add, timer paused ${formatTimerElapsed(timerElapsedSeconds)}` : 'Quick add'} onClick={() => setOpen(true)}>
-      <Plus size={14}/> Quick add
-      {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/>{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span>}
+      <Plus size={14}/><span className="quick-add-label">Quick add</span>
+      {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/><span className="quick-add-label">{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span></span>}
     </Button>
     {open && <QuickAddDialog firmId={firmId} canOpenMatters={canOpenMatters} timer={timer} setTimer={setTimer} clock={clock} onClose={() => setOpen(false)}/>}
   </>;

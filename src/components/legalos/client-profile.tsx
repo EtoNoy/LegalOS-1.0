@@ -1,3 +1,4 @@
+import { useGlobalSearchRequest } from './global-search-context';
 import { RelatedMatter } from './client-matter-finder';
 import { useScheduleZone } from './schedule-zone';
 import { ClientFees } from './client-fees';
@@ -25,6 +26,7 @@ type FollowUp = { updated_at: string; id: string; matter_id: string | null; titl
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
 export function ClientProfile({ clientId, onBack, onEdit }: Props) {
+  const { openRecord } = useGlobalSearchRequest();
   const zone = useScheduleZone();
   const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
   const { firm } = useFirm();
@@ -180,7 +182,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           {activeTab === 'overview' && <>
             <section className="profile-section">
               <div className="section-heading"><div><h2>Matters</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('matters')}>View all</Button></div>
-              {matters.length ? <div className="profile-list">{matters.slice(0, 5).map((matter) => <div className="profile-list-item" key={matter.id}><div><strong>{matter.title}</strong><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
+              {matters.length ? <div className="profile-list">{matters.slice(0, 5).map((matter) => <div className="profile-list-item" key={matter.id}><div><button type="button" className="text-link text-left font-semibold" onClick={() => openRecord({ id: matter.id, title: matter.title, destination: 'matters', kind: 'Matter' })}>{matter.title}</button><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
               {data.matterCount > 5 && <p className="sample-note">{data.matterCount - 5} additional matters</p>}
             </section>
             <section className="profile-section">

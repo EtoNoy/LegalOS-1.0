@@ -237,6 +237,7 @@ export function CrmWorkspace() {
   const [tab, setTab] = useState<Tab>('enquiries');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [clientTypeFilter, setClientTypeFilter] = useState('all');
   const [clientSort, setClientSort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc'>('recent');
@@ -581,6 +582,8 @@ export function CrmWorkspace() {
   const submitEnquiry = (event: FormEvent) => { event.preventDefault(); enquiryMutation.mutate(); };
 
   if (!firm) return <FirmOnboarding />;
+  const filtersApplied = [statusFilter, ...(tab === 'clients' ? [clientTypeFilter] :
+    [practiceAreaFilter, urgencyFilter, conflictFilter, enquiryOwnerFilter])].filter(value => value !== 'all').length;
   if (selectedClientId) {
     const selectedClient = clients.find((client) => client.id === selectedClientId);
     return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={() => { if (selectedClient) { setSelectedClientId(null); openClient(selectedClient); } }} />;
@@ -600,16 +603,21 @@ export function CrmWorkspace() {
         {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
       {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
-      <div className="filter-bar">
+      <div className="filter-bar crm-filters">
         <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
-        <select className="select-field" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-          <option value="all">All statuses</option>
-          {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
-        </select>
         {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => setSelectedPipelineId(event.target.value)}>
           {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}</option>)}
           {!activePipelines.length && <option value="">No active pipelines</option>}
         </select>}
+        <Button size="sm" variant="outline" className="crm-filter-toggle" aria-expanded={showFilters}
+          aria-controls="intake-filters" onClick={() => setShowFilters(value => !value)}>
+          Filters &amp; sort{filtersApplied ? ' (' + filtersApplied + ')' : ''}
+        </Button>
+        <div id="intake-filters" data-open={showFilters}>
+        <select className="select-field" aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option value="all">All statuses</option>
+          {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
+        </select>
         {tab === 'enquiries' && <select className="select-field" aria-label="Filter enquiries by practice area" value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}>
           <option value="all">All practice areas</option>{Array.from(new Set(enquiries.map(item => item.practice_area?.trim() || 'Not specified'))).sort((a,b) => a.localeCompare(b)).map(area => <option key={area} value={area}>{area}</option>)}
         </select>}
@@ -633,6 +641,7 @@ export function CrmWorkspace() {
             <option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option>
           </select>
         </>}
+        </div>
         <div className="heading-actions">
           <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
         </div>
@@ -651,8 +660,8 @@ export function CrmWorkspace() {
         {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{board.length} loaded in this pipeline</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || urgencyFilter !== 'all' || conflictFilter !== 'all' || enquiryOwnerFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
       </div>}
       {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
-        visibleClients.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
-          {visibleClients.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => setSelectedClientId(row.id)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td>{titleCase(row.client_type)}</td><td><Status value={titleCase(row.status)}/></td><td>{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
+        visibleClients.length ? <div className="table-wrap record-directory"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
+          {visibleClients.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => setSelectedClientId(row.id)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td data-label="Type">{titleCase(row.client_type)}</td><td data-label="Status"><Status value={titleCase(row.status)}/></td><td data-label="Phone">{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td data-label="Added" className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table></div>
         : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
       ) : (
@@ -722,6 +731,10 @@ export function CrmWorkspace() {
       </Modal>}
       {convertTarget && <Modal title={`Convert enquiry · ${convertTarget.name}`} onClose={() => setConvertTarget(null)} wide>
         <form className="form-stack" onSubmit={event => { event.preventDefault(); convertMutation.mutate(); }}>
+          <div className="notice-band" role="status">
+            <strong>Conflict check · {titleCase(convertTarget.conflict_check_status || 'not_started')}</strong>
+            {convertTarget.conflict_check_status !== 'clear' && <p>Review the conflict check before accepting instructions. Conversion leaves this status unchanged.</p>}
+          </div>
           {matchedClientIds.size > 0 && <div className="notice-band" role="status"><strong>Existing client found</strong><p>{matchedClientIds.size === 1 ? 'A client shares' : 'Clients share'} this enquirer’s email or phone. Link to the existing record unless this is genuinely a different person.</p></div>}
           <fieldset className="form-stack">
             <legend>Client record</legend>

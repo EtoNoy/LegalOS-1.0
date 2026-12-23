@@ -58,6 +58,25 @@ begin
   payload:=jsonb_build_array(jsonb_build_object('body','Page continuation','embedding',q,'page',work->'pdfPage','pageEnd',i>0));
   if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i,'more',i<2),null) then raise exception 'PDF resume failed'; end if;
  end loop;
+ -- Exercise the entire hosted PDF cursor range and keep partial versions private.
+ perform private.ai_refresh(md5('doc')::uuid);
+ for i in 1..200 loop
+  token:=gen_random_uuid();
+  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute'
+   where document_id=md5('doc')::uuid and state='queued';
+  work:=public.ai_claim(token);
+  if (work->>'pdfPage')::int is distinct from i or (work->>'offset')::int is distinct from i-1
+   or (work->>'pageOffset')::int is distinct from 0 then raise exception 'Bad cursor at page %',i; end if;
+  payload:=jsonb_build_array(jsonb_build_object('body','Witness statement page '||i,'embedding',q,'page',i,'pageEnd',true,'ocr',i in (4,22,51,200)));
+  if public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i-1,'more',i<200),null)
+   is not true then raise exception 'Batch failed at page %',i; end if;
+  if i=199 and jsonb_array_length(public.ai_match(md5('firm')::uuid,md5('matter')::uuid,q,'Witness'))<>0
+   then raise exception 'Partial PDF published'; end if;
+ end loop;
+ if (select count(distinct page_number) from private.ai_chunks where document_id=md5('doc')::uuid)<>200
+  or not exists(select from private.ai_jobs where document_id=md5('doc')::uuid and state='ready')
+  or not exists(select from private.ai_chunks where document_id=md5('doc')::uuid and page_number=200 and is_ocr)
+  then raise exception 'Full PDF did not publish'; end if;
  update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
  if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
  if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;

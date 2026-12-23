@@ -216,18 +216,18 @@ export function MatterDirectoryWorkspace() {
 
     </div>
     {query.isPending ? <div className="notice-band">Loading firm matters…</div> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : visible.length ? <>
-      <div className="table-wrap">
+      <div className="table-wrap record-directory">
         <table className="data-table">
           <thead><tr><th>Matter</th><th>Client</th><th>Practice area</th><th>Responsible</th><th>Status</th><th>Opened</th><th/></tr></thead>
           <tbody>{visible.map(matter => <tr key={matter.id}>
             <td><div className="table-name">{matter.title} {matter.is_restricted && <span className="status-pill status-pill-warning"><ShieldAlert size={12}/> Restricted</span>}</div><div className="table-subtext mono">{matter.reference || matter.id.slice(0, 8)}</div></td>
-            <td>{matter.client_id && clients.has(matter.client_id)
+            <td data-label="Client">{matter.client_id && clients.has(matter.client_id)
               ? <Link className="text-link" to="/clients" onClick={() => openRecord({ id: matter.client_id!, title: clients.get(matter.client_id!)!, kind: 'Client', destination: 'clients' })}>{clients.get(matter.client_id)}</Link>
               : matter.client_id ? 'Client unavailable' : 'No client linked'}</td>
-            <td>{matter.practice_area || '—'}</td>
-            <td>{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
-            <td><Status value={titleCase(matter.status)}/></td>
-            <td className="mono">{dateLabel(matter.opened_on)}</td>
+            <td data-label="Practice area">{matter.practice_area || '—'}</td>
+            <td data-label="Responsible">{matter.responsible_user_id ? members.get(matter.responsible_user_id) ?? 'Firm member' : 'Unassigned'}</td>
+            <td data-label="Status"><Status value={titleCase(matter.status)}/></td>
+            <td data-label="Opened" className="mono">{dateLabel(matter.opened_on)}</td>
             <td>{matter.client_id && clients.has(matter.client_id) && <Button size="sm" variant="ghost" onClick={() => { setSelectedMatterTab('overview'); setSelectedMatterId(matter.id); }}><Eye size={14}/> Open matter</Button>}</td>
           </tr>)}</tbody>
         </table>

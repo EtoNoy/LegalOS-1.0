@@ -1,0 +1,15 @@
+"""Write a synthetic, mixed 200-page PDF to stdout. Requires PyMuPDF."""
+import sys
+import fitz
+
+with fitz.open() as pdf:
+    for number in range(1, 201):
+        page = pdf.new_page(width=600, height=300)
+        if number in (4, 22, 51, 200):
+            with fitz.open() as scan:
+                source = scan.new_page(width=600, height=300)
+                source.insert_text((50, 130), f"Witness statement page {number}", fontsize=28)
+                page.insert_image(page.rect, pixmap=source.get_pixmap())
+        else:
+            page.insert_text((50, 130), f"Synthetic attendance page {number}", fontsize=20)
+    sys.stdout.buffer.write(pdf.tobytes())
