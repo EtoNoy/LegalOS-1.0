@@ -1,7 +1,7 @@
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Download, FileText, Mail, MessageSquare, Phone, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -110,28 +110,19 @@ export function CommunicationsWorkspace() {
 
   const communications = useMemo(() => communicationsQuery.data?.pages.flatMap(page => page.records) ?? [], [communicationsQuery.data]);
   const totalCommunicationRecords = communicationsQuery.data?.pages[0]?.total ?? 0;
+  const requestedId = searchRequest?.destination === 'communications' ? searchRequest.id : null;
+  const requested = useQuery({
+    queryKey: ['firm', firmId, 'communications-by-id', requestedId],
+    queryFn: () => getCommunications({ data: { firmId, recordId: requestedId!, limit: 1, offset: 0 } }).then(page => page.records[0] ?? null),
+    enabled: !!firmId && !!requestedId,
+    gcTime: 0,
+  });
   useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'communications' || communicationsQuery.isPending) return;
-    if (communicationsQuery.isError) {
-      clearSearchRequest();
-      toast.error('Search could not open the record. Refresh the list and try again.');
-      return;
-    }
-    const match = communications.find(record => record.id === searchRequest.id);
-    if (match) {
-      setSearch('');
-      setChannelFilter('all');
-      setDirectionFilter('all');
-      setSelectedCommunication(match);
-      clearSearchRequest();
-      return;
-    }
-    if (communicationsQuery.hasNextPage && !communicationsQuery.isFetchingNextPage) void communicationsQuery.fetchNextPage();
-    else if (!communicationsQuery.hasNextPage) {
-      setSearch(searchRequest.title);
-      clearSearchRequest();
-    }
-  }, [searchRequest, clearSearchRequest, communicationsQuery, communications]);
+    if (!requestedId || requested.isPending || requested.isFetching) return;
+    if (requested.isError || !requested.data) toast.error('Unable to open this record.');
+    else setSelectedCommunication(requested.data);
+    clearSearchRequest();
+  }, [requestedId, requested.isPending, requested.isFetching, requested.isError, requested.data, clearSearchRequest]);
   const clients = (clientsQuery.data?.pages.flatMap(page => page) ?? []) as ClientRow[];
   const matters = (mattersQuery.data?.pages.flatMap(page => page) ?? []) as MatterRow[];
   const visible = communications.filter(row => {

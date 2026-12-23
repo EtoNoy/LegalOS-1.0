@@ -1,10 +1,11 @@
+import { getAccessibleTask } from '@/lib/legalos/crm.functions';
 import { PracticeReview } from './practice-review';
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useTaskClock } from '@/hooks/use-task-clock';
 import { TaskChangeNotice } from './task-change-notice';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,6 +40,7 @@ export function TaskWorkspace() {
   const { firm, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const client = useQueryClient();
+  const getTask = useServerFn(getAccessibleTask);
   const getTasks = useServerFn(getFirmTaskWorkspace);
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
@@ -234,29 +236,19 @@ export function TaskWorkspace() {
   const matters = useMemo(() => (query.data?.pages[0]?.matters ?? []) as MatterRow[], [query.data]);
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
   const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
+  const requestedId = searchRequest?.destination === 'tasks' ? searchRequest.id : null;
+  const requested = useQuery({
+    queryKey: ['firm', firmId, 'tasks-by-id', requestedId],
+    queryFn: () => getTask({ data: { firmId, id: requestedId! } }),
+    enabled: !!firmId && !!requestedId,
+    gcTime: 0,
+  });
   useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'tasks' || query.isPending) return;
-    if (query.isError) {
-      clearSearchRequest();
-      toast.error('Search could not open the record. Refresh the list and try again.');
-      return;
-    }
-    const match = tasks.find(task => task.id === searchRequest.id);
-    if (match) {
-      setFilter('all');
-      setAssignmentFilter('everyone');
-      setDueFilter('all');
-      setSearch('');
-      openTaskEditor(match);
-      clearSearchRequest();
-      return;
-    }
-    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
-    else if (!query.hasNextPage) {
-      setSearch(searchRequest.title);
-      clearSearchRequest();
-    }
-  }, [searchRequest, clearSearchRequest, query, tasks, openTaskEditor]);
+    if (!requestedId || requested.isPending || requested.isFetching) return;
+    if (requested.isError || !requested.data) toast.error('Unable to open this record.');
+    else openTaskEditor(requested.data);
+    clearSearchRequest();
+  }, [requestedId, requested.isPending, requested.isFetching, requested.isError, requested.data, clearSearchRequest, openTaskEditor]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = clockTime;

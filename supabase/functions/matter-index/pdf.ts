@@ -4,12 +4,12 @@ export const hostedPdfLimit = 8 * fileLimit;
 export async function pdfPages(bytes: Uint8Array, signal: AbortSignal) {
   return (await readPdf(bytes, signal)).pages;
 }
-export async function pdfPage(bytes: Uint8Array, signal: AbortSignal, number: number) {
+export async function pdfPage(bytes: Uint8Array, signal: AbortSignal, number: number, pair = false) {
   if (!Number.isInteger(number) || number < 1 || number > 200) throw Error("Invalid page");
-  const result = await readPdf(bytes, signal, number);
-  return { text: result.pages[0]!, last: number === result.count };
+  const result = await readPdf(bytes, signal, number, pair);
+  return { text: result.pages[0]!, next: result.pages[1], count: result.count, last: number === result.count };
 }
-async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number) {
+async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number, pair = false) {
   if (
     bytes.length > (number ? hostedPdfLimit : fileLimit) ||
     new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-"
@@ -28,7 +28,8 @@ async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number) 
       throw Error("Too many pages");
     const pages: string[] = [];
     let length = 0;
-    for (let n = number ?? 1; n <= (number ?? pdf.numPages); n++) {
+    const end = number ? Math.min(number + Number(pair), pdf.numPages) : pdf.numPages;
+    for (let n = number ?? 1; n <= end; n++) {
       signal.throwIfAborted();
       const page = await pdf.getPage(n);
       const text = await page.getTextContent();
@@ -42,6 +43,8 @@ async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number) 
       }
       pages.push(parts.join(" "));
       page.cleanup();
+      // Leave OCR and multi-excerpt pages their full processing budget.
+      if (pair && (!pages[0]!.trim() || pages[0]!.trim().length > 900)) break;
     }
     return { pages, count: pdf.numPages };
   } finally {

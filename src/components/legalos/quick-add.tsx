@@ -2,7 +2,7 @@ import { parseCents, parseQuantity } from '@/lib/legalos/billing-decimal';
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,7 +13,7 @@ import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed, recordFirmDocumentVersionChecksum } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
 import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing.functions';
-import { addClientActivity, addMatterTimeEntry, createClientMatter, createCrmClient, createCrmEnquiry, findContactMatches, getCrmWorkspace } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addMatterTimeEntry, createClientMatter, getExistingClientMatters, createCrmClient, createCrmEnquiry, findContactMatches, getMatterCreationClients } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
 import { useInvalidateDates } from './matter-dates';
@@ -89,7 +89,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const loadContactMatches = useServerFn(findContactMatches);
   const createMatter = useServerFn(createClientMatter);
   const addNote = useServerFn(addClientActivity);
-  const loadClients = useServerFn(getCrmWorkspace);
+  const loadClients = useServerFn(getMatterCreationClients);
   const createInvoice = useServerFn(createFirmInvoice);
   const loadBillingDefaults = useServerFn(getFirmBillingDefaults);
   const invoiceCreationKey = useRef('');
@@ -147,10 +147,15 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const [invoiceDueOn, setInvoiceDueOn] = useState('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
 
+  const [lookupTerm, setLookupTerm] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLookupTerm(search.trim().slice(0, 200)), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const matters = useQuery({
-    queryKey: ['firm', firmId, 'quick-add-matters', search, mode === 'invoice' ? 'all' : 'open'],
-    queryFn: () => loadMatters({ data: { firmId, limit: 30, search: search.trim() || undefined, openOnly: mode !== 'invoice' } }),
-    enabled: !!firmId,
+    queryKey: ['firm', firmId, 'quick-add-matters', lookupTerm, mode === 'invoice' ? 'all' : 'open'],
+    queryFn: () => loadMatters({ data: { firmId, limit: 30, search: lookupTerm || undefined, openOnly: mode !== 'invoice' } }),
+    enabled: !!firmId && !['client', 'matter', 'enquiry'].includes(mode),
   });
   const matterRows = matters.data?.matters ?? [];
   const billingDefaultsQuery = useQuery({
@@ -159,11 +164,23 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     enabled: mode === 'invoice',
     staleTime: 60_000,
   });
-  const clientsQuery = useQuery({
-    queryKey: ['firm', firmId, 'quick-add-clients', search],
-    queryFn: () => loadClients({ data: { firmId, limit: 30, search: search.trim() || undefined } }),
+  const getExisting = useServerFn(getExistingClientMatters);
+  const existing = useQuery({
+    queryKey: ['firm', firmId, 'existing-matters', matterClientId],
+    queryFn: () => getExisting({ data: { firmId, clientId: matterClientId } }),
+    enabled: mode === 'matter' && !!firmId && !!matterClientId,
+  });
+  const clientsQuery = useInfiniteQuery({
+    queryKey: ['firm', firmId, 'matter-creation-clients', lookupTerm],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadClients({ data: { firmId, offset: pageParam, search: lookupTerm } }),
+    getNextPageParam: (page, pages) => page.length === 50 ? pages.length * 50 : undefined,
     enabled: mode === 'note' || mode === 'matter' || mode === 'communication' || mode === 'invoice',
   });
+  const clientOptions = clientsQuery.data?.pages.flat() ?? [];
+  const clientPaging = clientsQuery.isError
+    ? <Button type="button" onClick={() => clientsQuery.refetch()}>Retry loading clients</Button>
+    : clientsQuery.hasNextPage && <Button type="button" disabled={clientsQuery.isFetching} onClick={() => clientsQuery.fetchNextPage()}>Load more clients</Button>;
   const getClientName = (clientId: string | null) => matters.data?.clients.find(client => client.id === clientId)?.name;
   useEffect(() => {
     const timeout = window.setTimeout(() => setEnquiryMatchInput({ email: enquiryEmail.trim(), phone: enquiryPhone.trim() }), 400);
@@ -181,7 +198,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     ? (enquiryMatches.data?.enquiries ?? []).filter(item => !['converted', 'declined'].includes(item.status))
     : [];
   const enquiryMatchCheckPending = !!(enquiryEmail.trim() || enquiryPhone.trim()) && (!enquiryMatchesCurrentInput || enquiryMatches.isFetching);
-  const invoiceClientRows: Array<{ id: string; name: string }> = (clientsQuery.data?.clients ?? []).map(client => ({ id: client.id, name: client.name }));
+  const invoiceClientRows: Array<{ id: string; name: string }> = clientOptions.map(client => ({ id: client.id, name: client.name }));
   if (invoiceClientId && !invoiceClientRows.some(client => client.id === invoiceClientId)) {
     const linkedClient = matters.data?.clients.find(client => client.id === invoiceClientId);
     if (linkedClient) invoiceClientRows.push({ id: linkedClient.id, name: linkedClient.name });
@@ -245,6 +262,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       }
       if (mode === 'matter') {
         if (!canOpenMatters) throw new Error('Only firm owners and solicitors can open matters.');
+        if (matterClientId && (!existing.isSuccess || existing.isFetching)) throw new Error('Check existing matters first.');
         if (!matterClientId) throw new Error('Choose a client for this matter.');
         if (!newMatterTitle.trim()) throw new Error('Enter a matter title.');
         await createMatter({ data: { firmId, clientId: matterClientId, title: newMatterTitle.trim(), reference: newMatterReference.trim(), practiceArea: newMatterPracticeArea.trim(), status: 'new', confirmExistingMatter: confirmSeparateMatter } });
@@ -401,6 +419,7 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       {mode === 'invoice' && <>
         <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{invoiceClientRows.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        {clientPaging}
         <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
         <div className="rounded-lg border p-3 space-y-1">
           <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
@@ -419,17 +438,23 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
         <p className="muted-copy">Quick Add creates a draft only. It does not issue, email or send the invoice. Review the draft in Billing before issuing it.</p>
       </>}
       {mode === 'matter' && <>
-        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={matterClientId} onChange={event => setMatterClientId(event.target.value)}><option value="">Choose a client</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => { setSearch(event.target.value); setMatterClientId(''); setConfirmSeparateMatter(false); }}/></label>
+        <label>Client<select disabled={lookupTerm !== search.trim().slice(0, 200)} className="select-field" required value={matterClientId} onChange={event => { setMatterClientId(event.target.value); setConfirmSeparateMatter(false); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        {clientPaging}
         <label>Matter title<input className="field" required maxLength={200} value={newMatterTitle} onChange={event => setNewMatterTitle(event.target.value)} placeholder="e.g. Smith — Property settlement"/></label>
         <label>Reference (optional)<input className="field" maxLength={80} value={newMatterReference} onChange={event => setNewMatterReference(event.target.value)} placeholder="File reference"/></label>
         <label>Practice area (optional)<input className="field" maxLength={120} value={newMatterPracticeArea} onChange={event => setNewMatterPracticeArea(event.target.value)}/></label>
-        <label className="flex items-start gap-2"><input type="checkbox" checked={confirmSeparateMatter} onChange={event => setConfirmSeparateMatter(event.target.checked)}/> I have checked this client’s existing matters and confirm this is a separate matter.</label>
+        {matterClientId && (existing.isError ? <Button type="button" onClick={() => existing.refetch()}>Retry checking matters</Button> : existing.isPending || existing.isFetching ? <p role="status">Checking existing matters…</p> : existing.data.length > 0 && <>
+          <p>Recent matters for this client (up to 50)</p>
+          <ul>{existing.data.map(row => <li key={row.id}>{row.reference} {row.title}</li>)}</ul>
+          <label className="flex items-start gap-2"><input required type="checkbox" checked={confirmSeparateMatter} onChange={event => setConfirmSeparateMatter(event.target.checked)}/> I have checked this client’s existing matters and confirm this is a separate matter.</label>
+        </>)}
         <p className="muted-copy">Opening matters is restricted to firm owners and solicitors. LegalOS will also check for existing matters before creating this one.</p>
       </>}
       {mode === 'communication' && <>
         <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={communicationClientId} onChange={event => { setCommunicationClientId(event.target.value); setCommunicationMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Client<select className="select-field" required value={communicationClientId} onChange={event => { setCommunicationClientId(event.target.value); setCommunicationMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        {clientPaging}
         <label>Matter (optional)<select className="select-field" value={communicationMatterId} onChange={event => setCommunicationMatterId(event.target.value)}><option value="">Client-level communication</option>{matterRows.filter(matter => matter.client_id === communicationClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label>Channel<select className="select-field" value={communicationChannel} onChange={event => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
@@ -442,7 +467,8 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       </>}
       {mode === 'note' && <>
         <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{(clientsQuery.data?.clients ?? []).map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+        {clientPaging}
         <label>Matter (optional)<select className="select-field" value={noteMatterId} onChange={event => setNoteMatterId(event.target.value)}><option value="">Client-level note</option>{matterRows.filter(matter => matter.client_id === noteClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
         <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
         <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>

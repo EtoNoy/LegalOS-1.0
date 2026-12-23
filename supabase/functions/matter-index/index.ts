@@ -1,4 +1,4 @@
-import { pageBatch, passages, Unsupported } from "./passages.ts";
+import { pdfBatch, passages, Unsupported } from "./passages.ts";
 import { pdfPage, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
@@ -73,14 +73,14 @@ async function read(
   if (digest !== job.digest) throw new Unsupported("digest");
   const bytes = new Uint8Array(buffer);
   if (/\.pdf$/i.test(job.filename)) {
-    const { text, last } = await pdfPage(bytes.slice(), AbortSignal.timeout(10000), job.pdfPage);
+    const { text, next, count } = await pdfPage(bytes.slice(), AbortSignal.timeout(10000), job.pdfPage, true);
     let body = text;
     if (!text.trim()) {
       const { recognise } = await import("./ocr.ts");
       body = (await recognise(bytes, [job.pdfPage - 1]))[0]!;
       scanned.add(job.pdfPage);
     }
-    return pageBatch(body, job.pdfPage, job.pageOffset, last, job.offset);
+    return pdfBatch(body, job.pdfPage, job.pageOffset, count, job.offset, next);
   }
   return plain(extract(bytes, job.filename).join("\n"));
 }

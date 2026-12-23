@@ -1,0 +1,4 @@
+/* Keep register and narrow-screen overrides after the base workspace. */
+@import "./styles.css";
+@import "./styles/register.css";
+@import "./styles/mobile.css";

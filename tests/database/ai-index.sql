@@ -58,6 +58,19 @@ begin
   payload:=jsonb_build_array(jsonb_build_object('body','Page continuation','embedding',q,'page',work->'pdfPage','pageEnd',i>0));
   if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i,'more',i<2),null) then raise exception 'PDF resume failed'; end if;
  end loop;
+ perform private.ai_refresh(md5('doc')::uuid);
+ for i in 0..1 loop
+  token:=gen_random_uuid();
+  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+  work:=public.ai_claim(token);
+  if (work->>'pdfPage')::int is distinct from 2*i+1 or (work->>'pageOffset')::int is distinct from 0
+    then raise exception 'wrong paired PDF cursor';end if;
+  payload:=jsonb_build_array(
+    jsonb_build_object('body','First excerpt','embedding',q,'page',2*i+1,'pageEnd',true),
+    jsonb_build_object('body','Second excerpt','embedding',q,'page',2*i+2,'pageEnd',true));
+  if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',2*i,'more',i=0),null)
+    then raise exception 'Paired PDF resume failed';end if;
+ end loop;
  -- Exercise the entire hosted PDF cursor range and keep partial versions private.
  perform private.ai_refresh(md5('doc')::uuid);
  for i in 1..200 loop

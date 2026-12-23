@@ -18,7 +18,7 @@ import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, filterClientActivities, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
 
 
-type Props = { clientId: string; onBack: () => void; onEdit: () => void };
+type Props = { clientId: string; onBack: () => void; onEdit: (client: Awaited<ReturnType<typeof getClientProfile>>['client']) => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
 type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
@@ -130,7 +130,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     <div className="client-profile">
       <div className="profile-back"><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={15}/> Back to clients</Button></div>
       <PageHeading eyebrow="CLIENT PROFILE" title={client.name} subtitle={client.client_type === 'business' ? 'Business client' : 'Individual client'}>
-        <Button size="sm" variant="outline" onClick={onEdit}><Pencil size={14}/> Edit details</Button>
+        <Button size="sm" variant="outline" onClick={() => onEdit(client)}><Pencil size={14}/> Edit details</Button>
         <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Add activity</Button>
       </PageHeading>
 

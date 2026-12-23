@@ -19,7 +19,7 @@ export function passages(pages: string[]) {
   return pieces;
 }
 
-// A PDF lease consumes at most one physical page. Its last excerpt advances the cursor.
+// The last excerpt of each physical page advances the cursor.
 export function pageBatch(text: string, page: number, skip: number, last: boolean, offset: number) {
   const pieces = passages([text]);
   if (!Number.isSafeInteger(skip) || skip < 0 || skip >= pieces.length || skip > offset)
@@ -32,4 +32,13 @@ export function pageBatch(text: string, page: number, skip: number, last: boolea
   if (offset + batch.length > 512 || (more && offset + batch.length === 512))
     throw new Unsupported("too_large");
   return { batch, more };
+}
+
+// A pair still costs at most two embeddings. Never advance past a scan or
+// consume part of the next dense page just because it was read ahead.
+export function pdfBatch(body: string, page: number, skip: number, count: number, offset: number, next?: string) {
+  const first = pageBatch(body, page, skip, page === count, offset);
+  if (!first.more || first.batch.length !== 1 || !next?.trim() || next.trim().length > 900) return first;
+  const second = pageBatch(next, page + 1, 0, page + 1 === count, offset + 1);
+  return { batch: [...first.batch, ...second.batch], more: second.more };
 }

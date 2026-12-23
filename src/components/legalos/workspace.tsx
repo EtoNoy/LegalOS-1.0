@@ -147,10 +147,18 @@ export function Workspace({ children }: { children: ReactNode }) {
     staleTime: 15_000,
   });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
+  const zone = useMemo(() => {
+    if (personalPreferencesQuery.data) return scheduleZone(personalPreferencesQuery.data.timezone);
+    try {
+      return scheduleZone(JSON.parse(localStorage.getItem(`legalos-preferences:${userId}`) ?? '{}').timezone);
+    } catch {
+      return scheduleZone(null);
+    }
+  }, [personalPreferencesQuery.data, userId]);
   const dashboardQuery = useQuery({
-    queryKey: ['firm', firm?.id, 'dashboard'],
-    queryFn: () => getDashboard({ data: { firmId: firm?.id ?? '' } }),
-    enabled: pathname !== '/sample' && !!firm?.id,
+    queryKey: ['firm', firm?.id, 'dashboard', zone],
+    queryFn: () => getDashboard({ data: { firmId: firm?.id ?? '', zone } }),
+    enabled: pathname !== '/sample' && !!firm?.id && !personalPreferencesQuery.isLoading,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
@@ -169,14 +177,6 @@ export function Workspace({ children }: { children: ReactNode }) {
     else if (result.destination === 'tasks') void navigate({ to: '/tasks' });
     else void navigate({ to: '/communications' });
   };
-  const zone = useMemo(() => {
-    if (personalPreferencesQuery.data) return scheduleZone(personalPreferencesQuery.data.timezone);
-    try {
-      return scheduleZone(JSON.parse(localStorage.getItem(`legalos-preferences:${userId}`) ?? '{}').timezone);
-    } catch {
-      return scheduleZone(null);
-    }
-  }, [personalPreferencesQuery.data, userId]);
   if (userId && personalPreferencesQuery.isLoading) return <p role="status">Loading workspace preferences…</p>;
   return <ScheduleZoneContext.Provider value={zone}><div className={`workspace ${collapsed && !narrow ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
     {mobileOpen && <div className="mobile-backdrop" onClick={closeNavigation} aria-hidden="true"/>}

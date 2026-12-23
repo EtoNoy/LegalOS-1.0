@@ -1,0 +1,38 @@
+/* Keep search, navigation and the current timer reachable on narrow screens. */
+.workspace .crm-filter-toggle { display:none }
+#intake-filters { display:contents }
+@media screen and (max-width:700px) {
+  .workspace .utility-header .global-search { flex:1 1 0; min-width:0; width:auto; padding-inline:7px; gap:5px }
+  .workspace .utility-header > button { min-width:36px; min-height:38px; flex-shrink:0 }
+  .workspace .quick-add-trigger { padding-inline:9px }
+  .workspace .quick-add-label { display:none }
+  .workspace .quick-add-trigger span { margin-left:0 }
+  .workspace .nav-dismiss { position:absolute; top:8px; right:10px; z-index:1 }
+  .workspace .firm-sidebar { overflow-y:auto; height:100dvh }
+  .workspace .crm-filter-toggle { display:inline-flex }
+  #intake-filters[data-open=false] { display:none }
+  .workspace .crm-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center }
+  .workspace .crm-filters > :is(.directory-search,select), #intake-filters > select { grid-column:1/-1; width:100%; min-width:0 }
+  .workspace .crm-filters .heading-actions { margin:0; grid-column:2; grid-row:2; justify-content:flex-end }
+  .workspace .crm-filters .crm-filter-toggle { grid-column:1; grid-row:2 }
+  .workspace .client-profile-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .workspace .client-profile-tabs button { white-space:normal; min-height:40px }
+  .workspace :is(.profile-contact dd,.profile-list-item,.page-heading h1,.matter-focus-primary) { overflow-wrap:anywhere; min-width:0 }
+  .workspace .documents-view-toggle { max-width:100%; gap:4px }
+  .workspace .documents-view-toggle > * { min-width:0 }
+  .workspace :is(.crm-tabs,.register-browse,.matter-workspace-tabs) > :is(button,a) { min-height:38px }
+}
+
+@media screen and (max-width:760px) {
+  .workspace .record-directory .data-table, .record-directory tbody { display:block; min-width:0; width:100% }
+  .record-directory thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .record-directory tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 14px; padding:14px 6px; border-top:1px solid var(--border) }
+  .workspace .record-directory .data-table td { display:block; min-width:0; width:auto; padding:0; white-space:normal; overflow-wrap:anywhere; border:none; text-align:left }
+  .record-directory td:first-child, .record-directory td:last-child, .record-directory td[data-label="Client"] { grid-column:1/-1 }
+  .record-directory td[data-label]::before { display:block; content:attr(data-label); color:var(--muted-foreground); font:500 11px/1.6 var(--font-sans) }
+  .record-directory :is(.table-name,.table-subtext,.text-link) { white-space:normal; overflow-wrap:anywhere; text-align:left }
+  .workspace .record-directory td:last-child button { min-height:38px; background:var(--accent) }
+  .workspace .record-directory td:last-child button + button { margin-left:8px }
+  .workspace .record-directory td:last-child:empty { display:none }
+  .workspace .matter-directory-stats .stat { padding:10px }
+}

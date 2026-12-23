@@ -5,7 +5,7 @@ import { getTaskCountWindow } from './task-utils';
 import { scheduleZone } from './scheduling';
 /* eslint-disable no-control-regex -- Filename sanitisation deliberately matches control characters. */
 
-import { findMattersWithoutNextAction } from './dashboard-utils';
+import { searchPattern } from './crm-utils';
 import { firmSettingsValueSchema } from './firm-settings-validation';
 import { loadFirmMemberDirectory } from './member-directory';
 import { createServerFn } from '@tanstack/react-start';
@@ -268,6 +268,7 @@ export const changeMember = createServerFn({ method: 'POST' })
 export const getFirmCommunicationPage = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmInput.extend({
+    recordId: z.uuid().optional(),
     offset: z.number().int().min(0).max(10000000).default(0),
     limit: z.number().int().min(1).max(100).default(100),
   }).parse(input))
@@ -277,9 +278,11 @@ export const getFirmCommunicationPage = createServerFn({ method: 'GET' })
     fail(access.error);
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
-    const result = await context.supabase.from('communications')
+    let records = context.supabase.from('communications')
       .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
-      .eq('firm_id', data.firmId)
+      .eq('firm_id', data.firmId);
+    if (data.recordId) records = records.eq('id', data.recordId);
+    const result = await records
       .order('occurred_at', { ascending: false })
       .order('id', { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
@@ -332,20 +335,13 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
     if (!access.data) throw new Error('Your firm membership is no longer active.');
 
     const matterTextFilter = buildSearchOrFilter(['title', 'reference', 'practice_area'], data.search ?? '');
-    let matterOrFilter = matterTextFilter;
-    if (matterTextFilter) {
-      const clientFilter = buildSearchOrFilter(['name'], data.search ?? '');
-      const matchingClients = clientFilter
-        ? await context.supabase.from('clients').select('id').eq('firm_id', data.firmId).or(clientFilter).limit(50)
-        : { data: [] as Array<{ id: string }>, error: null };
-      fail(matchingClients.error);
-      const ids = (matchingClients.data ?? []).map(client => client.id);
-      if (ids.length) matterOrFilter = `${matterTextFilter},client_id.in.(${ids.join(',')})`;
-    }
+    const clientPattern = searchPattern(data.search ?? '');
     let matterQuery = context.supabase.from('matters')
-      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at,is_restricted', { count: 'exact' })
+      .select('id,firm_id,client_id,reference,title,practice_area,status,responsible_user_id,opened_on,created_at,is_restricted,matched:clients!matters_client_id_firm_id_fkey()', { count: 'exact' })
       .eq('firm_id', data.firmId);
-    if (matterOrFilter) matterQuery = matterQuery.or(matterOrFilter);
+    if (matterTextFilter && clientPattern) {
+      matterQuery = matterQuery.ilike('matched.name', clientPattern).or(`${matterTextFilter},matched.not.is.null`);
+    }
     if (data.status) matterQuery = matterQuery.eq('status', data.status);
     if (data.openOnly && !data.status) matterQuery = matterQuery.neq('status', 'closed');
     if (data.responsible === 'unassigned') matterQuery = matterQuery.is('responsible_user_id', null);
@@ -674,28 +670,14 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
     ]);
     for (const result of [dueTodayResult, dueSoonResult, staleEnquiries, awaitingClient]) fail(result.error);
 
-    // Supabase applies a response row cap. Page through both datasets so the
-    // "no next action" metric cannot silently become wrong in larger firms.
-    const openMattersRows: Array<{ id: string; title: string; reference: string | null; client_id: string | null; status: string; opened_on: string | null }> = [];
-    for (let offset = 0; ; offset += 500) {
-      const page = await context.supabase.from('matters')
-        .select('id,title,reference,client_id,status,opened_on')
-        .eq('firm_id', data.firmId).neq('status', 'closed')
-        .order('opened_on', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
-      fail(page.error);
-      openMattersRows.push(...(page.data ?? []));
-      if (!page.data || page.data.length < 500) break;
-    }
-    const mattersWithTasks = new Set<string>();
-    for (let offset = 0; ; offset += 1000) {
-      const page = await context.supabase.from('tasks')
-        .select('matter_id').eq('firm_id', data.firmId).eq('completed', false)
-        .not('matter_id', 'is', null).order('id', { ascending: true }).range(offset, offset + 999);
-      fail(page.error);
-      for (const task of page.data ?? []) if (task.matter_id) mattersWithTasks.add(task.matter_id);
-      if (!page.data || page.data.length < 1000) break;
-    }
-    const noNextAction = findMattersWithoutNextAction(openMattersRows, mattersWithTasks);
+    // Filter incomplete tasks inside the left join. Only return the six oldest unassigned actions.
+    const noTaskResult = await context.supabase.from('matters')
+      .select('id,title,reference,client_id,status,opened_on,pending:tasks!tasks_matter_id_firm_id_fkey()', { count: 'exact' })
+      .eq('firm_id', data.firmId).neq('status', 'closed')
+      .eq('pending.completed', false).is('pending', null)
+      .order('opened_on').order('id').limit(6);
+    fail(noTaskResult.error);
+    const noNextAction = noTaskResult.data ?? [];
     const noActionClientIds = [...new Set(noNextAction.slice(0, 6).map(matter => matter.client_id).filter((id): id is string => !!id))];
     const noActionClients = noActionClientIds.length
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', noActionClientIds)
@@ -722,7 +704,7 @@ export const getFirmDashboard = createServerFn({ method: 'GET' })
         dueNext7Days: dueSoonResult.count ?? 0,
         staleEnquiries: staleEnquiries.count ?? 0,
         awaitingClientMatters: awaitingClient.count ?? 0,
-        mattersWithoutNextAction: noNextAction.length,
+        mattersWithoutNextAction: noTaskResult.count ?? 0,
         canViewBilling: !!canViewBilling.data,
       },
       mattersWithoutNextAction,

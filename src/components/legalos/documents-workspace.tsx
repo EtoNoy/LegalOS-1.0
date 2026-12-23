@@ -1,3 +1,4 @@
+import { bulkDestination, initialBulk } from '@/lib/legalos/bulk-filing';
 import { validateNewUpload } from '@/lib/legalos/document-file-signature';
 import { DocumentExport } from './document-export';
 import { DocumentPreview } from './document-preview';
@@ -137,11 +138,8 @@ export function DocumentsWorkspace() {
   const [uploadTags, setUploadTags] = useState('');
   const [selectedDoc, setSelectedDoc] = useState<Doc | null>(null);
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
-  const [bulkCategory, setBulkCategory] = useState('__unchanged__');
-  const [bulkStatus, setBulkStatus] = useState('__unchanged__');
-  const [bulkMatter, setBulkMatter] = useState('__unchanged__');
-  const [bulkClient, setBulkClient] = useState('__unchanged__');
-  const [bulkFolder, setBulkFolder] = useState('__unchanged__');
+  const [bulk, setBulk] = useState(initialBulk);
+  const { category: bulkCategory, status: bulkStatus, client: bulkClient, matter: bulkMatter, folder: bulkFolder } = bulk;
   const [editingDocument, setEditingDocument] = useState(false);
   const [editDocumentName, setEditDocumentName] = useState('');
   const [editDocumentCategory, setEditDocumentCategory] = useState('');
@@ -626,21 +624,22 @@ export function DocumentsWorkspace() {
     libraryCounts?.folders
       ? Object.entries(libraryCounts.folders).map(([folder_id, count]) => ({ folder_id, count }))
       : docs), [documentFolders, libraryCounts, docs]);
-  const selectedDocumentsForBulk = docs.filter(document => selectedDocumentIds.includes(document.id));
-  const bulkCompatibleFolders = documentFolders.filter(target => selectedDocumentsForBulk.length > 0 && selectedDocumentsForBulk.every(document => {
-    const nextMatterId = bulkMatter !== '__unchanged__'
-      ? bulkMatter || null
-      : bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '') ? null : document.matter_id;
-    const nextClientId = bulkClient !== '__unchanged__'
-      ? bulkClient || null
-      : bulkMatter !== '__unchanged__' && bulkMatter ? matters.find(matter => matter.id === bulkMatter)?.client_id ?? null : document.client_id;
-    return target.scope === 'firm' ? !nextClientId && !nextMatterId :
-      target.scope === 'client' ? target.client_id === nextClientId && !nextMatterId :
-      target.matter_id === nextMatterId;
-  }));
+  const matters = useMemo(() => (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[], [mattersQuery.data]);
+  const selectedIds = new Set(selectedDocumentIds);
+  const selectedDocumentsForBulk = docs.filter(document => selectedIds.has(document.id));
+  const targetMatter = matters.find(matter => matter.id === bulkMatter);
+  const destinations = selectedDocumentsForBulk.map(document => bulkDestination(document, bulk, targetMatter));
+  const bulkCompatibleFolders = documentFolders.filter(target => destinations.length > 0 && destinations.every(({ clientId, matterId }) =>
+    target.scope === 'firm' ? !clientId && !matterId :
+      target.scope === 'client' ? target.client_id === clientId && !matterId :
+      target.matter_id === matterId
+  ));
   const bulkUpdateMutation = useMutation({
     mutationFn: async () => {
-      const selected = docs.filter(document => selectedDocumentIds.includes(document.id));
+      const selected = selectedDocumentsForBulk;
+      if (bulkMatter && bulkMatter !== initialBulk.matter && !targetMatter) throw new Error('Select an available matter.');
+      if (bulkFolder && bulkFolder !== initialBulk.folder && !bulkCompatibleFolders.some(item => item.id === bulkFolder))
+        throw new Error('Choose a folder compatible with every selected document.');
       if (!selected.length) throw new Error('Select at least one document record.');
       const outcomes: PromiseSettledResult<unknown>[] = [];
       for (let index = 0; index < selected.length; index += 5) {
@@ -651,9 +650,7 @@ export function DocumentsWorkspace() {
           name: document.name,
           category: bulkCategory === '__unchanged__' ? document.category ?? '' : bulkCategory,
           status: bulkStatus === '__unchanged__' ? document.status : bulkStatus,
-          matterId: bulkMatter === '__unchanged__' ? (bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '') ? '' : document.matter_id ?? '') : bulkMatter,
-          clientId: bulkClient !== '__unchanged__' ? bulkClient : bulkMatter !== '__unchanged__' && bulkMatter ? (matters.find(matter => matter.id === bulkMatter)?.client_id ?? '') : document.client_id ?? '',
-          folderId: bulkFolder !== '__unchanged__' ? bulkFolder : ((bulkClient !== '__unchanged__' && bulkClient !== (document.client_id ?? '')) || (bulkMatter !== '__unchanged__' && bulkMatter !== (document.matter_id ?? '')) ? '' : document.folder_id ?? ''),
+          ...bulkDestination(document, bulk, targetMatter),
         } }))));
       }
       return {
@@ -663,7 +660,7 @@ export function DocumentsWorkspace() {
     },
     onSuccess: async result => {
       setSelectedDocumentIds(ids => ids.filter(id => !result.succeededIds.includes(id)));
-      if (!result.failedCount) { setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }
+      if (!result.failedCount) { setBulk(initialBulk); }
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'documents-library'] });
       if (result.failedCount) toast.warning(`${result.succeededIds.length} updated; ${result.failedCount} could not be updated.`);
       else toast.success(`${result.succeededIds.length} document records updated.`);
@@ -711,7 +708,6 @@ export function DocumentsWorkspace() {
     onError: error => toast.error(error.message),
   });
   const clients = useMemo(() => (clientsQuery.data?.pages.flatMap(page => page) ?? []) as Client[], [clientsQuery.data]);
-  const matters = useMemo(() => (mattersQuery.data?.pages.flatMap(page => page) ?? []) as Matter[], [mattersQuery.data]);
   useEffect(() => {
     if (!firmId || searchRequest?.destination !== 'documents') return;
     let cancelled = false;
@@ -860,8 +856,8 @@ export function DocumentsWorkspace() {
   }, [docs, libraryCounts, getClient, getMatter, selectedFolderDescendantIds, relationshipReviewComplete, searchPending, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope]);
   const page = paginateItems(visible, documentPage, documentPageSize);
   const pageDocumentIds = page.items.map(document => document.id);
-  const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedDocumentIds.includes(id));
-  const allVisibleSelected = visible.length > 0 && visible.every(document => selectedDocumentIds.includes(document.id));
+  const allPageSelected = pageDocumentIds.length > 0 && pageDocumentIds.every(id => selectedIds.has(id));
+  const allVisibleSelected = visible.length > 0 && visible.every(document => selectedIds.has(document.id));
   const toggleVisibleSelection = (checked: boolean) => setSelectedDocumentIds(current => checked
     ? [...new Set([...current, ...visible.map(document => document.id)])]
     : current.filter(id => !visible.some(document => document.id === id)));
@@ -886,7 +882,7 @@ export function DocumentsWorkspace() {
       matter_exists: hasServerMatterMetadata ? doc.matter_exists : matterRelationshipReviewComplete ? !!matter : undefined,
     };
   }));
-  useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulkCategory('__unchanged__'); setBulkStatus('__unchanged__'); setBulkMatter('__unchanged__'); setBulkClient('__unchanged__'); setBulkFolder('__unchanged__'); }, [search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
+  useEffect(() => { setDocumentPage(1); setSelectedDocumentIds([]); setBulk(initialBulk); }, [search, folder, selectedFolderId, clientFilter, matterFilter, statusFilter, categoryFilter, sortBy, quickView, recentOnly, dateRange, filingScope, documentPageSize]);
   useEffect(() => {
     const matter = matters.find(item => item.id === matterFilter);
     if (matter?.client_id) setExpandedClientIds(current => current.includes(matter.client_id!) ? current : [...current, matter.client_id!]);
@@ -1164,21 +1160,21 @@ export function DocumentsWorkspace() {
     {selectedDocumentIds.length > 0 && <div className="documents-bulk-toolbar">
       <div className="documents-bulk-summary"><strong>{selectedDocumentIds.length} selected</strong><span>Bulk changes apply to selected loaded records. Unchanged fields are preserved.</span></div>
       <div className="documents-bulk-controls">
-        <select className="select-field" aria-label="Bulk filing category" disabled={bulkUpdateMutation.isPending} value={bulkCategory} onChange={event => setBulkCategory(event.target.value)}>
+        <select className="select-field" aria-label="Bulk filing category" disabled={bulkUpdateMutation.isPending} value={bulkCategory} onChange={event => setBulk({ ...bulk, category: event.target.value })}>
           <option value="__unchanged__">Keep category</option><option value="">Remove category</option>{categories.map(category => <option key={category} value={category}>{pretty(category)}</option>)}
         </select>
-        <select className="select-field" aria-label="Bulk document status" disabled={bulkUpdateMutation.isPending} value={bulkStatus} onChange={event => setBulkStatus(event.target.value)}>
+        <select className="select-field" aria-label="Bulk document status" disabled={bulkUpdateMutation.isPending} value={bulkStatus} onChange={event => setBulk({ ...bulk, status: event.target.value })}>
           <option value="__unchanged__">Keep status</option>{['draft','received','reviewed','final','archived'].map(status => <option key={status} value={status}>{pretty(status)}</option>)}
         </select>
-        <select className="select-field" aria-label="Bulk client association" disabled={bulkUpdateMutation.isPending} value={bulkClient} onChange={event => { setBulkClient(event.target.value); setBulkMatter('__unchanged__'); }}>
+        <select className="select-field" aria-label="Bulk client association" disabled={bulkUpdateMutation.isPending} value={bulkClient} onChange={event => { setBulk({ ...bulk, client: event.target.value, folder: initialBulk.folder, matter: initialBulk.matter }); }}>
           <option value="__unchanged__">Keep client</option><option value="">Unlink client</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
         </select>
-        <select className="select-field" aria-label="Bulk filing folder" disabled={bulkUpdateMutation.isPending} value={bulkFolder} onChange={event => setBulkFolder(event.target.value)}><option value="__unchanged__">Keep folder</option><option value="">Remove folder</option>{bulkCompatibleFolders.map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select>
-        <select className="select-field" aria-label="Bulk matter association" disabled={bulkUpdateMutation.isPending} value={bulkMatter} onChange={event => setBulkMatter(event.target.value)}>
+        <select className="select-field" aria-label="Bulk filing folder" disabled={bulkUpdateMutation.isPending} value={bulkFolder} onChange={event => setBulk({ ...bulk, folder: event.target.value })}><option value="__unchanged__">Keep folder</option><option value="">Remove folder</option>{bulkCompatibleFolders.map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select>
+        <select className="select-field" aria-label="Bulk matter association" disabled={bulkUpdateMutation.isPending} value={bulkMatter} onChange={event => setBulk({ ...bulk, matter: event.target.value, folder: initialBulk.folder })}>
           <option value="__unchanged__">Keep matter</option><option value="">Unlink matter</option>{matters.filter(matter => bulkClient === '__unchanged__' || matter.client_id === bulkClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference || matter.title}</option>)}
         </select>
         <Button size="sm" disabled={bulkUpdateMutation.isPending || (bulkCategory === '__unchanged__' && bulkStatus === '__unchanged__' && bulkMatter === '__unchanged__' && bulkClient === '__unchanged__' && bulkFolder === '__unchanged__')} onClick={() => bulkUpdateMutation.mutate()}>{bulkUpdateMutation.isPending ? 'Applying…' : 'Apply changes'}</Button>
-        <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulkCategory("__unchanged__"); setBulkStatus("__unchanged__"); setBulkMatter("__unchanged__"); setBulkClient("__unchanged__"); setBulkFolder("__unchanged__"); }}>Clear selection</Button>
+        <Button size="sm" variant="ghost" disabled={bulkUpdateMutation.isPending} onClick={() => { setSelectedDocumentIds([]); setBulk(initialBulk); }}>Clear selection</Button>
       </div>
     </div>}
     {(quickView === 'missing-client' || quickView === 'orphaned-matter') && !docsQuery.isPending && !docsQuery.isError && !relationshipReviewComplete ? <div className="notice-band document-cap-notice" role={mattersQuery.isError || docsQuery.isError ? 'alert' : 'status'}><ShieldCheck size={15}/><span>{mattersQuery.isError || docsQuery.isError ? 'The relationship review could not load every matter and document record.' : 'Loading all matter and document records to complete the relationship review.'}</span>{(mattersQuery.isError || docsQuery.isError) && <Button size="sm" variant="outline" onClick={() => { setRelationshipReviewRequestedFor('matter-relationships'); void loadAllRelationshipRecords(true); }}>Retry</Button>}</div> : (docsQuery.hasNextPage || clientsQuery.hasNextPage || mattersQuery.hasNextPage) && <div className="notice-band document-cap-notice"><ShieldCheck size={15}/><span>Older document, client and matter records are available to load below. Search, filters and filing selectors include records loaded so far.</span></div>}
@@ -1339,7 +1335,7 @@ export function DocumentsWorkspace() {
                     const client = getClient(doc);
                     const matter = getMatter(doc.matter_id);
                     return <tr key={doc.id}>
-                      <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
+                      <td><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedIds.has(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/></td>
                       <td className="file-name-cell"><div className="document-list-name"><span className="document-list-file-icon"><FileText size={15}/></span><div className="document-list-file-copy"><button type="button" className="document-list-open" title={`Open ${doc.name}`} onClick={() => { setEditingDocument(false); setPreviewedDocument(null); setSelectedDoc(doc); }}>{doc.name}</button><span className="document-list-type">{getDocumentFileExtension(doc.name)}</span></div></div></td>
                       {(visibleDocumentColumns.client || visibleDocumentColumns.matter) && <td className="file-context file-ownership">
                         {visibleDocumentColumns.client && <span>{client?.name ?? (matter || doc.client_id || doc.matter_id ? 'Client unavailable' : 'Firm library')}</span>}
@@ -1364,7 +1360,7 @@ export function DocumentsWorkspace() {
                   const matter = getMatter(doc.matter_id);
                   return (
                     <article className="document-card" key={doc.id}>
-                      <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedDocumentIds.includes(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/><span className="document-card-file-type">{getDocumentFileExtension(doc.name)}</span></div>
+                      <label className="document-card-select"><input type="checkbox" aria-label={`Select ${doc.name}`} checked={selectedIds.has(doc.id)} disabled={bulkUpdateMutation.isPending} onChange={event => toggleDocumentSelection(doc.id, event.target.checked)}/><span className="sr-only">Select document</span></label><div className="document-card-icon"><FileText size={22}/><span className="document-card-file-type">{getDocumentFileExtension(doc.name)}</span></div>
                       <div className="document-card-body">
                         <strong title={doc.name}>{doc.name}</strong>
                         <span>{getFolder(doc)}</span>

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { passages } from "../../../../supabase/functions/matter-index/passages";
+import { passages, pdfBatch } from "../../../../supabase/functions/matter-index/passages";
 import { pdfPages } from "./pdf.server";
 
 it("keeps hosted PDF passages on one page and rejects incomplete text layers", async () => {
@@ -49,9 +49,21 @@ it("allows page 200 for hosted processing and preserves the smaller on-demand li
   const signal = AbortSignal.timeout(10000);
   await expect(pdfPage(bytes.slice(), signal, 200)).resolves.toEqual({
     last: true,
+    count: 200,
+    next: undefined,
     text: "Final witness",
   });
   await expect(pdfPages(bytes.slice(), signal)).rejects.toThrow("Too many pages");
   doc.addPage();
   await expect(pdfPage(await doc.save(), signal, 1)).rejects.toThrow("Too many pages");
+});
+
+it("keeps scans and dense pages for the next lease and enforces the total cap", () => {
+  for (const next of ["  ", "x".repeat(901)]) {
+    const result = pdfBatch("one", 1, 0, 2, 0, next);
+    expect(result.batch).toEqual([{ body: "one", page: 1, pageEnd: true }]);
+    expect(result.more).toBe(true);
+  }
+  expect(pdfBatch("one", 1, 0, 2, 510, "two").more).toBe(false);
+  expect(() => pdfBatch("one", 1, 0, 3, 510, "two")).toThrow("too_large");
 });
