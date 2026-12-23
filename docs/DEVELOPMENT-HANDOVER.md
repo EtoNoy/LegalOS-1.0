@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Saved Matter AI and briefings
+
+Application commit `fb4e0d4638898d5b527f22fc66a03d54993d4cf1`. See the following documentation commit for final CI. MatterSearch, search.functions, memory.server, brief, check-chat and SQL and UI tests now cover private turns, three-question server context, review and automatic record summaries with plain-text download. See MATTER-AI-HOSTED.md for limits.
+
+- Applied migration `20261223225840_matter_ai_turns.sql` to the synthetic Tokyo project after isolated local replay. No separate hosted staging project. Verified matching ledger and policy, then insert, update, read and delete using authenticated role and synthetic owner claims in a rolled-back SQL transaction. No real credentials or live sign-in involved.
+- 117 migrations and PostgreSQL tests passed. Local full suite passed 932 tests before adding a context disclosure test. Final focused suite passed 16 tests, lint, types and Node build passed. Real loopback Qwen with simulated Supabase transport saved and restored two correctly cited turns. Private release13 auth route returned 200. No public deployment.
+- Next verify signed-in browser reload and download, approve retention, audit and deletion controls and evaluate reviewed evidence summaries. Current report is computed on demand from records. No external provider test or production readiness claim.
+
 ## 24 December 2026 (Sydney) — Conversational Matter AI
 
 Application commit `c9e18ca2fed80a8f538b71565c28f6202cd8bd7a`. Server-selected gateways, session-only follow-ups, evidence review and citation checks. See MATTER-AI-HOSTED.md for setup. Private Node release12 uses a temporary loopback worker. No hosted migration, Edge Function change or public release.

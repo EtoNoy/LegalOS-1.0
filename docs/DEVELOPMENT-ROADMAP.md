@@ -5,7 +5,7 @@
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
 > This roadmap is a prioritised delivery plan, not a promise of dates. Check the code and live environment before marking any item complete. Do not repeat work that is already implemented.
-**Matter AI update** — Server-selected providers and in-memory follow-ups with refreshed evidence are implemented for synthetic testing. Next verify an approved hosted model and authenticated chat, then design access-controlled saved threads and versioned matter summaries with retention and audit controls.
+**Matter AI update** — Private persistent threads, server-selected question memory and automatic record-based briefings are implemented for synthetic testing. Next verify signed-in browser use and approved hosted inference, agree retention and audit requirements, then extend briefings with reviewed document findings.
 
 
 ## How to use the roadmap

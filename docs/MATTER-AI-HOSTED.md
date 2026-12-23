@@ -118,7 +118,7 @@ The private preview required both the synthetic firm allowlist and hosted index 
 
 Keep the test firm and hosted index settings above. Unset LEGALOS_LOCAL_AI_TOKEN because the legacy extractive worker takes precedence. Choose a single provider on the server with LEGALOS_AI_PROVIDER and set LEGALOS_AI_APPROVED_MODEL to an approved Chat Completions model supporting JSON responses. The default lovable uses LOVABLE_API_KEY. An independently configured openai deployment uses OPENAI_API_KEY and requests store=false. Keep credentials in server secrets. There is no automatic provider failover. Obtain separate approval before enabling external processing, including for retention and residency.
 
-The reviewer sees the destination and sources before generation. Up to three previous questions are used for context. The provider receives questions and selected passages. Earlier generated answers are never evidence. Each turn checks access and refreshes evidence. Citation IDs establish provenance only. Check factual support manually. The chat is held in component memory. The per-user generation limit of ten per minute is process-local.
+The reviewer sees the destination and sources before generation. Up to three previous questions are used for context. The provider receives questions and selected passages. Earlier generated answers are never evidence. Each turn checks access and refreshes evidence. Citation IDs establish provenance only. Check factual support manually. The latest accessible conversations are loaded from the private turn table described below. The per-user generation limit of ten per minute is process-local.
 
 For an isolated Linux x64 synthetic smoke test use a private runtime directory outside the checkout. Obtain qwen2.5-1.5b-instruct-q4_k_m.gguf from Qwen/Qwen2.5-1.5B-Instruct-GGUF. The worker checks its SHA-256 before loading. With RUNTIME and GGUF set to absolute paths, run from the checkout in a private shell with tracing disabled.
 
@@ -132,3 +132,11 @@ node "$RUNTIME/chat.mjs" "$GGUF" &
 ```
 
 After loading, run `bun scripts/matter-ai/check-chat.ts` from that shell. It uses synthetic retrieval fixtures and real local inference. Start the private Node app with the same server variables. Keep port 8766 on loopback. This single-request worker is for testing only.
+
+## Private conversations and briefing reports
+
+Migration `20261223225840_matter_ai_turns.sql` is applied to the synthetic Tokyo database. Successful searches insert a question. Generation updates its answer and citation labels. The database derives the actor from the authenticated session. Policies require an active owner or solicitor, the correct firm and matter, current matter access and all recorded versions still available and accessible. A superseded or archived version hides the affected turn. A question without a version remains scoped to the matter and actor. No passage text, storage URL, access token or embedding is copied into the history table.
+
+Opening Matter AI, refreshing records and resuming a thread fetch the latest 100 accessible turns. New conversation starts a separate thread and retains saved data. A stopped request may already have saved. There is no automatic expiry or user-facing purge. Agree retention, deletion, audit, backup and legal hold requirements before considering real data. Saved content is user-owned and editable under RLS. Never use it as an authoritative legal record. The server obtains up to three recent questions for context before each retrieval and generation. Saved answers are excluded. Inspect context and cited evidence before sending anything to a provider.
+
+The summary and downloadable plain-text briefing are generated on read using the current matter, scheduled and recent events, open tasks and active document register. Dates use Sydney time. Sections indicate display limits. The summary uses exact open task and active document counts. No model call, file-content analysis, scheduled job or saved report copy is involved. Treat downloaded files as private snapshots outside the access controls of LegalOS.
