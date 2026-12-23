@@ -13,38 +13,103 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
   const download = useServerFn(createFirmDocumentVersionDownloadUrl);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof search>>>();
+  type Turn = {
+    question: string;
+    answer: string | null;
+    sources: { version: string; label: string }[];
+  };
+  const [history, setHistory] = useState<Turn[]>([]);
+  const [current, setCurrent] = useState<Turn>();
+  const input = useRef<HTMLInputElement>(null);
+  const [composing, setComposing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   async function run(generate = false) {
+    const prompt = question.trim();
+    if (!prompt || request.current || (generate && !result?.enabled)) return;
+    const previous =
+      current && current.question !== prompt ? [...history, current].slice(-3) : history;
     const controller = new AbortController();
     request.current = controller;
+    setComposing(false);
     setBusy(true);
     setError("");
-    setResult(undefined);
+    if (!generate) setResult(undefined);
     try {
-      setResult(
-        await search({
-          data: {
-            firmId,
-            matterId,
-            prompt: question,
-            generate,
-            ...(generate ? { reviewed: result?.evidenceId } : {}),
-          },
-          signal: controller.signal,
-        }),
+      const response = await search({
+        data: {
+          firmId,
+          matterId,
+          prompt,
+          generate,
+          ...(previous.length ? { previousQuestions: previous.map((turn) => turn.question) } : {}),
+          ...(generate ? { reviewed: result?.evidenceId } : {}),
+        },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const versions = new Set(response.passages.map((p) => p.source.documentVersionId));
+      // Do not keep displaying an old answer if its evidence is no longer in scope.
+      setHistory(
+        previous.map((turn) =>
+          turn.sources.length && turn.sources.every((s) => versions.has(s.version))
+            ? turn
+            : { question: turn.question, answer: null, sources: [] },
+        ),
       );
+      setCurrent({
+        question: prompt,
+        answer: response.answer,
+        sources: response.passages.flatMap(({ source }) =>
+          source.documentVersionId && response.cited?.includes(source.sourceId)
+            ? [
+                {
+                  version: source.documentVersionId,
+                  label: [source.sourceId, source.documentName, source.heading]
+                    .filter(Boolean)
+                    .join(" · "),
+                },
+              ]
+            : [],
+        ),
+      });
+      setResult(response);
     } catch {
+      if (controller.signal.aborted) return;
+      setHistory([]);
+      setCurrent(undefined);
+      setResult(undefined);
       setError(
         generate
           ? "Answer unavailable. Search again and review the current sources before retrying."
           : "Search unavailable. Check your matter access and test workspace configuration.",
       );
     } finally {
-      setBusy(false);
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
     }
+  }
+  function clearChat() {
+    request.current?.abort();
+    request.current = null;
+    setBusy(false);
+    setQuestion("");
+    setComposing(false);
+    setHistory([]);
+    setCurrent(undefined);
+    setResult(undefined);
+    setError("");
+  }
+  function followUp() {
+    setComposing(true);
+    setQuestion("");
+    setResult(undefined);
+    setError("");
+    input.current?.focus();
   }
   async function open(versionId: string) {
     setError("");
@@ -61,13 +126,57 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
   return (
     <section className="profile-section matter-research space-y-4">
       <h2>Matter AI · Test workspace</h2>
-      <p>Use synthetic files only.</p>
-      <details><summary>Search coverage and file limits</summary>
-        <p>Hosted search returns up to eight excerpts. Hosted PDF indexing
-        accepts up to 8 MiB, 200 pages and 512 excerpts, including scanned pages. On-demand search
-        covers up to 12 recently updated, non-archived files. Supports verified digital PDF (up to
-        50 pages), TXT, CSV and DOCX body text up to 1 MiB each and 3 MiB total.
-      </p></details>
+      <p>
+        Use synthetic files only. Follow-ups use up to three earlier questions and search current
+        sources again. Leaving this workspace clears the chat.
+      </p>
+      {(current || history.length > 0 || busy) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={clearChat}>
+            {busy ? "Stop and clear" : "New conversation"}
+          </Button>
+          {current && result && !busy && (
+            <Button size="sm" onClick={followUp}>
+              Ask a follow-up
+            </Button>
+          )}
+        </div>
+      )}
+      {history.map((turn, i) => (
+        <article key={i} className="rounded-lg border p-3 space-y-2 break-words">
+          <strong>{turn.question}</strong>
+          {turn.answer && (
+            <>
+              <p className="whitespace-pre-wrap">{turn.answer}</p>
+              {turn.sources.map((source) => (
+                <button
+                  type="button"
+                  className="text-link block text-left"
+                  key={source.label}
+                  onClick={() => open(source.version)}
+                >
+                  {source.label}
+                </button>
+              ))}
+            </>
+          )}
+        </article>
+      ))}
+      {!result && current && (
+        <article className="rounded-lg border p-3 space-y-2">
+          <strong>Following up on “{current.question}”</strong>
+          {composing && current.answer && <p className="whitespace-pre-wrap">{current.answer}</p>}
+        </article>
+      )}
+      <details>
+        <summary>Search coverage and file limits</summary>
+        <p>
+          Hosted search returns up to eight excerpts. Hosted PDF indexing accepts up to 8 MiB, 200
+          pages and 512 excerpts, including scanned pages. On-demand search covers up to 12 recently
+          updated, non-archived files. Supports verified digital PDF (up to 50 pages), TXT, CSV and
+          DOCX body text up to 1 MiB each and 3 MiB total.
+        </p>
+      </details>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -75,9 +184,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
           void run();
         }}
       >
-        <label className="flex-1">
+        <label className="min-w-0 flex-1">
           Question or keywords
           <input
+            ref={input}
             className="field"
             required
             maxLength={500}
@@ -95,6 +205,11 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
           {busy ? "Working…" : "Search documents"}
         </Button>
       </form>
+      {busy && (
+        <p role="status">
+          {result ? "Checking access and generating a cited answer…" : "Finding current evidence…"}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {result && (
         <>
@@ -209,16 +324,39 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
             <article className="rounded-lg border p-4">
               <h3>AI answer · Verify against the sources</h3>
               <p className="whitespace-pre-wrap">{result.answer}</p>
-              <p>Cited sources · {result.cited.join(", ")}</p>
+              <p>
+                Cited sources ·{" "}
+                {result.cited.map((id) => (
+                  <a className="underline mr-2" key={id} href={`#matter-source-${id}`}>
+                    {id}
+                  </a>
+                ))}
+              </p>
+              <Button size="sm" onClick={followUp}>
+                Ask another question
+              </Button>
             </article>
           ) : result.enabled ? (
             <div>
               <p>
-                {result.local
-                  ? "The local model selects one excerpt. Check for conflicting accounts in the remaining sources."
-                  : "Generating an answer repeats the search and sends the question and matching excerpts through Lovable AI."}
+                {result.local ? (
+                  "The local model selects one excerpt. Check for conflicting accounts in the remaining sources."
+                ) : (
+                  <>
+                    Generating repeats the search. Your question, {history.length} previous
+                    question(s) and the matching excerpts below will be sent to{" "}
+                    {result.providerName === "loopback"
+                      ? "the private local model"
+                      : result.providerName === "openai"
+                        ? "OpenAI"
+                        : "Lovable AI"}{" "}
+                    ({result.model}). Check the evidence first.
+                  </>
+                )}
               </p>
-              <Button onClick={() => run(true)}>Generate answer</Button>
+              <Button disabled={busy} onClick={() => run(true)}>
+                Generate answer
+              </Button>
             </div>
           ) : (
             <p>

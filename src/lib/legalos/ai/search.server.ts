@@ -8,7 +8,8 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { extract, fileLimit, rank, type SourceFile } from "./extraction";
-import { gateway } from "./gateway.server";
+import { conversationalQuery } from "./conversation";
+import { configuredGateway, takeGenerationSlot } from "./gateway.server";
 import { createMatterAiService } from "./matter-ai";
 import type { MatterAiResult } from "./contracts";
 
@@ -18,6 +19,7 @@ type Request = {
   matterId: string;
   prompt: string;
   generate: boolean;
+  previousQuestions?: string[] | undefined;
   reviewed?: string | undefined;
 };
 const active = new Set<string>();
@@ -69,9 +71,10 @@ export async function search(client: Client, userId: string, input: Request, sig
     const local = token ? localAI(token, signal) : null;
     let remainingOCR = 4;
     let incompleteOCR = false;
-    const key = process.env["LOVABLE_API_KEY"];
-    const model = process.env["LEGALOS_AI_APPROVED_MODEL"];
-    if (generate && !local && (!key || !model)) throw Error("Disabled");
+    const remote = local ? null : configuredGateway();
+    const providerName = local ? "extractive" : (remote?.id ?? null);
+    const query = conversationalQuery(prompt, input.previousQuestions);
+    if (generate && !providerName) throw Error("Disabled");
     const matter = await client
       .from("matters")
       .select("id,title,reference,status,court")
@@ -83,7 +86,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     const hosted = !local && process.env["LEGALOS_HOSTED_INDEX"] === "1";
     const coverage = hosted ? await coverageForMatter(client, firmId, matterId, signal) : null;
     const indexed = coverage?.ready
-      ? await indexedSearch(client, firmId, matterId, prompt, signal)
+      ? await indexedSearch(client, firmId, matterId, query.retrieval, signal)
       : [];
     const useIndex = indexed.length > 0;
     const docs = await client
@@ -207,8 +210,8 @@ export async function search(client: Client, userId: string, input: Request, sig
         }
       }
     }
-    const hybrid = local ? await local.rank(firmId + "/" + matterId, files, prompt) : null;
-    const passages = useIndex ? indexed : (hybrid?.passages ?? rank(files, prompt));
+    const hybrid = local ? await local.rank(firmId + "/" + matterId, files, query.retrieval) : null;
+    const passages = useIndex ? indexed : (hybrid?.passages ?? rank(files, query.retrieval));
     // A consistency check only. Access checks still run independently for each request.
     const evidenceId = bytesToHex(
       sha256(
@@ -218,7 +221,9 @@ export async function search(client: Client, userId: string, input: Request, sig
             matterId,
             userId,
             prompt,
-            local ? ["local"] : ["gateway", model ?? null],
+            input.previousQuestions ?? [],
+            providerName,
+            remote?.model ?? null,
             passages,
           ]),
         ),
@@ -237,7 +242,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     if (generate && !allowInference) throw Error("Review the sources first");
     let result: MatterAiResult | null = null;
     if (generate) {
-      const provider = local ? local.provider(prompt, passages) : gateway(key!, model!);
+      const provider = local ? local.provider(query.retrieval, passages) : remote!.adapter;
       const ask = createMatterAiService({
         resolveAuthorisedContext: async () => ({
           firmId,
@@ -250,7 +255,11 @@ export async function search(client: Client, userId: string, input: Request, sig
         retrieveMatterPassages: async () =>
           passages.map((p) => ({
             ...p,
-            source: { ...p.source, documentName: "Document " + p.source.sourceId },
+            source: {
+              ...p.source,
+              documentName: "Document " + p.source.sourceId.slice(1),
+              heading: null,
+            },
           })),
         provider: {
           id: provider.id,
@@ -258,11 +267,14 @@ export async function search(client: Client, userId: string, input: Request, sig
             await check(local ? "read" : "gateway", [
               ...new Set(passages.map((p) => p.source.documentVersionId!)),
             ]);
+            takeGenerationSlot(userId);
             return provider.generate(request);
           },
         },
       });
-      result = await ask({ firmId, matterId, prompt }, signal);
+      result = await ask({ firmId, matterId, prompt: query.prompt }, signal);
+      if (result.answer.trim().toLowerCase() === prompt.trim().toLowerCase())
+        throw Error("Question echoed without an answer");
     }
     await check("return", ids);
     return {
@@ -276,7 +288,9 @@ export async function search(client: Client, userId: string, input: Request, sig
       searched: files.length,
       total: scope.length,
       more: docs.data.length > 12,
-      enabled: allowInference && Boolean(local || (key && model)),
+      enabled: passages.length > 0 && allowInference && Boolean(providerName),
+      providerName,
+      model: remote?.model ?? (local ? "DistilBERT" : null),
       comparisons,
       sequenceIssues,
       timeline,

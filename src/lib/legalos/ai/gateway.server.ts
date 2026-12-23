@@ -5,19 +5,70 @@ const reply = z.object({
   text: z.string().trim().min(1).max(6000),
   citedSourceIds: z.array(z.string().max(10)).min(1).max(8),
 });
-export function gateway(key: string, model: string): AiProviderAdapter {
+const endpoints = {
+  lovable: "https://ai.gateway.lovable.dev/v1/chat/completions",
+  openai: "https://api.openai.com/v1/chat/completions",
+  loopback: "http://127.0.0.1:8766/v1/chat/completions",
+} as const;
+
+// Deployment configuration alone selects the destination. Never fall back to
+// another provider when a key is absent or a request fails.
+export function configuredGateway() {
+  const id = process.env["LEGALOS_AI_PROVIDER"] ?? "lovable";
+  if (id !== "lovable" && id !== "openai" && id !== "loopback") return null;
+  const key =
+    process.env[
+      id === "openai"
+        ? "OPENAI_API_KEY"
+        : id === "loopback"
+          ? "LEGALOS_CHAT_TOKEN"
+          : "LOVABLE_API_KEY"
+    ]?.trim();
+  const model = process.env["LEGALOS_AI_APPROVED_MODEL"]?.trim();
+  if (!key || !model || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)) return null;
+  if (id === "loopback" && key.length < 32) return null;
+  return { id, model, adapter: gateway(key, model, id) };
+}
+
+async function readJson(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw Error("Empty response");
+  const decoder = new TextDecoder();
+  let length = 0,
+    text = "";
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      length += part.value.byteLength;
+      if (length > 65536) throw Error("Oversized response");
+      text += decoder.decode(part.value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+export function gateway(
+  key: string,
+  model: string,
+  id: keyof typeof endpoints = "lovable",
+): AiProviderAdapter {
   return {
-    id: "lovable",
+    id,
     async generate({ systemInstruction, prompt, signal }) {
-      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const response = await fetch(endpoints[id], {
         method: "POST",
-        signal: signal ?? null,
+        signal: AbortSignal.any([AbortSignal.timeout(75000), ...(signal ? [signal] : [])]),
         redirect: "error",
         cache: "no-store",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
-          max_tokens: 1600,
+          ...(id === "openai"
+            ? { store: false, max_completion_tokens: 1600 }
+            : { max_tokens: 1600 }),
           response_format: { type: "json_object" },
           messages: [
             {
@@ -38,8 +89,11 @@ export function gateway(key: string, model: string): AiProviderAdapter {
             .min(1),
           usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).optional(),
         })
-        .parse(await response.json());
+        .parse(await readJson(response));
       const answer = reply.parse(JSON.parse(body.choices[0]!.message.content));
+      const inline = answer.text.match(/\bS\d+\b/g) ?? [];
+      if (inline.some((source) => !answer.citedSourceIds.includes(source)))
+        throw Error("Unlisted citation");
       return {
         ...answer,
         model,
@@ -49,4 +103,15 @@ export function gateway(key: string, model: string): AiProviderAdapter {
       };
     },
   };
+}
+
+// Per-process burst guard in addition to the existing in-flight user lock.
+// Keep only actor identifiers and expiry times, never prompt data.
+const windows = new Map<string, { until: number; count: number }>();
+export function takeGenerationSlot(actor: string, now = Date.now()) {
+  for (const [id, window] of windows) if (window.until <= now) windows.delete(id);
+  const bucket = windows.get(actor) ?? { count: 0, until: now + 60_000 };
+  if (bucket.count >= 10 || (!bucket.count && windows.size >= 1000)) throw Error("Rate limited");
+  bucket.count++;
+  windows.set(actor, bucket);
 }

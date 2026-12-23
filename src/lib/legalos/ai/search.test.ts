@@ -44,6 +44,7 @@ it("ranks matching terms and preserves locators on long lines", () => {
 });
 function fixture(deny = "", content = "abc", citation = "S1") {
   vi.stubEnv("LEGALOS_LOCAL_AI_TOKEN", undefined);
+  vi.stubEnv("LEGALOS_AI_PROVIDER", "lovable");
   vi.stubEnv("LEGALOS_HOSTED_INDEX", undefined);
   vi.stubEnv("LEGALOS_AI_TEST_FIRM", firmId);
   vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "test");
@@ -89,11 +90,16 @@ function fixture(deny = "", content = "abc", citation = "S1") {
     }),
   );
   vi.stubGlobal("fetch", provider);
-  const query = (prompt: string, generate: boolean, reviewed?: string) =>
+  const query = (
+    prompt: string,
+    generate: boolean,
+    reviewed?: string,
+    previousQuestions?: string[],
+  ) =>
     search(
       client,
       "actor",
-      { firmId, matterId, prompt, generate, reviewed },
+      { firmId, matterId, prompt, generate, reviewed, previousQuestions },
       new AbortController().signal,
     );
   return {
@@ -253,4 +259,41 @@ it("blocks generation on unverified OCR even when the supplied review digest mat
     coverage.mockRestore();
     matches.mockRestore();
   }
+});
+
+it("retrieves again for a follow-up and binds the provider and context to review", async () => {
+  const f = fixture();
+  const previous = ["Find abc"];
+  const preview = await f.query("When?", false, undefined, previous);
+  expect(preview.passages).toHaveLength(1);
+  await expect(f.query("When?", true, preview.evidenceId, ["Other abc"])).rejects.toThrow(
+    "Evidence changed",
+  );
+  vi.stubEnv("LEGALOS_AI_PROVIDER", "openai");
+  vi.stubEnv("OPENAI_API_KEY", "test-key");
+  await expect(f.query("When?", true, preview.evidenceId, previous)).rejects.toThrow(
+    "Evidence changed",
+  );
+  expect(f.provider).not.toHaveBeenCalled();
+  vi.stubEnv("LEGALOS_AI_PROVIDER", "lovable");
+  const answer = await f.query("When?", true, preview.evidenceId, previous);
+  expect(answer.cited).toEqual(["S1"]);
+  expect(JSON.stringify(f.provider.mock.calls)).toContain("Find abc");
+  expect(f.phases.at(-1)).toBe("return");
+});
+
+it("rejects a cited echo instead of presenting the question as an answer", async () => {
+  const f = fixture();
+  f.provider.mockResolvedValueOnce(
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ text: "abc", citedSourceIds: ["S1"] }),
+          },
+        },
+      ],
+    }),
+  );
+  await expect(f.run()).rejects.toThrow("echoed");
 });

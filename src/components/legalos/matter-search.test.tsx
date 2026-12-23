@@ -162,3 +162,51 @@ it("links date inversions and distinguishes support from disagreement", async ()
   expect(screen.getByText("Also recorded in S3")).toHaveAttribute("href", "#matter-source-S3");
   expect(screen.getByText("Accounts differ")).toBeVisible();
 });
+
+it("keeps a bounded question thread, rechecks evidence and drops unsupported prior answers", async () => {
+  search
+    .mockResolvedValueOnce({ ...result, providerName: "openai", model: "approved" })
+    .mockResolvedValueOnce({ ...result, answer: "The witness arrived at noon.", cited: ["S1"] })
+    .mockResolvedValueOnce(result)
+    .mockResolvedValueOnce({ ...result, passages: [] });
+  submit();
+  await screen.findByText(/OpenAI/);
+  fireEvent.click(screen.getByText("Generate answer"));
+  await screen.findByText("The witness arrived at noon.");
+  fireEvent.click(screen.getByText("Ask a follow-up"));
+  const input = screen.getByLabelText("Question or keywords");
+  expect(input).toHaveFocus();
+  fireEvent.change(input, { target: { value: "Where?" } });
+  fireEvent.click(screen.getByText("Search documents"));
+  await screen.findByText("Witness statement");
+  expect(screen.getByText("The witness arrived at noon.")).toBeVisible();
+  expect(search.mock.calls[2]?.[0].data).toEqual({
+    firmId: "f",
+    matterId: "m",
+    prompt: "Where?",
+    generate: false,
+    previousQuestions: ["witness"],
+  });
+  fireEvent.change(input, { target: { value: "How?" } });
+  fireEvent.click(screen.getByText("Search documents"));
+  await screen.findByText(/No matching passages/);
+  expect(screen.queryByText("The witness arrived at noon.")).toBeNull();
+  fireEvent.click(screen.getByText("New conversation"));
+  expect(screen.queryByText("Where?")).toBeNull();
+  expect(input).toHaveValue("");
+});
+
+it("cannot repopulate a cleared chat with a late response", async () => {
+  let finish!: (data: typeof result) => void;
+  search.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  submit();
+  fireEvent.click(screen.getByText("Stop and clear"));
+  expect(search.mock.calls[0]?.[0].signal.aborted).toBe(true);
+  finish(result);
+  await Promise.resolve();
+  expect(screen.queryByText("Witness statement")).toBeNull();
+});
