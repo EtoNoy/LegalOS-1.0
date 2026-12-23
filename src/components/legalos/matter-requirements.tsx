@@ -182,8 +182,8 @@ export function MatterRequirementsPanel({ firmId, matterId, checkedAt, tasks, do
     onError: error => toast.error(errorText(error)),
   });
 
-  const requirements = (query.data?.requirements ?? []) as Requirement[];
-  const applications = (query.data?.applications ?? []) as TemplateReconciliationApplication[];
+  const requirements = useMemo(() => query.data?.requirements ?? [], [query.data?.requirements]) as Requirement[];
+  const applications = useMemo(() => query.data?.applications ?? [], [query.data?.applications]) as TemplateReconciliationApplication[];
   const reconciliationQueue = useMemo(
     () => buildTemplateReconciliationQueue(
       requirements as TemplateReconciliationRequirement[],

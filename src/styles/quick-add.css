@@ -1,0 +1,98 @@
+/* The portal keeps fixed positioning independent of the sticky, blurred toolbar. */
+.quick-add-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--overlay);
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+.quick-add-panel {
+  width: min(100%, 680px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 18px 65px #0003;
+  overflow: hidden;
+}
+.quick-add-panel > header, .quick-add-form > footer, .quick-add-picker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+}
+.quick-add-panel > header { justify-content: space-between; }
+.quick-add-panel h2 { font: 26px/1.1 var(--font-serif); }
+.quick-add-modes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.quick-add-modes > button {
+  height: auto;
+  min-height: 56px;
+  padding: 6px 2px;
+  font-size: 12px;
+  flex-direction: column;
+  gap: 4px;
+  white-space: normal;
+  line-height: 1.25;
+  background: var(--muted);
+}
+.quick-add-modes > button[aria-pressed=true] { background: var(--primary); color: var(--primary-foreground); }
+.quick-add-picker { display: none; }
+.quick-add-form { display: flex; flex-direction: column; min-height: 0; }
+.quick-add-fields {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+  padding: 18px 20px;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.quick-add-fields > * { flex-shrink: 0; min-width: 0; }
+.quick-add-fields :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+.quick-add-fields label { font-size: 13px; gap: 5px; }
+.quick-add-fields label:has(> input[type=checkbox]) { flex-direction: row; align-items: center; gap: 8px; }
+.quick-add-form > footer { justify-content: flex-end; border-top: 1px solid var(--border); }
+@media (max-width: 640px), (max-height: 580px) {
+  .quick-add-overlay { padding-inline: 6px; }
+  .quick-add-panel > header, .quick-add-form > footer { padding: 6px 12px; }
+  .quick-add-panel h2 { font-size: 23px; }
+  .quick-add-modes { display: none; }
+  .quick-add-picker { display: flex; padding: 4px 12px 10px; font-size: 14px; border-bottom: 1px solid var(--border); }
+  .quick-add-picker select { flex: 1; min-width: 0; }
+  .quick-add-fields { padding: 14px 12px; gap: 12px; }
+  .quick-add-panel :is(.field,.select-field,textarea) { font-size: 16px; min-height: 44px; }
+  .quick-add-panel button { min-height: 42px; }
+  .quick-add-form > footer button { padding-inline: 10px; white-space: normal; }
+  .quick-add-form > footer button[type=submit] { flex: 1; }
+}
+
+/* The desktop sidebar still occupies space on tablets. Preserve all actions. */
+.workspace .utility-header .global-search input { min-width: 0; }
+.workspace .utility-header > button { flex-shrink: 0; }
+.workspace .utility-header .breadcrumb { min-width: 0; overflow: hidden; }
+.workspace .utility-header .breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 701px) and (max-width: 1160px) {
+  .workspace .utility-header { gap: 8px; padding-inline: 12px; }
+  .workspace .utility-header :is(.sample-label,.utility-divider,.global-search kbd) { display: none; }
+  .workspace .utility-header .global-search { flex: 1 1 0; min-width: 0; width: auto; }
+  .workspace .utility-header > button { min-width: 36px; min-height: 38px; }
+}
+@media (min-width: 701px) and (max-width: 960px) {
+  .workspace .utility-header .breadcrumb { display: none; }
+  .workspace .quick-add-trigger .quick-add-label { display: none; }
+  .workspace .quick-add-trigger { padding-inline: 10px; }
+}

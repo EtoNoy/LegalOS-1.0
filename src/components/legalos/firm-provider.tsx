@@ -1,16 +1,7 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { FirmContext } from "./firm-context";
+import { useState, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { clearFirmRecords, workspaceQuery } from "@/lib/legalos/firm-queries";
-import type { getWorkspace } from "@/lib/legalos/firm.functions";
-
-type WorkspaceData = Awaited<ReturnType<typeof getWorkspace>>;
-type Context = WorkspaceData & {
-  firm: WorkspaceData["firms"][number] | undefined;
-  role: string | undefined;
-  switchFirm: (id: string) => void;
-};
-
-const FirmContext = createContext<Context | null>(null);
 
 export function FirmProvider({ children }: { children: ReactNode }) {
   const { data } = useSuspenseQuery(workspaceQuery);
@@ -39,10 +30,4 @@ export function FirmProvider({ children }: { children: ReactNode }) {
       {children}
     </FirmContext.Provider>
   );
-}
-
-export function useFirm() {
-  const context = useContext(FirmContext);
-  if (!context) throw new Error("Firm workspace unavailable");
-  return context;
 }

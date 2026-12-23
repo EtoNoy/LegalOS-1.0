@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
-import { FirmProvider } from '@/components/legalos/firm-context';
+import { FirmProvider } from '@/components/legalos/firm-provider';
 import { Workspace } from '@/components/legalos/workspace';
 import { workspaceQuery } from '@/lib/legalos/firm-queries';
 export const Route = createFileRoute('/_authenticated')({

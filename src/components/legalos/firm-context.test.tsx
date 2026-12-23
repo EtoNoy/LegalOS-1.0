@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { workspaceQuery } from "@/lib/legalos/firm-queries";
-import { FirmProvider, useFirm } from "./firm-context";
+import { FirmProvider } from "./firm-provider";
+import { useFirm } from "./firm-context";
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/legalos/firm.functions", () => ({ getWorkspace: load }));

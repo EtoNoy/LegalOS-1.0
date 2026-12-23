@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { cleanup, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -128,10 +129,10 @@ it('uses one contemporary sans-serif hierarchy for application headings', () => 
 });
 
 it('keeps shared action buttons restrained and consistent', () => {
-  const buttonSource = readFileSync(resolve(process.cwd(), 'src/components/ui/button.tsx'), 'utf8');
-  expect(buttonSource).toContain('rounded-md text-[13px]');
-  expect(buttonSource).toContain('duration-150');
-  expect(buttonSource).not.toContain('shadow-sm');
+  const { getByRole } = render(<Button>Save</Button>);
+  const button = getByRole('button', { name: 'Save' });
+  expect(button).toHaveClass('rounded-md', 'text-[13px]', 'duration-150');
+  expect(button).not.toHaveClass('shadow-sm');
 });
 
 it('uses flat, readable shared form controls', () => {

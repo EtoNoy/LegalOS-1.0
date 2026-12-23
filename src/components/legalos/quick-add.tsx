@@ -4,11 +4,11 @@ import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling'
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt, Inbox } from 'lucide-react';
+import { Camera, CalendarPlus, Clock3, ListPlus, Plus, Trash2, UserRoundPlus, Pause, Play, RotateCcw, BriefcaseBusiness, MessageSquare, Receipt, Inbox, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { uploadLegalDocument } from '@/lib/legalos/resumable-document-upload';
-import { Modal } from './primitives';
+import * as Dialog from '@radix-ui/react-dialog';
 import { useFirm } from './firm-context';
 import { createFirmDocumentUpload, createFirmTask, failFirmDocumentVersion, finalizeFirmDocumentVersion, getFirmMatterDirectory, markFirmDocumentUploadFailed, recordFirmDocumentVersionChecksum } from '@/lib/legalos/firm.functions';
 import { createMatterEvent } from '@/lib/legalos/events.functions';
@@ -16,7 +16,7 @@ import { createFirmInvoice, getFirmBillingDefaults } from '@/lib/legalos/billing
 import { addClientActivity, addMatterTimeEntry, createClientMatter, getExistingClientMatters, createCrmClient, createCrmEnquiry, findContactMatches, getMatterCreationClients } from '@/lib/legalos/crm.functions';
 import { EVENT_KINDS, EVENT_KIND_LABELS, type EventKind } from '@/lib/legalos/event-utils';
 import { imagesToPdf, scanFileName } from '@/lib/legalos/scan-utils';
-import { useInvalidateDates } from './matter-dates';
+import { useInvalidateDates } from './use-invalidate-dates';
 
 type Mode = 'date' | 'task' | 'scan' | 'time' | 'client' | 'enquiry' | 'note' | 'matter' | 'communication' | 'invoice';
 type TimerState = { matterId: string; description: string; accumulatedSeconds: number; startedAt: number | null };
@@ -67,13 +67,15 @@ export function QuickAdd() {
 
   const timerElapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
   if (!firmId) return null;
-  return <>
-    <Button size="sm" className="quick-add-trigger" aria-label={timer.startedAt ? `Quick add, timer running ${formatTimerElapsed(timerElapsedSeconds)}` : timer.accumulatedSeconds ? `Quick add, timer paused ${formatTimerElapsed(timerElapsedSeconds)}` : 'Quick add'} onClick={() => setOpen(true)}>
-      <Plus size={14}/><span className="quick-add-label">Quick add</span>
-      {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/><span className="quick-add-label">{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span></span>}
-    </Button>
+  return <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Trigger asChild>
+      <Button size="sm" title="Quick add" className="quick-add-trigger" aria-label={timer.startedAt ? `Quick add, timer running ${formatTimerElapsed(timerElapsedSeconds)}` : timer.accumulatedSeconds ? `Quick add, timer paused ${formatTimerElapsed(timerElapsedSeconds)}` : 'Quick add'}>
+        <Plus size={14}/><span className="quick-add-label">Quick add</span>
+        {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/><span className="quick-add-label">{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span></span>}
+      </Button>
+    </Dialog.Trigger>
     {open && <QuickAddDialog firmId={firmId} canOpenMatters={canOpenMatters} timer={timer} setTimer={setTimer} clock={clock} onClose={() => setOpen(false)}/>}
-  </>;
+  </Dialog.Root>;
 }
 
 function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClose }: { firmId: string; canOpenMatters: boolean; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
@@ -383,136 +385,173 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
     setTimer(emptyTimer);
   };
 
-  return <Modal title="Quick add" onClose={() => { if (!save.isPending) onClose(); }}>
-    <div className="section-tabs quick-add-modes" role="group" aria-label="Choose what to add">{modes.map(({ id, label, icon: Icon }) => <Button key={id} type="button" variant="ghost" aria-pressed={mode === id} className={mode === id ? 'selected' : ''} onClick={() => setMode(id)}><Icon size={14}/> {label}</Button>)}</div>
-    <form className="form-stack" onSubmit={submit}>
-      {['date', 'scan'].includes(mode) && <>
-        <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Matter<select className="select-field" required value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
-      </>}
-      {mode === 'date' && <>
-        <label>What is it<select className="select-field" value={kind} onChange={event => { const nextKind = event.target.value as EventKind; setKind(nextKind); if (nextKind === 'filing_deadline' || nextKind === 'disclosure_due') setCourt(''); }}>{EVENT_KINDS.map(value => <option key={value} value={value}>{EVENT_KIND_LABELS[value]}</option>)}</select></label>
-        <label>Date and time ({zone})<input className="field" type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)}/></label>
-        {kind !== 'filing_deadline' && kind !== 'disclosure_due' && <label>Court or location (optional)<input className="field" maxLength={200} value={court} onChange={event => setCourt(event.target.value)}/></label>}
-      </>}
-      {mode === 'task' && <>
-        <label>What needs doing<input className="field" required maxLength={200} autoFocus value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
-        <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">General task</option>{matterOptions}</select></label>
-        <label>Due (optional, {zone})<input className="field" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)}/></label>
-      </>}
-      {mode === 'time' && <>
-        <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Matter<select className="select-field" required value={timer.matterId || matterId} onChange={event => { setMatterId(event.target.value); updateTimer({ matterId: event.target.value }); }}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
-        <label>Work description<input className="field" required maxLength={1000} placeholder="e.g. Reviewed brief and prepared advice" value={timer.description || timeDescription} onChange={event => { setTimeDescription(event.target.value); updateTimer({ description: event.target.value }); }}/></label>
-        <div className="rounded-lg border p-3 space-y-3">
-          <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">Matter timer</span><strong className="font-mono text-xl tabular-nums" aria-live="off">{formatTimerElapsed(elapsedSeconds)}</strong></div>
-          <div className="flex flex-wrap gap-2">
-            {!timer.startedAt ? <Button type="button" size="sm" onClick={startTimer}><Play size={14}/> {elapsedSeconds ? 'Resume' : 'Start timer'}</Button> : <Button type="button" size="sm" variant="outline" onClick={pauseTimer}><Pause size={14}/> Pause</Button>}
-            <Button type="button" size="sm" variant="ghost" onClick={resetTimer}><RotateCcw size={14}/> Reset</Button>
+  const fields = useRef<HTMLDivElement>(null);
+  const changeMode = (next: Mode) => {
+    if (next === mode || save.isPending) return;
+    save.reset();
+    setMode(next);
+    if (fields.current) fields.current.scrollTop = 0;
+  };
+
+  return <Dialog.Portal>
+    <Dialog.Overlay className="quick-add-overlay">
+      <Dialog.Content className="quick-add-panel" aria-describedby={undefined}
+        onEscapeKeyDown={event => { if (save.isPending) event.preventDefault(); }}
+        onInteractOutside={event => event.preventDefault()}>
+        <header>
+          <Dialog.Title>Quick add</Dialog.Title>
+          <Dialog.Close asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label="Close quick add" disabled={save.isPending}><X/></Button>
+          </Dialog.Close>
+        </header>
+        <div className="quick-add-modes" role="group" aria-label="Choose what to add">
+          {modes.map(({ id, label, icon: Icon }) =>
+            <Button key={id} type="button" variant="ghost" disabled={save.isPending}
+              aria-pressed={mode === id} onClick={() => changeMode(id)}>
+              <Icon size={16}/> {label}
+            </Button>)}
+        </div>
+        <label className="quick-add-picker">Add
+          <select className="select-field" value={mode} disabled={save.isPending}
+            onChange={event => changeMode(event.target.value as Mode)}>
+            {modes.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
+          </select>
+        </label>
+        <form className="quick-add-form" onSubmit={submit} aria-busy={save.isPending}>
+          <div ref={fields} className="form-stack quick-add-fields">
+            {['date', 'scan'].includes(mode) && <>
+              <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+              <label>Matter<select className="select-field" required value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
+            </>}
+            {mode === 'date' && <>
+              <label>What is it<select className="select-field" value={kind} onChange={event => { const nextKind = event.target.value as EventKind; setKind(nextKind); if (nextKind === 'filing_deadline' || nextKind === 'disclosure_due') setCourt(''); }}>{EVENT_KINDS.map(value => <option key={value} value={value}>{EVENT_KIND_LABELS[value]}</option>)}</select></label>
+              <label>Date and time ({zone})<input className="field" type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)}/></label>
+              {kind !== 'filing_deadline' && kind !== 'disclosure_due' && <label>Court or location (optional)<input className="field" maxLength={200} value={court} onChange={event => setCourt(event.target.value)}/></label>}
+            </>}
+            {mode === 'task' && <>
+              <label>What needs doing<input className="field" required maxLength={200} autoFocus value={taskTitle} onChange={event => setTaskTitle(event.target.value)}/></label>
+              <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => setMatterId(event.target.value)}><option value="">General task</option>{matterOptions}</select></label>
+              <label>Due (optional, {zone})<input className="field" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)}/></label>
+            </>}
+            {mode === 'time' && <>
+              <label>Find matter<input className="field" placeholder="Client name, reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+              <label>Matter<select className="select-field" required value={timer.matterId || matterId} onChange={event => { setMatterId(event.target.value); updateTimer({ matterId: event.target.value }); }}><option value="">{matters.isPending ? 'Loading…' : matterRows.length ? 'Choose a matter' : 'No matters found'}</option>{matterOptions}</select></label>
+              <label>Work description<input className="field" required maxLength={1000} placeholder="e.g. Reviewed brief and prepared advice" value={timer.description || timeDescription} onChange={event => { setTimeDescription(event.target.value); updateTimer({ description: event.target.value }); }}/></label>
+              <div className="rounded-lg border p-3 space-y-3">
+                <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">Matter timer</span><strong className="font-mono text-xl tabular-nums" aria-live="off">{formatTimerElapsed(elapsedSeconds)}</strong></div>
+                <div className="flex flex-wrap gap-2">
+                  {!timer.startedAt ? <Button type="button" size="sm" onClick={startTimer}><Play size={14}/> {elapsedSeconds ? 'Resume' : 'Start timer'}</Button> : <Button type="button" size="sm" variant="outline" onClick={pauseTimer}><Pause size={14}/> Pause</Button>}
+                  <Button type="button" size="sm" variant="ghost" onClick={resetTimer}><RotateCcw size={14}/> Reset</Button>
+                </div>
+                <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS. Its duration survives a refresh; for privacy, matter details and work descriptions are not stored in browser storage, so reselect them after a full reload.</p>
+              </div>
+              {!timer.startedAt && <label>Manual duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" value={timeMinutes} onChange={event => setTimeMinutes(event.target.value)}/></label>}
+              <label>Work date<input className="field" type="date" max={dateKeyAt(new Date(), zone)} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
+            </>}
+            {mode === 'invoice' && <>
+              <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
+              <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{invoiceClientRows.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              {clientPaging}
+              <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
+              <div className="rounded-lg border p-3 space-y-1">
+                <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
+                <p className="muted-copy">The draft uses the firm’s saved billing settings. The database calculates tax, invoice numbering and totals.</p>
+              </div>
+              <label>Line item description<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value); }}/></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>Quantity<input className="field" type="number" min="0.001" max="1000000" step="0.001" required value={invoiceQuantity} onChange={event => { invoiceCreationKey.current = ''; setInvoiceQuantity(event.target.value); }}/></label>
+                <label>Unit price ({billingDefaultsQuery.data?.currency ?? 'currency'})<input className="field" type="number" min="0" step="0.01" required value={invoiceUnitPrice} onChange={event => { invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value); }}/></label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>Invoice date<input className="field" type="date" required value={invoiceIssuedOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceIssuedOn(event.target.value); }}/></label>
+                <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDueOn(event.target.value); }}/></label>
+              </div>
+              <label>Internal invoice notes (optional)<textarea className="field" rows={3} maxLength={5000} value={invoiceNotes} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }}/></label>
+              <p className="muted-copy">Quick Add creates a draft only. It does not issue, email or send the invoice. Review the draft in Billing before issuing it.</p>
+            </>}
+            {mode === 'matter' && <>
+              <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => { setSearch(event.target.value); setMatterClientId(''); setConfirmSeparateMatter(false); }}/></label>
+              <label>Client<select disabled={lookupTerm !== search.trim().slice(0, 200)} className="select-field" required value={matterClientId} onChange={event => { setMatterClientId(event.target.value); setConfirmSeparateMatter(false); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              {clientPaging}
+              <label>Matter title<input className="field" required maxLength={200} value={newMatterTitle} onChange={event => setNewMatterTitle(event.target.value)} placeholder="e.g. Smith — Property settlement"/></label>
+              <label>Reference (optional)<input className="field" maxLength={80} value={newMatterReference} onChange={event => setNewMatterReference(event.target.value)} placeholder="File reference"/></label>
+              <label>Practice area (optional)<input className="field" maxLength={120} value={newMatterPracticeArea} onChange={event => setNewMatterPracticeArea(event.target.value)}/></label>
+              {matterClientId && (existing.isError ? <Button type="button" onClick={() => existing.refetch()}>Retry checking matters</Button> : existing.isPending || existing.isFetching ? <p role="status">Checking existing matters…</p> : existing.data.length > 0 && <>
+                <p>Recent matters for this client (up to 50)</p>
+                <ul>{existing.data.map(row => <li key={row.id}>{row.reference} {row.title}</li>)}</ul>
+                <label className="flex items-start gap-2"><input required type="checkbox" checked={confirmSeparateMatter} onChange={event => setConfirmSeparateMatter(event.target.checked)}/> I have checked this client’s existing matters and confirm this is a separate matter.</label>
+              </>)}
+              <p className="muted-copy">Opening matters is restricted to firm owners and solicitors. LegalOS will also check for existing matters before creating this one.</p>
+            </>}
+            {mode === 'communication' && <>
+              <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
+              <label>Client<select className="select-field" required value={communicationClientId} onChange={event => { setCommunicationClientId(event.target.value); setCommunicationMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              {clientPaging}
+              <label>Matter (optional)<select className="select-field" value={communicationMatterId} onChange={event => setCommunicationMatterId(event.target.value)}><option value="">Client-level communication</option>{matterRows.filter(matter => matter.client_id === communicationClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>Channel<select className="select-field" value={communicationChannel} onChange={event => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
+                <label>Direction<select className="select-field" value={communicationDirection} onChange={event => setCommunicationDirection(event.target.value as typeof communicationDirection)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>
+              </div>
+              <label>Date and time ({zone})<input className="field" type="datetime-local" required value={communicationOccurredAt} onChange={event => setCommunicationOccurredAt(event.target.value)}/></label>
+              <label>Subject (optional)<input className="field" maxLength={200} value={communicationSubject} onChange={event => setCommunicationSubject(event.target.value)} placeholder="e.g. Follow-up on settlement documents"/></label>
+              <label>Communication details<textarea className="field" required rows={4} maxLength={10000} value={communicationBody} onChange={event => setCommunicationBody(event.target.value)} placeholder="Summarise the discussion, advice or correspondence…"/></label>
+              <p className="muted-copy">Saved to the client communication history. LegalOS does not send an email or place a call from this form.</p>
+            </>}
+            {mode === 'note' && <>
+              <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
+              <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              {clientPaging}
+              <label>Matter (optional)<select className="select-field" value={noteMatterId} onChange={event => setNoteMatterId(event.target.value)}><option value="">Client-level note</option>{matterRows.filter(matter => matter.client_id === noteClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
+              <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
+              <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>
+            </>}
+            {mode === 'enquiry' && <>
+              <label>Enquirer name<input className="field" required maxLength={200} autoFocus value={enquiryName} onChange={event => setEnquiryName(event.target.value)}/></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>Email (optional)<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={event => setEnquiryEmail(event.target.value)}/></label>
+                <label>Phone (optional)<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={event => setEnquiryPhone(event.target.value)}/></label>
+              </div>
+              {(enquiryEmail.trim() || enquiryPhone.trim()) && enquiryMatchesCurrentInput && enquiryMatches.isPending && <p className="muted-copy" role="status">Checking for matching clients and enquiries…</p>}
+              {(enquiryEmail.trim() || enquiryPhone.trim()) && enquiryMatchesCurrentInput && enquiryMatches.isError && <p className="text-sm text-destructive" role="alert">Could not check for existing records. Search Clients & enquiries before recording this enquiry.</p>}
+              {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Possible existing client</strong><p>These client records share this email address or phone number. Check the CRM before creating another record.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}{client.phone ? ' · ' + client.phone : ''}</li>)}</ul></div>}
+              {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before adding another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {item.status.replaceAll('_', ' ')}</li>)}</ul></div>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>How did they contact the firm?
+                  <select className="select-field" value={enquiryLeadSource} onChange={event => setEnquiryLeadSource(event.target.value as typeof enquiryLeadSource)}>
+                    <option value="phone">Phone call</option><option value="email">Email</option><option value="website">Website</option><option value="referral">Referral</option><option value="repeat_client">Existing client / repeat contact</option><option value="walk_in">Walk-in</option><option value="other">Other / unknown</option>
+                  </select>
+                </label>
+                <label>Priority
+                  <select className="select-field" value={enquiryUrgency} onChange={event => setEnquiryUrgency(event.target.value as typeof enquiryUrgency)}>
+                    <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
+                  </select>
+                </label>
+              </div>
+              {enquiryLeadSource === 'referral' && <label>Who referred them? (optional)<input className="field" maxLength={500} value={enquiryReferralDetails} onChange={event => setEnquiryReferralDetails(event.target.value)}/></label>}
+              <label>Practice area (optional)<input className="field" maxLength={120} placeholder="e.g. Criminal defence" value={enquiryPracticeArea} onChange={event => setEnquiryPracticeArea(event.target.value)}/></label>
+              <label>Brief enquiry notes (optional)<textarea className="field" rows={3} maxLength={5000} value={enquiryMessage} onChange={event => setEnquiryMessage(event.target.value)}/></label>
+              <p className="muted-copy">This records a new enquiry, not a client or matter. Conflict check starts as Not started; LegalOS does not run an automated conflict search. The enquiry is assigned to you and placed in the configured practice-area or default pipeline. Review it in Clients & enquiries before proceeding.</p>
+            </>}
+            {mode === 'client' && <>
+              <label>Client name<input className="field" required maxLength={200} autoFocus value={clientName} onChange={event => setClientName(event.target.value)}/></label>
+              <label>Client type<select className="select-field" value={clientType} onChange={event => setClientType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business / organisation</option></select></label>
+              <label>Email (optional)<input className="field" type="email" maxLength={254} value={clientEmail} onChange={event => setClientEmail(event.target.value)}/></label>
+              <label>Phone (optional)<input className="field" maxLength={50} value={clientPhone} onChange={event => setClientPhone(event.target.value)}/></label>
+            </>}
+            {mode === 'scan' && <>
+              <label>Name (optional)<input className="field" maxLength={80} placeholder="e.g. Police facts" value={scanLabel} onChange={event => setScanLabel(event.target.value)}/></label>
+              <label className="btn-like">Take a photo or choose images<input type="file" accept="image/*" capture="environment" multiple hidden onChange={event => { const picked = Array.from(event.target.files ?? []).filter(file => file.type.startsWith('image/')); setPages(current => [...current, ...picked]); event.target.value = ''; }}/></label>
+              {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
+              <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
+            </>}
           </div>
-          <p className="muted-copy">The timer continues while you navigate elsewhere in LegalOS. Its duration survives a refresh; for privacy, matter details and work descriptions are not stored in browser storage, so reselect them after a full reload.</p>
-        </div>
-        {!timer.startedAt && <label>Manual duration (minutes)<input className="field" type="number" min="1" max="1440" step="1" value={timeMinutes} onChange={event => setTimeMinutes(event.target.value)}/></label>}
-        <label>Work date<input className="field" type="date" max={dateKeyAt(new Date(), zone)} required value={timeDate} onChange={event => setTimeDate(event.target.value)}/></label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={billable} onChange={event => setBillable(event.target.checked)}/> Billable time</label>
-      </>}
-      {mode === 'invoice' && <>
-        <label>Find client or matter<input className="field" placeholder="Client name, email, matter reference or title" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={invoiceClientId} onChange={event => { invoiceCreationKey.current = ''; setInvoiceClientId(event.target.value); if (matterRows.some(item => item.id === matterId && item.client_id !== event.target.value)) setMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{invoiceClientRows.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-        {clientPaging}
-        <label>Matter (optional)<select className="select-field" value={matterId} onChange={event => { invoiceCreationKey.current = ''; const selected = matterRows.find(item => item.id === event.target.value); setMatterId(event.target.value); if (selected?.client_id) setInvoiceClientId(selected.client_id); }}><option value="">Client-level invoice (no matter)</option>{matterRows.filter(item => item.client_id === invoiceClientId).map(item => <option key={item.id} value={item.id}>{[item.reference, item.title].filter(Boolean).join(' · ')}</option>)}</select></label>
-        <div className="rounded-lg border p-3 space-y-1">
-          <strong className="text-sm">{billingDefaultsQuery.data?.currency ?? 'Firm currency'} · {billingDefaultsQuery.data?.taxLabel ?? 'Tax'} {billingDefaultsQuery.data ? `${billingDefaultsQuery.data.taxRate}%` : 'defaults'}</strong>
-          <p className="muted-copy">The draft uses the firm’s saved billing settings. The database calculates tax, invoice numbering and totals.</p>
-        </div>
-        <label>Line item description<input className="field" required maxLength={500} value={invoiceDescription} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDescription(event.target.value); }}/></label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>Quantity<input className="field" type="number" min="0.001" max="1000000" step="0.001" required value={invoiceQuantity} onChange={event => { invoiceCreationKey.current = ''; setInvoiceQuantity(event.target.value); }}/></label>
-          <label>Unit price ({billingDefaultsQuery.data?.currency ?? 'currency'})<input className="field" type="number" min="0" step="0.01" required value={invoiceUnitPrice} onChange={event => { invoiceCreationKey.current = ''; setInvoiceUnitPrice(event.target.value); }}/></label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>Invoice date<input className="field" type="date" required value={invoiceIssuedOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceIssuedOn(event.target.value); }}/></label>
-          <label>Due date (optional)<input className="field" type="date" min={invoiceIssuedOn} value={invoiceDueOn} onChange={event => { invoiceCreationKey.current = ''; setInvoiceDueOn(event.target.value); }}/></label>
-        </div>
-        <label>Internal invoice notes (optional)<textarea className="field" rows={3} maxLength={5000} value={invoiceNotes} onChange={event => { invoiceCreationKey.current = ''; setInvoiceNotes(event.target.value); }}/></label>
-        <p className="muted-copy">Quick Add creates a draft only. It does not issue, email or send the invoice. Review the draft in Billing before issuing it.</p>
-      </>}
-      {mode === 'matter' && <>
-        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => { setSearch(event.target.value); setMatterClientId(''); setConfirmSeparateMatter(false); }}/></label>
-        <label>Client<select disabled={lookupTerm !== search.trim().slice(0, 200)} className="select-field" required value={matterClientId} onChange={event => { setMatterClientId(event.target.value); setConfirmSeparateMatter(false); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-        {clientPaging}
-        <label>Matter title<input className="field" required maxLength={200} value={newMatterTitle} onChange={event => setNewMatterTitle(event.target.value)} placeholder="e.g. Smith — Property settlement"/></label>
-        <label>Reference (optional)<input className="field" maxLength={80} value={newMatterReference} onChange={event => setNewMatterReference(event.target.value)} placeholder="File reference"/></label>
-        <label>Practice area (optional)<input className="field" maxLength={120} value={newMatterPracticeArea} onChange={event => setNewMatterPracticeArea(event.target.value)}/></label>
-        {matterClientId && (existing.isError ? <Button type="button" onClick={() => existing.refetch()}>Retry checking matters</Button> : existing.isPending || existing.isFetching ? <p role="status">Checking existing matters…</p> : existing.data.length > 0 && <>
-          <p>Recent matters for this client (up to 50)</p>
-          <ul>{existing.data.map(row => <li key={row.id}>{row.reference} {row.title}</li>)}</ul>
-          <label className="flex items-start gap-2"><input required type="checkbox" checked={confirmSeparateMatter} onChange={event => setConfirmSeparateMatter(event.target.checked)}/> I have checked this client’s existing matters and confirm this is a separate matter.</label>
-        </>)}
-        <p className="muted-copy">Opening matters is restricted to firm owners and solicitors. LegalOS will also check for existing matters before creating this one.</p>
-      </>}
-      {mode === 'communication' && <>
-        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={communicationClientId} onChange={event => { setCommunicationClientId(event.target.value); setCommunicationMatterId(''); }}><option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-        {clientPaging}
-        <label>Matter (optional)<select className="select-field" value={communicationMatterId} onChange={event => setCommunicationMatterId(event.target.value)}><option value="">Client-level communication</option>{matterRows.filter(matter => matter.client_id === communicationClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>Channel<select className="select-field" value={communicationChannel} onChange={event => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">Phone call</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label>
-          <label>Direction<select className="select-field" value={communicationDirection} onChange={event => setCommunicationDirection(event.target.value as typeof communicationDirection)}><option value="outbound">Outgoing</option><option value="inbound">Incoming</option></select></label>
-        </div>
-        <label>Date and time ({zone})<input className="field" type="datetime-local" required value={communicationOccurredAt} onChange={event => setCommunicationOccurredAt(event.target.value)}/></label>
-        <label>Subject (optional)<input className="field" maxLength={200} value={communicationSubject} onChange={event => setCommunicationSubject(event.target.value)} placeholder="e.g. Follow-up on settlement documents"/></label>
-        <label>Communication details<textarea className="field" required rows={4} maxLength={10000} value={communicationBody} onChange={event => setCommunicationBody(event.target.value)} placeholder="Summarise the discussion, advice or correspondence…"/></label>
-        <p className="muted-copy">Saved to the client communication history. LegalOS does not send an email or place a call from this form.</p>
-      </>}
-      {mode === 'note' && <>
-        <label>Find client<input className="field" placeholder="Client name, email or phone" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        <label>Client<select className="select-field" required value={noteClientId} onChange={event => { setNoteClientId(event.target.value); setNoteMatterId(''); }}><option value="">Choose a client</option>{clientOptions.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-        {clientPaging}
-        <label>Matter (optional)<select className="select-field" value={noteMatterId} onChange={event => setNoteMatterId(event.target.value)}><option value="">Client-level note</option>{matterRows.filter(matter => matter.client_id === noteClientId).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label>
-        <label>Internal note<textarea className="field" required rows={4} maxLength={10000} placeholder="Record a useful client interaction or internal update…" value={noteBody} onChange={event => setNoteBody(event.target.value)}/></label>
-        <p className="muted-copy">Saved as an internal note in the client's activity history, not sent to the client.</p>
-      </>}
-      {mode === 'enquiry' && <>
-        <label>Enquirer name<input className="field" required maxLength={200} autoFocus value={enquiryName} onChange={event => setEnquiryName(event.target.value)}/></label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>Email (optional)<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={event => setEnquiryEmail(event.target.value)}/></label>
-          <label>Phone (optional)<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={event => setEnquiryPhone(event.target.value)}/></label>
-        </div>
-        {(enquiryEmail.trim() || enquiryPhone.trim()) && enquiryMatchesCurrentInput && enquiryMatches.isPending && <p className="muted-copy" role="status">Checking for matching clients and enquiries…</p>}
-        {(enquiryEmail.trim() || enquiryPhone.trim()) && enquiryMatchesCurrentInput && enquiryMatches.isError && <p className="text-sm text-destructive" role="alert">Could not check for existing records. Search Clients & enquiries before recording this enquiry.</p>}
-        {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Possible existing client</strong><p>These client records share this email address or phone number. Check the CRM before creating another record.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}{client.phone ? ' · ' + client.phone : ''}</li>)}</ul></div>}
-        {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before adding another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {item.status.replaceAll('_', ' ')}</li>)}</ul></div>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>How did they contact the firm?
-            <select className="select-field" value={enquiryLeadSource} onChange={event => setEnquiryLeadSource(event.target.value as typeof enquiryLeadSource)}>
-              <option value="phone">Phone call</option><option value="email">Email</option><option value="website">Website</option><option value="referral">Referral</option><option value="repeat_client">Existing client / repeat contact</option><option value="walk_in">Walk-in</option><option value="other">Other / unknown</option>
-            </select>
-          </label>
-          <label>Priority
-            <select className="select-field" value={enquiryUrgency} onChange={event => setEnquiryUrgency(event.target.value as typeof enquiryUrgency)}>
-              <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
-            </select>
-          </label>
-        </div>
-        {enquiryLeadSource === 'referral' && <label>Who referred them? (optional)<input className="field" maxLength={500} value={enquiryReferralDetails} onChange={event => setEnquiryReferralDetails(event.target.value)}/></label>}
-        <label>Practice area (optional)<input className="field" maxLength={120} placeholder="e.g. Criminal defence" value={enquiryPracticeArea} onChange={event => setEnquiryPracticeArea(event.target.value)}/></label>
-        <label>Brief enquiry notes (optional)<textarea className="field" rows={3} maxLength={5000} value={enquiryMessage} onChange={event => setEnquiryMessage(event.target.value)}/></label>
-        <p className="muted-copy">This records a new enquiry, not a client or matter. Conflict check starts as Not started; LegalOS does not run an automated conflict search. The enquiry is assigned to you and placed in the configured practice-area or default pipeline. Review it in Clients & enquiries before proceeding.</p>
-      </>}
-      {mode === 'client' && <>
-        <label>Client name<input className="field" required maxLength={200} autoFocus value={clientName} onChange={event => setClientName(event.target.value)}/></label>
-        <label>Client type<select className="select-field" value={clientType} onChange={event => setClientType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business / organisation</option></select></label>
-        <label>Email (optional)<input className="field" type="email" maxLength={254} value={clientEmail} onChange={event => setClientEmail(event.target.value)}/></label>
-        <label>Phone (optional)<input className="field" maxLength={50} value={clientPhone} onChange={event => setClientPhone(event.target.value)}/></label>
-      </>}
-      {mode === 'scan' && <>
-        <label>Name (optional)<input className="field" maxLength={80} placeholder="e.g. Police facts" value={scanLabel} onChange={event => setScanLabel(event.target.value)}/></label>
-        <label className="btn-like">Take a photo or choose images<input type="file" accept="image/*" capture="environment" multiple hidden onChange={event => { const picked = Array.from(event.target.files ?? []).filter(file => file.type.startsWith('image/')); setPages(current => [...current, ...picked]); event.target.value = ''; }}/></label>
-        {pages.length > 0 && <ul className="muted-copy">{pages.map((page, index) => <li key={page.name + index} className="flex items-center gap-2">Page {index + 1} · {Math.max(1, Math.round(page.size / 1024))} KB <Button type="button" size="sm" variant="ghost" aria-label={`Remove page ${index + 1}`} onClick={() => setPages(current => current.filter((_, position) => position !== index))}><Trash2 size={13}/></Button></li>)}</ul>}
-        <p className="muted-copy">Pages are combined into one PDF on this device, then saved to the matter&rsquo;s documents in private storage.</p>
-      </>}
-      <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt) || (mode === 'enquiry' && enquiryMatchCheckPending)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'enquiry' ? 'Record enquiry' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : 'Save'}</Button>
-    </form>
-  </Modal>;
+          <footer>
+            <Dialog.Close asChild><Button type="button" variant="outline" disabled={save.isPending}>Cancel</Button></Dialog.Close>
+            <Button type="submit" disabled={save.isPending || (mode === 'time' && !!timer.startedAt) || (mode === 'enquiry' && enquiryMatchCheckPending)}>{save.isPending ? 'Saving…' : mode === 'scan' ? 'Save scan' : mode === 'time' ? 'Record time' : mode === 'client' ? 'Create client' : mode === 'enquiry' ? 'Record enquiry' : mode === 'note' ? 'Save note' : mode === 'communication' ? 'Log communication' : mode === 'matter' ? 'Open matter' : mode === 'invoice' ? 'Create draft invoice' : mode === 'task' ? 'Save task' : 'Save date'}</Button>
+          </footer>
+        </form>
+      </Dialog.Content>
+    </Dialog.Overlay>
+  </Dialog.Portal>;
 }

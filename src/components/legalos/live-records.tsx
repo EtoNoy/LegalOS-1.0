@@ -51,7 +51,7 @@ export function LiveRecords({ kind, title }: { kind: Kind; title: string }) {
           </table>
         </div>
         <div className="live-records-pagination" aria-live="polite">
-          <span>Loaded {records.length} {title.toLowerCase()} record{records.length === 1 ? '' : 's'}{query.hasNextPage ? ' · more available' : ''}</span>
+          <span>Loaded {records.length} record{records.length === 1 ? '' : 's'}{query.hasNextPage ? ' · more available' : ''}</span>
           {query.hasNextPage && <Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
             {query.isFetchingNextPage ? 'Loading…' : `Load next ${PAGE_SIZE}`}
           </Button>}
