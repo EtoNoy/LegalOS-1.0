@@ -11,6 +11,7 @@ import { clients, matters, navigation } from '@/lib/legalos/data';
 import { Modal } from './primitives';
 import { QuickAdd } from './quick-add';
 import { useFirm } from './firm-context';
+import { SidebarFirm } from './sidebar-firm';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { getFirmDashboard, getUserPreferences, saveUserPreferences, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
@@ -35,7 +36,7 @@ const defaultWorkspacePreferences: WorkspacePreferences = {
 };
 
 export function Workspace({ children }: { children: ReactNode }) {
-  const { firm, firms, profile, userId, switchFirm } = useFirm();
+  const { firm, profile, userId } = useFirm();
   const navigate = useNavigate(); const queryClient = useQueryClient();
   const signOut = async () => { await queryClient.cancelQueries(); queryClient.clear(); const result = await supabase.auth.signOut(); if (result.error) return; await navigate({ to: '/auth', replace: true }); };
   const pathname = useRouterState({ select: state => state.location.pathname });
@@ -184,7 +185,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       onClick={event => { if ((event.target as Element).closest('a')) setMobileOpen(false); }} aria-label="Main navigation">
       {mobileOpen && <Button variant="ghost" size="icon" className="nav-dismiss" aria-label="Close navigation" onClick={closeNavigation}><X/></Button>}
       <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
-      <div className="firm-switch"><select className="select-field" aria-label="Current firm" value={firm?.id ?? ""} onChange={e => switchFirm(e.target.value)}>{!firms.length && <option value="">No firm selected</option>}{firms.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+      <SidebarFirm />
       <div className="nav-caption">WORKSPACE</div>
       <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'management').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>

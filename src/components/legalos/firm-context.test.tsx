@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { workspaceQuery } from "@/lib/legalos/firm-queries";
 import { FirmProvider } from "./firm-provider";
 import { useFirm } from "./firm-context";
+import { SidebarFirm } from "./sidebar-firm";
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/legalos/firm.functions", () => ({ getWorkspace: load }));
@@ -25,7 +26,7 @@ function Draft() {
 function workspace(ids: string[], role = "owner") {
   return {
     userId: "one",
-    firms: ids.map((id) => ({ id })),
+    firms: ids.map((id) => ({ id, name: "Firm " + id })),
     memberships: ids.map((firm_id) => ({ firm_id, role })),
   };
 }
@@ -39,6 +40,7 @@ function setup() {
   render(
     <QueryClientProvider client={client}>
       <FirmProvider>
+        <SidebarFirm />
         <Draft />
       </FirmProvider>
     </QueryClientProvider>,
@@ -76,4 +78,41 @@ it("clears open editors on a role change within the firm", async () => {
   await client.fetchQuery(workspaceQuery);
   expect(client.getQueryData(["crm", "a", "register"])).toBeUndefined();
   await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
+});
+
+it("switches firms from the sidebar and clears private records and drafts", () => {
+  const client = setup();
+  const selector = screen.getByRole("combobox", { name: "Current firm" });
+  expect(selector).toHaveDisplayValue("Firm a");
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+  fireEvent.change(selector, { target: { value: "b" } });
+  expect(screen.getByRole("combobox")).toHaveDisplayValue("Firm b");
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(client.getQueryData(["firm", "a", "documents"])).toBeUndefined();
+});
+
+it.each(["owner", "solicitor", "staff"])(
+  "shows plain firm text for a single %s membership",
+  async (role) => {
+    const client = setup();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    load.mockResolvedValue(workspace(["b"], role));
+    await client.fetchQuery(workspaceQuery);
+    expect(await screen.findByText("Firm b", { selector: "span" })).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText("Firm a")).toBeNull();
+    load.mockResolvedValue(workspace(["a", "b"], role));
+    await client.fetchQuery(workspaceQuery);
+    expect(await screen.findByRole("combobox")).toHaveDisplayValue("Firm b");
+  },
+);
+
+it("shows an empty state without an unusable selector when all memberships are lost", async () => {
+  const client = setup();
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  load.mockResolvedValue(workspace([]));
+  await client.fetchQuery(workspaceQuery);
+  expect(await screen.findByText("No firm selected")).toBeVisible();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("");
 });
