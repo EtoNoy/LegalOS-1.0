@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Uncertain interview dates and event times
+
+Application commit `15a051afc2832c2aa48bfbab14884c8ac268b0b1`. See the next documentation commit for CI. comparison.ts applies a shared standalone statement check to numbered interview dates, event times and venues. assessment.test.ts adds 16 regressions covering uncertainty, false support, apparent inversions, direct disagreements, distinct interview numbers, quote preservation and raw evidence.
+
+Local verification passed 959 tests, TypeScript, lint, the Node production build and an isolated PostgreSQL replay of 117 migrations. Hosted ledger checked read-only at 20261223225840. No schema change or deployment. The filter governs derived claims only. It may skip genuine embedded statements and cannot see qualifications outside an excerpt. Browser and model evaluation remain separate.
+
+Next test attendance questions, trailing qualifications and invoice language. Preserve direct denials and source IDs. See MATTER-AI-HOSTED.md for review limits.
+
 ## 24 December 2026 (Sydney) — Venue attribution
 
 Application commit `c7affa22f1798c925a19d2e1be61d3970a3bc316`. In comparison.ts, restrict venue matching to direct declarations and exclude common uncertainty markers. In assessment.test.ts, reproduced the false conflict then verified the fix and direct attendance denial. Focused suite passed 75 tests. Full suite passed 943 tests. Lint, TypeScript and Node build passed. See the following documentation commit for exact GitHub checks.
