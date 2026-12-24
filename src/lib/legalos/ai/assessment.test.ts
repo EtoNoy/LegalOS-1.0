@@ -209,7 +209,7 @@ it("filters attendance questions and trailing qualifications but preserves direc
   const positive = "Casey Jones attended the hearing on 12 May 2026";
   const denial = "Casey Jones did not attend the hearing on 12 May 2026";
   const hits = excerpts(
-    positive + ".",
+    "File note. " + positive + ".",
     denial + ".",
     positive + ", according to an unverified account.",
     positive + "?",
