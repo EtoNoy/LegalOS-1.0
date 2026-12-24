@@ -204,7 +204,6 @@ it.each([
   },
 );
 
-
 it("filters attendance questions and trailing qualifications but preserves direct denials and source IDs", () => {
   const positive = "Casey Jones attended the hearing on 12 May 2026";
   const denial = "Casey Jones did not attend the hearing on 12 May 2026";
@@ -222,7 +221,9 @@ it("filters attendance questions and trailing qualifications but preserves direc
   expect(group?.conflict).toBe(true);
   expect(group?.entries.map((entry) => entry.quote).sort()).toEqual([positive, denial].sort());
   for (const entry of group?.entries ?? []) {
-    expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(entry.sourceId);
+    expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(
+      entry.sourceId,
+    );
   }
   expect(analysis.singleSource).toEqual([]);
 });
@@ -244,11 +245,86 @@ it("compares only direct invoice totals and due dates, retaining source quotes",
   );
   const analysis = analyseSources(hits);
   expect(analysis.comparisons.map((item) => item.kind).sort()).toEqual(["due dates", "totals"]);
-  expect(analysis.comparisons.every((item) => item.conflict && item.entries.length === 2)).toBe(true);
+  expect(analysis.comparisons.every((item) => item.conflict && item.entries.length === 2)).toBe(
+    true,
+  );
   expect(analysis.singleSource).toEqual([]);
   for (const group of analysis.comparisons) {
     for (const entry of group.entries) {
-      expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(entry.sourceId);
+      expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(
+        entry.sourceId,
+      );
     }
   }
+});
+
+it.each([
+  "Perhaps Casey Jones attended the hearing on 12 May 2026.",
+  "Reportedly Casey attended the hearing on 12 May 2026.",
+  "Not Casey attended the hearing on 12 May 2026.",
+  "Casey Jones did not attend the hearing on 12 May 2026. This attendance is disputed.",
+  "Casey attended the hearing on 12 May 2026. This has not been verified.",
+  "Unconfirmed:\n\nCasey attended the hearing on 12 May 2026.",
+  "Casey attended the hearing on 12 May 2026. (Unconfirmed)",
+])("retains uncertain attendance as raw text only: %s", (text) => {
+  const hits = excerpts(text);
+  expect(hits).toHaveLength(1);
+  const result = analyseSources(hits);
+  expect(result).toEqual(analyseSources([]));
+  expect(evidenceReport("Case", "Who?", hits, result, null)).toContain("12 May 2026");
+});
+
+it.each([
+  "Invoice 77 due on 2 April 2026. This due date is provisional.",
+  "Invoice 77 issued on 2 April 2026. The issue date remains unconfirmed.",
+  "Invoice 77 total AUD $300.00. This amount is disputed.",
+  "Invoice 77 total AUD $300.00. Subject to approval.",
+  "Invoice 77 total AUD $300.00. This figure has not been confirmed.",
+  "Unverified. Invoice 77 total AUD $300.00.",
+  "It is unclear whether\n\nInvoice 77 due on 2 April 2026.",
+])("does not derive disputed invoice claims or false sequence warnings: %s", (text) => {
+  const facts = "Invoice 77 issued on 4 April 2026. Invoice 77 total AUD $200.";
+  const hits = invoiceExcerpts(facts, text);
+  expect(hits).toHaveLength(2);
+  const analysis = analyseSources(hits);
+  expect(analysis).toEqual(analyseSources(hits.filter((hit) => hit.content === facts)));
+  expect(evidenceReport("Case", "Invoice", hits, analysis, null)).toContain("Invoice 77");
+});
+
+it("limits a qualification to its subject and preserves direct invoice conflicts", () => {
+  const first = "Invoice 77 total AUD $200";
+  const second = "Invoice 77 total A$300";
+  const hits = invoiceExcerpts(
+    first + ". The due date is disputed.",
+    second + ". Invoice 77 due on 2 April 2026. This date is provisional.",
+  );
+  const analysis = analyseSources(hits);
+  expect(analysis.timeline).toEqual([]);
+  expect(analysis.comparisons).toHaveLength(1);
+  expect(analysis.comparisons[0]?.conflict).toBe(true);
+  expect(analysis.comparisons[0]?.entries.map((e) => e.quote).sort()).toEqual(
+    [first, second].sort(),
+  );
+});
+
+it("does not mistake genuine names or direct absences for uncertainty", () => {
+  const first = "May Jones was absent from the hearing on 12 May 2026";
+  const second = "May Jones attended the hearing on 12 May 2026";
+  const analysis = analyseSources(
+    excerpts("Attendance record. " + first + ".", second + ". The amount is disputed."),
+  );
+  expect(analysis.comparisons[0]?.entries.map((e) => e.quote).sort()).toEqual(
+    [first, second].sort(),
+  );
+});
+
+it.each([
+  "The amount has never been disputed.",
+  "Disputed costs are recorded separately.",
+  "This amount is confirmed.",
+])("retains direct amounts with a separate or affirming note: %s", (note) => {
+  const text = "Invoice 77 total AUD $200.";
+  expect(analyseSources(invoiceExcerpts(text + " " + note))).toEqual(
+    analyseSources(invoiceExcerpts(text)),
+  );
 });

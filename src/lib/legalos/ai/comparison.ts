@@ -31,21 +31,69 @@ function dateKey(day: string, month: string, year?: string) {
   return Number(day) + " " + months[index] + (year ? " " + year : " (year unspecified)");
 }
 
+type Subject = "attendance" | "total" | "due" | "issued";
+
+function qualifiedAfter(after: string, subject: Subject) {
+  // Look only at the immediate qualification. A disputed due date must
+  // not suppress a separately stated total on the same invoice.
+  const next = after
+    .replace(/^[ \t]*[.!]?\s*/, "")
+    .slice(0, 180)
+    .replace(/\s+/g, " ");
+  const qualifier =
+    /^(?:unconfirmed|unverified|disputed|provisional|uncertain|tentative|not (?:yet )?(?:confirmed|verified)|subject to (?:approval|confirmation|verification|review|change))\b/i;
+  const marker = qualifier.exec(next.replace(/^\(\s*/, ""));
+  if (marker && /^\s*(?:[.)!]|$)/.test(marker.input.slice(marker[0].length))) return true;
+  const statement =
+    /^(this|that|the|it)(?: (attendance|absence|presence|amount|figure|total|date|due date|issue date|claim|statement|information))? (?:is|was|remains|has been|has(?= (?:not|never) )) (.+)$/i.exec(
+      next,
+    );
+  if (!statement) return false;
+  const status = statement[3]!.replace(/^(?:not|never) (?:yet )?been /i, "not ");
+  if (!qualifier.test(status)) return false;
+  switch (statement[2]?.toLowerCase()) {
+    case "attendance":
+    case "absence":
+    case "presence":
+      return subject === "attendance";
+    case "amount":
+    case "figure":
+    case "total":
+      return subject === "total";
+    case "date":
+      return subject === "due" || subject === "issued";
+    case "due date":
+      return subject === "due";
+    case "issue date":
+      return subject === "issued";
+    default:
+      return true;
+  }
+}
+
 // Keep the source match intact for citations. Reject embedded claims before
 // grouping so they cannot add apparent support, conflicts or chronology entries.
 // A single line break may wrap a qualifier such as "unclear whether".
-function isDirectStatement(content: string, match: RegExpExecArray) {
-  // The attendance matcher includes the preceding sentence delimiter in its
-  // match. Move it back into the prefix so multi-sentence records still work.
-  const leadingBoundary = match[0].match(/^(?:[.!?][ \t]*|\r?\n[ \t]*)/)?.[0] ?? "";
-  const statementStart = match.index + leadingBoundary.length;
-  const statement = match[0].slice(leadingBoundary.length);
-  const before = content.slice(0, statementStart);
-  const after = content.slice(statementStart + statement.length);
-  return (
-    /(?:^|[.!?]|\n[ \t]*\r?\n)\s*(?:the\s+)?$/i.test(before) &&
-    /^[ \t]*(?:\s*$|[.!](?=\s|$)|\r?\n[ \t]*\r?\n)/.test(after)
-  );
+function isDirectStatement(content: string, match: RegExpExecArray, subject?: Subject) {
+  // Attendance includes its leading delimiter. Keep it in the prefix,
+  // including blank lines, for the same boundary checks as other claims.
+  const offset = subject === "attendance" ? match[0].search(/[\p{Lu}]/u) : 0;
+  const before = content.slice(0, match.index + offset);
+  const after = content.slice(match.index + match[0].length);
+  if (
+    !/(?:^|[.!?]|\n[ \t]*\r?\n)\s*(?:the\s+)?$/i.test(before) ||
+    !/^[ \t]*(?:\s*$|[.!](?=\s|$)|\r?\n[ \t]*\r?\n)/.test(after)
+  )
+    return false;
+  if (!subject) return true;
+  if (
+    /(?:^|[.!?\n])\s*(?:unconfirmed|unverified|disputed|provisional|uncertain|tentative)\s*[:.]?\s*(?:the\s+)?$/i.test(
+      before,
+    ) ||
+    /\b(?:whether|unclear if|unsure if|disputed that)\s+(?:the\s+)?$/i.test(before)
+  )
+    return false;
+  return !qualifiedAfter(after, subject);
 }
 
 // Surface potential discrepancies. Explicit anchors prevent comparing unrelated amounts or dates.
@@ -163,8 +211,14 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     for (const match of content.matchAll(
       /(?:^|[.!?\n])\s*([\p{Lu}][\p{L}’'-]*(?:[ \t]+[\p{Lu}][\p{L}’'-]*){0,3})\s+(attended|did not attend|was present at|was absent from)\s+(?:the\s+)?(interview|hearing|meeting|trial)\s+on\s+(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/gu,
     )) {
-      if (!isDirectStatement(content, match)) continue;
       const [, who, action, event, day, month, year] = match;
+      if (
+        !isDirectStatement(content, match, "attendance") ||
+        /^(?:perhaps|reportedly|possibly|allegedly|apparently|probably|maybe|not|if|whether|either|neither)\b/i.test(
+          who!,
+        )
+      )
+        continue;
       const date = dateKey(day!, month!, year);
       if (!date) continue;
       const value = action === "attended" || action === "was present at" ? "present" : "absent";
@@ -182,7 +236,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:total(?:led|s)?|amount)\s*(?:was|is|:)?\s*(AUD\s*\$?|A\$|\$)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)(?![\d\w]|[.,]\d)/gi,
     );
     for (const match of amounts) {
-      if (!isDirectStatement(content, match)) continue;
+      if (!isDirectStatement(content, match, "total")) continue;
       const [, reference, unit, amount] = match;
       if (!/\d/.test(reference!)) continue;
       const [dollars, cents = "00"] = amount!.replaceAll(",", "").split(".");
@@ -199,8 +253,9 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     );
     for (const match of deadlines) {
-      if (!isDirectStatement(content, match)) continue;
       const [, reference, action, day, month, year] = match;
+      if (!isDirectStatement(content, match, action!.toLowerCase() === "issued" ? "issued" : "due"))
+        continue;
       const date = dateKey(day!, month!, year);
       if (date && /\d/.test(reference!))
         add(
