@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Signed-in sidebar, invoice corrections and identity review
+
+Application commit `a9118f0d693939b467d4af7c70f69f8a5dc41aa5`. See the following documentation commit for CI. Verified the existing signed-in single-firm workspace in Chrome on the sidebar build at 1197px and in a 390px mobile frame. Firm label visible with no dropdown or horizontal sidebar overflow. Opened and closed the mobile drawer. No physical handset or signed-in multi-firm account tested. Private release15 serves the sidebar build without a chat worker.
+
+Updated comparison, assessment, search.server, MatterSearch and tests. Explicit corrections with repeated references retain competing amounts and dates. Partial names and compatible initials at the same event and date trigger linked identity review. The unresolved short form stays out of comparisons and chronology. Both unresolved identity and competing values block generation. See MATTER-AI-HOSTED.md for limits.
+
+Passed 1,000 tests across 171 files, lint, TypeScript, Node production build and isolated PostgreSQL replay of 117 migrations. Read-only hosted ledger unchanged at 20261223225840. No hosted migration or public deployment. Next test incomplete corrections, same-name individuals, signed-in evidence export and approved model grounding.
+
 ## 24 December 2026 (Sydney) — Sidebar firm identity
 
 Application commit `bc6d8baa8c816f96b61de18cf9dfc775a1b2af18`. Workspace uses SidebarFirm and styles.css to show the sole firm name as text, a static empty state for no memberships and the existing switcher for multiple firms. Expanded tablet navigation retains the firm area. FirmProvider, roles, settings and database access remain unchanged.
