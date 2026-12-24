@@ -18,6 +18,23 @@ function excerpts(...texts: string[]) {
     "interview hearing",
   );
 }
+
+function invoiceExcerpts(...texts: string[]) {
+  return rank(
+    texts.map((text, i) => ({
+      file: {
+        firmId: "f",
+        matterId: "m",
+        documentId: "invoice-d" + i,
+        versionId: "invoice-v" + i,
+        filename: "invoice.txt",
+        name: "Invoice record " + i,
+      },
+      lines: [text],
+    })),
+    "invoice",
+  );
+}
 it("separates different named events and reconciles competing venues", () => {
   const hits = excerpts(
     "Interview with Casey took place in Parramatta on 12 May 2026.",
@@ -186,3 +203,52 @@ it.each([
     expect(evidenceReport("Case", "When?", hits, analysis, null)).toContain("12 May 2026");
   },
 );
+
+
+it("filters attendance questions and trailing qualifications but preserves direct denials and source IDs", () => {
+  const positive = "Casey Jones attended the hearing on 12 May 2026";
+  const denial = "Casey Jones did not attend the hearing on 12 May 2026";
+  const hits = excerpts(
+    positive + ".",
+    denial + ".",
+    positive + ", according to an unverified account.",
+    positive + "?",
+    "Did Casey Jones attend the hearing on 12 May 2026?",
+    "It is unclear whether Casey Jones attended the hearing on 12 May 2026.",
+    positive + ", although the attendance record remains disputed.",
+  );
+  const analysis = analyseSources(hits);
+  const group = analysis.comparisons.find((item) => item.kind === "attendance");
+  expect(group?.conflict).toBe(true);
+  expect(group?.entries.map((entry) => entry.quote).sort()).toEqual([positive, denial].sort());
+  for (const entry of group?.entries ?? []) {
+    expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(entry.sourceId);
+  }
+  expect(analysis.singleSource).toEqual([]);
+});
+
+it("compares only direct invoice totals and due dates, retaining source quotes", () => {
+  const totalA = "Invoice INV-204 total was AUD $1,250.00";
+  const totalB = "Invoice #INV-204 amount is A$1,500.00";
+  const dueA = "Invoice INV-204 due on 14 May 2026";
+  const dueB = "Invoice #INV-204 due on 15 May 2026";
+  const hits = invoiceExcerpts(
+    totalA + ".",
+    totalB + ".",
+    dueA + ".",
+    dueB + ".",
+    "Invoice INV-204 total was AUD $2,000.00, subject to approval.",
+    "“Invoice INV-204 amount is A$3,000.00.”",
+    "Invoice INV-204 due on 16 May 2026, subject to extension.",
+    "Invoice INV-204 due on 17 May 2026?",
+  );
+  const analysis = analyseSources(hits);
+  expect(analysis.comparisons.map((item) => item.kind).sort()).toEqual(["due dates", "totals"]);
+  expect(analysis.comparisons.every((item) => item.conflict && item.entries.length === 2)).toBe(true);
+  expect(analysis.singleSource).toEqual([]);
+  for (const group of analysis.comparisons) {
+    for (const entry of group.entries) {
+      expect(hits.find((hit) => hit.content.includes(entry.quote))?.source.sourceId).toBe(entry.sourceId);
+    }
+  }
+});
