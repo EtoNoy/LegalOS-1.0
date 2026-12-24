@@ -110,7 +110,17 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     );
     const keyText = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ");
     for (const match of places) {
+      // A matching clause embedded in a denial, quotation or question
+      // cannot establish a venue. Accept only standalone declarations.
+      const before = content.slice(0, match.index);
+      const after = content.slice(match.index + match[0].length);
+      if (
+        !/(?:^|[.!?\n])[ \t]*(?:the[ \t]+)?$/i.test(before) ||
+        !/^[ \t]*(?:$|[.!]|\n)/.test(after)
+      )
+        continue;
       const [, event, who, place, day, month, year] = match;
+      if (/\b(?:not|either|or|possibly|perhaps|probably|allegedly)\b/i.test(place!)) continue;
       const date = dateKey(day!, month!, year);
       if (!date) continue;
       const label = keyText(event!) + " · " + keyText(who!);

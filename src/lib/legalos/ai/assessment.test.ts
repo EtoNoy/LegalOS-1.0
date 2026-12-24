@@ -76,3 +76,37 @@ it("keeps single-account limitations in the assessment and briefing even when om
   expect(analysis.singleSource).toHaveLength(1);
   expect(evidenceReport("Title", "Where?", hits, analysis, null)).toContain("Arrival alone");
 });
+
+it("distinguishes a direct attendance denial from an uncertain attribution", () => {
+  const positive = "Casey Jones attended the hearing on 12 May 2026";
+  const denial = "Casey Jones did not attend the hearing on 12 May 2026";
+  const analysis = analyseSources(
+    excerpts(
+      positive + ".",
+      denial + ".",
+      "It is unclear whether Casey Jones attended the hearing on 12 May 2026.",
+    ),
+  );
+  expect(analysis.comparisons).toHaveLength(1);
+  const group = analysis.comparisons[0]!;
+  expect(group.conflict).toBe(true);
+  expect(group.entries.map((e) => e.quote).sort()).toEqual([positive, denial].sort());
+  expect(new Set(group.entries.map((e) => e.sourceId)).size).toBe(2);
+});
+
+it("does not convert uncertain, quoted or negated venue statements into recorded locations", () => {
+  const statement = "the interview with Casey was held in Sydney on 12 May 2026";
+  const analysis = analyseSources(
+    excerpts(
+      "It is unclear whether " + statement + ".",
+      "Alex disputed that " + statement + ".",
+      "“" + statement + ".”",
+      "The interview with Casey was held in not Sydney on 12 May 2026.",
+      "The interview with Casey was held in Parramatta on 12 May 2026.",
+    ),
+  );
+  expect(analysis.comparisons).toEqual([]);
+  expect(analysis.timeline.map((t) => t.quote)).toEqual([
+    "interview with Casey was held in Parramatta on 12 May 2026",
+  ]);
+});
