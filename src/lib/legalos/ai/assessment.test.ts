@@ -110,3 +110,79 @@ it("does not convert uncertain, quoted or negated venue statements into recorded
     "interview with Casey was held in Parramatta on 12 May 2026",
   ]);
 });
+
+it("excludes uncertain interview dates without obscuring different interview numbers", () => {
+  const first = "Interview #2 occurred on 12 May 2026";
+  const other = "Interview #3 occurred on 13 May 2026";
+  const hits = excerpts(
+    first + ".",
+    "It is unclear whether interview #2 occurred on 13 May 2026.",
+    other + ".",
+  );
+  const analysis = analyseSources(hits);
+  expect(analysis.comparisons).toEqual([]);
+  expect(analysis.timeline.map((t) => t.quote)).toEqual([first, other]);
+  expect(analysis.timeline[0]?.sourceId).toBe(
+    hits.find((p) => p.content === first + ".")?.source.sourceId,
+  );
+  expect(analysis.singleSource).toHaveLength(2);
+});
+
+it.each([
+  "It is unclear whether the interview began at 16:00 on 12 May 2026.",
+  "Casey denies that the interview ended at 07:00 on 12 May 2026.",
+  "Interview ended at 07:00 on 12 May 2026?",
+  "“Interview began at 09:00 on 12 May 2026.”",
+  "The interview began at 09:00 on 12 May 2026, according to an unverified note.",
+  "The interview began at 09:00 on 12 May 2026 or 13 May 2026.",
+  "The interview began at 09:00 on 12 May 2026 (unconfirmed).",
+  "It is unclear whether\nthe interview began at 16:00 on 12 May 2026.",
+  "The interview began at 09:00 on 12 May 2026...",
+])("does not create conflicts, false support or inversions from %s", (text) => {
+  const start = "The interview began at 09:00 on 12 May 2026.";
+  const end = "The interview ended at 10:00 on 12 May 2026.";
+  const direct = excerpts(start, end);
+  const candidate = excerpts(text)[0]!;
+  const suspect = {
+    ...candidate,
+    source: { ...candidate.source, sourceId: "S3", documentId: "uncertain" },
+  };
+  const result = analyseSources([...direct, suspect]);
+  expect(result).toEqual(analyseSources(direct));
+  expect(result.timeline).toHaveLength(2);
+});
+
+it("retains direct conflicting times, dates and exact quotes in multi-sentence records", () => {
+  const a = "Hearing started at 10:15 on 12 May 2026";
+  const b = "hearing commenced at 11:00 am on 12 May 2026";
+  const hits = excerpts(
+    "File note. " + a + ". Interview 2 took place on 1 May 2026.",
+    "The " + b + ". Interview #2 was held on 2 May 2026.",
+  );
+  const analysis = analyseSources(hits);
+  expect(analysis.comparisons).toHaveLength(2);
+  expect(analysis.comparisons.every((g) => g.conflict)).toBe(true);
+  expect(
+    analysis.comparisons
+      .find((g) => g.kind === "times")
+      ?.entries.map((e) => e.quote)
+      .sort(),
+  ).toEqual([a, b].sort());
+});
+
+it.each([
+  "Interview 2 took place on 12 May 2026?",
+  "Alex disputed that interview #2 occurred on 12 May 2026.",
+  "Interview #2 was held on 12 May 2026, possibly later.",
+  "‘Interview #2 occurred on 12 May 2026.’",
+  "Interview #2 occurred on 12 May 2026\naccording to an unverified account.",
+])(
+  "keeps qualified interview dates out of derived claims but preserves raw evidence: %s",
+  (text) => {
+    const hits = excerpts(text);
+    const analysis = analyseSources(hits);
+    expect(analysis.timeline).toEqual([]);
+    expect(analysis.singleSource).toEqual([]);
+    expect(evidenceReport("Case", "When?", hits, analysis, null)).toContain("12 May 2026");
+  },
+);

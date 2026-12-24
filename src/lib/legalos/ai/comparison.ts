@@ -31,6 +31,18 @@ function dateKey(day: string, month: string, year?: string) {
   return Number(day) + " " + months[index] + (year ? " " + year : " (year unspecified)");
 }
 
+// Keep the source match intact for citations. Reject embedded claims before
+// grouping so they cannot add apparent support, conflicts or chronology entries.
+// A single line break may wrap a qualifier such as "unclear whether".
+function isDirectStatement(content: string, match: RegExpExecArray) {
+  const before = content.slice(0, match.index);
+  const after = content.slice(match.index + match[0].length);
+  return (
+    /(?:^|[.!?]|\n[ \t]*\r?\n)\s*(?:the\s+)?$/i.test(before) &&
+    /^[ \t]*(?:\s*$|[.!](?=\s|$)|\r?\n[ \t]*\r?\n)/.test(after)
+  );
+}
+
 // Surface potential discrepancies. Explicit anchors prevent comparing unrelated amounts or dates.
 export function compareSources(passages: RetrievedMatterPassage[]) {
   return analyseSources(passages).comparisons;
@@ -87,6 +99,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       /\b(interview|hearing|meeting|trial)\s+(began|started|commenced|ended|finished|concluded)\s+at\s+([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\s+on\s+(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?\b/gi,
     );
     for (const match of events) {
+      if (!isDirectStatement(content, match)) continue;
       const [, event, action, hour, minute, meridiem, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (!date || (meridiem && (!Number(hour) || Number(hour) > 12))) continue;
@@ -110,15 +123,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     );
     const keyText = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ");
     for (const match of places) {
-      // A matching clause embedded in a denial, quotation or question
-      // cannot establish a venue. Accept only standalone declarations.
-      const before = content.slice(0, match.index);
-      const after = content.slice(match.index + match[0].length);
-      if (
-        !/(?:^|[.!?\n])[ \t]*(?:the[ \t]+)?$/i.test(before) ||
-        !/^[ \t]*(?:$|[.!]|\n)/.test(after)
-      )
-        continue;
+      if (!isDirectStatement(content, match)) continue;
       const [, event, who, place, day, month, year] = match;
       if (/\b(?:not|either|or|possibly|perhaps|probably|allegedly)\b/i.test(place!)) continue;
       const date = dateKey(day!, month!, year);
@@ -137,6 +142,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     for (const match of content.matchAll(
       /\binterview\s+#?(\d{1,8})\s+(?:was held|occurred|took place)\s+on\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     )) {
+      if (!isDirectStatement(content, match)) continue;
       const [, number, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (date)
