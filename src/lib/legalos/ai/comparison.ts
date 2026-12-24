@@ -37,14 +37,14 @@ function dateKey(day: string, month: string, year?: string) {
 function isDirectStatement(content: string, match: RegExpExecArray) {
   // The attendance matcher includes the preceding sentence delimiter in its
   // match. Move it back into the prefix so multi-sentence records still work.
-  const leadingBoundary = match[0].match(/^(?:[.!?][ \\t]*|\\r?\\n[ \\t]*)/)?.[0] ?? "";
+  const leadingBoundary = match[0].match(/^(?:[.!?][ \t]*|\r?\n[ \t]*)/)?.[0] ?? "";
   const statementStart = match.index + leadingBoundary.length;
   const statement = match[0].slice(leadingBoundary.length);
   const before = content.slice(0, statementStart);
   const after = content.slice(statementStart + statement.length);
   return (
-    /(?:^|[.!?]|\\n[ \\t]*\\r?\\n)\\s*(?:the\\s+)?$/i.test(before) &&
-    /^[ \\t]*(?:\\s*$|[.!](?=\\s|$)|\\r?\\n[ \\t]*\\r?\\n)/.test(after)
+    /(?:^|[.!?]|\n[ \t]*\r?\n)\s*(?:the\s+)?$/i.test(before) &&
+    /^[ \t]*(?:\s*$|[.!](?=\s|$)|\r?\n[ \t]*\r?\n)/.test(after)
   );
 }
 
