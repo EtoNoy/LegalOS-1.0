@@ -1,5 +1,11 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Sidebar firm identity
+
+Application commit `bc6d8baa8c816f96b61de18cf9dfc775a1b2af18`. Workspace uses SidebarFirm and styles.css to show the sole firm name as text, a static empty state for no memberships and the existing switcher for multiple firms. Expanded tablet navigation retains the firm area. FirmProvider, roles, settings and database access remain unchanged.
+
+Local checks passed 985 tests including eight firm context tests, TypeScript, lint, production build and isolated replay of 117 migrations. Headless Chromium checked rendered component fixtures with production CSS at nine widths from 320 to 1280 pixels, all three membership counts and collapsed visibility. No signed-in browser session or public deployment. See the following documentation commit for CI. Next verify in the full signed-in navigation and continue the evidence review tasks below.
+
 ## 24 December 2026 (Sydney) — Nearby qualifications in attendance and invoice records
 
 Application commit `55295f54189ef69f673b4d6245a966f92383cb57`. See the following documentation commit for final CI. Extended the existing checks in comparison.ts and added 19 cases in assessment.test.ts. Common qualifying words no longer become part of a person's name. Immediate uncertainty markers and subject-specific follow-up statements can exclude matching attendance, totals or dates from derived claims while keeping raw evidence visible.
