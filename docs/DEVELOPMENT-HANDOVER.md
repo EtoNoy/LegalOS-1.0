@@ -1,3 +1,13 @@
+# LegalOS Development Handover
+
+## 24 December 2026 (Sydney) — Nearby qualifications in attendance and invoice records
+
+Application commit `55295f54189ef69f673b4d6245a966f92383cb57`. See the following documentation commit for final CI. Extended the existing checks in comparison.ts and added 19 cases in assessment.test.ts. Common qualifying words no longer become part of a person's name. Immediate uncertainty markers and subject-specific follow-up statements can exclude matching attendance, totals or dates from derived claims while keeping raw evidence visible.
+
+Local verification passed 112 focused checks, 980 full-suite tests, lint, TypeScript, Node production build and isolated PostgreSQL replay of 117 migrations. Read-only hosted ledger check confirmed 20261223225840. No deployment or schema change. This is a rule-based filter for retrieved excerpts. Pronoun references, uncommon wording and split context still need human review.
+
+Next evaluate explicit invoice corrections, ambiguous identities and authenticated browser exports. See MATTER-AI-HOSTED.md.
+
 ## 24 December 2026 (Sydney) — Attendance and invoice evidence qualification
 
 Application commits `9c1d45f`, `64efcaa` and `8be3ab9` on main. Extended the shared direct-statement filter to attendance, invoice totals and invoice due/issue dates. Adjusted its boundary handling so an otherwise direct attendance statement after preceding narrative text remains eligible. Unqualified denials are preserved; questions, quoted claims and trailing qualifications are excluded from derived comparisons.
@@ -9,8 +19,6 @@ GitHub Actions run [51568384513](https://github.com/EtoNoy/LegalOS-1.0/actions/r
 Next: evaluate paraphrase, negation, ambiguous identities and groundedness against reviewed synthetic matter records; verify authenticated browser evidence export; then settle retention, audit and deletion controls before expanding saved AI use.
 
 ---
-
-# LegalOS Development Handover
 
 ## 24 December 2026 (Sydney) — Uncertain interview dates and event times
 

@@ -5,7 +5,7 @@
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
 > This roadmap is a prioritised delivery plan, not a promise of dates. Check the code and live environment before marking any item complete. Do not repeat work that is already implemented.
-**Matter AI update** — Private threads, record summaries and issue-specific multi-document assessments with evidence briefing downloads are implemented for synthetic testing. Next check uncertain attendance and invoice claims, verify signed-in browser use and evaluate grounding with an approved hosted model. Retention and audit decisions remain open.
+**Matter AI update** — Private threads, record summaries and issue-specific multi-document assessments with evidence briefing downloads are implemented for synthetic testing. Next check explicit corrections and ambiguous identities, verify signed-in browser use and evaluate grounding with an approved hosted model. Retention and audit decisions remain open.
 
 
 ## How to use the roadmap
