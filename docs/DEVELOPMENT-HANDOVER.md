@@ -1,5 +1,11 @@
 # LegalOS Development Handover
 
+## 24 December 2026 (Sydney) — Venue attribution
+
+Application commit `c7affa22f1798c925a19d2e1be61d3970a3bc316`. In comparison.ts, restrict venue matching to direct declarations and exclude common uncertainty markers. In assessment.test.ts, reproduced the false conflict then verified the fix and direct attendance denial. Focused suite passed 75 tests. Full suite passed 943 tests. Lint, TypeScript and Node build passed. See the following documentation commit for exact GitHub checks.
+
+This conservative rule can miss embedded statements. Excerpt boundaries can still obscure context. Next test uncertain numbered interview dates and event times. Preserve explicit conflicting dates. No migration, hosted configuration or public deployment change.
+
 ## 24 December 2026 (Sydney) — Evidence reconciliation and case assessments
 
 Application commit `43a1970f1caf20151701eee3f735df89d86afc7d`. Check the following documentation commit for final CI. Updated MatterSearch, search functions, comparison, assessment, tests and the local model smoke test. See MATTER-AI-HOSTED.md for workflow and limits.
