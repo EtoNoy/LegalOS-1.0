@@ -331,3 +331,26 @@ it("exports the current evidence draft as plain text even when synthesis is bloc
     vi.useRealTimers();
   }
 });
+
+it("shows an identity review with links to each account and no generation action", async () => {
+  search.mockResolvedValueOnce({
+    ...result,
+    enabled: false,
+    canAssess: false,
+    identityIssues: [
+      {
+        label: "jones · hearing",
+        entries: [
+          { sourceId: "S1", quote: "Jones attended" },
+          { sourceId: "S2", quote: "Alex Jones was absent" },
+        ],
+      },
+    ],
+  });
+  await submit();
+  expect(await screen.findByText("Check identity · jones · hearing")).toBeVisible();
+  for (const id of ["S1", "S2"])
+    expect(screen.getByRole("link", { name: id })).toHaveAttribute("href", "#matter-source-" + id);
+  expect(screen.queryByText("Generate answer")).toBeNull();
+  expect(screen.queryByText("Generate case assessment")).toBeNull();
+});

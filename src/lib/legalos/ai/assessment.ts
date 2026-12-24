@@ -79,12 +79,22 @@ export function evidenceReport(
       ...g.entries.map((e) => "  [" + e.sourceId + "] " + e.quote),
     );
   }
+  for (const issue of analysis.identityIssues)
+    lines.push(
+      "Check identity · " + issue.label,
+      "Verify the short name against the original records before attributing these statements.",
+      ...issue.entries.map((e) => "  [" + e.sourceId + "] " + e.quote),
+    );
   for (const issue of analysis.sequenceIssues)
     lines.push(
       issue.reason + " · " + issue.label,
       ...issue.entries.map((e) => "  [" + e.sourceId + "] " + e.quote),
     );
-  if (!analysis.comparisons.length && !analysis.sequenceIssues.length)
+  if (
+    !analysis.identityIssues.length &&
+    !analysis.comparisons.length &&
+    !analysis.sequenceIssues.length
+  )
     lines.push("No comparable claims detected by the rules. Agreement has not been established.");
   for (const ids of scope.duplicates)
     lines.push("Repeated excerpt · " + ids.join(", ") + " · Check common origin.");

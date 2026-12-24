@@ -240,6 +240,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       !incompleteOCR &&
       !hybrid?.partial &&
       passages.every((p) => !!p.source.documentVersionId) &&
+      !analysis.identityIssues.length &&
       !sequenceIssues.length &&
       !comparisons.some((c) => c.conflict);
     if (generate && !allowInference) throw Error("Review the sources first");
@@ -309,6 +310,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       cited,
       canAssess,
       scopeInfo,
+      identityIssues: analysis.identityIssues,
       singleSource,
       assessed: !!input.assessment,
       report: passages.length

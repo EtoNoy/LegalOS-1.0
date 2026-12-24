@@ -346,6 +346,18 @@ it("requires reviewed and distinct citations and blocks disputed assessments bef
     expect(conflict.report).toContain("Potential discrepancy");
     expect(conflict.enabled).toBe(false);
     await expect(assess(conflict.evidenceId)).rejects.toThrow("Review the sources");
+    hits[1]!.content = "Casey Jones attended the interview on 12 May 2026.";
+    const ambiguous = await f.query("interview", false);
+    expect(ambiguous.identityIssues).toHaveLength(1);
+    expect(ambiguous.report).toContain("Check identity");
+    expect(ambiguous.canAssess).toBe(false);
+    await expect(assess(ambiguous.evidenceId)).rejects.toThrow("Review the sources");
+    hits[0]!.content = "Invoice 77 total AUD $200.";
+    hits[1]!.content = "Correction: Invoice 77 total AUD $250.";
+    const corrected = await f.query("interview", false);
+    expect(corrected.report).toContain("Correction: Invoice 77 total AUD $250");
+    expect(corrected.enabled).toBe(false);
+    await expect(assess(corrected.evidenceId)).rejects.toThrow("Review the sources");
     expect(f.provider).toHaveBeenCalledTimes(2);
   } finally {
     index.mockRestore();

@@ -328,3 +328,92 @@ it.each([
     analyseSources(invoiceExcerpts(text)),
   );
 });
+
+it.each([
+  ["Invoice 77 total AUD $200", "Correction: Invoice 77 total AUD $250", "totals"],
+  ["Invoice 77 due on 2 April 2026", "Revised invoice #77 due on 3 April 2026", "due dates"],
+  [
+    "Invoice 77 issued on 2 April 2026",
+    "Corrected invoice 77 issued on 1 April 2026",
+    "issue dates",
+  ],
+])("retains the original and explicit correction in one source: %s", (original, revision, kind) => {
+  const hits = invoiceExcerpts(original + ". " + revision + ".");
+  const analysis = analyseSources(hits);
+  expect(analysis.comparisons).toHaveLength(1);
+  const group = analysis.comparisons[0]!;
+  expect(group).toMatchObject({ kind, conflict: true, withinDocument: true });
+  expect(group.entries.map((e) => e.quote)).toEqual([original, revision]);
+  expect(group.entries.every((e) => e.sourceId === hits[0]?.source.sourceId)).toBe(true);
+  const report = evidenceReport("Test", "Which value?", hits, analysis, null);
+  expect(report).toContain(revision);
+  expect(report).toContain("Potential discrepancy");
+});
+it.each([
+  "Proposed correction: Invoice 77 total AUD $300.",
+  "Correction: Invoice 77 total AUD $300?",
+  "Correction: Invoice 77 total AUD $300, subject to approval.",
+  "Correction: Invoice 78 total AUD $300.",
+  "Correction: Invoice 77 total $300.",
+  "Correction: Invoice 77 total A$200.00.",
+])("keeps unconfirmed or unrelated revisions separate: %s", (revision) => {
+  const hits = invoiceExcerpts("Invoice 77 total AUD $200.", revision);
+  expect(analyseSources(hits).comparisons.some((g) => g.conflict)).toBe(false);
+});
+it("flags surname-only mentions without attaching testimony to either named person", () => {
+  const hits = excerpts(
+    "Alex Jones attended the hearing on 12 May 2026.",
+    "Casey Jones did not attend the hearing on 12 May 2026.",
+    "Jones attended the hearing on 12 May 2026.",
+    "Jones did not attend the hearing on 12 May 2026.",
+  );
+  const result = analyseSources(hits);
+  expect(result.identityIssues).toHaveLength(1);
+  expect(result.identityIssues[0]?.entries).toHaveLength(4);
+  expect(result.comparisons).toEqual([]);
+  expect(result.timeline).toHaveLength(2);
+  expect(evidenceReport("Case", "Who?", hits, result, null)).toContain("Check identity");
+});
+it("does not join distinct full names, events or dates", () => {
+  const hits = excerpts(
+    "Alex Jones attended the hearing on 12 May 2026.",
+    "Casey Jones did not attend the hearing on 12 May 2026.",
+    "Jones attended the hearing on 13 May 2026.",
+    "Alex attended the interview on 12 May 2026.",
+  );
+  const result = analyseSources(hits);
+  expect(result.identityIssues).toEqual([]);
+  expect(result.comparisons).toEqual([]);
+  expect(result.timeline).toHaveLength(4);
+});
+it("checks a short venue name against a full attendance name without assuming a match", () => {
+  const hits = excerpts(
+    "Interview with Casey occurred at Sydney on 12 May 2026.",
+    "Casey Jones attended the interview on 12 May 2026.",
+  );
+  expect(analyseSources(hits).identityIssues[0]?.entries).toHaveLength(2);
+});
+
+it("distinguishes initials without dropping them from attendance quotes", () => {
+  const hits = excerpts(
+    "A. Jones attended the hearing on 12 May 2026.",
+    "B. Jones did not attend the hearing on 12 May 2026.",
+  );
+  const result = analyseSources(hits);
+  expect(result.comparisons).toEqual([]);
+  expect(result.timeline.map((e) => e.quote).sort()).toEqual(
+    hits.map((h) => h.content.slice(0, -1)).sort(),
+  );
+});
+it("flags an initial only against compatible names at the same event", () => {
+  const hits = excerpts(
+    "A. Jones attended the hearing on 12 May 2026.",
+    "Alex Jones attended the hearing on 12 May 2026.",
+    "Bailey Jones attended the hearing on 12 May 2026.",
+  );
+  const result = analyseSources(hits);
+  expect(result.identityIssues[0]?.entries.map((e) => e.quote)).toEqual([
+    "A. Jones attended the hearing on 12 May 2026",
+    "Alex Jones attended the hearing on 12 May 2026",
+  ]);
+});

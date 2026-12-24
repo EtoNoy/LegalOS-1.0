@@ -440,6 +440,24 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               ))}
             </details>
           )}
+          {result.identityIssues?.map((issue) => (
+            <article key={issue.label} className="rounded-lg border p-4 space-y-2 break-words">
+              <h3>Check identity · {issue.label}</h3>
+              <p>
+                The short name could refer to another person. It is excluded from the chronology and
+                comparisons. Check the originals before relying on these accounts. AI generation is
+                disabled for this search.
+              </p>
+              {issue.entries.map((e) => (
+                <p key={e.sourceId + e.quote}>
+                  <a className="underline" href={"#matter-source-" + e.sourceId}>
+                    {e.sourceId}
+                  </a>{" "}
+                  · “{e.quote}”
+                </p>
+              ))}
+            </article>
+          ))}
           {result.sequenceIssues?.map((issue) => (
             <article key={issue.reason + issue.label} className="rounded-lg border p-4 space-y-2">
               <h3>Check sequence · {issue.label}</h3>

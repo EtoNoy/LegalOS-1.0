@@ -101,6 +101,49 @@ export function compareSources(passages: RetrievedMatterPassage[]) {
   return analyseSources(passages).comparisons;
 }
 
+type Mention = { name: string; event: string; key: string; sourceId: string; quote: string };
+
+// A short name may point to a first name or surname. Never assign it to a
+// full name, even if only one candidate happens to appear in these excerpts.
+function checkIdentities(mentions: Mention[]) {
+  const byEvent = new Map<string, Map<string, Mention[]>>();
+  for (const mention of mentions) {
+    const names = byEvent.get(mention.event) ?? new Map<string, Mention[]>();
+    const rows = names.get(mention.name) ?? [];
+    rows.push(mention);
+    names.set(mention.name, rows);
+    byEvent.set(mention.event, names);
+  }
+  const unresolved = new Set<string>();
+  const identityIssues = [];
+  for (const [event, names] of byEvent) {
+    for (const [short, rows] of names) {
+      const initial = /^(\p{L})\.? (.+)$/u.exec(short);
+      if (!initial && short.includes(" ")) continue;
+      const candidates = [...names].flatMap(([name, entries]) => {
+        if (name === short) return [];
+        if (initial) {
+          const [first] = name.split(" ");
+          return first!.length > 1 &&
+            !first!.endsWith(".") &&
+            name.startsWith(initial[1]!) &&
+            name.endsWith(" " + initial[2])
+            ? entries
+            : [];
+        }
+        return name.startsWith(short + " ") || name.endsWith(" " + short) ? entries : [];
+      });
+      if (!candidates.length) continue;
+      for (const row of rows) unresolved.add(row.key);
+      identityIssues.push({
+        label: short + " · " + event,
+        entries: [...rows, ...candidates].map(({ sourceId, quote }) => ({ sourceId, quote })),
+      });
+    }
+  }
+  return { unresolved, identityIssues };
+}
+
 export function analyseSources(passages: RetrievedMatterPassage[]) {
   const timeline: {
     day: number;
@@ -111,6 +154,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     normalized: string;
   }[] = [];
   const groups = new Map<string, Group>();
+  const mentions: Mention[] = [];
   for (const { source, content } of passages) {
     function add(
       kind: Kind,
@@ -119,6 +163,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       normalized: string,
       quote: string,
       dayStamp?: number,
+      person?: { name: string; event: string },
     ) {
       const key = kind + "/" + label;
       const group = groups.get(key) ?? { kind, label, entries: [] as Entry[] };
@@ -128,6 +173,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         )
       )
         return;
+      if (person) mentions.push({ ...person, key, quote, sourceId: source.sourceId });
       if (dayStamp !== undefined)
         timeline.push({
           day: dayStamp,
@@ -189,6 +235,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         keyText(place!),
         match[0],
         stamp(day!, month!, year!),
+        { name: keyText(who!), event: keyText(event!) + " · " + date },
       );
     }
     // Only a specifically numbered interview can safely be compared across dates.
@@ -209,7 +256,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         );
     }
     for (const match of content.matchAll(
-      /(?:^|[.!?\n])\s*([\p{Lu}][\p{L}’'-]*(?:[ \t]+[\p{Lu}][\p{L}’'-]*){0,3})\s+(attended|did not attend|was present at|was absent from)\s+(?:the\s+)?(interview|hearing|meeting|trial)\s+on\s+(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/gu,
+      /(?:^|[.!?\n])\s*((?:\p{Lu}\.[ \t]+)?[\p{Lu}][\p{L}’'-]*(?:[ \t]+[\p{Lu}][\p{L}’'-]*){0,3})\s+(attended|did not attend|was present at|was absent from)\s+(?:the\s+)?(interview|hearing|meeting|trial)\s+on\s+(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/gu,
     )) {
       const [, who, action, event, day, month, year] = match;
       if (
@@ -229,11 +276,12 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         value,
         match[0].replace(/^[.!?\s]+/, ""),
         stamp(day!, month!, year!),
+        { name: keyText(who!), event: keyText(event!) + " · " + date },
       );
     }
 
     const amounts = content.matchAll(
-      /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:total(?:led|s)?|amount)\s*(?:was|is|:)?\s*(AUD\s*\$?|A\$|\$)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)(?![\d\w]|[.,]\d)/gi,
+      /\b(?:(?:correction|revision)[ \t]*:[ \t]*(?:the[ \t]+)?|(?:corrected|revised)[ \t]+)?invoice\s+#?([a-z0-9-]{1,30})\s+(?:total(?:led|s)?|amount)\s*(?:was|is|:)?\s*(AUD\s*\$?|A\$|\$)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)(?![\d\w]|[.,]\d)/gi,
     );
     for (const match of amounts) {
       if (!isDirectStatement(content, match, "total")) continue;
@@ -250,7 +298,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       );
     }
     const deadlines = content.matchAll(
-      /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
+      /\b(?:(?:correction|revision)[ \t]*:[ \t]*(?:the[ \t]+)?|(?:corrected|revised)[ \t]+)?invoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     );
     for (const match of deadlines) {
       const [, reference, action, day, month, year] = match;
@@ -268,6 +316,8 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         );
     }
   }
+  const { identityIssues, unresolved } = checkIdentities(mentions);
+  for (const key of unresolved) groups.delete(key);
   const sequenceIssues = [];
   for (const group of groups.values()) {
     const event = group.kind === "end times";
@@ -307,6 +357,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     { sourceId: string; quote: string; support: string[]; disputed: boolean }
   >();
   for (const { key, normalized, sourceId, quote } of timeline) {
+    if (unresolved.has(key)) continue;
     const id = key + "/" + normalized;
     const record = reconciled.get(id);
     if (record) {
@@ -332,7 +383,13 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     const { sourceId, quote } = entries[0]!;
     return [{ sourceId, quote, check: checks[kind] }];
   });
-  return { comparisons, sequenceIssues, singleSource, timeline: [...reconciled.values()] };
+  return {
+    comparisons,
+    identityIssues,
+    sequenceIssues,
+    singleSource,
+    timeline: [...reconciled.values()],
+  };
 }
 
 // Only called after dateKey validates the calendar date. No local timezone conversion.
