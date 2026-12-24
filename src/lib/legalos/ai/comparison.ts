@@ -158,6 +158,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     for (const match of content.matchAll(
       /(?:^|[.!?\n])\s*([\p{Lu}][\p{L}’'-]*(?:[ \t]+[\p{Lu}][\p{L}’'-]*){0,3})\s+(attended|did not attend|was present at|was absent from)\s+(?:the\s+)?(interview|hearing|meeting|trial)\s+on\s+(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/gu,
     )) {
+      if (!isDirectStatement(content, match)) continue;
       const [, who, action, event, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (!date) continue;
@@ -176,6 +177,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:total(?:led|s)?|amount)\s*(?:was|is|:)?\s*(AUD\s*\$?|A\$|\$)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)(?![\d\w]|[.,]\d)/gi,
     );
     for (const match of amounts) {
+      if (!isDirectStatement(content, match)) continue;
       const [, reference, unit, amount] = match;
       if (!/\d/.test(reference!)) continue;
       const [dollars, cents = "00"] = amount!.replaceAll(",", "").split(".");
@@ -192,6 +194,7 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
       /\binvoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     );
     for (const match of deadlines) {
+      if (!isDirectStatement(content, match)) continue;
       const [, reference, action, day, month, year] = match;
       const date = dateKey(day!, month!, year);
       if (date && /\d/.test(reference!))
