@@ -1,3 +1,15 @@
+## 24 December 2026 (Sydney) — Attendance and invoice evidence qualification
+
+Application commits `9c1d45f`, `64efcaa` and `8be3ab9` on main. Extended the shared direct-statement filter to attendance, invoice totals and invoice due/issue dates. Adjusted its boundary handling so an otherwise direct attendance statement after preceding narrative text remains eligible. Unqualified denials are preserved; questions, quoted claims and trailing qualifications are excluded from derived comparisons.
+
+Added regression coverage for attendance questions and direct denials, uncertain/trailing qualifications, exact source IDs, multi-sentence records, invoice amount language, invoice due dates and conflicting direct figures. Original source excerpts remain in the retrieved evidence; the filter only governs derived comparisons and chronology.
+
+GitHub Actions run [51568384513](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/51568384513) passed on `8be3ab9`: 961 tests across 171 files, lint, Node production build, TypeScript and isolated PostgreSQL/RLS replay (117 migrations). No Supabase schema, hosted configuration, live data or deployment changes. This is deterministic extraction, not a finding of factual truth; natural-language edge cases and browser/model evaluation remain open.
+
+Next: evaluate paraphrase, negation, ambiguous identities and groundedness against reviewed synthetic matter records; verify authenticated browser evidence export; then settle retention, audit and deletion controls before expanding saved AI use.
+
+---
+
 # LegalOS Development Handover
 
 ## 24 December 2026 (Sydney) — Uncertain interview dates and event times
