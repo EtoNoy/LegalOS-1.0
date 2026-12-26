@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — Editable A4 pages and Word interoperability
+
+Application commit `180ba28d3e3fbf9b3a6540563805cca216637324`. Verify Actions for the documentation commit directly after it. No migration, Supabase configuration change or hosted application deployment this session. Existing draft revisions store page settings, tables, embedded JPEGs and manual breaks. Deploy client and server together. Older clients may reject these drafts.
+
+See draft-pages.tsx, page-layout.ts, draft-ribbon.tsx, draft-tools.tsx, drafting.tsx and drafting.css for horizontal browser column flow, page controls, print and revision restore. drafts.ts validates the document. word-import.ts, word-export.ts and import-word.tsx handle limited DOCX conversion. See [editor limits](DRAFTING-EDITOR.md) and package locks for TipTap table and image extensions.
+
+Local suite passed 1,059 tests in 178 files. After adding a layout-only save regression and refining cursor handling the focused editor suite passed all 10 tests. TypeScript, lint, default and Node builds passed. Synthetic Chromium component fixtures covered desktop and narrow screens, DOCX export and reopen with table, picture, manual break and running text. A 90-paragraph fixture matched print boundaries on four A4 pages. No signed-in or native Word verification. Next check real Word, long rows, mobile keyboard navigation, revision restore and browser-specific pagination. Preserve originals, check first-page and section-specific formatting manually and keep images small.
+
 ## 26 December 2026 (Sydney) — DOCX import, Word controls and verified drafting context
 
 Application commit `2f375a47e7c0719fc855881f400e7374983f18ce`. Check Actions on the following documentation commit. Updated draft-ribbon, drafting, draft-tools, styles, schema, Word import/export, draft-evidence, drafts.server, gateway.server and local smoke script. See [Word integration research and feature coverage](DRAFTING-EDITOR.md). No schema changes, paid calls or public deployment. Private preview refreshed. Existing authenticated AI graph and version access checks remain in use.
