@@ -31,3 +31,17 @@ for (const task of [
   )
     throw Error("Review synthetic output");
 }
+const grounded = await draftCompletion(
+  config.id + " · " + config.model,
+  JSON.stringify({
+    task: "generate",
+    facts: ["Witness · Kelly Jones"],
+    instruction: "Write one sentence identifying the witness from the supplied facts.",
+    before: "",
+    selection: "",
+    after: "",
+  }),
+  new AbortController().signal,
+);
+console.log("Selected evidence", grounded);
+if (!grounded.includes("Kelly Jones")) throw Error("Selected witness missing");

@@ -68,6 +68,10 @@ export function wordFile(raw: JSONContent, title: string) {
         bold: !!heading || !!mark("bold"),
         italics: !!mark("italic"),
         strike: !!mark("strike"),
+        superScript: !!mark("superscript"),
+        subScript: !!mark("subscript"),
+        ...(mark("highlight") ? { highlight: "yellow" as const } : {}),
+        ...(attrs?.["color"] ? { color: attrs["color"].slice(1) } : {}),
         ...(mark("underline") ? { underline: {} } : {}),
       });
     });
@@ -86,7 +90,11 @@ export function wordFile(raw: JSONContent, title: string) {
           ? { heading: heading === 1 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2 }
           : {}),
         ...(numbering ? { numbering } : bullet ? { bullet: { level: depth - 1 } } : {}),
-        spacing: { after: 160, line: 320 },
+        ...(node.attrs?.["inset"] ? { indent: { left: node.attrs["inset"] * 720 } } : {}),
+        spacing: {
+          after: 160,
+          line: node.attrs?.["spacing"] ? Math.round(node.attrs["spacing"] * 240) : 320,
+        },
       }),
     );
   }

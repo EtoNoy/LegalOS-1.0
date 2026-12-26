@@ -1,3 +1,11 @@
+import { ParagraphLayout } from "./draft-tools";
+import { Color } from "@tiptap/extension-text-style";
+import Highlight from "@tiptap/extension-highlight";
+import Superscript from "@tiptap/extension-superscript";
+import Subscript from "@tiptap/extension-subscript";
+import { ImportWord } from "./import-word";
+import { resolveFacts, type Picked } from "@/lib/legalos/draft-evidence";
+import { loadGraph } from "@/lib/legalos/ai/search.functions";
 import { TextStyle, FontFamily, FontSize } from "@tiptap/extension-text-style";
 import TextAlign from "@tiptap/extension-text-align";
 import { BriefcaseBusiness, ChevronRight, Search, FileText } from "lucide-react";
@@ -211,6 +219,7 @@ function Library({ start, ...scope }: Scope & { start: number | undefined }) {
         />
       ) : (
         <div>
+          <ImportWord open={setCurrent} />
           <h3>Start a document</h3>
           <Starters choose={(i) => setCurrent(startDocument(i))} />
           <div className="draft-picker">
@@ -244,6 +253,7 @@ export function WritingDesk({
   destination: string | null;
   close: () => void;
 }) {
+  const [picks, setPicks] = useState<Picked[]>([]);
   const save = useServerFn(saveWorkingDraft);
   const load = useServerFn(readWorkingDraft);
   const [title, setTitle] = useState(initial.title);
@@ -259,6 +269,11 @@ export function WritingDesk({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      ParagraphLayout,
+      Color,
+      Highlight,
+      Superscript,
+      Subscript,
       TextStyle,
       FontFamily,
       FontSize,
@@ -282,7 +297,13 @@ export function WritingDesk({
         return d.body.innerHTML;
       },
 
-      attributes: { "aria-label": "Draft content", role: "textbox", "aria-multiline": "true" },
+      attributes: {
+        lang: "en-AU",
+        spellcheck: "true",
+        "aria-label": "Draft content",
+        role: "textbox",
+        "aria-multiline": "true",
+      },
     },
     onUpdate: () => setChange((n) => n + 1),
   });
@@ -439,22 +460,40 @@ export function WritingDesk({
           </div>
         </section>
       )}
-      <DraftCanvas editor={editor} title={title} scope={scope} ai={!!destination}>
-        <Assistant editor={editor} scope={scope} destination={destination} />
+      <DraftCanvas
+        picks={picks}
+        onPicks={setPicks}
+        editor={editor}
+        title={title}
+        scope={scope}
+        ai={!!destination}
+      >
+        <Assistant
+          picks={picks}
+          clear={() => setPicks([])}
+          editor={editor}
+          scope={scope}
+          destination={destination}
+        />
       </DraftCanvas>
     </div>
   );
 }
 
 function Assistant({
+  picks,
+  clear,
   scope,
   editor,
   destination,
 }: {
+  picks: Picked[];
+  clear: () => void;
   scope: Scope;
   editor: Editor;
   destination: string | null;
 }) {
+  const read = useServerFn(loadGraph);
   const propose = useServerFn(proposeDraft);
   const [instruction, setInstruction] = useState("");
   const [message, setMessage] = useState("");
@@ -464,6 +503,7 @@ function Assistant({
     from: number;
     to: number;
     original: string;
+    picks: Picked[];
     doc: Editor["state"]["doc"];
   }>();
   const pending = useRef<AbortController | null>(null);
@@ -488,6 +528,7 @@ function Assistant({
         data: {
           ...scope,
           destination,
+          evidence: picks.map((p) => p.ref),
           instruction,
           selection,
           before: rewrite ? doc.textBetween(Math.max(0, from - 1200), from, "\n") : "",
@@ -495,20 +536,38 @@ function Assistant({
         },
         signal: ctl.signal,
       });
-      if (!ctl.signal.aborted) setSuggestion({ doc, text, from, to, original: selection });
+      if (!ctl.signal.aborted) setSuggestion({ picks, doc, text, from, to, original: selection });
     } catch {
       if (!ctl.signal.aborted)
         setMessage(
-          "No suggestion available. Check access, provider and request limits. Your text is unchanged.",
+          "No suggestion available. Refresh selected evidence and check access or provider settings. Your text is unchanged.",
         );
     } finally {
       pending.current = null;
       setWaiting(false);
     }
   }
-  function apply() {
+  async function apply() {
     if (!suggestion) return;
     const { doc, text, from, to, original } = suggestion;
+    if (suggestion.picks.length) {
+      setWaiting(true);
+      try {
+        const current = await resolveFacts(
+          suggestion.picks.map((p) => p.ref),
+          (offset) => read({ data: { ...scope, history: false, filter: "", offset } }),
+        );
+        if (current.some((v, i) => suggestion.picks[i]?.fact !== v)) throw Error();
+      } catch {
+        setMessage("Evidence changed or is unavailable. Refresh sources and generate again.");
+        setSuggestion(undefined);
+        clear();
+        return;
+      } finally {
+        setWaiting(false);
+      }
+    }
+    if (editor.isDestroyed) return;
     if (editor.state.doc !== doc) {
       setMessage("The draft changed. Request a fresh suggestion.");
       setSuggestion(undefined);
@@ -537,8 +596,21 @@ function Assistant({
         <>
           <p className="text-xs text-muted-foreground break-words">
             {destination} receives your instructions. Rewrite also sends your selection and up to
-            1,200 characters on each side. No matter files are attached.
+            1,200 characters on each side. Selected facts below are included. No files are sent.
           </p>
+          {(suggestion?.picks ?? picks).map((p) => (
+            <div key={p.ref.id} className="rounded border p-2 text-sm">
+              {p.fact}
+              <small className="block">
+                {p.label} · review {p.ref.revision}
+              </small>
+            </div>
+          ))}
+          {!suggestion && picks.length > 0 && (
+            <button disabled={waiting} onClick={clear}>
+              Clear selected facts
+            </button>
+          )}
           {!suggestion ? (
             <>
               <textarea
@@ -586,10 +658,15 @@ function Assistant({
               <div className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">
                 {suggestion.text}
               </div>
-              <Button className="w-full" onClick={apply}>
+              <Button className="w-full" disabled={waiting} onClick={apply}>
                 {suggestion.original ? "Replace selection" : "Replace entire draft"}
               </Button>
-              <Button className="w-full" variant="outline" onClick={() => setSuggestion(undefined)}>
+              <Button
+                className="w-full"
+                variant="outline"
+                disabled={waiting}
+                onClick={() => setSuggestion(undefined)}
+              >
                 Discard suggestion
               </Button>
             </>

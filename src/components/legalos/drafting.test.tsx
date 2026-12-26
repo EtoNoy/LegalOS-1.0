@@ -140,3 +140,66 @@ it("saves with the platform shortcut and toggles the side panel", async () => {
   await screen.findByText("Saved · v3");
   expect(save).toHaveBeenCalledTimes(1);
 });
+
+it("rejects an AI proposal when its approved source disappears before acceptance", async () => {
+  const { loadGraph } = await import("@/lib/legalos/ai/search.functions");
+  const id = crypto.randomUUID(),
+    version = crypto.randomUUID();
+  vi.mocked(loadGraph)
+    .mockResolvedValueOnce({
+      canReview: true,
+      edges: [
+        {
+          id,
+          version_id: version,
+          version_number: 1,
+          ordinal: 1,
+          page: 2,
+          name: "Statement",
+          live: true,
+          retired: null,
+          captured: "now",
+          claim: { subject: null, predicate: "Witness", object: "Kelly", quote: "Witness: Kelly" },
+          decisions: [
+            {
+              verdict: "approved",
+              correction: null,
+              reviewer: crypto.randomUUID(),
+              revision: 1,
+              decided: "now",
+            },
+          ],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ canReview: true, edges: [] });
+  await desk();
+  fireEvent.click(screen.getByText("Sources"));
+  fireEvent.click(screen.getByText("Load sources"));
+  fireEvent.click(await screen.findByLabelText("Use in assistant"));
+  fireEvent.click(screen.getByText("Assistant"));
+  propose.mockResolvedValue("The witness is Kelly.");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Identify the witness" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  fireEvent.click(await screen.findByText("Replace entire draft"));
+  expect(propose.mock.calls[0]![0].data.evidence).toEqual([
+    { id, version, revision: 1, offset: 0 },
+  ]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Evidence changed");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+});
+it("applies spacing and finds and replaces exact text", async () => {
+  await desk();
+  fireEvent.click(screen.getByText("Layout"));
+  fireEvent.click(screen.getByText("1.5"));
+  const el = screen.getByLabelText("Draft content");
+  expect(el.querySelector("p")?.style.lineHeight).toBe("1.5");
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "Original" } });
+  fireEvent.change(screen.getByLabelText("Replace with"), { target: { value: "Updated" } });
+  fireEvent.click(screen.getByText("Find next"));
+  fireEvent.click(screen.getByText("Replace"));
+  expect(el).toHaveTextContent("Updated letter");
+});

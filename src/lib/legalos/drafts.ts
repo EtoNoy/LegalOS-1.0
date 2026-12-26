@@ -1,3 +1,4 @@
+import { refs } from "./draft-evidence";
 import { z } from "zod";
 export const fonts = [
   "Times New Roman",
@@ -22,7 +23,14 @@ export const sizes = [
 ] as const;
 const style = z.strictObject({
   type: z.literal("textStyle"),
-  attrs: z.strictObject({ fontFamily: z.enum(fonts).nullish(), fontSize: z.enum(sizes).nullish() }),
+  attrs: z.strictObject({
+    color: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i)
+      .nullish(),
+    fontFamily: z.enum(fonts).nullish(),
+    fontSize: z.enum(sizes).nullish(),
+  }),
 });
 const inline = z.union([
   z.strictObject({
@@ -31,17 +39,31 @@ const inline = z.union([
     marks: z
       .array(
         z.union([
-          z.strictObject({ type: z.enum(["bold", "italic", "underline", "strike"]) }),
+          z.strictObject({
+            type: z.enum([
+              "bold",
+              "italic",
+              "underline",
+              "strike",
+              "highlight",
+              "superscript",
+              "subscript",
+            ]),
+          }),
           style,
         ]),
       )
-      .max(5)
+      .max(8)
       .optional(),
   }),
   z.strictObject({ type: z.literal("hardBreak") }),
 ]);
 const line = z.array(inline).optional();
-const align = { textAlign: z.enum(["left", "center", "right", "justify"]).nullish() };
+const align = {
+  spacing: z.union([z.literal(1), z.literal(1.15), z.literal(1.5), z.literal(2)]).nullish(),
+  inset: z.int().min(0).max(3).nullish(),
+  textAlign: z.enum(["left", "center", "right", "justify"]).nullish(),
+};
 const paragraph = z.strictObject({
   type: z.literal("paragraph"),
   attrs: z.strictObject(align).optional(),
@@ -117,6 +139,7 @@ export const assistInput = z
   .strictObject({
     ...scope,
     destination: z.string().max(150),
+    evidence: refs.optional(),
     instruction: z.string().trim().min(1).max(1800),
     selection: z.string().max(5000),
     before: z.string().max(1200),

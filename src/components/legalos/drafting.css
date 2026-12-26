@@ -533,3 +533,122 @@
     zoom: 1 !important;
   }
 }
+.word-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: auto;
+  background: var(--card);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.word-tabs button {
+  padding: 10px 13px;
+  font-weight: 500;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+.word-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.word-tabs button:hover {
+  background: var(--wash);
+}
+.word-tabs .word-ai {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 600;
+}
+.draft-ribbon > div[data-group] {
+  position: relative;
+  padding-bottom: 19px;
+}
+.draft-ribbon > div[data-group]:after {
+  content: attr(data-group);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.draft-ribbon.extra-tools {
+  gap: 6px;
+  min-height: 70px;
+}
+.extra-tools input.field {
+  max-width: 150px;
+}
+.ink-picker {
+  font: 600 16px Georgia;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+}
+.ink-picker input {
+  width: 22px;
+  height: 9px;
+  cursor: pointer;
+}
+.draft-scroll:has(.paper-ruler) {
+  padding-top: 8px;
+}
+.paper-ruler {
+  display: flex;
+  justify-content: space-between;
+  max-width: 210mm;
+  margin: 0 auto 13px;
+  background: linear-gradient(90deg, #d9dede 11.9%, white 11.9% 88.1%, #d9dede 88.1%);
+  padding: 0 11.9%;
+  padding-inline: min(11.9%, 25mm);
+  font-size: 10px;
+  color: #374151;
+  line-height: 19px;
+  box-shadow: 0 1px 3px #0002;
+}
+.paper-ruler span {
+  position: relative;
+}
+.paper-ruler span:after {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 4px;
+  width: 1px;
+  background: currentColor;
+  content: "";
+}
+.draft-scroll,
+.draft-panel {
+  height: clamp(390px, calc(100dvh - 340px), 1300px);
+}
+.import-word {
+  margin: 14px 0;
+}
+@media (max-width: 850px) {
+  .draft-ribbon > div[data-group] {
+    padding-bottom: 0;
+  }
+  .draft-ribbon > div[data-group]:after {
+    display: none;
+  }
+  .word-tabs button {
+    padding: 7px 9px;
+  }
+  .draft-panel {
+    height: auto;
+  }
+  .word-tabs {
+    gap: 0;
+    padding: 0;
+  }
+}
+@media print {
+  .paper-ruler,
+  .word-tabs {
+    display: none !important;
+  }
+}

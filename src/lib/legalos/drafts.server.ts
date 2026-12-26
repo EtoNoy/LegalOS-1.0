@@ -1,3 +1,5 @@
+import { resolveFacts } from "./draft-evidence";
+import { graph } from "./ai/graph.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { z } from "zod";
@@ -66,23 +68,34 @@ export async function saveDraft(client: Client, q: z.infer<typeof saveInput>) {
 }
 export async function assist(client: Client, actor: string, q: Assist, signal: AbortSignal) {
   if (q.destination !== destination(q.firmId)) throw Error("Unavailable");
+  const picks = q.evidence ?? [];
+  const review = () =>
+    resolveFacts(picks, (offset) =>
+      graph(
+        client,
+        { firmId: q.firmId, matterId: q.matterId, history: false, filter: "", offset },
+        signal,
+      ),
+    );
   const check = async (phase: string) => {
     const { data, error } = await client
       .rpc("record_matter_ai_access", {
         _firm: q.firmId,
         _matter: q.matterId,
-        _versions: [],
+        _versions: [...new Set(picks.map((r) => r.version))],
         _phase: phase,
       })
       .abortSignal(signal);
     if (error || !data) throw Error("Unavailable");
   };
-  await check("read");
   takeGenerationSlot(actor);
+  const facts = await review();
+  await check(facts.length ? "gateway" : "read");
   const { instruction, selection, before, after } = q;
   const text = await draftCompletion(
     q.destination,
     JSON.stringify({
+      ...(facts.length ? { facts } : {}),
       task: selection ? "rewrite" : "generate",
       instruction,
       selection,
@@ -91,6 +104,7 @@ export async function assist(client: Client, actor: string, q: Assist, signal: A
     }),
     signal,
   );
+  if (JSON.stringify(facts) !== JSON.stringify(await review())) throw Error("Evidence changed");
   await check("return");
   return text;
 }
