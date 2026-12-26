@@ -114,6 +114,7 @@ export function createMatterAiService(dependencies: MatterAiDependencies) {
 
     const generated = await dependencies.provider.generate({
       task: request.task,
+      evidence: passages.map(({ source, content }) => ({ id: source.sourceId, content })),
       systemInstruction: MATTER_AI_SYSTEM_INSTRUCTION,
       prompt: buildMatterAiPrompt(request.prompt, passages),
       ...(signal ? { signal } : {}),

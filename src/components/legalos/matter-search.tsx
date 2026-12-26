@@ -1,3 +1,4 @@
+import { MatterIntelligence } from "./matter-intelligence";
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -197,6 +198,9 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       {loading && <p role="status">Loading private conversations and briefing…</p>}
       {loadError && (
         <p role="alert">Saved conversations and briefing unavailable. Check access and refresh.</p>
+      )}
+      {snapshot && (
+        <MatterIntelligence key={refresh} firmId={firmId} matterId={matterId} open={open} />
       )}
       {snapshot && (
         <div className="space-y-2 rounded-lg border p-4 break-words">
@@ -531,6 +535,18 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                 {result.assessed ? "AI case assessment" : "AI answer"} · Verify against the sources
               </h3>
               <p className="whitespace-pre-wrap">{result.answer}</p>
+              {result.structured && (
+                <p>
+                  Quotes matched the cited excerpts. Check whether each quote supports the
+                  interpretation.
+                </p>
+              )}
+              {result.usage?.inputTokens != null && (
+                <p className="text-xs">
+                  Provider usage · {result.usage.inputTokens} input tokens ·{" "}
+                  {result.usage.outputTokens} output tokens
+                </p>
+              )}
               <p>
                 Cited sources ·{" "}
                 {result.cited.map((id) => (

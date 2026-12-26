@@ -4,6 +4,7 @@
     "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
     "ai_coverage(uuid, uuid)",
     "ai_match(uuid, uuid, real[], text)",
+    "ai_matter_snapshot(uuid, uuid)",
     "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
     "can_access_document(uuid, uuid)",
     "can_access_matter(uuid)",

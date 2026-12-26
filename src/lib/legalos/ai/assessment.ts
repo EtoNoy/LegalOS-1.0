@@ -23,7 +23,8 @@ export function evidenceScope(passages: Passage[]) {
 export function assessmentPrompt(prompt: string) {
   return [
     "Prepare a provisional case assessment for a solicitor on this issue.",
-    "Compare at least two different documents. Cite both in citedSourceIds. Identify support, weaknesses or alternative explanations, and a specific missing fact or verification step. Do not decide credibility, liability or prospects. Repetition does not establish independence.",
+    "State what the records agree on first. A record type is not an event location. Only describe a conflict if you can quote incompatible facts about the same event from both records. Where accounts agree, do not speculate about differences.",
+    "Compare at least two different documents. Attribute findings to both source IDs. Identify support, weaknesses or alternative explanations, and a specific missing fact or verification step. Do not decide credibility, liability or prospects. Repetition does not establish independence.",
     prompt,
   ].join("\n");
 }

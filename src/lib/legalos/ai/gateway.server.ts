@@ -1,3 +1,4 @@
+import { findingFormat, verifyFindings } from "./grounding";
 import { z } from "zod";
 import type { AiProviderAdapter } from "./contracts";
 
@@ -27,7 +28,9 @@ export function configuredGateway() {
   const model = process.env["LEGALOS_AI_APPROVED_MODEL"]?.trim();
   if (!key || !model || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)) return null;
   if (id === "loopback" && key.length < 32) return null;
-  return { id, model, adapter: gateway(key, model, id) };
+  const structured =
+    id === "openai" || (id === "lovable" && process.env["LEGALOS_AI_STRUCTURED"] === "1");
+  return { id, model, structured, adapter: gateway(key, model, id, structured) };
 }
 
 async function readJson(response: Response) {
@@ -54,10 +57,17 @@ export function gateway(
   key: string,
   model: string,
   id: keyof typeof endpoints = "lovable",
+  structured = id === "openai",
 ): AiProviderAdapter {
   return {
     id,
-    async generate({ systemInstruction, prompt, signal }) {
+    async generate({ systemInstruction, prompt, signal, evidence = [] }) {
+      if (prompt.length > 32000) throw Error("Prompt too large");
+      const instructions = structured
+        ? systemInstruction.replace(/When relying on a passage, cite.*$/, "") +
+          " Return JSON findings. For each give one short statement without source IDs, kind record, inference or check, one sourceId, and an exact continuous quote of 8–400 characters from that source body. Use 1–8 findings. For unsupported questions explain the limitation as a check with the closest relevant excerpt. Never invent a quote."
+        : systemInstruction +
+          " Identify conflicting accounts and separate inference from evidence. Return only JSON with text (string) and citedSourceIds (array of source IDs supporting the response).";
       const response = await fetch(endpoints[id], {
         method: "POST",
         signal: AbortSignal.any([AbortSignal.timeout(75000), ...(signal ? [signal] : [])]),
@@ -69,13 +79,11 @@ export function gateway(
           ...(id === "openai"
             ? { store: false, max_completion_tokens: 1600 }
             : { max_tokens: 1600 }),
-          response_format: { type: "json_object" },
+          response_format: structured ? findingFormat(evidence) : { type: "json_object" },
           messages: [
             {
               role: "system",
-              content:
-                systemInstruction +
-                " Identify conflicting accounts and separate inference from evidence. Return only JSON with text (string) and citedSourceIds (array of source IDs supporting the response).",
+              content: instructions,
             },
             { role: "user", content: prompt },
           ],
@@ -85,14 +93,20 @@ export function gateway(
       const body = z
         .object({
           choices: z
-            .array(z.object({ message: z.object({ content: z.string().max(16000) }) }))
+            .array(
+              z.object({
+                finish_reason: z.literal("stop").optional(),
+                message: z.object({ refusal: z.null().optional(), content: z.string().max(16000) }),
+              }),
+            )
             .min(1),
           usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).optional(),
         })
         .parse(await readJson(response));
-      const answer = reply.parse(JSON.parse(body.choices[0]!.message.content));
+      const raw = JSON.parse(body.choices[0]!.message.content);
+      const answer = structured ? verifyFindings(raw, evidence) : reply.parse(raw);
       const inline = answer.text.match(/\bS\d+\b/g) ?? [];
-      if (inline.some((source) => !answer.citedSourceIds.includes(source)))
+      if (!structured && inline.some((source) => !answer.citedSourceIds.includes(source)))
         throw Error("Unlisted citation");
       return {
         ...answer,

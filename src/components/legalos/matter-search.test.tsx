@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, afterEach, it, vi, expect } from "vitest";
 import { MatterSearch } from "./matter-search";
 
-const { search, download, load } = vi.hoisted(() => ({
+const { search, download, load, review } = vi.hoisted(() => ({
   load: vi.fn(),
+  review: vi.fn(),
   search: vi.fn(),
   download: vi.fn(),
 }));
@@ -11,6 +12,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/legalos/ai/search.functions", () => ({
   searchMatter: search,
   loadMatterWorkspace: load,
+  loadIntelligence: review,
 }));
 vi.mock("@/lib/legalos/firm.functions", () => ({ createFirmDocumentVersionDownloadUrl: download }));
 const snapshot = {
@@ -353,4 +355,38 @@ it("shows an identity review with links to each account and no generation action
     expect(screen.getByRole("link", { name: id })).toHaveAttribute("href", "#matter-source-" + id);
   expect(screen.queryByText("Generate answer")).toBeNull();
   expect(screen.queryByText("Generate case assessment")).toBeNull();
+});
+
+it("reviews the index without generation, filters findings and clears stale results on failure", async () => {
+  review
+    .mockResolvedValueOnce({
+      files: [],
+      excerptCount: 210,
+      more: true,
+      coverage: { pending: 1, failed: 0 },
+      sections: [
+        {
+          section: "People",
+          count: 2,
+          items: [
+            { sourceId: "E1", quote: "Officer: Alex", label: "officer" },
+            { sourceId: "E1", quote: "Witness: Casey", label: "witness" },
+          ],
+        },
+      ],
+      sources: { E1: { label: "Statement · Page 2", version: "v2" } },
+    })
+    .mockRejectedValueOnce(Error("revoked"));
+  render(<MatterSearch firmId="f" matterId="m" />);
+  fireEvent.click(await screen.findByText("Review indexed files"));
+  fireEvent.click(await screen.findByText("People · 2"));
+  expect(screen.getByText(/Partial coverage/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Filter findings"), { target: { value: "casey" } });
+  expect(screen.queryByText(/Officer: Alex/)).toBeNull();
+  fireEvent.click(screen.getByText(/E1 · Statement/));
+  expect(download).toHaveBeenCalledWith({ data: { firmId: "f", versionId: "v2" } });
+  expect(search).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Refresh intelligence"));
+  await screen.findByText(/Review unavailable/);
+  expect(screen.queryByText(/Witness: Casey/)).toBeNull();
 });

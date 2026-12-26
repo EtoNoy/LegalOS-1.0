@@ -71,6 +71,7 @@ export type AuthorisedMatterAiContext = {
 export type AiProviderId = string;
 
 export type AiGenerationRequest = {
+  evidence?: { id: string; content: string }[];
   task: MatterAiTask;
   systemInstruction: string;
   prompt: string;

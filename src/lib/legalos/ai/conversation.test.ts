@@ -48,18 +48,29 @@ it("selects the fixed OpenAI endpoint, prevents redirects and disables storage",
       choices: [
         {
           message: {
-            content: JSON.stringify({ text: "Tuesday", citedSourceIds: ["S1"] }),
+            content: JSON.stringify({
+              findings: [
+                { kind: "record", statement: "Tuesday", sourceId: "S1", quote: "On Tuesday" },
+              ],
+            }),
           },
         },
       ],
     }),
   );
   vi.stubGlobal("fetch", call);
-  await gateway("private", "approved", "openai").generate(request);
+  await gateway("private", "approved", "openai").generate({
+    ...request,
+    evidence: [{ id: "S1", content: "On Tuesday" }],
+  });
   const [url, init] = call.mock.calls[0]!;
   expect(url).toBe("https://api.openai.com/v1/chat/completions");
   expect(init).toMatchObject({ redirect: "error", cache: "no-store" });
-  expect(JSON.parse(String(init?.body))).toMatchObject({ model: "approved", store: false });
+  expect(JSON.parse(String(init?.body))).toMatchObject({
+    model: "approved",
+    store: false,
+    response_format: { type: "json_schema", json_schema: { strict: true } },
+  });
   expect(init?.body).not.toContain("private");
 });
 it("rejects oversized responses and unlisted inline citations", async () => {

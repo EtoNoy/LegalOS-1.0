@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { loadIntelligence } from "@/lib/legalos/ai/search.functions";
+import { Button } from "@/components/ui/button";
+
+export function MatterIntelligence({
+  firmId,
+  matterId,
+  open,
+}: {
+  firmId: string;
+  matterId: string;
+  open: (id: string) => void;
+}) {
+  const read = useServerFn(loadIntelligence);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof read>>>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  async function scan() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setFailed(false);
+    setResult(undefined);
+    setFilter("");
+    try {
+      const data = await read({ data: { firmId, matterId }, signal: controller.signal });
+      if (!controller.signal.aborted) setResult(data);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-lg border p-4 space-y-3 break-words">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Matter intelligence</h3>
+        <Button size="sm" variant="outline" disabled={busy} onClick={scan}>
+          {busy ? "Reviewing files…" : result ? "Refresh intelligence" : "Review indexed files"}
+        </Button>
+      </div>
+      <p className="text-sm">
+        Find people, allegations, exhibits and conflicting records across indexed files. This review
+        uses extraction rules without a model call.
+      </p>
+      {failed && <p role="alert">Review unavailable. Check matter access and hosted indexing.</p>}
+      {result && (
+        <>
+          <p role="status">
+            {result.files.length} files reviewed · {result.excerptCount} excerpts ·{" "}
+            {result.coverage.pending} processing · {result.coverage.failed} failed or unsupported
+          </p>
+          <p className="text-sm">
+            Unverified snapshot. Register descriptions are excluded. Refresh after document changes.
+            OCR is listed separately.{" "}
+            {result.more && (
+              <strong>Partial coverage. Limit of 12 files or 1,024 excerpts reached.</strong>
+            )}
+          </p>
+          <details>
+            <summary>Files reviewed</summary>
+            {result.files.map((f) => (
+              <p key={f.version}>
+                <button className="text-link text-left" onClick={() => open(f.version)}>
+                  {f.name}
+                </button>{" "}
+                · {f.count} excerpts · {f.scans} OCR
+              </p>
+            ))}
+          </details>
+          {!result.sections.length ? (
+            <p>No matching patterns found. Check original files before drawing conclusions.</p>
+          ) : (
+            <>
+              <input
+                className="field w-full"
+                aria-label="Filter findings"
+                placeholder="Filter findings by name, issue or file"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              {result.sections.map((group) => {
+                const matches = group.items.filter((row) =>
+                  [row.label, row.quote, result.sources[row.sourceId]?.label]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(filter.trim().toLowerCase()),
+                );
+                return (
+                  <details key={group.section} className="border-t pt-2">
+                    <summary className="cursor-pointer font-medium">
+                      {group.section} · {matches.length}
+                      {group.count > group.items.length
+                        ? " of " + group.count + " (first 100 shown)"
+                        : ""}
+                    </summary>
+                    {matches.map((r, i) => {
+                      const s = result.sources[r.sourceId]!;
+                      return (
+                        <article key={i} className="space-y-1 py-3 text-sm">
+                          <strong>{r.label}</strong>
+                          <p>“{r.quote}”</p>
+                          <button className="text-link text-left" onClick={() => open(s.version)}>
+                            {r.sourceId} · {s.label}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </details>
+                );
+              })}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

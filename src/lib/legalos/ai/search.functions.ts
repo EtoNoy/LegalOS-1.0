@@ -45,3 +45,20 @@ export const loadMatterWorkspace = createServerFn({ method: "POST" })
       throw Error("Workspace unavailable");
     }
   });
+
+export const loadIntelligence = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => z.strictObject({ firmId: z.uuid(), matterId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    try {
+      const { intelligence } = await import("./intelligence.server");
+      return await intelligence(
+        context.supabase,
+        data,
+        AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
+      );
+    } catch {
+      throw Error("Matter intelligence unavailable");
+    }
+  });
