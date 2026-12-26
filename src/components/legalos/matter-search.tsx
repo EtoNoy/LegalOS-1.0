@@ -1,3 +1,4 @@
+import { EvidenceGraph } from "./evidence-graph";
 import { MatterIntelligence } from "./matter-intelligence";
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -200,7 +201,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
         <p role="alert">Saved conversations and briefing unavailable. Check access and refresh.</p>
       )}
       {snapshot && (
-        <MatterIntelligence key={refresh} firmId={firmId} matterId={matterId} open={open} />
+        <>
+          <EvidenceGraph firmId={firmId} matterId={matterId} open={open} key={"graph" + refresh} />
+          <MatterIntelligence key={refresh} firmId={firmId} matterId={matterId} open={open} />
+        </>
       )}
       {snapshot && (
         <div className="space-y-2 rounded-lg border p-4 break-words">

@@ -13,6 +13,8 @@ vi.mock("@/lib/legalos/ai/search.functions", () => ({
   searchMatter: search,
   loadMatterWorkspace: load,
   loadIntelligence: review,
+  loadGraph: vi.fn(),
+  reviewClaim: vi.fn(),
 }));
 vi.mock("@/lib/legalos/firm.functions", () => ({ createFirmDocumentVersionDownloadUrl: download }));
 const snapshot = {

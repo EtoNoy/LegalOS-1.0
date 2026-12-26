@@ -3,7 +3,7 @@ insert into private.ai_firms values(md5('firm')::uuid);
 insert into public.documents(id,firm_id,matter_id,name,description)
 values(md5('source')::uuid,md5('firm')::uuid,md5('matter')::uuid,'Source','Original interview');
 do $$
-declare token uuid:=gen_random_uuid(); work jsonb; q real[]:=array_fill(0.0::real,array[384]); payload jsonb;
+declare f uuid:=md5('firm')::uuid; m uuid:=md5('matter')::uuid; edge_id uuid; token uuid:=gen_random_uuid(); work jsonb; q real[]:=array_fill(0.0::real,array[384]); payload jsonb;
 begin
  q[1]:=1;
  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('source')::uuid;
@@ -85,7 +85,7 @@ begin
   work:=public.ai_claim(token);
   if (work->>'pdfPage')::int is distinct from i or (work->>'offset')::int is distinct from i-1
    or (work->>'pageOffset')::int is distinct from 0 then raise exception 'Bad cursor at page %',i; end if;
-  payload:=jsonb_build_array(jsonb_build_object('body','Witness statement page '||i,'embedding',q,'page',i,'pageEnd',true,'ocr',i in (4,22,51,200)));
+  payload:=jsonb_build_array(jsonb_build_object('body',case when i=2 then 'Alice Smith represents Casey Jones.' else 'Witness statement page '||i end,'embedding',q,'page',i,'pageEnd',true,'ocr',i in (4,22,51,200)));
   if public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i-1,'more',i<200),null)
    is not true then raise exception 'Batch failed at page %',i; end if;
   if i=199 and public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid)->'parts'<>'[]'::jsonb then raise exception 'Partial snapshot';end if;
@@ -99,6 +99,37 @@ begin
  payload:=public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid);
  if jsonb_array_length(payload->'parts')<>200 or payload->'parts'->199->>'body' is distinct from 'Witness statement page 200'
     or payload->'parts'->199->>'is_ocr' is distinct from 'true' or payload->'parts'->0 ? 'embedding' then raise exception 'Incomplete or unsafe snapshot';end if;
+ update matters set is_restricted=false where id=m;
+ payload:=public.ai_graph(f,m,false,0,'represents');
+ edge_id:=(payload->'edges'->0->>'id')::uuid;
+ if edge_id is null or payload->>'canReview'<>'false' then raise exception 'Owner projection %',payload;end if;
+ begin
+  perform public.ai_decide(f,m,edge_id,0,'approved',null);
+  raise exception 'Owner verified';
+ exception when raise_exception then if sqlerrm<>'Unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+ if public.ai_decide(f,m,edge_id,0,'approved',null)<>1 then raise exception 'Missing review';end if;
+ begin
+  perform public.ai_decide(f,m,edge_id,0,'rejected',null);
+  raise exception 'Concurrent overwrite';
+ exception when raise_exception then if sqlerrm<>'Review changed' then raise;end if;end;
+ begin
+  perform public.ai_decide(f,m,edge_id,1,'corrected','   ');
+  raise exception 'Blank correction';
+ exception when raise_exception then if sqlerrm<>'Invalid correction' then raise;end if;end;
+ perform public.ai_decide(f,m,edge_id,1,'rejected',null);
+ perform public.ai_decide(f,m,edge_id,2,'corrected','Kelly Smith');
+ payload:=public.ai_graph(f,m,false,0,'Kelly Smith');
+ if payload->'edges'->0->'decisions'->0->>'revision' is distinct from '3' then raise exception 'Correction missing';end if;
+ perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+ update matters set is_restricted=true where id=m;
+ perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+ begin
+  perform public.ai_graph(f,m,true,0,'');
+  raise exception 'Wall bypassed';
+ exception when raise_exception then if sqlerrm<>'Unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+ update matters set is_restricted=false where id=m;
  update private.ai_chunks set body=E'Witness: Alex Lee\nAlice Smith represents Alex Lee.\nAlex Lee may employ Kelly Jones.'
  where document_id=md5('doc')::uuid and ordinal=1;
  payload:=public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid)->'parts'->0->'claims';
@@ -117,6 +148,15 @@ begin
  update documents set current_version_id=(select id from document_versions where version_number=1) where id=md5('doc')::uuid;
  if public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid)->'parts'<>'[]'::jsonb then raise exception 'Stale snapshot';end if;
  if exists(select from private.ai_jobs) then raise exception 'Stale digest retained';end if;
+ perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+ if public.ai_graph(f,m,false,0,'')->'edges'<>'[]'::jsonb then raise exception 'Stale graph';end if;
+ payload:=public.ai_graph(f,m,true,0,'Kelly Smith')->'edges'->0;
+ if payload->>'retired' is null or payload->>'live' is distinct from 'false' or jsonb_array_length(payload->'decisions') is distinct from 3 then raise exception 'Lost history %',payload;end if;
+ begin
+  perform public.ai_decide(f,m,edge_id,3,'approved',null);
+  raise exception 'Retired evidence reviewed';
+ exception when raise_exception then if sqlerrm<>'Unavailable' then raise;end if;end;
+ if has_table_privilege('authenticated','private.ai_edges','select') or has_table_privilege('authenticated','private.ai_decisions','insert') then raise exception 'direct graph access';end if;
  if has_function_privilege('authenticated','public.ai_claim(uuid)','execute') or has_table_privilege('authenticated','private.ai_chunks','select') then raise exception 'worker privileges';end if;
 end $$;
 rollback;

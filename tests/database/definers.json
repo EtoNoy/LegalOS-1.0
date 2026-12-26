@@ -3,6 +3,8 @@
     "add_firm_member(uuid, text, firm_role)",
     "adjourn_matter_event(uuid, uuid, text, text, timestamp with time zone, timestamp with time zone, text, text, text)",
     "ai_coverage(uuid, uuid)",
+    "ai_decide(uuid, uuid, uuid, integer, text, text)",
+    "ai_graph(uuid, uuid, boolean, integer, text)",
     "ai_match(uuid, uuid, real[], text)",
     "ai_matter_snapshot(uuid, uuid)",
     "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",

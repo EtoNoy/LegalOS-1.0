@@ -1,3 +1,4 @@
+import { graphQuery, decisionInput } from "./graph";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -61,4 +62,30 @@ export const loadIntelligence = createServerFn({ method: "POST" })
     } catch {
       throw Error("Matter intelligence unavailable");
     }
+  });
+
+export const loadGraph = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => graphQuery.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { graph } = await import("./graph.server");
+    return graph(
+      context.supabase,
+      data,
+      AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
+    );
+  });
+
+export const reviewClaim = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => decisionInput.parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { decide } = await import("./graph.server");
+    return decide(
+      context.supabase,
+      data,
+      AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
+    );
   });
