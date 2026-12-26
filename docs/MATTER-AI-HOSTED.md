@@ -154,3 +154,11 @@ In Matter AI, search for a specific issue. Inspect the retrieved text, context, 
 - Each document gets a stable alias within one model request. Assessments require at least two distinct cited documents with different excerpt text after whitespace and case normalisation. Citation IDs verify membership only. Verify the model's interpretation manually.
 - Single-document matches generate separate verification questions. A maximum of three such checks from cited excerpts accompanies the saved assessment. The briefing includes all matched checks, chronology, source text and detected disagreements. Never infer a document is absent from the file based on these matches.
 - Conflicts, inverted sequences, register-only excerpts, OCR and detected partial extraction block AI synthesis. Downloaded drafts leave LegalOS access controls. Use synthetic files only.
+
+## Indexed matter review and structured findings
+
+Apply 20261226071053_matter_intelligence.sql after the existing index migrations. In Matter AI choose **Review indexed files**. Refresh after edits. This read uses the current user's permissions and the existing index without a provider call. It covers up to 12 recent eligible files and 1,024 excerpts, with up to 100 results per section. Filter searches displayed results only. Check omitted, unprocessed and older files separately. Verify OCR against the original before relying on it. The question answering path still selects up to eight passages.
+
+OpenAI requires strict JSON Schema support on the approved Chat Completions model. Lovable uses its existing JSON path unless LEGALOS_AI_STRUCTURED=1 is set on the server with a compatible model. Loopback retains its synthetic JSON path. In strict mode expect one to eight findings, each with a known source and a contiguous 8–400 character quotation checked after Unicode and whitespace normalisation. Reject invalid output. Confirm the quoted text actually supports each claim and check contrary evidence manually. Usage appears when reported by the provider. It does not impose a spend cap.
+
+Run `bun scripts/matter-ai/evaluate.ts` offline to check synthetic retrieval and quotation handling. Use separate human-reviewed examples for legal accuracy and false conflicts. Keep external providers disabled until processing and spend are approved.

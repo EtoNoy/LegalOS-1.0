@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — AI engine and indexed matter review
+
+Application commit `0e2e8e8b05205b2865373d7d154093202be28e70`. Check Actions on the following documentation commit. Synthetic only. No public deployment or paid processing.
+
+Applied `supabase/migrations/20261226071053_matter_intelligence.sql` to Tokyo and verified ledger version 20261226071053. A rolled-back authenticated owner check returned four files, 246 excerpts including eight OCR excerpts, no vectors and no anonymous execute grant. Local database replay and access tests covered document versions, ethical walls and a 200-page fixture.
+
+MatterSearch now mounts MatterIntelligence. The snapshot RPC and intelligence.server read current authorised evidence on demand. Review timelines, matching and disputed accounts, people, labelled facts and checks. Refresh after changes. There is no durable fact approval history yet. See [provider settings and limits](MATTER-AI-HOSTED.md#indexed-matter-review-and-structured-findings). The gateway and grounding validator check source IDs and literal quotes in strict mode. Commercial paths were mocked. No signed-in browser pass for this new panel.
+
+Local checks passed including 1,013 tests, lint, type checking after correcting two test index accesses, production build and database suite. The offline evaluate script found the expected document in the top three for 10/10 questions and accepted 8 valid quotes while rejecting 24 invalid examples. These are fixture checks only. Local Qwen with fixture transport got the interview location and follow-up date right but initially inferred a false conflict from a custody log. After revising assessmentPrompt the rerun reported agreement and the 125 AI tests and build passed again. Preserve this as a reasoning regression case and expand with solicitor-reviewed examples. Next follow the [roadmap](DEVELOPMENT-ROADMAP.md#matter-ai-delivery-order).
+
 ## 24 December 2026 (Sydney) — Signed-in sidebar, invoice corrections and identity review
 
 Application commit `a9118f0d693939b467d4af7c70f69f8a5dc41aa5`. See the following documentation commit for CI. Verified the existing signed-in single-firm workspace in Chrome on the sidebar build at 1197px and in a 390px mobile frame. Firm label visible with no dropdown or horizontal sidebar overflow. Opened and closed the mobile drawer. No physical handset or signed-in multi-firm account tested. Private release15 serves the sidebar build without a chat worker.
