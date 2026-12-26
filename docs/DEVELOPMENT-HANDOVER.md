@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — Stored evidence claims and numeric citation checks
+
+Application commit `72f301f05c861343cdc73484368ca4e4190f85c9`. Check Actions on the following documentation commit. The gateway and grounding validator now require numeric tokens in strict findings to appear in the cited quote and reject numbers clipped at quote boundaries. The intelligence server checks source lines, relationship direction and mixed index generations. MatterIntelligence lists relationships using the existing source download and filter controls.
+
+Applied `supabase/migrations/20261226073113_persistent_intelligence.sql` to the synthetic Tokyo project after local replay. No separate hosted staging project. Verified matching ledger version, generated claims arrays on 248 existing excerpts, zero OCR claims, no authenticated direct read and no anonymous snapshot access. A rolled-back authenticated owner snapshot returned 246 excerpts and one inserted test relationship. Verified no test row remained. See [extraction limits](MATTER-AI-HOSTED.md#persistent-evidence-claims).
+
+Checks passed for 119 migrations including replacement, OCR, version changes and access control in ai-index.sql, 1,022 tests including 149 focused AI and UI tests, lint, TypeScript and production build. Offline benchmark returned 10/10 top-three retrieval, 8/8 valid quotes and 24/24 invalid examples rejected. No paid calls, new signed-in browser test or public deployment.
+
+Next implement reviewer decisions with revision history independent of replaceable excerpts. Present claims are unverified, limited to supported labelled fields and explicit relationships. Refresh open snapshots after re-indexing. Continue with solicitor-labelled reliability tests and expanded review coverage.
+
 ## 26 December 2026 (Sydney) — AI engine and indexed matter review
 
 Application commit `0e2e8e8b05205b2865373d7d154093202be28e70`. Check Actions on the following documentation commit. Synthetic only. No public deployment or paid processing.

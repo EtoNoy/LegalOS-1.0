@@ -162,3 +162,11 @@ Apply 20261226071053_matter_intelligence.sql after the existing index migrations
 OpenAI requires strict JSON Schema support on the approved Chat Completions model. Lovable uses its existing JSON path unless LEGALOS_AI_STRUCTURED=1 is set on the server with a compatible model. Loopback retains its synthetic JSON path. In strict mode expect one to eight findings, each with a known source and a contiguous 8–400 character quotation checked after Unicode and whitespace normalisation. Reject invalid output. Confirm the quoted text actually supports each claim and check contrary evidence manually. Usage appears when reported by the provider. It does not impose a spend cap.
 
 Run `bun scripts/matter-ai/evaluate.ts` offline to check synthetic retrieval and quotation handling. Use separate human-reviewed examples for legal accuracy and false conflicts. Keep external providers disabled until processing and spend are approved.
+
+## Persistent evidence claims
+
+Migration `20261226073113_persistent_intelligence.sql` materialises claims on private index rows, including existing excerpts. Re-indexing maintains them without an extra worker or provider request. Only the current authorised snapshot exposes these claims. Refresh an open review to fetch changes. Superseded claims disappear with their source rows. This is not an approval ledger.
+
+The extractor recognises labelled lines such as “Witness: Alex Smith” and complete standalone statements such as “Alice Smith represents Casey Jones.” It expects two two-part names and one supported verb phrase. It does not infer identity across records or promote OCR to a fact. Review original context, including qualifications outside the excerpt. Updating the extraction logic requires a forward migration that recomputes stored values for existing rows.
+
+Strict provider statements must preserve numeric tokens in the quotation. Values written out in words, units, attribution and meaning still need human checks. The legacy JSON and local loopback paths do not enforce structured findings.
