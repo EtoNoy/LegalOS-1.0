@@ -19,6 +19,7 @@ import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedCommunicationsRouteImport } from './routes/_authenticated/communications'
 import { Route as AuthenticatedCourtListRouteImport } from './routes/_authenticated/court-list'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
+import { Route as AuthenticatedDraftingRouteImport } from './routes/_authenticated/drafting'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedMattersRouteImport } from './routes/_authenticated/matters'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
@@ -79,6 +80,11 @@ const AuthenticatedCourtListRoute = AuthenticatedCourtListRouteImport.update({
 const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDraftingRoute = AuthenticatedDraftingRouteImport.update({
+  id: '/drafting',
+  path: '/drafting',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedIntegrationsRoute =
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/communications': typeof AuthenticatedCommunicationsRoute
   '/court-list': typeof AuthenticatedCourtListRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/drafting': typeof AuthenticatedDraftingRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/matters': typeof AuthenticatedMattersRoute
   '/payments': typeof AuthenticatedPaymentsRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/communications': typeof AuthenticatedCommunicationsRoute
   '/court-list': typeof AuthenticatedCourtListRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/drafting': typeof AuthenticatedDraftingRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/matters': typeof AuthenticatedMattersRoute
   '/payments': typeof AuthenticatedPaymentsRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/_authenticated/communications': typeof AuthenticatedCommunicationsRoute
   '/_authenticated/court-list': typeof AuthenticatedCourtListRoute
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
+  '/_authenticated/drafting': typeof AuthenticatedDraftingRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/matters': typeof AuthenticatedMattersRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/communications'
     | '/court-list'
     | '/documents'
+    | '/drafting'
     | '/integrations'
     | '/matters'
     | '/payments'
@@ -239,6 +249,7 @@ export interface FileRouteTypes {
     | '/communications'
     | '/court-list'
     | '/documents'
+    | '/drafting'
     | '/integrations'
     | '/matters'
     | '/payments'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/_authenticated/communications'
     | '/_authenticated/court-list'
     | '/_authenticated/documents'
+    | '/_authenticated/drafting'
     | '/_authenticated/integrations'
     | '/_authenticated/matters'
     | '/_authenticated/payments'
@@ -357,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/drafting': {
+      id: '/_authenticated/drafting'
+      path: '/drafting'
+      fullPath: '/drafting'
+      preLoaderRoute: typeof AuthenticatedDraftingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/integrations': {
       id: '/_authenticated/integrations'
       path: '/integrations'
@@ -444,6 +463,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCommunicationsRoute: typeof AuthenticatedCommunicationsRoute
   AuthenticatedCourtListRoute: typeof AuthenticatedCourtListRoute
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
+  AuthenticatedDraftingRoute: typeof AuthenticatedDraftingRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedMattersRoute: typeof AuthenticatedMattersRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
@@ -462,6 +482,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCommunicationsRoute: AuthenticatedCommunicationsRoute,
   AuthenticatedCourtListRoute: AuthenticatedCourtListRoute,
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
+  AuthenticatedDraftingRoute: AuthenticatedDraftingRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedMattersRoute: AuthenticatedMattersRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,

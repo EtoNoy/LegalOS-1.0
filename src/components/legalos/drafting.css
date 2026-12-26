@@ -1,0 +1,24 @@
+.legal-paper .tiptap {
+  min-height: 54vh;
+  padding: clamp(1.25rem, 4vw, 4rem);
+  font-family: Georgia, serif;
+  font-size: 1.1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.legal-paper .tiptap:focus {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.legal-paper .tiptap h1 {
+  font-weight: 700;
+  font-size: 1.7rem;
+  line-height: 1.25;
+}
+.legal-paper .tiptap h2 {
+  font-weight: 600;
+  font-size: 1.3rem;
+}
+.legal-paper .tiptap > * + * {
+  margin-top: 0.85em;
+}

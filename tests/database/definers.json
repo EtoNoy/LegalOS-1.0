@@ -20,6 +20,8 @@
     "create_firm_requirement_template(uuid, text, text, text, text, text, text, text, text, jsonb)",
     "create_firm_requirement_template_version(uuid, uuid, jsonb)",
     "draft_time_invoice(uuid, uuid, uuid, date, text, numeric, jsonb, text)",
+    "drafting_read(uuid, uuid, uuid, integer)",
+    "drafting_save(uuid, uuid, uuid, integer, text, jsonb)",
     "fail_document_version(uuid, uuid)",
     "finalize_document_version(uuid, uuid)",
     "find_accessible_document_duplicates(uuid, text, uuid)",

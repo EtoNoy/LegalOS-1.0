@@ -36,7 +36,7 @@ const defaultWorkspacePreferences: WorkspacePreferences = {
 };
 
 export function Workspace({ children }: { children: ReactNode }) {
-  const { firm, profile, userId } = useFirm();
+  const { firm, profile, userId, role } = useFirm();
   const navigate = useNavigate(); const queryClient = useQueryClient();
   const signOut = async () => { await queryClient.cancelQueries(); queryClient.clear(); const result = await supabase.auth.signOut(); if (result.error) return; await navigate({ to: '/auth', replace: true }); };
   const pathname = useRouterState({ select: state => state.location.pathname });
@@ -187,7 +187,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
       <SidebarFirm />
       <div className="nav-caption">WORKSPACE</div>
-      <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
+      <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main' && (item.path !== '/drafting' || role === 'owner' || role === 'solicitor')).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'management').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       {showSamplePages && <><div className="nav-caption mt-6">SAMPLE DATA ONLY</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'preview').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav></>}
       <div className="sidebar-bottom"><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>

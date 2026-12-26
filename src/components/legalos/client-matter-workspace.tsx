@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { MatterSearch } from "./matter-search";
 import { CostReview } from './cost-review';
 import { MatterChronology } from './matter-chronology';
@@ -347,6 +348,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <ClientFees clientId={clientId} matterId={activeMatterId}/>
     </div>}
     {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
+      {canManage && <Link className="text-link px-3 py-2" to="/drafting" search={{matter:activeMatterId}}>Drafting</Link>}
       {([{ id: 'overview', label: 'Overview' }, ...(canManage ? [{ id: 'ai' as const, label: 'Matter AI' }] : []), { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
     </nav>}
     {activeMatterId && focusedMatter && activeMatterTab === 'overview' && <section className="profile-section matter-case-snapshot">

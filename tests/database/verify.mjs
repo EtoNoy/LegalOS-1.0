@@ -45,6 +45,7 @@ try {
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("drafting.sql", import.meta.url), "utf8"));
   const catalogSQL = readFileSync(
     new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url),
     "utf8",

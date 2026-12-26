@@ -1,0 +1,107 @@
+import { afterEach, it, expect, vi } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { WritingDesk } from "./drafting";
+const { save, load, propose } = vi.hoisted(() => ({
+  save: vi.fn(),
+  load: vi.fn(),
+  propose: vi.fn(),
+}));
+vi.mock("@tanstack/react-router", () => ({ useBlocker: vi.fn(), Link: "a" }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/legalos/firm.functions", () => ({ getFirmMatterDirectory: vi.fn() }));
+vi.mock("@/lib/legalos/drafts.functions", () => ({
+  saveWorkingDraft: save,
+  readWorkingDraft: load,
+  proposeDraft: propose,
+}));
+const scope = { firmId: crypto.randomUUID(), matterId: crypto.randomUUID() };
+const initial = {
+  id: crypto.randomUUID(),
+  title: "Advice",
+  revision: 2,
+  body: {
+    type: "doc" as const,
+    content: [
+      { type: "paragraph" as const, content: [{ type: "text" as const, text: "Original letter" }] },
+    ],
+  },
+};
+async function desk() {
+  render(<WritingDesk scope={scope} initial={initial} destination="test" close={() => {}} />);
+  await screen.findByText("Original letter");
+}
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+it("previews generation as text and only changes the editor on acceptance", async () => {
+  await desk();
+  propose.mockResolvedValue("<img src=x>\nA letter");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Generate a letter" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  await screen.findByText("Replace entire draft");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+  expect(propose.mock.calls[0]![0].data.selection).toBe("");
+  fireEvent.click(screen.getByText("Replace entire draft"));
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("<img src=x>");
+  expect(document.querySelector("img")).toBeNull();
+});
+it("only sends the bounded selection and applies a contextual replacement", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.setTextSelection({ from: 1, to: 9 });
+  propose.mockResolvedValue("Updated");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Simplify" },
+  });
+  fireEvent.click(screen.getByText("Rewrite selection"));
+  fireEvent.click(await screen.findByText("Replace selection"));
+  expect(propose.mock.calls[0]![0].data).toMatchObject({
+    selection: "Original",
+    before: "",
+    after: " letter",
+  });
+  expect(el).toHaveTextContent("Updated letter");
+});
+it("retains edits and offers a separate copy after a conflict", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ conflict: true }).mockResolvedValueOnce({ revision: 1 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "Changed" } });
+  fireEvent.click(screen.getByText("Save"));
+  fireEvent.click(await screen.findByText("Save as copy"));
+  await screen.findByText("Saved · v1");
+  expect(save.mock.calls[0]![0].data.expected).toBe(2);
+  expect(save.mock.calls[1]![0].data.draft).not.toBe(initial.id);
+});
+it("autosaves rich text against the revision that was opened", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "New title" } });
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 5000 });
+  expect(save.mock.calls[0]![0].data).toMatchObject({
+    ...scope,
+    title: "New title",
+    expected: 2,
+    body: initial.body,
+  });
+});
+it("rejects an outdated proposal after intervening edits", async () => {
+  await desk();
+  propose.mockResolvedValue("Outdated");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Generate" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  const apply = await screen.findByText("Replace entire draft");
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.insertContent("Recent ");
+  fireEvent.click(apply);
+  expect(screen.getByRole("alert")).toHaveTextContent("draft changed");
+  expect(el).toHaveTextContent("Recent");
+});

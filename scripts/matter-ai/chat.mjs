@@ -27,6 +27,10 @@ const grammar = await llama.createGrammarForJsonSchema({
     },
   },
 });
+const draftGrammar = await llama.createGrammarForJsonSchema({
+  type: "object",
+  properties: { text: { type: "string" } },
+});
 let busy = false;
 createServer(async (req, res) => {
   if (
@@ -51,6 +55,7 @@ createServer(async (req, res) => {
     }
     const data = JSON.parse(body);
     const [system, user] = data.messages;
+    const drafting = system.content.startsWith("You assist an Australian solicitor.");
     if (data.model !== name || system.role !== "system" || user.role !== "user") throw Error();
     const size = model.tokenize(system.content).length + model.tokenize(user.content).length;
     if (size > 7200) throw Error();
@@ -58,20 +63,23 @@ createServer(async (req, res) => {
     context = await model.createContext({ contextSize: 8192, threads: 2 });
     const chat = new LlamaChatSession({
       contextSequence: context.getSequence(),
-      systemPrompt:
-        system.content + " Write at most three short sentences. Use source identifiers such as S1.",
+      systemPrompt: drafting
+        ? system.content
+        : system.content +
+          " Write at most three short sentences. Use source identifiers such as S1.",
     });
-    const content = await chat.prompt(user.content, {
-      grammar,
+    const { responseText: content, stopReason } = await chat.promptWithMeta(user.content, {
+      grammar: drafting ? draftGrammar : grammar,
       temperature: 0,
       maxTokens: 320,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(70000)]),
     });
+    if (stopReason === "maxTokens" || stopReason === "abort") throw Error();
     await context.dispose();
     context = undefined;
     res
       .writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" })
-      .end(JSON.stringify({ choices: [{ message: { content } }] }));
+      .end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }));
   } catch {
     if (!res.destroyed) res.writeHead(422).end();
   } finally {
