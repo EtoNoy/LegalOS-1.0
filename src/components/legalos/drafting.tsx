@@ -1,4 +1,6 @@
-import { pageExtensions, setLayout } from "./page-layout";
+import { TextChanges } from "./draft-review";
+import { mergeSources, quoteRange } from "@/lib/legalos/draft-review";
+import { pageExtensions } from "./page-layout";
 import { ParagraphLayout } from "./draft-tools";
 import { Color } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
@@ -22,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useFirm } from "./firm-context";
 import { getFirmMatterDirectory } from "@/lib/legalos/firm.functions";
 import { proposeDraft, readWorkingDraft, saveWorkingDraft } from "@/lib/legalos/drafts.functions";
-import { draftBody, type DraftBody, type Head } from "@/lib/legalos/drafts";
+import { validateReview, draftBody, type DraftBody, type Head } from "@/lib/legalos/drafts";
 import "./drafting.css";
 
 type Scope = { firmId: string; matterId: string };
@@ -509,11 +511,16 @@ export function WritingDesk({
           <strong>
             {history.title} · v{history.revision}
           </strong>
-          <div className="whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
-            {editor.schema
+          <p>
+            Compared with the working copy · {history.body.attrs?.sources?.length ?? 0} linked
+            sources in this version
+          </p>
+          <TextChanges
+            before={editor.schema
               .nodeFromJSON(history.body)
               .textBetween(0, editor.schema.nodeFromJSON(history.body).content.size, "\n")}
-          </div>
+            after={editor.getText({ blockSeparator: "\n" })}
+          />
           <div className="flex flex-wrap gap-2">
             {history.revision > 1 && (
               <Button variant="outline" onClick={() => previous(history.revision - 1)}>
@@ -528,8 +535,14 @@ export function WritingDesk({
             <Button
               disabled={dirty || state !== "ready"}
               onClick={() => {
-                editor.commands.setContent(history.body as JSONContent);
-                setLayout(editor, history.body.attrs?.layout ?? null);
+                const old = editor.schema.nodeFromJSON(history.body);
+                editor.view.dispatch(
+                  editor.state.tr
+                    .replaceWith(0, editor.state.doc.content.size, old.content)
+                    .setDocAttribute("layout", history.body.attrs?.layout ?? null)
+                    .setDocAttribute("sources", history.body.attrs?.sources ?? null),
+                );
+                setPicks([]);
                 setTitle(history.title);
                 setChange((n) => n + 1);
                 setHistory(undefined);
@@ -591,13 +604,41 @@ function Assistant({
   }>();
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  async function request(rewrite: boolean) {
+  const [inspection, inspect] = useState<{
+    picks: Picked[];
+    doc: Editor["state"]["doc"];
+    text: string;
+    start: number;
+    end: number;
+    findings?: ReturnType<typeof validateReview>;
+  }>();
+  function previewReview() {
+    const {
+      doc,
+      selection: { from, to, empty },
+    } = editor.state;
+    const text = empty
+      ? doc.textBetween(0, doc.content.size, "\n")
+      : doc.textBetween(from, to, "\n");
+    if (!text.trim() || text.length > 5000) {
+      setMessage("Choose a passage of up to 5,000 characters to review.");
+      return;
+    }
+    setMessage("");
+    inspect({ doc, text, picks, start: empty ? 0 : from, end: empty ? doc.content.size : to });
+  }
+  async function request(rewrite: boolean, review = false) {
     if (!destination || pending.current) return;
     const {
       doc,
       selection: { from, to, $from, $to },
     } = editor.state;
-    const selection = rewrite ? doc.textBetween(from, to, "\n") : "";
+    if (review && inspection?.doc !== doc) {
+      inspect(undefined);
+      setMessage("The draft changed. Preview the passage again.");
+      return;
+    }
+    const selection = review ? inspection!.text : rewrite ? doc.textBetween(from, to, "\n") : "";
     if (rewrite && (!selection.trim() || selection.length > 5000 || !$from.sameParent($to))) {
       setMessage("Select up to 5,000 characters inside one paragraph first.");
       return;
@@ -611,26 +652,46 @@ function Assistant({
         data: {
           ...scope,
           destination,
-          evidence: picks.map((p) => p.ref),
-          instruction,
+          evidence: (review ? inspection!.picks : picks).map((p) => p.ref),
+          instruction: review
+            ? "Review the passage against the selected evidence and flag specific issues for solicitor review."
+            : instruction,
+          ...(review ? { review: true as const } : {}),
           selection,
           before: rewrite ? doc.textBetween(Math.max(0, from - 1200), from, "\n") : "",
           after: rewrite ? doc.textBetween(to, Math.min(doc.content.size, to + 1200), "\n") : "",
         },
         signal: ctl.signal,
       });
-      if (!ctl.signal.aborted) setSuggestion({ picks, doc, text, from, to, original: selection });
+      if (ctl.signal.aborted) return;
+      if (review) {
+        if (editor.isDestroyed || editor.state.doc !== doc) {
+          inspect(undefined);
+          setMessage("Draft changed. Run a new review.");
+          return;
+        }
+        inspect({
+          ...inspection!,
+          text: selection,
+          doc,
+          findings: validateReview(JSON.parse(text), selection),
+        });
+        return;
+      }
+      setSuggestion({ picks, doc, text, from, to, original: selection });
     } catch {
       if (!ctl.signal.aborted)
         setMessage(
-          "No suggestion available. Refresh selected evidence and check access or provider settings. Your text is unchanged.",
+          review
+            ? "Review unavailable or excerpts could not be verified. Your draft is unchanged."
+            : "No suggestion available. Refresh selected evidence and check access or provider settings. Your text is unchanged.",
         );
     } finally {
       pending.current = null;
       setWaiting(false);
     }
   }
-  async function apply() {
+  async function apply(append = false) {
     if (!suggestion) return;
     const { doc, text, from, to, original } = suggestion;
     if (suggestion.picks.length) {
@@ -656,15 +717,31 @@ function Assistant({
       setSuggestion(undefined);
       return;
     }
+    const tr = editor.state.tr;
+    const sources = mergeSources(
+      original || append ? (doc.attrs["sources"] ?? []) : [],
+      suggestion.picks.map((p) => p.ref),
+    );
+    if (sources.length > 25) {
+      setMessage("Unlink unused sources in Checks to stay within 25 links.");
+      return;
+    }
     if (original) {
-      editor.view.dispatch(editor.state.tr.insertText(text.replace(/[\r\n]+/g, " "), from, to));
+      tr.insertText(text.replace(/[\r\n]+/g, " "), from, to);
     } else {
       const content = text.split(/\r?\n/).map((t) => ({
         type: "paragraph",
         ...(t ? { content: [{ type: "text", text: t }] } : {}),
       }));
-      editor.commands.setContent(draftBody.parse({ type: "doc", content }) as JSONContent);
+      const generated = editor.schema.nodeFromJSON({ type: "doc", content });
+      tr.replaceWith(append ? doc.content.size : 0, doc.content.size, generated.content);
     }
+    tr.setDocAttribute("sources", sources);
+    if (!draftBody.safeParse(tr.doc.toJSON()).success) {
+      setMessage("Proposal exceeds the draft limits. Request a shorter version.");
+      return;
+    }
+    editor.view.dispatch(tr);
     setSuggestion(undefined);
     setInstruction("");
   }
@@ -681,7 +758,7 @@ function Assistant({
             {destination} receives your instructions. Rewrite also sends your selection and up to
             1,200 characters on each side. Selected facts below are included. No files are sent.
           </p>
-          {(suggestion?.picks ?? picks).map((p) => (
+          {(inspection?.picks ?? suggestion?.picks ?? picks).map((p) => (
             <div key={p.ref.id} className="rounded border p-2 text-sm">
               {p.fact}
               <small className="block">
@@ -689,13 +766,126 @@ function Assistant({
               </small>
             </div>
           ))}
-          {!suggestion && picks.length > 0 && (
+          {!suggestion && !inspection && picks.length > 0 && (
             <button disabled={waiting} onClick={clear}>
               Clear selected facts
             </button>
           )}
-          {!suggestion ? (
+          {inspection ? (
+            <div className="review-result">
+              <h4>Solicitor review</h4>
+              {inspection.doc !== editor.state.doc && (
+                <p role="alert">The draft changed since this snapshot.</p>
+              )}
+              <details open={!inspection.findings}>
+                <summary>Passage · {inspection.text.length} characters</summary>
+                <p className="change-body">{inspection.text}</p>
+              </details>
+              {inspection.findings ? (
+                <>
+                  <p>
+                    AI suggestions for this snapshot only. Confirm against the original documents.
+                  </p>
+                  {!inspection.findings.length && (
+                    <p>No specific concerns returned. This is not clearance.</p>
+                  )}
+                  {inspection.findings.map((finding, i) => {
+                    const range =
+                      inspection.doc === editor.state.doc
+                        ? quoteRange(
+                            inspection.doc,
+                            finding.quote,
+                            inspection.start,
+                            inspection.end,
+                          )
+                        : undefined;
+                    return (
+                      <article key={i}>
+                        <strong>{finding.kind}</strong>
+                        <blockquote>{finding.quote}</blockquote>
+                        {range && (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              if (inspection.doc === editor.state.doc)
+                                editor
+                                  .chain()
+                                  .focus()
+                                  .setTextSelection(range)
+                                  .scrollIntoView()
+                                  .run();
+                            }}
+                          >
+                            Show in draft
+                          </Button>
+                        )}
+                        <p>{finding.concern}</p>
+                        <p>
+                          <b>Check</b> · {finding.check}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <p>
+                    Send the passage above and selected facts to {destination} for review? This
+                    leaves the draft unchanged.
+                  </p>
+                  <Button disabled={waiting} onClick={() => request(false, true)}>
+                    Run AI review
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  pending.current?.abort();
+                  inspect(undefined);
+                }}
+              >
+                {waiting ? "Cancel review" : "Close review"}
+              </Button>
+            </div>
+          ) : !suggestion ? (
             <>
+              <Button
+                className="w-full"
+                variant="outline"
+                disabled={waiting}
+                onClick={previewReview}
+              >
+                Review draft or selection
+              </Button>
+              <div className="prompt-actions">
+                {[
+                  [
+                    "Client update",
+                    "Draft a plain-English client update. Separate confirmed facts, outstanding questions and next steps. Use placeholders for missing details.",
+                  ],
+                  [
+                    "Evidence summary",
+                    "Organise the selected facts by issue. Identify disagreements and missing evidence. Do not infer dates, identities or legal authority.",
+                  ],
+                  [
+                    "Chronology",
+                    "Draft a chronological account from selected facts. Separate undated events and flag uncertain dates.",
+                  ],
+                  [
+                    "Simplify",
+                    "Rewrite in plain English. Preserve every qualification, date, amount and defined term.",
+                  ],
+                ].map(([label, prompt]) => (
+                  <button
+                    key={label}
+                    disabled={waiting || instruction.length + prompt!.length + 1 > 1800}
+                    onClick={() => setInstruction((v) => [v, prompt].filter(Boolean).join("\n"))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <textarea
                 className="field w-full"
                 aria-label="Drafting instructions"
@@ -741,7 +931,35 @@ function Assistant({
               <div className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">
                 {suggestion.text}
               </div>
-              <Button className="w-full" disabled={waiting} onClick={apply}>
+              <details>
+                <summary>Compare wording and figures</summary>
+                <TextChanges
+                  before={
+                    suggestion.original ||
+                    suggestion.doc.textBetween(0, suggestion.doc.content.size, "\n")
+                  }
+                  after={
+                    suggestion.original ? suggestion.text.replace(/[\r\n]+/g, " ") : suggestion.text
+                  }
+                />
+              </details>
+              {!suggestion.original && (
+                <>
+                  <Button className="w-full" disabled={waiting} onClick={() => apply(true)}>
+                    Append to draft
+                  </Button>
+                  <p className="text-xs">
+                    Replacing removes existing content, including tables, pictures and previous
+                    evidence links.
+                  </p>
+                </>
+              )}
+              <Button
+                className="w-full"
+                variant={suggestion.original ? "default" : "outline"}
+                disabled={waiting}
+                onClick={() => apply()}
+              >
                 {suggestion.original ? "Replace selection" : "Replace entire draft"}
               </Button>
               <Button

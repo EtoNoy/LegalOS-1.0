@@ -1,4 +1,4 @@
-import { refs } from "./draft-evidence";
+import { refs, linkedRefs } from "./draft-evidence";
 import { z } from "zod";
 export const fonts = [
   "Times New Roman",
@@ -149,7 +149,7 @@ const image = z.strictObject({
 export const draftBody = z
   .strictObject({
     type: z.literal("doc"),
-    attrs: z.strictObject({ layout: layout.nullish() }).optional(),
+    attrs: z.strictObject({ layout: layout.nullish(), sources: linkedRefs.nullish() }).optional(),
     content: z
       .array(
         z.union([
@@ -190,12 +190,36 @@ export const assistInput = z
     ...scope,
     destination: z.string().max(150),
     evidence: refs.optional(),
+    review: z.literal(true).optional(),
     instruction: z.string().trim().min(1).max(1800),
     selection: z.string().max(5000),
     before: z.string().max(1200),
     after: z.string().max(1200),
   })
+  .refine((v) => !v.review || (!v.before && !v.after && !!v.selection.trim()))
   .refine((v) => v.selection.trim().length > 0 || (!v.selection && !v.before && !v.after));
 export type Assist = z.infer<typeof assistInput>;
 export type Head = z.infer<typeof draftHead>;
 export type DraftBody = z.infer<typeof draftBody>;
+
+export const reviewFindings = z.strictObject({
+  findings: z
+    .array(
+      z.strictObject({
+        kind: z.enum(["Conflict", "Missing support", "Ambiguity", "Action"]),
+        quote: z.string().trim().min(4).max(350),
+        concern: z.string().trim().min(1).max(600),
+        check: z.string().trim().min(1).max(400),
+      }),
+    )
+    .max(8),
+});
+export function validateReview(raw: unknown, selection: string) {
+  const result = reviewFindings.parse(raw);
+  if (
+    /[\u202a-\u202e\u2066-\u2069]/u.test(JSON.stringify(result)) ||
+    result.findings.some((f) => !selection.includes(f.quote))
+  )
+    throw Error("Unverified draft excerpt");
+  return result.findings;
+}

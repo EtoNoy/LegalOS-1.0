@@ -1,15 +1,20 @@
 import { z } from "zod";
 import type { GraphPage } from "./ai/graph";
 
-export const refs = z
-  .array(
-    z.strictObject({
-      id: z.uuid(),
-      version: z.uuid(),
-      revision: z.int().positive(),
-      offset: z.int().min(0).max(100000).multipleOf(25),
-    }),
-  )
+const referenceList = z.array(
+  z.strictObject({
+    id: z.uuid(),
+    version: z.uuid(),
+    revision: z.int().positive(),
+    offset: z.int().min(0).max(100000).multipleOf(25),
+  }),
+);
+export const linkedRefs = referenceList
+  .max(25)
+  .refine(
+    (v) => new Set(v.map((r) => r.id + "." + r.revision + "." + r.version)).size === v.length,
+  );
+export const refs = referenceList
   .max(5)
   .refine((v) => new Set(v.map((r) => r.id)).size === v.length);
 type Ref = z.infer<typeof refs>[number];

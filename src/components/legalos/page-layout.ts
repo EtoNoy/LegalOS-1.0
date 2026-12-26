@@ -8,7 +8,15 @@ export const defaults: PageSettings = { header: "", footer: "", numbers: false, 
 const Layout = Extension.create({
   name: "pageSettings",
   addGlobalAttributes() {
-    return [{ types: ["doc"], attributes: { layout: { default: null, rendered: false } } }];
+    return [
+      {
+        types: ["doc"],
+        attributes: {
+          sources: { default: null, rendered: false },
+          layout: { default: null, rendered: false },
+        },
+      },
+    ];
   },
   addKeyboardShortcuts() {
     return { "Mod-Enter": () => addBreak(this.editor) };

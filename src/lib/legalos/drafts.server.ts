@@ -96,7 +96,7 @@ export async function assist(client: Client, actor: string, q: Assist, signal: A
     q.destination,
     JSON.stringify({
       ...(facts.length ? { facts } : {}),
-      task: selection ? "rewrite" : "generate",
+      task: q.review ? "review" : selection ? "rewrite" : "generate",
       instruction,
       selection,
       before,

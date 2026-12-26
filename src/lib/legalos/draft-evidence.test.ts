@@ -52,12 +52,13 @@ function prepare(changeAt = 0) {
     }),
   );
   vi.stubGlobal("fetch", send);
-  const run = (selection = "") =>
+  const run = (selection = "", review = false) =>
     assist(
       { rpc } as never,
       crypto.randomUUID(),
       {
         destination: "openai · test",
+        ...(review ? { review: true as const } : {}),
         instruction: "Name the witness",
         firmId,
         matterId: crypto.randomUUID(),
@@ -95,4 +96,41 @@ it("excludes unverified, rejected and retired claims and forged values", () => {
   ).toBeNull();
   expect(refs.safeParse([{ ...ref, fact: "false" }]).success).toBe(false);
   expect(refs.safeParse([ref, ref]).success).toBe(false);
+});
+it.each(["The witness", "Forged quote"])(
+  "checks structured review excerpts against the supplied passage · %s",
+  async (quote) => {
+    const { run, send, rpc } = prepare();
+    const payload = {
+      findings: [
+        { kind: "Missing support", quote, concern: "Verify identity.", check: "Read statement." },
+      ],
+    };
+    send.mockResolvedValueOnce(
+      Response.json({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(payload) } }],
+      }),
+    );
+    const result = run("The witness attended.", true);
+    if (quote === "Forged quote") await expect(result).rejects.toThrow();
+    else {
+      expect(JSON.parse(await result)).toEqual(payload);
+      expect(rpc).toHaveBeenCalledTimes(4);
+    }
+    const body = JSON.stringify(send.mock.calls);
+    expect(body).toContain("Kelly Jones");
+    expect(body).toContain("Never rewrite");
+    expect(body).not.toContain(edge.name);
+  },
+);
+it("preserves distinct review revisions, deduplicates links and fails closed on moved evidence", async () => {
+  const { checkSources, mergeSources } = await import("./draft-review");
+  const list = mergeSources(
+    [ref],
+    [ref, { ...ref, revision: 1 }, { ...ref, id: crypto.randomUUID() }],
+  );
+  const load = vi.fn(async () => ({ canReview: false, edges: [edge] }));
+  const result = await checkSources(list, load);
+  expect(result.map((v) => v.current?.fact ?? null)).toEqual(["Witness · Kelly Jones", null, null]);
+  expect(load).toHaveBeenCalledTimes(1);
 });

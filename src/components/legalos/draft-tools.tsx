@@ -155,6 +155,7 @@ export function DraftTools({
       )}
       {section === "Review" && (
         <>
+          <button onClick={() => show("Checks")}>Draft checks</button>
           <button onClick={() => show("Sources")}>
             <BookOpen />
             Matter evidence

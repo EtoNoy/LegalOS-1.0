@@ -1,6 +1,8 @@
 import { DraftPages } from "./draft-pages";
 import { DraftTools } from "./draft-tools";
-import { Highlighter, Subscript, Superscript } from "lucide-react";
+import { DraftCheck } from "./draft-review";
+import { keyOf, mergeSources, type SourceRef } from "@/lib/legalos/draft-review";
+import { ListChecks, Highlighter, Subscript, Superscript } from "lucide-react";
 import { reviewed, type Picked } from "@/lib/legalos/draft-evidence";
 import { useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
@@ -307,6 +309,7 @@ export function DraftCanvas({
                 ["Outline", PanelsTopLeft],
                 ["Sources", FileSearch],
                 ["Assistant", Sparkles],
+                ["Checks", ListChecks],
               ] as const
             ).map(([name, Icon]) => (
               <button key={name} aria-pressed={name === tab} onClick={() => setTab(name)}>
@@ -316,7 +319,23 @@ export function DraftCanvas({
             ))}
           </nav>
           <div hidden={tab !== "Assistant"}>{children}</div>
-          {tab === "Sources" && <Sources scope={scope} picks={picks} onPicks={onPicks} ai={ai} />}
+          {tab === "Checks" && (
+            <DraftCheck
+              editor={editor}
+              scope={scope}
+              onSelectFact={
+                ai && picks.length < 5
+                  ? (fact) => {
+                      onPicks([...picks.filter((p) => p.ref.id !== fact.ref.id), fact]);
+                      setTab("Assistant");
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {tab === "Sources" && (
+            <Sources editor={editor} scope={scope} picks={picks} onPicks={onPicks} ai={ai} />
+          )}
           {tab === "Outline" && (
             <div className="draft-outline">
               <BookOpen size={22} />
@@ -366,6 +385,7 @@ export function DraftCanvas({
 }
 
 function Sources({
+  editor,
   scope,
   picks,
   onPicks,
@@ -375,10 +395,27 @@ function Sources({
   picks: Picked[];
   onPicks: (v: Picked[]) => void;
   ai: boolean;
+  editor: Editor;
 }) {
   const read = useServerFn(loadGraph);
   const [page, setPage] = useState<GraphPage>();
   const [busy, setBusy] = useState(false);
+  const linked = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e.state.doc.attrs["sources"] ?? []) as SourceRef[],
+  });
+  const [term, search] = useState("");
+  const [only, filter] = useState(false);
+  const visible = page?.edges
+    .slice(0, 25)
+    .filter(
+      (e) =>
+        (!only || reviewed(e, offset)) &&
+        [e.name, e.claim.quote, e.decisions[0]?.correction]
+          .join(" ")
+          .toLowerCase()
+          .includes(term.trim().toLowerCase()),
+    );
   const [failed, setFailed] = useState(false);
   const [offset, setOffset] = useState(0);
   async function load(next: number) {
@@ -398,41 +435,78 @@ function Sources({
     <div className="draft-outline">
       <h4>Matter evidence</h4>
       <p>
-        Only approved or corrected facts can be selected. Up to five will be sent with your next AI
-        request.
+        Link reviewed facts to this draft for future checks. Linking alone never sends them to AI.
+        {ai && " Select up to five separately for the assistant."}
       </p>
       <button disabled={busy} onClick={() => load(0)}>
         {busy ? "Loading…" : page ? "Refresh sources" : "Load sources"}
       </button>
       {failed && <p role="alert">Sources unavailable. Check access and indexing.</p>}
       {page && !page.edges.length && <p>No indexed claims found.</p>}
-      {page?.edges.slice(0, 25).map((e) => (
-        <article key={e.id}>
-          {ai && reviewed(e, offset) && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={picks.some((x) => x.ref.id === e.id)}
-                disabled={picks.length >= 5 && !picks.some((x) => x.ref.id === e.id)}
-                onChange={(event) =>
-                  onPicks(
-                    event.target.checked
-                      ? [...picks, reviewed(e, offset)!]
-                      : picks.filter((x) => x.ref.id !== e.id),
+      {page && (
+        <>
+          <input
+            className="field w-full"
+            type="search"
+            aria-label="Filter this source page"
+            placeholder="Filter this page…"
+            value={term}
+            onChange={(e) => search(e.target.value)}
+          />
+          <label>
+            <input type="checkbox" checked={only} onChange={(e) => filter(e.target.checked)} />{" "}
+            Reviewed facts only
+          </label>
+          {page.edges.length > 0 && !visible?.length && <p>No matches on this page.</p>}
+        </>
+      )}
+      {visible?.map((e) => {
+        const pick = reviewed(e, offset);
+        const attached = pick && linked.some((r) => keyOf(r) === keyOf(pick.ref));
+        return (
+          <article key={e.id}>
+            {pick && (
+              <button
+                disabled={!!attached || linked.length >= 25}
+                onClick={() =>
+                  editor.view.dispatch(
+                    editor.state.tr.setDocAttribute("sources", mergeSources(linked, [pick.ref])),
                   )
                 }
-              />
-              Use in assistant
-            </label>
-          )}
-          <strong>{e.decisions[0]?.verdict ?? "Unverified"}</strong>
-          <p>{e.claim.quote}</p>
-          {e.decisions[0]?.correction && <p>Correction · {e.decisions[0].correction}</p>}
-          <small>
-            {e.name} · v{e.version_number} · {e.page ? "Page " + e.page : "Excerpt " + e.ordinal}
-          </small>
-        </article>
-      ))}
+              >
+                {attached
+                  ? "Linked to draft"
+                  : linked.length >= 25
+                    ? "25 links reached"
+                    : "Link to draft"}
+              </button>
+            )}
+            {ai && pick && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={picks.some((x) => x.ref.id === e.id)}
+                  disabled={picks.length >= 5 && !picks.some((x) => x.ref.id === e.id)}
+                  onChange={(event) =>
+                    onPicks(
+                      event.target.checked
+                        ? [...picks, reviewed(e, offset)!]
+                        : picks.filter((x) => x.ref.id !== e.id),
+                    )
+                  }
+                />
+                Use in assistant
+              </label>
+            )}
+            <strong>{e.decisions[0]?.verdict ?? "Unverified"}</strong>
+            <p>{e.claim.quote}</p>
+            {e.decisions[0]?.correction && <p>Correction · {e.decisions[0].correction}</p>}
+            <small>
+              {e.name} · v{e.version_number} · {e.page ? "Page " + e.page : "Excerpt " + e.ordinal}
+            </small>
+          </article>
+        );
+      })}
       {offset > 0 && (
         <button disabled={busy} onClick={() => load(offset - 25)}>
           Previous
