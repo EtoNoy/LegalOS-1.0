@@ -203,3 +203,20 @@ it("applies spacing and finds and replaces exact text", async () => {
   fireEvent.click(screen.getByText("Replace"));
   expect(el).toHaveTextContent("Updated letter");
 });
+
+it("saves layout-only edits in the current draft revision", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Layout"));
+  fireEvent.change(screen.getByLabelText("Header"), { target: { value: "Private" } });
+  fireEvent.change(screen.getByLabelText("Margins"), { target: { value: "72" } });
+  fireEvent.click(screen.getByLabelText("Page numbers"));
+  fireEvent.keyDown(window, { key: "s", metaKey: true });
+  await screen.findByText("Saved · v3");
+  expect(save.mock.calls[0]![0].data.body.attrs.layout).toEqual({
+    header: "Private",
+    footer: "",
+    numbers: true,
+    margin: 72,
+  });
+});

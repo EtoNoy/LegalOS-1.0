@@ -1,3 +1,4 @@
+import { PageTools } from "./draft-pages";
 import { Extension, type Editor } from "@tiptap/core";
 import { useState } from "react";
 import {
@@ -95,6 +96,7 @@ export function DraftTools({
   }
   return (
     <div className="draft-ribbon extra-tools">
+      <PageTools editor={editor} section={section} />
       {section === "File" && (
         <>
           <button onClick={download}>

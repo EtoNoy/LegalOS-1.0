@@ -57,9 +57,9 @@ export function ImportWord({
         <section className="rounded-lg border p-4 space-y-3">
           <strong>{preview.title}</strong>
           <p>
-            Import editable body text as a new draft. Check formatting against the original. Images,
-            comments, notes, headers, footers and page layout are omitted. The original file stays
-            on your device.
+            Import editable body text as a new draft. Check formatting against the original. Some
+            pictures, comments, notes and complex page layouts may be omitted. The original file
+            stays on your device.
           </p>
           {preview.warnings.map((w) => (
             <p key={w}>{w}</p>

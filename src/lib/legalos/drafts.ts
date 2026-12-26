@@ -106,11 +106,61 @@ function list(depth: number): z.ZodType<List> {
     z.strictObject({ type: z.literal("bulletList"), content: items }),
   ]);
 }
+const layout = z.strictObject({
+  header: z.string().max(60),
+  footer: z.string().max(60),
+  numbers: z.boolean(),
+  margin: z.union([z.literal(48), z.literal(72), z.literal(96)]),
+});
+export type PageSettings = z.infer<typeof layout>;
+const cell = z.strictObject({
+  type: z.enum(["tableCell", "tableHeader"]),
+  attrs: z
+    .strictObject({
+      colspan: z.literal(1),
+      rowspan: z.literal(1),
+      colwidth: z.null().optional(),
+      align: z.enum(["left", "right", "center", "justify"]).nullish(),
+    })
+    .optional(),
+  content: z.array(z.union([paragraph, heading, list(8)])).min(1),
+});
+const table = z
+  .strictObject({
+    type: z.literal("table"),
+    content: z
+      .array(z.strictObject({ type: z.literal("tableRow"), content: z.array(cell).min(1).max(32) }))
+      .min(1),
+  })
+  .refine((t) => t.content.every((row) => row.content.length === t.content[0]?.content.length));
+const image = z.strictObject({
+  type: z.literal("image"),
+  attrs: z.strictObject({
+    src: z
+      .string()
+      .max(200000)
+      .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/),
+    alt: z.string().max(100),
+    title: z.null(),
+    width: z.int().min(1).max(480),
+    height: z.int().min(1).max(560),
+  }),
+});
 export const draftBody = z
   .strictObject({
     type: z.literal("doc"),
+    attrs: z.strictObject({ layout: layout.nullish() }).optional(),
     content: z
-      .array(z.union([paragraph, heading, list(8)]))
+      .array(
+        z.union([
+          paragraph,
+          heading,
+          list(8),
+          table,
+          image,
+          z.strictObject({ type: z.literal("pageBreak") }),
+        ]),
+      )
       .min(1)
       .max(3000),
   })

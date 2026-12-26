@@ -7,6 +7,7 @@ function stories(bytes: Uint8Array) {
   if (bytes.length > maxWordBytes || bytes[0] !== 80 || bytes[1] !== 75)
     throw Error("Invalid Word file");
   const xml = new Map<string, Element>();
+  const media = new Map<string, string>();
   let count = 0,
     expanded = 0;
   const seen = new Set<string>();
@@ -15,18 +16,32 @@ function stories(bytes: Uint8Array) {
     if (++count > 2000 || seen.has(name) || /vbaProject|activeX|embeddings\//i.test(name))
       throw Error("Unsupported package");
     seen.add(name);
-    if (!["word/document.xml", "word/numbering.xml"].includes(name)) return;
+    const photo = /^word\/media\/[\w.-]+\.jpe?g$/i.test(name);
+    const rels = name === "word/_rels/document.xml.rels";
+    if (!photo && !rels && !/^word\/(document|numbering|header1|footer1)\.xml$/.test(name)) return;
     let text = "";
     const decoder = new TextDecoder("utf-8", { fatal: true });
     file.ondata = (err, data, final) => {
       if (err) throw err;
       expanded += data.length;
       if (expanded > 4000000) throw Error("Document too large");
+      if (photo) {
+        if (text.length <= 150000)
+          for (let i = 0; i < data.length; i += 8192)
+            text += String.fromCharCode(...data.subarray(i, i + 8192));
+        if (final && text.length <= 149980 && text.startsWith("\xff\xd8\xff"))
+          media.set(name, "data:image/jpeg;base64," + btoa(text));
+        return;
+      }
       text += decoder.decode(data, { stream: !final });
       if (!final) return;
       if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw Error("Unsafe XML");
       const doc = new DOMParser().parseFromString(text, "application/xml");
-      if (doc.querySelector("parsererror") || doc.documentElement.namespaceURI !== ns)
+      if (
+        doc.querySelector("parsererror") ||
+        doc.documentElement.namespaceURI !==
+          (rels ? "http://schemas.openxmlformats.org/package/2006/relationships" : ns)
+      )
         throw Error("Invalid XML");
       xml.set(name, doc.documentElement);
     };
@@ -35,7 +50,7 @@ function stories(bytes: Uint8Array) {
   zip.register(UnzipInflate);
   for (let i = 0; i < bytes.length; i += 1024)
     zip.push(bytes.subarray(i, i + 1024), i + 1024 >= bytes.length);
-  return xml;
+  return { xml, media };
 }
 function children(el: Element | undefined, tag: string) {
   return Array.from(el?.children ?? []).filter((n) => n.namespaceURI === ns && n.localName === tag);
@@ -90,7 +105,15 @@ function paragraph(p: Element) {
     : { type: "paragraph", attrs, content };
 }
 export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: string[] } {
-  const xml = stories(bytes);
+  const { xml, media } = stories(bytes);
+  const relNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const targets = new Map(
+    Array.from(xml.get("word/_rels/document.xml.rels")?.children ?? [])
+      .filter((r) => !r.hasAttribute("TargetMode") || r.getAttribute("TargetMode") === "Internal")
+      .map((r) => [r.getAttribute("Id"), "word/" + r.getAttribute("Target")]),
+  );
+  const target = (el: Element | undefined, key = "id") =>
+    targets.get(el?.getAttributeNS(relNs, key) ?? "") ?? "";
   const root = xml.get("word/document.xml");
   const body = child(root, "body");
   if (!body || root?.localName !== "document") throw Error("Missing Word document");
@@ -123,12 +146,72 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
   for (const el of Array.from(body.children)) {
     if (el.localName === "sectPr") continue;
     if (el.localName === "tbl") {
+      const rows = children(el, "tr");
+      if (
+        rows.length &&
+        children(rows[0], "tc").length <= 32 &&
+        rows.every(
+          (r) =>
+            children(r, "tc").length === children(rows[0], "tc").length &&
+            children(r, "tc").every((c) => children(c, "p").length),
+        ) &&
+        !["gridSpan", "vMerge", "tbl"].some((t) => el.getElementsByTagNameNS(ns, t).length)
+      ) {
+        blocks.push({
+          type: "table",
+          content: rows.map((row) => ({
+            type: "tableRow",
+            content: children(row, "tc").map((cell) => ({
+              type: child(child(row, "trPr"), "tblHeader") ? "tableHeader" : "tableCell",
+              content: children(cell, "p").map(paragraph),
+            })),
+          })),
+        });
+        last = "";
+        continue;
+      }
       warnings.add("Tables converted to paragraphs in reading order.");
       for (const p of Array.from(el.getElementsByTagNameNS(ns, "p"))) blocks.push(paragraph(p));
       last = "";
       continue;
     }
     if (el.localName !== "p") throw Error("Unsupported Word layout. Save a simpler copy first.");
+    const standalone = !el.getElementsByTagNameNS(ns, "t").length;
+    if (
+      Array.from(el.getElementsByTagNameNS(ns, "br")).some(
+        (b) => b.getAttributeNS(ns, "type") === "page",
+      )
+    ) {
+      if (standalone) {
+        blocks.push({ type: "pageBreak" });
+        last = "";
+        continue;
+      }
+      warnings.add("Check inline page breaks against the original.");
+    }
+    const pictures = el.getElementsByTagNameNS("*", "blip");
+    if (pictures.length) {
+      const src = media.get(target(pictures[0], "embed"));
+      const size = el.getElementsByTagNameNS("*", "extent")[0];
+      const w = Number(size?.getAttribute("cx")) / 9525,
+        h = Number(size?.getAttribute("cy")) / 9525;
+      if (standalone && pictures.length === 1 && src && w > 0 && h > 0) {
+        const scale = Math.min(1, 480 / w, 560 / h);
+        blocks.push({
+          type: "image",
+          attrs: {
+            src,
+            width: Math.max(1, Math.round(w * scale)),
+            height: Math.max(1, Math.round(h * scale)),
+            alt: "Imported picture",
+            title: null,
+          },
+        });
+        last = "";
+        continue;
+      }
+      warnings.add("Some pictures were omitted.");
+    }
     const node = paragraph(el);
     const list = child(child(el, "pPr"), "numPr");
     const id = value(list, "numId");
@@ -156,5 +239,29 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     });
   }
   if (!body.getElementsByTagNameNS(ns, "t").length) throw Error("No editable text found.");
-  return { body: draftBody.parse({ type: "doc", content: blocks }), warnings: [...warnings] };
+  const section = child(body, "sectPr");
+  const margin = Number(child(section, "pgMar")?.getAttributeNS(ns, "top")) / 15;
+  const head = xml.get(target(child(section, "headerReference")));
+  const foot = xml.get(target(child(section, "footerReference")));
+  const numbers = Array.from(foot?.getElementsByTagNameNS(ns, "instrText") ?? []).some(
+    (t) => t.textContent?.trim() === "PAGE",
+  );
+  function label(part?: Element) {
+    let text = "";
+    for (const run of Array.from(part?.getElementsByTagNameNS(ns, "r") ?? [])) {
+      if (child(run, "fldChar")) break;
+      if (!child(child(run, "rPr"), "vanish")) text += child(run, "t")?.textContent ?? "";
+    }
+    return text.trim().slice(0, 60);
+  }
+  const layout = {
+    header: label(head),
+    footer: label(foot),
+    numbers,
+    margin: [48, 72, 96].includes(margin) ? margin : 96,
+  };
+  return {
+    body: draftBody.parse({ type: "doc", attrs: { layout }, content: blocks }),
+    warnings: [...warnings],
+  };
 }

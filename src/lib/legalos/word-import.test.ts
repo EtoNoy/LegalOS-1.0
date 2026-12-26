@@ -51,9 +51,9 @@ it("round trips Word headings, colours, lists and direct formatting", async () =
   for (const v of ["Georgia", "14pt", "#123456", "highlight", "bold", "Legal & Co"])
     expect(JSON.stringify(result.body)).toContain(v);
 });
-it("flattens tables with warning", () => {
+it("preserves editable table cells", () => {
   const out = importWord(zip("<w:tbl><w:tr><w:tc>" + para + "</w:tc></w:tr></w:tbl>"));
-  expect(out.warnings[0]).toContain("Tables");
+  expect(out.body.content[0]?.type).toBe("table");
   expect(JSON.stringify(out.body)).toContain("A & B");
 });
 it.each(["del", "ins", "instrText", "txbxContent", "altChunk"])("rejects unsupported %s", (tag) =>
@@ -67,4 +67,33 @@ it("rejects malformed archives, oversized expanded stories and macros", () => {
     zip(para + " ".repeat(4000000)),
   ])
     expect(() => importWord(data)).toThrow();
+});
+it("round trips page settings, a manual break and embedded JPEG without external requests", async () => {
+  const layout = { header: "Private", footer: "Firm", numbers: true, margin: 72 };
+  const attrs = {
+    src: "data:image/jpeg;base64,/9j/2Q==",
+    width: 24,
+    height: 16,
+    title: null,
+    alt: "Example",
+  };
+  const file = wordFile(
+    {
+      type: "doc",
+      attrs: { layout },
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Test" }] },
+        { type: "pageBreak" },
+        { type: "image", attrs },
+      ],
+    },
+    "Example",
+  );
+  const result = importWord(new Uint8Array(await Packer.toBuffer(file)));
+  expect(result.body.attrs?.layout).toEqual(layout);
+  expect(result.body.content[1]?.type).toBe("pageBreak");
+  expect(result.body.content[2]).toMatchObject({
+    type: "image",
+    attrs: { src: attrs.src, width: 24, height: 16 },
+  });
 });

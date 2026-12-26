@@ -1,8 +1,9 @@
+import { DraftPages } from "./draft-pages";
 import { DraftTools } from "./draft-tools";
 import { Highlighter, Subscript, Superscript } from "lucide-react";
 import { reviewed, type Picked } from "@/lib/legalos/draft-evidence";
 import { useState, type ReactNode } from "react";
-import { useEditorState, type Editor, EditorContent } from "@tiptap/react";
+import { useEditorState, type Editor } from "@tiptap/react";
 import {
   Undo2,
   Redo2,
@@ -296,17 +297,8 @@ export function DraftCanvas({
       )}
       {error && <p role="alert">{error}</p>}
       <div className={"draft-split" + (panel ? "" : " wide")}>
-        <div className="draft-scroll">
-          {ruler && (
-            <div className="paper-ruler" aria-hidden="true" style={{ zoom: zoom / 100 }}>
-              {Array.from({ length: 17 }, (_, i) => (
-                <span key={i}>{i}</span>
-              ))}
-            </div>
-          )}
-          <div className="draft-paper" style={{ zoom: zoom / 100 }}>
-            <EditorContent editor={editor} className="legal-paper" />
-          </div>
+        <div className="page-work">
+          <DraftPages editor={editor} zoom={zoom} ruler={ruler} />
         </div>
         <section className="draft-panel" hidden={!panel}>
           <nav aria-label="Drafting tools">

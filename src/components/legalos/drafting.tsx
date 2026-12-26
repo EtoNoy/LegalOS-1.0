@@ -1,3 +1,4 @@
+import { pageExtensions, setLayout } from "./page-layout";
 import { ParagraphLayout } from "./draft-tools";
 import { Color } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
@@ -269,6 +270,7 @@ export function WritingDesk({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      ...pageExtensions,
       ParagraphLayout,
       Color,
       Highlight,
@@ -286,7 +288,10 @@ export function WritingDesk({
         codeBlock: false,
         horizontalRule: false,
         blockquote: false,
-        trailingNode: false,
+        trailingNode: {
+          node: "paragraph",
+          notAfter: ["paragraph", "heading", "orderedList", "bulletList"],
+        },
       }),
     ],
     content: initial.body as JSONContent,
@@ -447,6 +452,7 @@ export function WritingDesk({
               disabled={dirty || state !== "ready"}
               onClick={() => {
                 editor.commands.setContent(history.body as JSONContent);
+                setLayout(editor, history.body.attrs?.layout ?? null);
                 setTitle(history.title);
                 setChange((n) => n + 1);
                 setHistory(undefined);

@@ -1,5 +1,14 @@
 import {
   AlignmentType,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  ImageRun,
+  PageBreak,
+  Header,
+  Footer,
+  PageNumber,
   Document,
   HeadingLevel,
   Paragraph,
@@ -12,7 +21,9 @@ import { draftBody } from "./drafts";
 
 export function wordFile(raw: JSONContent, title: string) {
   const body = draftBody.parse(raw);
-  const children: Paragraph[] = [];
+  const children: (Paragraph | Table)[] = [];
+  const layout = body.attrs?.layout;
+  const margin = (layout?.margin ?? 96) * 15;
   const config: {
     reference: string;
     levels: { level: number; format: typeof LevelFormat.DECIMAL; text: string; start: number }[];
@@ -22,7 +33,53 @@ export function wordFile(raw: JSONContent, title: string) {
     depth = 0,
     numbering?: { reference: string; level: number },
     bullet = false,
+    output: (Paragraph | Table)[] = children,
   ) {
+    if (node.type === "pageBreak") {
+      output.push(new Paragraph({ children: [new PageBreak()] }));
+      return;
+    }
+    if (node.type === "image") {
+      const a = node.attrs!;
+      const data = Uint8Array.from(atob(a["src"].split(",")[1]), (c) => c.charCodeAt(0));
+      output.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new ImageRun({
+              data,
+              type: "jpg",
+              altText: { name: "Picture", title: "Picture", description: a["alt"] },
+              transformation: { width: a["width"], height: a["height"] },
+            }),
+          ],
+        }),
+      );
+      return;
+    }
+    if (node.type === "table") {
+      output.push(
+        new Table({
+          width: { type: WidthType.PERCENTAGE, size: 100 },
+          rows: node.content!.map(
+            (row) =>
+              new TableRow({
+                children: row.content!.map((cell) => {
+                  const inner: (Paragraph | Table)[] = [];
+                  cell.content!.forEach((child) => visit(child, 0, undefined, false, inner));
+                  return new TableCell({
+                    children: inner,
+                    ...(cell.type === "tableHeader" ? { shading: { fill: "EDF2F2" } } : {}),
+                  });
+                }),
+                tableHeader: row.content!.every((cell) => cell.type === "tableHeader"),
+                cantSplit: true,
+              }),
+          ),
+        }),
+      );
+      return;
+    }
     if (node.type === "orderedList" || node.type === "bulletList") {
       const reference = "list" + config.length;
       const ordered = node.type === "orderedList";
@@ -45,6 +102,7 @@ export function wordFile(raw: JSONContent, title: string) {
             depth + 1,
             ordered && !i ? { reference, level: depth } : undefined,
             !ordered && !i,
+            output,
           ),
         );
       return;
@@ -75,7 +133,7 @@ export function wordFile(raw: JSONContent, title: string) {
         ...(mark("underline") ? { underline: {} } : {}),
       });
     });
-    children.push(
+    output.push(
       new Paragraph({
         children: runs ?? [],
         alignment:
@@ -105,10 +163,47 @@ export function wordFile(raw: JSONContent, title: string) {
     numbering: { config },
     sections: [
       {
+        ...(layout?.header
+          ? { headers: { default: new Header({ children: [new Paragraph(layout.header)] }) } }
+          : {}),
+        ...(layout?.footer || layout?.numbers
+          ? {
+              footers: {
+                default: new Footer({
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new TextRun(layout.footer),
+                        ...(layout.numbers
+                          ? [
+                              new TextRun({
+                                children: [
+                                  "   ",
+                                  PageNumber.CURRENT,
+                                  " / ",
+                                  PageNumber.TOTAL_PAGES,
+                                ],
+                              }),
+                            ]
+                          : []),
+                      ],
+                    }),
+                  ],
+                }),
+              },
+            }
+          : {}),
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 },
+            margin: {
+              top: margin,
+              bottom: margin,
+              left: margin,
+              right: margin,
+              header: Math.round(margin / 3),
+              footer: Math.round(margin / 3),
+            },
           },
         },
         children,
