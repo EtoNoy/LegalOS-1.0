@@ -1,3 +1,4 @@
+vi.mock("@/lib/legalos/ai/search.functions", () => ({ loadGraph: vi.fn() }));
 import { afterEach, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { WritingDesk } from "./drafting";
@@ -104,4 +105,38 @@ it("rejects an outdated proposal after intervening edits", async () => {
   fireEvent.click(apply);
   expect(screen.getByRole("alert")).toHaveTextContent("draft changed");
   expect(el).toHaveTextContent("Recent");
+});
+
+it("persists real formatting and lists, then updates outline and word count", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.selectAll();
+  fireEvent.change(screen.getByLabelText("Font family"), { target: { value: "Georgia" } });
+  fireEvent.change(screen.getByLabelText("Font size"), { target: { value: "14pt" } });
+  fireEvent.click(screen.getByLabelText("Align center"));
+  fireEvent.click(screen.getByLabelText("Numbered list"));
+  expect(el.querySelector("ol")).toBeTruthy();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Save"));
+  await screen.findByText("Saved · v3");
+  const body = JSON.stringify(save.mock.calls[0]![0].data.body);
+  for (const part of ["orderedList", "center", "Georgia", "14pt"]) expect(body).toContain(part);
+  fireEvent.click(screen.getByLabelText("Numbered list"));
+  fireEvent.change(screen.getByLabelText("Paragraph style"), { target: { value: "1" } });
+  fireEvent.click(screen.getByText("Outline"));
+  expect(await screen.findByRole("button", { name: "Original letter" })).toBeVisible();
+  expect(screen.getByText("2 words")).toBeVisible();
+});
+
+it("saves with the platform shortcut and toggles the side panel", async () => {
+  await desk();
+  fireEvent.click(screen.getByLabelText("Toggle side panel"));
+  expect(screen.getByText("Assistant")).not.toBeVisible();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "Revised" } });
+  fireEvent.keyDown(window, { key: "s", metaKey: true });
+  await screen.findByText("Saved · v3");
+  expect(save).toHaveBeenCalledTimes(1);
 });

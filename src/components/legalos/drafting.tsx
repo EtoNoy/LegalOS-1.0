@@ -1,7 +1,13 @@
+import { TextStyle, FontFamily, FontSize } from "@tiptap/extension-text-style";
+import TextAlign from "@tiptap/extension-text-align";
+import { BriefcaseBusiness, ChevronRight, Search, FileText } from "lucide-react";
+import { DraftCanvas } from "./draft-ribbon";
+import { Starters } from "./draft-starters";
+import { starters, startDocument } from "@/lib/legalos/draft-templates";
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
+import { useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Button } from "@/components/ui/button";
 import { useFirm } from "./firm-context";
@@ -11,18 +17,23 @@ import { draftBody, type DraftBody, type Head } from "@/lib/legalos/drafts";
 import "./drafting.css";
 
 type Scope = { firmId: string; matterId: string };
-const blank: DraftBody = { type: "doc", content: [{ type: "paragraph" }] };
-export function Drafting({ matter }: { matter: string | undefined }) {
+export function Drafting({
+  matter,
+  start,
+}: {
+  matter: string | undefined;
+  start: number | undefined;
+}) {
   const { firm, role, userId } = useFirm();
   if (!firm || !(role === "owner" || role === "solicitor"))
     return <p>Choose a firm with owner or solicitor access to draft documents.</p>;
   return (
-    <div key={[userId, firm.id, matter].join("-")} className="space-y-4">
+    <div key={[userId, firm.id, matter, start].join("-")} className="draft-home">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Drafting</h2>
           <p className="text-sm text-muted-foreground">
-            Working copies are shared with authorised matter lawyers and owners.
+            Create a document or pick up where you left off.
           </p>
         </div>
         {matter && (
@@ -31,11 +42,16 @@ export function Drafting({ matter }: { matter: string | undefined }) {
           </Link>
         )}
       </header>
-      {matter ? <Library firmId={firm.id} matterId={matter} /> : <Picker firmId={firm.id} />}
+      {matter ? (
+        <Library firmId={firm.id} matterId={matter} start={start} />
+      ) : (
+        <Picker firmId={firm.id} />
+      )}
     </div>
   );
 }
 function Picker({ firmId }: { firmId: string }) {
+  const [selected, select] = useState<number>();
   const list = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<Awaited<ReturnType<typeof list>>>();
@@ -62,36 +78,67 @@ function Picker({ firmId }: { firmId: string }) {
     };
   }, [firmId, offset, search, list]);
   return (
-    <section className="rounded-xl border bg-card p-5 space-y-3">
-      <h3 className="font-semibold">Choose a matter</h3>
-      <input
-        className="field w-full"
-        type="search"
-        aria-label="Find a matter"
-        placeholder="Search by client, reference or matter"
-        value={search}
-        maxLength={200}
-        onChange={(e) => {
-          setOffset(0);
-          setSearch(e.target.value);
+    <section>
+      <h3>Start a document</h3>
+      <Starters
+        selected={selected}
+        choose={(i) => {
+          select(i);
+          document.getElementById("draft-find")?.focus();
         }}
       />
-      {error
-        ? "Unable to load matters."
-        : !page
-          ? "Loading matters…"
-          : !page.matters.length
-            ? "No matching matters."
-            : page.matters.map((m) => (
-                <Link
-                  key={m.id}
-                  className="block border-t pt-3 text-link"
-                  to="/drafting"
-                  search={{ matter: m.id }}
-                >
-                  {m.reference} · {m.title}
-                </Link>
-              ))}
+      <div className="draft-picker">
+        <div className="draft-find">
+          <h3>
+            {selected === undefined
+              ? "Browse matters"
+              : "Choose a matter · " + starters[selected]?.[0]}
+          </h3>
+          {selected !== undefined && <button onClick={() => select(undefined)}>Cancel</button>}
+          <label>
+            <Search size={16} />
+            <input
+              id="draft-find"
+              className="field w-full"
+              type="search"
+              aria-label="Find a matter"
+              placeholder="Search by client, reference or matter"
+              value={search}
+              maxLength={200}
+              onChange={(e) => {
+                setOffset(0);
+                setSearch(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+        <div className="draft-rows">
+          {error
+            ? "Unable to load matters."
+            : !page
+              ? "Loading matters…"
+              : !page.matters.length
+                ? "No matching matters."
+                : page.matters.map((m) => (
+                    <Link
+                      key={m.id}
+                      className="draft-row"
+                      to="/drafting"
+                      search={{ matter: m.id, start: selected }}
+                    >
+                      <BriefcaseBusiness size={19} />
+                      <span>
+                        <strong>{m.title}</strong>
+                        <small>
+                          {[m.reference, m.practice_area].filter(Boolean).join(" · ") || "Matter"}
+                        </small>
+                      </span>
+                      <em>{selected === undefined ? "View drafts" : "Create draft"}</em>
+                      <ChevronRight size={17} />
+                    </Link>
+                  ))}
+        </div>
+      </div>
       {offset > 0 && (
         <Button variant="outline" onClick={() => setOffset(offset - 20)}>
           Previous
@@ -106,11 +153,13 @@ function Picker({ firmId }: { firmId: string }) {
   );
 }
 type Working = { id: string; revision: number; title: string; body: DraftBody };
-function Library(scope: Scope) {
+function Library({ start, ...scope }: Scope & { start: number | undefined }) {
   const read = useServerFn(readWorkingDraft);
   const [heads, setHeads] = useState<Head[]>([]);
   const [destination, setDestination] = useState<string | null>(null);
-  const [current, setCurrent] = useState<Working>();
+  const [current, setCurrent] = useState<Working | undefined>(() =>
+    start === undefined ? undefined : startDocument(start),
+  );
   const [status, setStatus] = useState("Loading drafts…");
   const [reload, setReload] = useState(0);
   const [label, setLabel] = useState("");
@@ -146,7 +195,10 @@ function Library(scope: Scope) {
   if (status) return <p role="status">{status}</p>;
   return (
     <section className="space-y-3">
-      <h3 className="font-medium break-words">{label}</h3>
+      <div className="draft-matter">
+        <BriefcaseBusiness size={16} />
+        {label}
+      </div>
       {current ? (
         <WritingDesk
           scope={scope}
@@ -158,37 +210,24 @@ function Library(scope: Scope) {
           }}
         />
       ) : (
-        <div className="rounded-xl border bg-card p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold">Matter drafts</h3>
-            <Button
-              onClick={() =>
-                setCurrent({
-                  id: crypto.randomUUID(),
-                  title: "Untitled draft",
-                  revision: 0,
-                  body: blank,
-                })
-              }
-            >
-              New draft
-            </Button>
+        <div>
+          <h3>Start a document</h3>
+          <Starters choose={(i) => setCurrent(startDocument(i))} />
+          <div className="draft-picker">
+            <h3>Recent drafts</h3>
+            {!heads.length && (
+              <p>Start a new draft to write from scratch or generate a proposal with AI.</p>
+            )}
+            {heads.map((h) => (
+              <button className="draft-row" key={h.draft} onClick={() => open(h.draft)}>
+                <FileText size={18} />
+                <strong>{h.title}</strong>
+                <span className="text-sm text-muted-foreground">
+                  Version {h.revision} · {new Date(h.saved).toLocaleString("en-AU")}
+                </span>
+              </button>
+            ))}
           </div>
-          {!heads.length && (
-            <p>Start a new draft to write from scratch or generate a proposal with AI.</p>
-          )}
-          {heads.map((h) => (
-            <button
-              className="w-full text-left border-t pt-3 block"
-              key={h.draft}
-              onClick={() => open(h.draft)}
-            >
-              <strong className="block break-words">{h.title}</strong>
-              <span className="text-sm text-muted-foreground">
-                Version {h.revision} · {new Date(h.saved).toLocaleString("en-AU")}
-              </span>
-            </button>
-          ))}
         </div>
       )}
     </section>
@@ -220,13 +259,14 @@ export function WritingDesk({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      TextStyle,
+      FontFamily,
+      FontSize,
+      TextAlign.configure({ types: ["paragraph", "heading"] }),
       StarterKit.configure({
         heading: { levels: [1, 2] },
         link: false,
-        bulletList: false,
-        orderedList: false,
-        listItem: false,
-        listKeymap: false,
+
         code: false,
         codeBlock: false,
         horizontalRule: false,
@@ -236,6 +276,12 @@ export function WritingDesk({
     ],
     content: initial.body as JSONContent,
     editorProps: {
+      transformPastedHTML: (html) => {
+        const d = new DOMParser().parseFromString(html, "text/html");
+        d.querySelectorAll("[style]").forEach((el) => el.removeAttribute("style"));
+        return d.body.innerHTML;
+      },
+
       attributes: { "aria-label": "Draft content", role: "textbox", "aria-multiline": "true" },
     },
     onUpdate: () => setChange((n) => n + 1),
@@ -278,6 +324,16 @@ export function WritingDesk({
   const persistRef = useRef(persist);
   persistRef.current = persist;
   useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (state !== "conflict" && (dirty || revision === 0)) void persistRef.current();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [dirty, state, revision]);
+  useEffect(() => {
     if (!dirty || state !== "ready" || !title.trim()) return;
     const t = setTimeout(() => void persistRef.current(), 1800);
     return () => clearTimeout(t);
@@ -294,8 +350,8 @@ export function WritingDesk({
   }
   if (!editor) return <p>Starting editor…</p>;
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-center">
+    <div className="draft-desk">
+      <div className="draft-title">
         <Button
           variant="outline"
           size="sm"
@@ -351,11 +407,9 @@ export function WritingDesk({
             {history.title} · v{history.revision}
           </strong>
           <div className="whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
-            {history.body.content
-              .map((block) =>
-                block.content?.map((n) => (n.type === "text" ? n.text : "\n")).join(""),
-              )
-              .join("\n")}
+            {editor.schema
+              .nodeFromJSON(history.body)
+              .textBetween(0, editor.schema.nodeFromJSON(history.body).content.size, "\n")}
           </div>
           <div className="flex flex-wrap gap-2">
             {history.revision > 1 && (
@@ -385,30 +439,9 @@ export function WritingDesk({
           </div>
         </section>
       )}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem] items-start">
-        <div className="rounded-xl overflow-hidden border bg-card min-w-0">
-          <div className="flex flex-wrap items-center gap-1 border-b bg-muted/40 p-2">
-            {(
-              [
-                ["Heading", () => editor.chain().focus().toggleHeading({ level: 1 }).run()],
-                ["Subheading", () => editor.chain().focus().toggleHeading({ level: 2 }).run()],
-                ["Bold", () => editor.chain().focus().toggleBold().run()],
-                ["Italic", () => editor.chain().focus().toggleItalic().run()],
-                ["Underline", () => editor.chain().focus().toggleUnderline().run()],
-                ["Strike", () => editor.chain().focus().toggleStrike().run()],
-                ["Undo", () => editor.chain().focus().undo().run()],
-                ["Redo", () => editor.chain().focus().redo().run()],
-              ] as const
-            ).map(([label, act]) => (
-              <Button size="sm" variant="ghost" key={label} onClick={act}>
-                {label}
-              </Button>
-            ))}
-          </div>
-          <EditorContent editor={editor} className="legal-paper" />
-        </div>
+      <DraftCanvas editor={editor} title={title} scope={scope} ai={!!destination}>
         <Assistant editor={editor} scope={scope} destination={destination} />
-      </div>
+      </DraftCanvas>
     </div>
   );
 }

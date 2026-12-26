@@ -42,7 +42,10 @@ export function Workspace({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const showSamplePages = pathname === '/sample' || navigation.some(item => item.group === 'preview' && item.path === pathname);
   const current = navigation.find(item => item.path === pathname)?.title ?? 'Today';
-  const [collapsed, setCollapsed] = useState(false);
+  const [regularSidebar, setRegularSidebar] = useState(false);
+  const [draftSidebar, setDraftSidebar] = useState(true);
+  const collapsed = pathname === '/drafting' ? draftSidebar : regularSidebar;
+  const setCollapsed = pathname === '/drafting' ? setDraftSidebar : setRegularSidebar;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {

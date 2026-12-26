@@ -1,30 +1,94 @@
 import { z } from "zod";
+export const fonts = [
+  "Times New Roman",
+  "Georgia",
+  "Arial",
+  "Calibri",
+  "Cambria",
+  "Verdana",
+] as const;
+export const sizes = [
+  "9pt",
+  "10pt",
+  "11pt",
+  "12pt",
+  "14pt",
+  "16pt",
+  "18pt",
+  "20pt",
+  "24pt",
+  "28pt",
+  "32pt",
+] as const;
+const style = z.strictObject({
+  type: z.literal("textStyle"),
+  attrs: z.strictObject({ fontFamily: z.enum(fonts).nullish(), fontSize: z.enum(sizes).nullish() }),
+});
 const inline = z.union([
   z.strictObject({
     type: z.literal("text"),
     text: z.string().min(1),
     marks: z
-      .array(z.strictObject({ type: z.enum(["bold", "italic", "underline", "strike"]) }))
-      .max(4)
+      .array(
+        z.union([
+          z.strictObject({ type: z.enum(["bold", "italic", "underline", "strike"]) }),
+          style,
+        ]),
+      )
+      .max(5)
       .optional(),
   }),
   z.strictObject({ type: z.literal("hardBreak") }),
 ]);
 const line = z.array(inline).optional();
+const align = { textAlign: z.enum(["left", "center", "right", "justify"]).nullish() };
+const paragraph = z.strictObject({
+  type: z.literal("paragraph"),
+  attrs: z.strictObject(align).optional(),
+  content: line,
+});
+const heading = z.strictObject({
+  type: z.literal("heading"),
+  attrs: z.strictObject({ ...align, level: z.union([z.literal(1), z.literal(2)]) }),
+  content: line,
+});
+type List = {
+  type: "bulletList" | "orderedList";
+  attrs?: { start: number; type?: string | null | undefined } | undefined;
+  content: { type: "listItem"; content: (z.infer<typeof paragraph> | List)[] }[];
+};
+function list(depth: number): z.ZodType<List> {
+  const child = depth > 0 ? z.union([paragraph, z.lazy(() => list(depth - 1))]) : paragraph;
+  const items = z
+    .array(
+      z.strictObject({
+        type: z.literal("listItem"),
+        content: z
+          .array(child)
+          .min(1)
+          .refine((v) => v[0]?.type === "paragraph"),
+      }),
+    )
+    .min(1);
+  return z.union([
+    z.strictObject({
+      type: z.literal("orderedList"),
+      attrs: z
+        .strictObject({
+          start: z.int().min(0).max(999999),
+          type: z.enum(["1", "a", "A", "i", "I"]).nullish(),
+        })
+        .optional(),
+      content: items,
+    }),
+    z.strictObject({ type: z.literal("bulletList"), content: items }),
+  ]);
+}
 export const draftBody = z
   .strictObject({
     type: z.literal("doc"),
     content: z
-      .array(
-        z.union([
-          z.strictObject({ type: z.literal("paragraph"), content: line }),
-          z.strictObject({
-            type: z.literal("heading"),
-            attrs: z.strictObject({ level: z.union([z.literal(1), z.literal(2)]) }),
-            content: line,
-          }),
-        ]),
-      )
+      .array(z.union([paragraph, heading, list(8)]))
       .min(1)
       .max(3000),
   })
