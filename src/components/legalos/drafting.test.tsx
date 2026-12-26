@@ -220,3 +220,39 @@ it("saves layout-only edits in the current draft revision", async () => {
     margin: 72,
   });
 });
+
+vi.mock("./firm-context", () => ({
+  useFirm: () => ({ firm: { id: scope.firmId }, role: "solicitor", userId: "tester" }),
+}));
+it("previews an outline before choosing a matter and resets to browsing", async () => {
+  const { Drafting } = await import("./drafting");
+  render(<Drafting matter={undefined} start={undefined} />);
+  fireEvent.click(screen.getByLabelText("Preview Letter of advice"));
+  expect(screen.getByText("Our advice")).toBeVisible();
+  fireEvent.click(screen.getByText("Use template"));
+  expect(screen.getByLabelText("Find a matter")).toHaveFocus();
+  expect(screen.getByText("Choose a matter for Letter of advice")).toBeVisible();
+  fireEvent.click(screen.getByText("Find drafts"));
+  expect(screen.getByText("Find drafts by matter")).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+});
+it("sorts and filters the open matter's drafts without fetching document bodies", async () => {
+  const { Drafting } = await import("./drafting");
+  load.mockResolvedValueOnce({
+    matter: "Example",
+    heads: ["Witness note", "Advice"].map((title) => ({
+      title,
+      draft: title,
+      revision: 1,
+      saved: "2026-10-01",
+    })),
+  });
+  render(<Drafting matter={scope.matterId} start={undefined} />);
+  await screen.findByText("Witness note");
+  fireEvent.change(screen.getByLabelText("Sort drafts"), { target: { value: "title" } });
+  expect(document.querySelector(".draft-row strong")).toHaveTextContent("Advice");
+  fireEvent.change(screen.getByLabelText("Search drafts"), { target: { value: "NOTE" } });
+  expect(document.querySelector(".draft-row strong")).toHaveTextContent("Witness note");
+  expect(document.querySelectorAll(".draft-row")).toHaveLength(1);
+  expect(load).toHaveBeenCalledTimes(1);
+});

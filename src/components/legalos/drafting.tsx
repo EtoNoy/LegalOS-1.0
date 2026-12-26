@@ -11,7 +11,7 @@ import { TextStyle, FontFamily, FontSize } from "@tiptap/extension-text-style";
 import TextAlign from "@tiptap/extension-text-align";
 import { BriefcaseBusiness, ChevronRight, Search, FileText } from "lucide-react";
 import { DraftCanvas } from "./draft-ribbon";
-import { Starters } from "./draft-starters";
+import { StartBanner, Starters } from "./draft-starters";
 import { starters, startDocument } from "@/lib/legalos/draft-templates";
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -38,19 +38,21 @@ export function Drafting({
     return <p>Choose a firm with owner or solicitor access to draft documents.</p>;
   return (
     <div key={[userId, firm.id, matter, start].join("-")} className="draft-home">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Drafting</h2>
-          <p className="text-sm text-muted-foreground">
-            Create a document or pick up where you left off.
-          </p>
-        </div>
-        {matter && (
-          <Link to="/drafting" search={{}} className="text-link">
-            Change matter
-          </Link>
-        )}
-      </header>
+      {matter && (
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold">Drafting</h2>
+            <p className="text-sm text-muted-foreground">
+              Create a document or pick up where you left off.
+            </p>
+          </div>
+          {matter && (
+            <Link to="/drafting" search={{}} className="text-link">
+              Change matter
+            </Link>
+          )}
+        </header>
+      )}
       {matter ? (
         <Library firmId={firm.id} matterId={matter} start={start} />
       ) : (
@@ -64,6 +66,7 @@ function Picker({ firmId }: { firmId: string }) {
   const list = useServerFn(getFirmMatterDirectory);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<Awaited<ReturnType<typeof list>>>();
+  const [retry, setRetry] = useState(0);
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -85,23 +88,23 @@ function Picker({ firmId }: { firmId: string }) {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [firmId, offset, search, list]);
+  }, [firmId, offset, search, list, retry]);
+  function pick(index: number | undefined) {
+    select(index);
+    const input = document.getElementById("draft-find");
+    input?.focus({ preventScroll: true });
+    input?.closest(".draft-picker")?.scrollIntoView?.({ block: "start" });
+  }
   return (
     <section>
-      <h3>Start a document</h3>
-      <Starters
-        selected={selected}
-        choose={(i) => {
-          select(i);
-          document.getElementById("draft-find")?.focus();
-        }}
-      />
+      <StartBanner choose={() => pick(0)} browse={() => pick(undefined)} />
+      <Starters selected={selected} choose={pick} />
       <div className="draft-picker">
         <div className="draft-find">
           <h3>
             {selected === undefined
-              ? "Browse matters"
-              : "Choose a matter · " + starters[selected]?.[0]}
+              ? "Find drafts by matter"
+              : "Choose a matter for " + starters[selected]?.[0]}
           </h3>
           {selected !== undefined && <button onClick={() => select(undefined)}>Cancel</button>}
           <label>
@@ -121,31 +124,53 @@ function Picker({ firmId }: { firmId: string }) {
             />
           </label>
         </div>
-        <div className="draft-rows">
-          {error
-            ? "Unable to load matters."
-            : !page
-              ? "Loading matters…"
-              : !page.matters.length
-                ? "No matching matters."
-                : page.matters.map((m) => (
-                    <Link
-                      key={m.id}
-                      className="draft-row"
-                      to="/drafting"
-                      search={{ matter: m.id, start: selected }}
-                    >
-                      <BriefcaseBusiness size={19} />
-                      <span>
-                        <strong>{m.title}</strong>
-                        <small>
-                          {[m.reference, m.practice_area].filter(Boolean).join(" · ") || "Matter"}
-                        </small>
-                      </span>
-                      <em>{selected === undefined ? "View drafts" : "Create draft"}</em>
-                      <ChevronRight size={17} />
-                    </Link>
-                  ))}
+        <div className="draft-rows" aria-live="polite">
+          {error ? (
+            <p role="alert">
+              Unable to load matters.{" "}
+              <Button variant="outline" onClick={() => setRetry((n) => n + 1)}>
+                Retry
+              </Button>
+            </p>
+          ) : !page ? (
+            "Loading matters…"
+          ) : !page.matters.length ? (
+            search ? (
+              <p>
+                No matching matters.{" "}
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setOffset(0);
+                    setSearch("");
+                  }}
+                >
+                  Clear search
+                </Button>
+              </p>
+            ) : (
+              "No matters available for drafting."
+            )
+          ) : (
+            page.matters.map((m) => (
+              <Link
+                key={m.id}
+                className="draft-row"
+                to="/drafting"
+                search={{ matter: m.id, start: selected }}
+              >
+                <BriefcaseBusiness size={19} />
+                <span>
+                  <strong>{m.title}</strong>
+                  <small>
+                    {[m.reference, m.practice_area].filter(Boolean).join(" · ") || "Matter"}
+                  </small>
+                </span>
+                <em>{selected === undefined ? "View drafts" : "Create draft"}</em>
+                <ChevronRight size={17} />
+              </Link>
+            ))
+          )}
         </div>
       </div>
       {offset > 0 && (
@@ -164,6 +189,8 @@ function Picker({ firmId }: { firmId: string }) {
 type Working = { id: string; revision: number; title: string; body: DraftBody };
 function Library({ start, ...scope }: Scope & { start: number | undefined }) {
   const read = useServerFn(readWorkingDraft);
+  const [query, setQuery] = useState("");
+  const [alphabetical, setAlphabetical] = useState(false);
   const [heads, setHeads] = useState<Head[]>([]);
   const [destination, setDestination] = useState<string | null>(null);
   const [current, setCurrent] = useState<Working | undefined>(() =>
@@ -201,7 +228,20 @@ function Library({ start, ...scope }: Scope & { start: number | undefined }) {
       setStatus("Draft unavailable. Check access and retry.");
     }
   }
-  if (status) return <p role="status">{status}</p>;
+  const matches = heads.filter((h) => h.title.toLowerCase().includes(query.trim().toLowerCase()));
+  if (alphabetical)
+    matches.sort((a, b) => a.title.localeCompare(b.title, "en-AU", { numeric: true }));
+  if (status)
+    return (
+      <p role="status">
+        {status}{" "}
+        {status.startsWith("Unable") || status.startsWith("Draft unavailable") ? (
+          <Button variant="outline" onClick={() => setReload((n) => n + 1)}>
+            Retry
+          </Button>
+        ) : null}
+      </p>
+    );
   return (
     <section className="space-y-3">
       <div className="draft-matter">
@@ -214,21 +254,58 @@ function Library({ start, ...scope }: Scope & { start: number | undefined }) {
           initial={current}
           destination={destination}
           close={() => {
+            setQuery("");
             setCurrent(undefined);
             setReload((n) => n + 1);
           }}
         />
       ) : (
         <div>
-          <ImportWord open={setCurrent} />
-          <h3>Start a document</h3>
+          <div className="library-actions">
+            <Button onClick={() => setCurrent(startDocument(0))}>Blank document</Button>
+            <ImportWord open={setCurrent} />
+          </div>
           <Starters choose={(i) => setCurrent(startDocument(i))} />
           <div className="draft-picker">
-            <h3>Recent drafts</h3>
+            <div className="draft-find">
+              <h3>Saved drafts ({heads.length})</h3>
+              {heads.length > 0 && (
+                <>
+                  <label>
+                    <Search size={16} />
+                    <input
+                      className="field"
+                      type="search"
+                      aria-label="Search drafts"
+                      placeholder="Search draft titles"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    className="field"
+                    aria-label="Sort drafts"
+                    value={alphabetical ? "title" : "recent"}
+                    onChange={(e) => setAlphabetical(e.target.value === "title")}
+                  >
+                    <option value="recent">Last edited</option>
+                    <option value="title">Title A–Z</option>
+                  </select>
+                </>
+              )}
+            </div>
+            {heads.length > 0 && !matches.length && (
+              <p>
+                No matching drafts.{" "}
+                <Button variant="outline" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              </p>
+            )}
             {!heads.length && (
               <p>Start a new draft to write from scratch or generate a proposal with AI.</p>
             )}
-            {heads.map((h) => (
+            {matches.map((h) => (
               <button className="draft-row" key={h.draft} onClick={() => open(h.draft)}>
                 <FileText size={18} />
                 <strong>{h.title}</strong>
