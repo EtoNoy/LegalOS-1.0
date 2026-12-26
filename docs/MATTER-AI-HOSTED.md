@@ -170,3 +170,11 @@ Migration `20261226073113_persistent_intelligence.sql` materialises claims on pr
 The extractor recognises labelled lines such as “Witness: Alex Smith” and complete standalone statements such as “Alice Smith represents Casey Jones.” It expects two two-part names and one supported verb phrase. It does not infer identity across records or promote OCR to a fact. Review original context, including qualifications outside the excerpt. Updating the extraction logic requires a forward migration that recomputes stored values for existing rows.
 
 Strict provider statements must preserve numeric tokens in the quotation. Values written out in words, units, attribution and meaning still need human checks. The legacy JSON and local loopback paths do not enforce structured findings.
+
+## Evidence graph and solicitor review
+
+Migration `20261226080545_evidence_graph.sql` backfills eligible claims and publishes new edges transactionally when a versioned job becomes ready. The source document or an explicit subject points to a value through the extracted predicate. A mention is scoped to its source. Following a name searches text across accessible files and corrections without merging people.
+
+In Matter AI choose **Open evidence graph**. Review the original source first. Only the solicitor role can confirm a decision. Approve original refers to the extracted text even after a correction. Correct value replaces only the target in the review panel. Reject an incorrect subject or predicate. The original quote is retained. Decisions belong to the matter, visible to authorised solicitors and owners. Refresh after updates or an uncertain save. A changed revision requires a fresh review.
+
+The graph shows 25 links per page. Include superseded evidence to inspect earlier generations and see when they were retired. Each link displays up to 50 recent decisions. Re-indexing never transfers approval. Historical visibility requires an accessible document in the same matter and a retained available version. Archiving hides the links and physical deletion of source rows cascades to graph history. Establish legal retention requirements before real use. The graph does not change the source, normal AI retrieval, or the automatic briefing.

@@ -11,10 +11,10 @@
 Private threads, record summaries, issue assessments and briefing downloads are available for synthetic testing. The first engine upgrade adds strict provider findings with checked quotations and a filterable review of current indexed files. [Deployment and limits](MATTER-AI-HOSTED.md).
 
 1. **Engine reliability, now.** Strict findings now check numeric tokens and reject quotations clipped through numbers. Benchmark false conflicts, omissions, citation support and abstention with solicitor-labelled Australian matters. Verify an approved external model on synthetic data and enforce shared cost limits before expanding usage.
-2. **Matter intelligence, in progress.** Explicit labelled facts and relationship statements now persist with private excerpts and regenerate on evidence replacement. Next add solicitor confirmation, correction history and stale flags for retained decisions, then expand review beyond 12 eligible files and 1,024 excerpts. Keep OCR candidates separate until verified.
+2. **Matter intelligence, in progress.** The evidence graph stores directed claims by source revision. Solicitors can approve, reject and correct values. Evidence replacement retires prior links and preserves review history. Next add side-by-side version differences, explicit identity resolution and evidence-aware use of approved facts in briefs. Expand snapshot coverage beyond 12 files and 1,024 excerpts. Keep OCR separate until verified.
 3. **Intelligence workspace.** Connect each disputed fact and timeline item to its original page, outstanding checks and assigned tasks. Test signed-in desktop and mobile with restricted matters.
 4. **Australian legal research.** Secure source rights and verify jurisdiction, currency, treatment and paragraph references before offering authorities.
-5. **Drafting.** Assemble reviewable drafts from approved facts and verified authorities with tracked revisions and solicitor sign-off.
+5. **Drafting workspace, planned.** Add a Drafting tab inside each matter and a shortcut from the Document Centre. Start with a blank draft or firm precedent, generate or rewrite selected text alongside approved facts and source pages, then compare tracked revisions. Include autosave, stale-source warnings, solicitor sign-off, DOCX export and save back to the matter. Keep unverified legal authorities out of drafts.
 
 
 ## How to use the roadmap

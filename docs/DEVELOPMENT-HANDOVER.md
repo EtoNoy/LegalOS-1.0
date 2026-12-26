@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — Evidence graph and solicitor review
+
+Application commit `6aa289e57b46e6c94b328e53bcc54e30cc26112e`. Check Actions on the following documentation commit. MatterSearch now mounts EvidenceGraph. The graph schemas, server functions and authenticated RPCs support paginated source-specific links, explicit review confirmation, correction history and superseded evidence. The solicitor role alone can decide. Owner access is read-only. Replaced evidence needs a fresh decision. See [scope and retention](MATTER-AI-HOSTED.md#evidence-graph-and-solicitor-review).
+
+Applied `supabase/migrations/20261226080545_evidence_graph.sql` in synthetic Tokyo after isolated replay. Verified matching ledger, no anonymous RPC access and no direct member decision insert. No hosted staging project. A rolled-back publication returned two links under authenticated owner claims with review disabled. Verified no fixture rows remained. Existing hosted files contain no eligible links and the firm has only an owner. No hosted solicitor write or signed-in browser pass. No public release.
+
+Local checks passed including 1,026 tests across 173 files, TypeScript, lint, production build, replay of 120 migrations and 64 public security definer checks. ai-index.sql covers role denial, solicitor decisions, blank corrections, stale revisions, ethical walls, source replacement and retained history. EvidenceGraph tests cover permissions, filtering, version downloads, pagination, correction and failed saves.
+
+Next verify signed-in desktop and mobile with synthetic solicitor access and labelled evidence. Add version comparisons and explicit identity linking. Decisions do not yet govern automatic answers or briefs. The roadmap proposes a dedicated matter Drafting tab.
+
 ## 26 December 2026 (Sydney) — Stored evidence claims and numeric citation checks
 
 Application commit `72f301f05c861343cdc73484368ca4e4190f85c9`. Check Actions on the following documentation commit. The gateway and grounding validator now require numeric tokens in strict findings to appear in the cited quote and reject numbers clipped at quote boundaries. The intelligence server checks source lines, relationship direction and mixed index generations. MatterIntelligence lists relationships using the existing source download and filter controls.
