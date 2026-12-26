@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — Drafting workspace and contextual editing
+
+Application commit `e338f2e81a1752fa9a76d8e82d7b4c296dbc362c`. See Actions for the following documentation commit. The authenticated /drafting route is linked from the sidebar, matter workspace and Document Centre. TipTap supports headings, inline formatting and undo/redo. drafts.functions, drafts.server, schema validators and the AI gateway support shared working copies, autosave, revision restore, conflicting-save recovery and reviewable generation or single-paragraph rewrites. See [configuration and limits](MATTER-AI-HOSTED.md#drafting-workspace).
+
+Applied `supabase/migrations/20261226083331_drafting.sql` to synthetic Tokyo after local replay. Verified exact ledger, RLS, anonymous denial, no direct member reads and a rolled-back authenticated owner flow saving and reading two versions. No hosted staging project. Local checks passed for 1,038 tests across 175 files, TypeScript, lint, production build, 121 migrations and 66 security definer signatures. Database tests include restricted matters, cross-firm access, retries and competing versions.
+
+Updated the private chat worker and added check-drafting.ts. The initial local Qwen result invented a purchase and changed a request into an acknowledgement. Revised instructions and checks passed twice on the synthetic receipt letter and deadline-preserving rewrite. The existing conversation smoke check passed too. These fixtures cannot establish legal accuracy. No commercial calls, signed-in browser test or public deployment. Next verify signed-in desktop and mobile, add explicit verified-fact selection, DOCX export and controlled filing to Documents. Working copies are not filed evidence.
+
 ## 26 December 2026 (Sydney) — Evidence graph and solicitor review
 
 Application commit `6aa289e57b46e6c94b328e53bcc54e30cc26112e`. Check Actions on the following documentation commit. MatterSearch now mounts EvidenceGraph. The graph schemas, server functions and authenticated RPCs support paginated source-specific links, explicit review confirmation, correction history and superseded evidence. The solicitor role alone can decide. Owner access is read-only. Replaced evidence needs a fresh decision. See [scope and retention](MATTER-AI-HOSTED.md#evidence-graph-and-solicitor-review).

@@ -14,7 +14,7 @@ Private threads, record summaries, issue assessments and briefing downloads are 
 2. **Matter intelligence, in progress.** The evidence graph stores directed claims by source revision. Solicitors can approve, reject and correct values. Evidence replacement retires prior links and preserves review history. Next add side-by-side version differences, explicit identity resolution and evidence-aware use of approved facts in briefs. Expand snapshot coverage beyond 12 files and 1,024 excerpts. Keep OCR separate until verified.
 3. **Intelligence workspace.** Connect each disputed fact and timeline item to its original page, outstanding checks and assigned tasks. Test signed-in desktop and mobile with restricted matters.
 4. **Australian legal research.** Secure source rights and verify jurisdiction, currency, treatment and paragraph references before offering authorities.
-5. **Drafting workspace, planned.** Add a Drafting tab inside each matter and a shortcut from the Document Centre. Start with a blank draft or firm precedent, generate or rewrite selected text alongside approved facts and source pages, then compare tracked revisions. Include autosave, stale-source warnings, solicitor sign-off, DOCX export and save back to the matter. Keep unverified legal authorities out of drafts.
+5. **Drafting workspace, in progress.** The sidebar, matter navigation and Document Centre open a shared rich-text editor with autosave, revision restore, AI proposals and contextual rewriting. Next add explicit selection of approved facts with provenance, firm precedents and letterheads, tracked changes, stale-source warnings, solicitor sign-off, DOCX export and filing to the Document Centre. Keep unverified authorities out of drafts.
 
 
 ## How to use the roadmap
@@ -241,7 +241,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 Suggested order:
 1. [ ] Matter Q&A and matter summaries, with source links and explicit uncertainty.
-2. [ ] Legal Drafting Studio: editable drafts saved as document versions, firm templates, letterheads and drafting preferences.
+2. [x] Launch the Drafting workspace with editable matter drafts, independent version history and AI rewriting.
+   - [ ] Add filing as document versions, firm templates, letterheads and drafting preferences.
 3. [ ] Correspondence and email drafting, with review before sending.
 4. [ ] Document summaries, extraction and comparison.
 5. [ ] Chronologies, issue lists, missing-information checks and next-action suggestions.
