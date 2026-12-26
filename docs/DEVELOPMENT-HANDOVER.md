@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Evidence-linked drafting and solicitor review
+
+Application commit `cef1e101ea762a8236987f837476fd9a1806e568`. Check Actions on the following documentation commit. See [the review workflow](DRAFTING-EDITOR.md#review-a-working-copy). Changes cover drafting, draft-review, ribbon, tools, page layout, draft schema and server, evidence validation, gateway, diff dependency and tests. No SQL, Supabase or provider configuration changes. Deploy client and server together. Previous clients may reject the new optional source references in revision bodies.
+
+Local suite passed 1,069 tests in 178 files. The focused 25 tests also included the later history restoration regression. Final TypeScript, lint and production build passed. Chromium component fixtures at 1350, 390 and 320 px checked previews, exact quote navigation and unchanged text. Simulated provider tests covered rejecting invented excerpts. No signed-in hosted or live model verification. No production clearance.
+
+Next benchmark findings against solicitor-labelled matters and measure omissions. Verify access changes during review, stable claim lookup after graph pagination changes, paragraph-level attribution and confidentiality of Word exports. Current links apply to a whole draft and can be manually edited. Do not treat them as a tamper-proof audit trail. Reviews use a snapshot up to 5,000 characters. They can omit important risks. A quote match does not prove an AI conclusion.
+
 ## 27 December 2026 (Sydney) — Drafting home
 
 Application commit `27d93c6780eb3c6319073a308cca9c4db6e6768a`. Check Actions on the following documentation commit. drafting.tsx, draft-starters.tsx and drafting.css now separate blank creation from returning to a matter, preview editable outlines and filter/sort the selected matter’s returned draft titles locally. drafting.test.tsx covers preview, matter selection and title search. No database, migration or hosted Supabase changes.
