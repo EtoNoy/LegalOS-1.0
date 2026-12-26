@@ -1,5 +1,11 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Drafting home
+
+Application commit `27d93c6780eb3c6319073a308cca9c4db6e6768a`. Check Actions on the following documentation commit. drafting.tsx, draft-starters.tsx and drafting.css now separate blank creation from returning to a matter, preview editable outlines and filter/sort the selected matter’s returned draft titles locally. drafting.test.tsx covers preview, matter selection and title search. No database, migration or hosted Supabase changes.
+
+Local checks passed for 1,062 tests across 178 files, lint, TypeScript and production build. Rechecked 12 editor tests and Chromium component fixtures after focus refinements. Desktop and narrow layouts used synthetic data at 1350, 390 and 320 px. Next verify keyboard and touch navigation with a signed-in solicitor and a populated matter. Search covers the loaded matter list of draft titles only.
+
 ## 26 December 2026 (Sydney) — Editable A4 pages and Word interoperability
 
 Application commit `180ba28d3e3fbf9b3a6540563805cca216637324`. Verify Actions for the documentation commit directly after it. No migration, Supabase configuration change or hosted application deployment this session. Existing draft revisions store page settings, tables, embedded JPEGs and manual breaks. Deploy client and server together. Older clients may reject these drafts.
