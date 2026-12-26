@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — Drafting redesign and Word export
+
+Application commit `4bf2e5175c5aeb67ac2a7c51be9d82cfef1959e1`. Check the following documentation commit in Actions. No database changes or paid services. The Drafting route, workspace and starter gallery now support template-first and matter-first workflows. DraftCanvas provides a formatting ribbon, zoom, heading navigation, read-only evidence review and the existing assistant. Extended the saved document schema and added lazy DOCX export. See [editor decision](DRAFTING-EDITOR.md).
+
+Local checks passed for 1,043 tests, TypeScript, production and Node builds. After splitting the starter definitions to clear two lint warnings, 17 focused tests passed and lint was clean. Chromium component fixtures at 1350, 390 and 320 px covered template selection, distinct matter rows and editor layout. A downloaded letter reopened in python-docx. Print produced one A4 page without app controls. Fixtures used synthetic records and mocked navigation. No signed-in browser run, commercial provider call or Microsoft Word fidelity test. Private preview refreshed. No public release.
+
+Next test real authenticated transitions and multi-page print, benchmark Word import and round-trip fidelity, then add opt-in verified sources with version checks to drafting prompts. The current Sources tab displays evidence but never automatically submits it. Avoid inferring court compliance from starter text.
+
 ## 26 December 2026 (Sydney) — Drafting workspace and contextual editing
 
 Application commit `e338f2e81a1752fa9a76d8e82d7b4c296dbc362c`. See Actions for the following documentation commit. The authenticated /drafting route is linked from the sidebar, matter workspace and Document Centre. TipTap supports headings, inline formatting and undo/redo. drafts.functions, drafts.server, schema validators and the AI gateway support shared working copies, autosave, revision restore, conflicting-save recovery and reviewable generation or single-paragraph rewrites. See [configuration and limits](MATTER-AI-HOSTED.md#drafting-workspace).
