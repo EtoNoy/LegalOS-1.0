@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 26 December 2026 (Sydney) — DOCX import, Word controls and verified drafting context
+
+Application commit `2f375a47e7c0719fc855881f400e7374983f18ce`. Check Actions on the following documentation commit. Updated draft-ribbon, drafting, draft-tools, styles, schema, Word import/export, draft-evidence, drafts.server, gateway.server and local smoke script. See [Word integration research and feature coverage](DRAFTING-EDITOR.md). No schema changes, paid calls or public deployment. Private preview refreshed. Existing authenticated AI graph and version access checks remain in use.
+
+Select a matter then Import Word. DOCX body conversion is lossy. Inspect omissions and numbering. Sources allows up to five live approved or corrected claims. Only references come from the browser. The server reloads authorised graph pages and checks the latest decisions before and after inference. A page shift may conservatively require reselecting facts. The editor checks again before applying. The preview shows evidence context, not verified support for every sentence.
+
+Local checks passed for 1,058 tests in 178 files, TypeScript, lint and both builds. Chromium fixtures checked layout at 1350, 390 and 320 px, A4 print, DOCX export and reimport and all tabs at 1350 and 390. Separate simulated graph tests covered revocation and claim changes. Local Qwen passed synthetic letter, rewrite and supplied witness checks. Neither a hosted solicitor session nor native Microsoft Word was exercised. No Microsoft integration is installed. Next test signed-in with real synthetic reviewed claims, persist supporting source references, evaluate document fidelity with legal fixtures and prototype a Word task pane in a development tenant.
+
 ## 26 December 2026 (Sydney) — Drafting redesign and Word export
 
 Application commit `4bf2e5175c5aeb67ac2a7c51be9d82cfef1959e1`. Check the following documentation commit in Actions. No database changes or paid services. The Drafting route, workspace and starter gallery now support template-first and matter-first workflows. DraftCanvas provides a formatting ribbon, zoom, heading navigation, read-only evidence review and the existing assistant. Extended the saved document schema and added lazy DOCX export. See [editor decision](DRAFTING-EDITOR.md).

@@ -15,3 +15,35 @@ This was a documentation and integration review. Only TipTap was built and teste
 The editor shows a continuous sheet with A4 proportions, responsive margins and zoom. Print uses browser pagination with A4 styling. Select Save as PDF in the print dialog where supported. Word export captures the current editor content, including unsaved edits, without the source panel. Native lists export as Word numbering or bullets. Exact fonts and pagination depend on the viewing environment. Imported HTML styling is stripped on paste. DOCX import, continuous synchronisation with Word, tracked revisions and filing as evidence are outstanding.
 
 Starters are editable outlines with placeholders. They are not approved firm precedents or prescribed court forms. Sources shows current indexed claims and review labels subject to existing access controls. A solicitor must review all factual statements and decide what to include in the document.
+
+## Word integration and capability review — 26 December 2026
+
+The following updates supersede the import and formatting limits above. The native editor is TipTap. LegalOS is not running Microsoft Word. The Word for the web service description and desktop application descriptions are the basis for the feature groups below. Features vary by Word edition and licence.
+
+### Integration choices
+
+1. [Word add-in](https://learn.microsoft.com/en-us/office/dev/add-ins/word/word-add-ins-programming-overview). Recommended next integration prototype for lawyers who need exact Word behaviour. Word hosts a LegalOS task pane. Use Office.js to request only the selected text with explicit consent, authenticate the user to LegalOS, choose an authorised matter, review sources and propose an edit. Recheck both access and the selection before inserting. Test in Word for Windows, macOS and web with a development tenant. No add-in is installed.
+2. [Microsoft 365 for the web](https://learn.microsoft.com/en-us/microsoft-365/cloud-storage-partner-program/online/overview). Embedding Word requires Cloud Storage Partner Program eligibility, individual Microsoft review, WOPI implementation, domain control and eligible licences for editing. Microsoft describes a cloud storage business serving multiple external customers. Eligibility of LegalOS is unconfirmed. Check this before committing to WOPI work. Review data processing, residency, file tokens, proof keys, locks, version conflict handling and revocation before any pilot. A consumer account or an API key does not grant this integration.
+
+### Feature coverage
+
+| Area | LegalOS today | Further Word capabilities to evaluate |
+| --- | --- | --- |
+| Files | New drafts, DOCX body import, DOCX export, browser print/PDF, autosave and history | Full-fidelity reopen, document recovery, legacy formats, document comparison |
+| Home | Fonts, sizes, colour, yellow highlight, bold, italic, underline, strike, scripts, headings, clear formatting, undo/redo | Format painter, style gallery, clipboard options, case conversion |
+| Paragraphs | Alignment, spacing, left indent, lists | Tab stops, hanging indents, numbering rules, widow and orphan control |
+| Insert | Dates, symbols, signature lines | Native tables, images, shapes, links, charts, equations, content controls |
+| Design and layout | A4 print and continuous page display with optional visual ruler | Live pagination, draggable rulers, sections, orientation, margins, themes, headers and footers |
+| References | Heading navigation and indexed evidence | Footnotes, endnotes, captions, cross-references, authorities, citations and contents tables |
+| Review | Exact case-sensitive find and single replacement inside a text run, AI suggestions, manual acceptance, version restore | Comments, tasks, tracked changes, accept/reject by author, compare, translation, accessibility and editorial checks |
+| View | Zoom, panel toggle, reading focus, live word count | Side-by-side pages, split view, immersive reader, formatting marks |
+| Automation | Legal starters and contextual assistant | Firm precedents, mail merge, reusable fields, dictation, transcription and automation APIs |
+| Collaboration and security | Matter access, shared drafts and conflict detection | Real-time co-authoring, sensitivity labels, restricted editing, document inspection and signing |
+
+Sources include [Word for the web](https://learn.microsoft.com/en-us/office365/servicedescriptions/office-online-service-description/word-online) and [Office applications](https://learn.microsoft.com/en-us/office365/servicedescriptions/office-applications-service-description/office-applications). This is a capability comparison, not an exhaustive implementation of desktop Word.
+
+### Import and evidence
+
+From Drafting choose a matter, then **Import Word**. Review the warning and open a new working copy. Only the converted draft goes through the existing save flow. Import reads local .docx files up to 12 MiB and limits expanded document and numbering XML to 4 MB. Direct text formatting and common headings are supported. Check numbering, custom styles, tables flattened into paragraphs and unsupported formatting against the original. Comments, notes, images, headers and footers are omitted. Resolve tracked changes and convert fields to text in a copy first. Never overwrite the original on the strength of a conversion.
+
+Choose **Sources → Load sources**. Select up to five live approved or corrected facts and review their values in **Assistant**. Selections stay active for subsequent requests until cleared or the editor closes. Only selected fact strings are added to the existing provider payload. Source filenames, versions, reviewer identifiers and uncorrected values are excluded from this additional context. Reload after changes. A review or page change can invalidate a selection. The server checks the graph before and after generation and records the relevant document versions. The editor rechecks before applying. These checks do not validate the resulting legal analysis. Provenance is displayed during review, not embedded in exported Word files.
