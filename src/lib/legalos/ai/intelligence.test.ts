@@ -49,8 +49,8 @@ it("links a 200-page synthetic brief to current versions and separates scan text
   expect(section("Charges and allegations")).toHaveLength(2);
   expect(section("Disclosure")).toHaveLength(1);
   expect(section("Evidence")).toHaveLength(1);
-  expect(result.sources['E200']?.label).toContain("Page 200");
-  expect(result.sources['E201']?.version).toBe(second.version);
+  expect(result.sources["E200"]?.label).toContain("Page 200");
+  expect(result.sources["E201"]?.version).toBe(second.version);
 });
 it("bounds results, discloses partial coverage and never combines two versions", () => {
   expect(() => build(page, { ...page, version: crypto.randomUUID() })).toThrow();
@@ -132,4 +132,61 @@ it.each([
 it("rejects empty and duplicated findings", () => {
   for (const findings of [[], [item, item]])
     expect(() => verifyFindings({ findings }, evidence)).toThrow();
+});
+
+it("uses source-backed stored relationships without treating scans as facts", () => {
+  const body = "Alice Smith represents Casey Jones.";
+  const claim = {
+    subject: "Alice Smith",
+    predicate: "represents",
+    object: "Casey Jones",
+    quote: body,
+  };
+  const source = { ...page, body, claims: [claim] };
+  expect(build(source).sections[0]).toMatchObject({
+    section: "Relationships",
+    items: [{ sourceId: "E1", quote: body }],
+  });
+  expect(build({ ...source, is_ocr: true }).sections.map((s) => s.section)).toEqual(["OCR review"]);
+  expect(() => build({ ...source, body: "Changed" })).toThrow("Missing claim source");
+  const forged = { ...source, claims: [{ ...claim, subject: "Bob Smith" }] };
+  expect(() => build(forged)).toThrow("Mismatched link");
+  expect(() => build(page, { ...page, generation: crypto.randomUUID(), ordinal: 2 })).toThrow(
+    "Mixed index",
+  );
+});
+it("reads persistent labels and keeps dates out of people", () => {
+  const source = {
+    ...page,
+    body: "Hearing date: Tuesday",
+    claims: [
+      {
+        subject: null,
+        predicate: "hearing date",
+        object: "Tuesday",
+        quote: "Hearing date: Tuesday",
+      },
+    ],
+  };
+  expect(build(source).sections[0]?.section).toBe("Document details");
+});
+it.each(["Paid $900", "Paid $10", "Paid $100.01", "Paid on 12/03/2026", "Paid \u202e$100.00"])(
+  "blocks unsupported or misleading text %s",
+  (statement) => {
+    const quote = "Paid $100.00 on 03/12/2026";
+    const verify = (text: string) =>
+      verifyFindings({ findings: [{ ...item, statement: text, quote }] }, [
+        { id: "S1", content: quote },
+      ]);
+    expect(() => verify(statement)).toThrow();
+    expect(verify(quote).text).toContain(quote);
+  },
+);
+it.each([
+  ["100.00 paid", "9100.00 paid"],
+  ["Amount 10", "Amount 10.99"],
+])("rejects a quote cutting a number: %s", (quote, content) => {
+  expect(() => verifyFindings({ findings: [{ ...item, quote }] }, [{ id: "S1", content }])).toThrow(
+    "Unmatched quotation",
+  );
 });

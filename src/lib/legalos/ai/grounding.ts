@@ -45,6 +45,18 @@ export function findingFormat(evidence: EvidenceText[]) {
   };
 }
 
+// Reject numeric fragments such as "100.00 paid" cut from "9100.00 paid".
+function containsSpan(body: string, span: string) {
+  for (let start = body.indexOf(span); start >= 0; start = body.indexOf(span, start + 1)) {
+    const before = body.slice(0, start);
+    const after = body.slice(start + span.length);
+    if (/^\p{Nd}/u.test(span) && /\p{Nd}[.,:/-]?$/u.test(before)) continue;
+    if (/\p{Nd}$/u.test(span) && /^[.,:/-]?\p{Nd}/u.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function verifyFindings(raw: unknown, evidence: EvidenceText[]) {
   const { findings } = response.parse(raw);
   const labels = { record: "Recorded account", inference: "Possible inference", check: "Check" };
@@ -52,10 +64,17 @@ export function verifyFindings(raw: unknown, evidence: EvidenceText[]) {
   const paragraphs = findings.map(({ kind, statement, sourceId, quote }) => {
     const source = evidence.find((e) => e.id === sourceId);
     const exact = normalize(quote);
-    if (!source || exact.length < 8 || !normalize(source.content).includes(exact))
+    if (!source || exact.length < 8 || !containsSpan(normalize(source.content), exact))
       throw Error("Unmatched quotation");
     if (/\bS\d+\b/i.test(statement) || /[\r\n]/.test(statement))
       throw Error("Unexpected attribution");
+    // A valid quotation alone cannot justify a different amount, date or time.
+    const numbers = (value: string) => value.match(/\p{Nd}+(?:[.,:/-]\p{Nd}+)*/gu) ?? [];
+    const supported = new Set(numbers(exact));
+    if (numbers(statement).some((number) => !supported.has(number)))
+      throw Error("Unsupported number");
+    if (/[\u202a-\u202e\u2066-\u2069]/u.test(statement + quote))
+      throw Error("Unsafe text direction");
     const key = sourceId + " " + normalize(statement);
     if (seen.has(key)) throw Error("Duplicate finding");
     seen.add(key);

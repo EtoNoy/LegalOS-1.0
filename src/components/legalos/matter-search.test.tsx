@@ -373,6 +373,13 @@ it("reviews the index without generation, filters findings and clears stale resu
             { sourceId: "E1", quote: "Witness: Casey", label: "witness" },
           ],
         },
+        {
+          section: "Relationships",
+          count: 1,
+          items: [
+            { sourceId: "E1", quote: "Alice Smith represents Alex Jones.", label: "represents" },
+          ],
+        },
       ],
       sources: { E1: { label: "Statement · Page 2", version: "v2" } },
     })
@@ -380,6 +387,8 @@ it("reviews the index without generation, filters findings and clears stale resu
   render(<MatterSearch firmId="f" matterId="m" />);
   fireEvent.click(await screen.findByText("Review indexed files"));
   fireEvent.click(await screen.findByText("People · 2"));
+  fireEvent.click(screen.getByText("Relationships · 1"));
+  expect(screen.getByText(/Alice Smith represents Alex Jones/)).toBeVisible();
   expect(screen.getByText(/Partial coverage/)).toBeVisible();
   fireEvent.change(screen.getByLabelText("Filter findings"), { target: { value: "casey" } });
   expect(screen.queryByText(/Officer: Alex/)).toBeNull();

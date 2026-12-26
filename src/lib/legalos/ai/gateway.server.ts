@@ -65,7 +65,7 @@ export function gateway(
       if (prompt.length > 32000) throw Error("Prompt too large");
       const instructions = structured
         ? systemInstruction.replace(/When relying on a passage, cite.*$/, "") +
-          " Return JSON findings. For each give one short statement without source IDs, kind record, inference or check, one sourceId, and an exact continuous quote of 8–400 characters from that source body. Use 1–8 findings. For unsupported questions explain the limitation as a check with the closest relevant excerpt. Never invent a quote."
+          " Return JSON findings. For each give one short statement without source IDs, kind record, inference or check, one sourceId, and an exact continuous quote of 8–400 characters from that source body. Use 1–8 findings. For unsupported questions explain the limitation as a check with the closest relevant excerpt. Copy numbers, amounts, dates and times exactly from that quote. Never invent a quote."
         : systemInstruction +
           " Identify conflicting accounts and separate inference from evidence. Return only JSON with text (string) and citedSourceIds (array of source IDs supporting the response).";
       const response = await fetch(endpoints[id], {

@@ -99,6 +99,17 @@ begin
  payload:=public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid);
  if jsonb_array_length(payload->'parts')<>200 or payload->'parts'->199->>'body' is distinct from 'Witness statement page 200'
     or payload->'parts'->199->>'is_ocr' is distinct from 'true' or payload->'parts'->0 ? 'embedding' then raise exception 'Incomplete or unsafe snapshot';end if;
+ update private.ai_chunks set body=E'Witness: Alex Lee\nAlice Smith represents Alex Lee.\nAlex Lee may employ Kelly Jones.'
+ where document_id=md5('doc')::uuid and ordinal=1;
+ payload:=public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid)->'parts'->0->'claims';
+ if jsonb_array_length(payload) is distinct from 2 or payload->0->>'object' is distinct from 'Alex Lee'
+ or payload->1->>'subject' is distinct from 'Alice Smith' or payload->1->>'predicate' is distinct from 'represents'
+ then raise exception 'Bad facts or relationships %',payload;end if;
+ update private.ai_chunks set is_ocr=true where document_id=md5('doc')::uuid and ordinal=1;
+ if exists(select from private.ai_chunks where ordinal=1 and claims<>'[]') then raise exception 'OCR claims';end if;
+ update private.ai_chunks set is_ocr=false,body='Exhibit: recording' where document_id=md5('doc')::uuid and ordinal=1;
+ if (select claims->0->>'object' from private.ai_chunks where ordinal=1) is distinct from 'recording'
+ or has_function_privilege('authenticated','private.ai_claims_v1(text,boolean)','execute') then raise exception 'Replacement or access';end if;
  begin
   perform public.ai_matter_snapshot(md5('other')::uuid,md5('matter')::uuid);
   raise exception 'Snapshot crossed firm';

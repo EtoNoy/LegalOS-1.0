@@ -57,8 +57,8 @@ export function MatterIntelligence({
             {result.coverage.pending} processing · {result.coverage.failed} failed or unsupported
           </p>
           <p className="text-sm">
-            Unverified snapshot. Register descriptions are excluded. Refresh after document changes.
-            OCR is listed separately.{" "}
+            Unverified snapshot. Indexed facts and explicit relationships update with evidence.
+            Refresh to see changes. Names alone do not establish identity. OCR is listed separately.{" "}
             {result.more && (
               <strong>Partial coverage. Limit of 12 files or 1,024 excerpts reached.</strong>
             )}
