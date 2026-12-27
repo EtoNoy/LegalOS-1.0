@@ -1,5 +1,5 @@
-import { pdfBatch, passages, Unsupported } from "./passages.ts";
-import { pdfPage, hostedPdfLimit } from "./pdf.ts";
+import { windowBatch, passages, Unsupported } from "./passages.ts";
+import { readPdf, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
 
@@ -25,6 +25,7 @@ async function embed(text: string) {
 }
 
 type Job = {
+  attempt: number;
   offset: number;
   pdfPage: number;
   pageOffset: number;
@@ -49,7 +50,7 @@ async function read(
     const batch = pieces
       .slice(job.offset, job.offset + 2)
       .map(({ body }) => ({ body, page: null, pageEnd: false }));
-    return { batch, more: job.offset + batch.length < pieces.length };
+    return { batch, total: null, gap: null, more: job.offset + batch.length < pieces.length };
   }
   if (!job.version) return plain(job.description);
   if (
@@ -73,14 +74,25 @@ async function read(
   if (digest !== job.digest) throw new Unsupported("digest");
   const bytes = new Uint8Array(buffer);
   if (/\.pdf$/i.test(job.filename)) {
-    const { text, next, count } = await pdfPage(bytes.slice(), AbortSignal.timeout(10000), job.pdfPage, true);
-    let body = text;
-    if (!text.trim()) {
+    const limit = job.attempt >= 3 ? 1 : job.attempt === 2 ? 4 : 16;
+    const { pages, count } = await readPdf(
+      bytes.slice(),
+      AbortSignal.timeout(15000),
+      job.pdfPage,
+      limit,
+    );
+    if (!pages[0]!.trim()) {
       const { recognise } = await import("./ocr.ts");
-      body = (await recognise(bytes, [job.pdfPage - 1]))[0]!;
-      scanned.add(job.pdfPage);
+      try {
+        pages[0] = (await recognise(bytes, [job.pdfPage - 1]))[0]!;
+        scanned.add(job.pdfPage);
+      } catch (error) {
+        if (!(error instanceof Unsupported) || error.message !== "empty" || job.pageOffset)
+          throw error;
+        return { batch: [], gap: job.pdfPage, total: count, more: job.pdfPage < count };
+      }
     }
-    return pdfBatch(body, job.pdfPage, job.pageOffset, count, job.offset, next);
+    return windowBatch(pages, job.pdfPage, job.pageOffset, count, job.offset, limit);
   }
   return plain(extract(bytes, job.filename).join("\n"));
 }
@@ -95,18 +107,28 @@ async function work(ticket: string) {
   let failure = null;
   const chunks = [];
   let more = false;
+  let total: number | null = null;
+  let gap: number | null = null;
+  const started = Date.now();
   let stage = "extraction";
   try {
     const scanned = new Set<number>();
     const result = await read(job, scanned, service);
     more = result.more;
+    total = result.total;
+    gap = result.gap;
     stage = "embedding";
-    for (const item of result.batch)
+    for (const item of result.batch) {
+      if (total && chunks.length && Date.now() - started > 35000) {
+        more = true;
+        break;
+      }
       chunks.push({
         ...item,
         ocr: item.page !== null && scanned.has(item.page),
         embedding: await embed(item.body),
       });
+    }
   } catch (e) {
     failure =
       e instanceof Unsupported
@@ -117,7 +139,7 @@ async function work(ticket: string) {
   }
   const completed = await service.rpc("ai_finish", {
     _lease: job.lease,
-    _chunks: failure ? null : { offset: job.offset, more, parts: chunks },
+    _chunks: failure ? null : { offset: job.offset, total, gap, more, parts: chunks },
     _failure: failure,
   });
   return reply({ accepted: completed.data === true }, completed.error ? 500 : 200);

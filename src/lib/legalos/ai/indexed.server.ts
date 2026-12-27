@@ -13,7 +13,7 @@ const rows = z
       body: z.string().min(1).max(1200),
       opening: openingSchema.nullish(),
       is_ocr: z.boolean().optional(),
-      page_number: z.number().int().min(1).max(200).nullish(),
+      page_number: z.number().int().min(1).max(8000).nullish(),
       ordinal: z.number().int().positive(),
     }),
   )
@@ -74,7 +74,18 @@ export async function indexedSearch(
 }
 
 const count = z.number().int().nonnegative();
-const coverageSchema = z.object({ total: count, ready: count, pending: count, failed: count });
+const coverageSchema = z.object({
+  total: count,
+  ready: count,
+  pending: count,
+  failed: count,
+  pages: count.optional(),
+  processed: count.optional(),
+  gaps: count.optional(),
+  missing: z
+    .array(z.object({ name: z.string(), pages: z.array(z.int().positive()).max(20), count }))
+    .optional(),
+});
 export async function coverageForMatter(
   client: SupabaseClient<Database>,
   firmId: string,

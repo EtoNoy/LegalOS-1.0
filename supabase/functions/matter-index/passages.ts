@@ -19,26 +19,29 @@ export function passages(pages: string[]) {
   return pieces;
 }
 
-// The last excerpt of each physical page advances the cursor.
-export function pageBatch(text: string, page: number, skip: number, last: boolean, offset: number) {
-  const pieces = passages([text]);
-  if (!Number.isSafeInteger(skip) || skip < 0 || skip >= pieces.length || skip > offset)
-    throw new Unsupported("unsupported");
-  const ends = skip + 2 >= pieces.length;
-  const batch = pieces
-    .slice(skip, skip + 2)
-    .map(({ body }, i) => ({ body, page, pageEnd: skip + i + 1 === pieces.length }));
-  const more = !last || !ends;
-  if (offset + batch.length > 512 || (more && offset + batch.length === 512))
-    throw new Unsupported("too_large");
-  return { batch, more };
-}
-
-// A pair still costs at most two embeddings. Never advance past a scan or
-// consume part of the next dense page just because it was read ahead.
-export function pdfBatch(body: string, page: number, skip: number, count: number, offset: number, next?: string) {
-  const first = pageBatch(body, page, skip, page === count, offset);
-  if (!first.more || first.batch.length !== 1 || !next?.trim() || next.trim().length > 900) return first;
-  const second = pageBatch(next, page + 1, 0, page + 1 === count, offset + 1);
-  return { batch: [...first.batch, ...second.batch], more: second.more };
+// A lease may stop mid-page. The database derives the next skip from committed rows.
+export function windowBatch(
+  pages: string[],
+  first: number,
+  skip: number,
+  total: number,
+  offset: number,
+  limit: number,
+) {
+  const batch: { body: string; page: number; pageEnd: boolean }[] = [];
+  for (const [i, text] of pages.entries()) {
+    if (!text.trim()) break;
+    const parts = passages([text]);
+    if (skip < 0 || skip >= parts.length || skip > offset) throw new Unsupported("unsupported");
+    for (let n = skip; n < parts.length && batch.length < limit; n++) {
+      batch.push({ body: parts[n]!.body, page: first + i, pageEnd: n === parts.length - 1 });
+    }
+    if (batch.length === limit) break;
+    skip = 0;
+  }
+  const last = batch.at(-1);
+  if (!last) throw new Unsupported("empty");
+  const more = last.page < total || !last.pageEnd;
+  if (offset + batch.length + Number(more) > 64000) throw new Unsupported("too_large");
+  return { batch, more, total, gap: null };
 }

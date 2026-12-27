@@ -87,6 +87,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     if (matter.error || !matter.data) throw Error("Unavailable");
     const hosted = !local && process.env["LEGALOS_HOSTED_INDEX"] === "1";
     const coverage = hosted ? await coverageForMatter(client, firmId, matterId, signal) : null;
+    if (coverage?.gaps) incompleteOCR = true;
     const indexed = coverage?.ready
       ? await indexedSearch(client, firmId, matterId, query.retrieval, signal)
       : [];
@@ -330,7 +331,8 @@ export async function search(client: Client, userId: string, input: Request, sig
                 coverage.pending +
                 " pending · " +
                 coverage.failed +
-                " failed or unsupported."
+                " failed or unsupported." +
+                (coverage.gaps ? " " + coverage.gaps + " unreadable or blank pages excluded." : "")
               : "On-demand · " + files.length + " of " + scope.length + " recent files searched.") +
               (incompleteOCR || hybrid?.partial || hasOCR ? " Check skipped or OCR pages." : ""),
           )

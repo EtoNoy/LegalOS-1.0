@@ -340,10 +340,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       <details>
         <summary>Search coverage and file limits</summary>
         <p>
-          Hosted search returns up to eight excerpts. Hosted PDF indexing accepts up to 8 MiB, 200
-          pages and 512 excerpts, including scanned pages. On-demand search covers up to 12 recently
-          updated, non-archived files. Supports verified digital PDF (up to 50 pages), TXT, CSV and
-          DOCX body text up to 1 MiB each and 3 MiB total.
+          Hosted search returns up to eight excerpts. Hosted PDF indexing accepts up to 24 MiB,
+          8,000 pages and 64,000 excerpts, including scanned pages. On-demand search covers up to 12
+          recently updated, non-archived files. Supports verified digital PDF (up to 50 pages), TXT,
+          CSV and DOCX body text up to 1 MiB each and 3 MiB total.
         </p>
       </details>
       <form
@@ -386,6 +386,19 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
             <p>
               Hosted index · {result.coverage.ready} of {result.coverage.total} records ready ·{" "}
               {result.coverage.pending} processing · {result.coverage.failed} failed or unsupported
+              {!!result.coverage.pages && (
+                <span className="block">
+                  PDF batches · {result.coverage.processed} of {result.coverage.pages} pages
+                  processed · {result.coverage.gaps} unreadable or blank. Only completed files are
+                  searchable.
+                </span>
+              )}
+              {result.coverage.missing?.map((file, i) => (
+                <span key={i} className="block break-words">
+                  {file.name} · Check original pages {file.pages.join(", ")}
+                  {file.count > 20 ? " and " + (file.count - 20) + " more" : ""}
+                </span>
+              ))}
             </p>
           )}
           {result.local && (

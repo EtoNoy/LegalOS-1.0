@@ -43,7 +43,7 @@ begin
  if public.ai_coverage(md5('firm')::uuid,md5('matter')::uuid)->>'pending' is distinct from '1' then raise exception 'missing pending';end if;
  update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
  work:=public.ai_claim(token);
- payload:=jsonb_build_array(jsonb_build_object('body','Witness statement Reference: TEST-420 Hearing notice','embedding',q,'page',201,'ocr',true));
+ payload:=jsonb_build_array(jsonb_build_object('body','Witness statement Reference: TEST-420 Hearing notice','embedding',q,'page',8001,'ocr',true));
  begin
   perform public.ai_finish((work->>'lease')::uuid,payload,null);
   raise exception 'invalid page accepted';
@@ -77,6 +77,32 @@ begin
     then raise exception 'Paired PDF resume failed';end if;
  end loop;
  -- Exercise the entire hosted PDF cursor range and keep partial versions private.
+ perform private.ai_refresh(md5('doc')::uuid);
+ for i in 0..499 loop
+  token:=gen_random_uuid();
+  update private.ai_jobs set attempts=case when i=0 then 2 else 1 end,state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+  work:=public.ai_claim(token);
+  if (work->>'pdfPage')::int is distinct from i*16+1 then raise exception 'Wrong cursor';end if;
+  if work->>'attempt' is distinct from '2' then raise exception 'Forgot batch backoff';end if;
+  select jsonb_agg(jsonb_build_object('body',case when n=8000 then 'Kestrel993' else 'Routine' end,
+   'embedding',case when n=8000 then array_fill(0.05::real,array[384]) else q end,'page',n,'pageEnd',true,'ocr',n=8000) order by n)
+   into payload from generate_series(i*16+1,i*16+16) n;
+  if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i*16,'more',i<499,'total',8000),null)
+   then raise exception 'Rejected large batch';end if;
+ end loop;
+ if public.ai_match(f,m,q,'Kestrel993')->0->>'page_number' is distinct from '8000' then raise exception 'Lost lexical result'; end if;
+ if public.ai_match(f,m,array_fill(0.05::real,array[384]),'unrelated')->0->>'page_number' is distinct from '8000' then raise exception 'Lost vector result'; end if;
+ perform private.ai_refresh(md5('doc')::uuid);
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+ work:=public.ai_claim(token);
+ perform public.ai_finish((work->>'lease')::uuid,'{"total":2,"more":true,"offset":0,"gap":1,"parts":[]}',null);
+ update private.ai_jobs set state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
+ work:=public.ai_claim(token);
+ if work->>'pdfPage' is distinct from '2' or public.ai_coverage(f,m)->>'gaps' is distinct from '1' then raise exception 'Lost gap';end if;
+ begin
+  perform public.ai_finish((work->>'lease')::uuid,'{"total":2,"more":false,"offset":0,"gap":1,"parts":[]}',null);
+  raise exception 'Skipped page accepted';
+ exception when others then if sqlerrm<>'Invalid gap page' then raise; end if; end;
  perform private.ai_refresh(md5('doc')::uuid);
  for i in 1..200 loop
   token:=gen_random_uuid();

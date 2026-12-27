@@ -76,7 +76,9 @@ it("checks current versions under the requested matter before returning hosted h
   result.page_number = null;
   await expect(run()).rejects.toThrow("Missing OCR page");
   result.is_ocr = false;
-  result.page_number = 201;
+  result.page_number = 8000;
+  expect((await run())[0]?.source.pageStart).toBe(8000);
+  result.page_number = 8001;
   await expect(run()).rejects.toThrow();
   result.page_number = null;
   result.version = crypto.randomUUID();

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { passages, pdfBatch } from "../../../../supabase/functions/matter-index/passages";
+import { passages, windowBatch } from "../../../../supabase/functions/matter-index/passages";
 import { pdfPages } from "./pdf.server";
 
 it("keeps hosted PDF passages on one page and rejects incomplete text layers", async () => {
@@ -30,40 +30,37 @@ it("keeps page identities across batch boundaries even with repeated text", () =
   expect(pages.slice(2, 4)[1]).toEqual({ body: "Hearing notice", page: 2 });
 });
 
-it("resumes a dense page and advances only after its last excerpt", async () => {
-  const { pageBatch } = await import("../../../../supabase/functions/matter-index/passages");
-  const text = "A".repeat(1900);
-  const first = pageBatch(text, 55, 0, false, 54);
+it("resumes dense pages at the final lease and rejects invalid cursors", () => {
+  const text = "a".repeat(1900);
+  const first = windowBatch([text], 7999, 0, 8000, 7998, 2);
   expect(first.batch.map((p) => p.pageEnd)).toEqual([false, false]);
-  const last = pageBatch(text, 55, 2, true, 56);
-  expect(last).toMatchObject({ more: false, batch: [{ page: 55, pageEnd: true }] });
-  expect(() => pageBatch(text, 55, 3, false, 57)).toThrow();
-  expect(() => pageBatch(text, 55, 0, false, 510)).toThrow("too_large");
-});
-it("allows page 200 for hosted processing and preserves the smaller on-demand limit", async () => {
-  const { pdfPage } = await import("../../../../supabase/functions/matter-index/pdf");
-  const doc = await PDFDocument.create();
-  for (let i = 0; i < 199; i++) doc.addPage();
-  doc.addPage().drawText("Final witness");
-  const bytes = await doc.save();
-  const signal = AbortSignal.timeout(10000);
-  await expect(pdfPage(bytes.slice(), signal, 200)).resolves.toEqual({
-    last: true,
-    count: 200,
-    next: undefined,
-    text: "Final witness",
-  });
-  await expect(pdfPages(bytes.slice(), signal)).rejects.toThrow("Too many pages");
-  doc.addPage();
-  await expect(pdfPage(await doc.save(), signal, 1)).rejects.toThrow("Too many pages");
+  const end = windowBatch([text, "last"], 7999, 2, 8000, 8000, 16);
+  expect(end.batch.map((p) => p.page)).toEqual([7999, 8000]);
+  expect(end.more).toBe(false);
+  expect(() => windowBatch([text], 7999, 3, 8000, 8001, 1)).toThrow();
 });
 
-it("keeps scans and dense pages for the next lease and enforces the total cap", () => {
-  for (const next of ["  ", "x".repeat(901)]) {
-    const result = pdfBatch("one", 1, 0, 2, 0, next);
-    expect(result.batch).toEqual([{ body: "one", page: 1, pageEnd: true }]);
-    expect(result.more).toBe(true);
-  }
-  expect(pdfBatch("one", 1, 0, 2, 510, "two").more).toBe(false);
-  expect(() => pdfBatch("one", 1, 0, 3, 510, "two")).toThrow("too_large");
+it("stops before scans and refuses to publish a truncated file", () => {
+  expect(windowBatch(["one", " ", "three"], 1, 0, 3, 0, 16)).toMatchObject({
+    batch: [{ page: 1 }],
+    more: true,
+  });
+  expect(windowBatch(["last"], 8000, 0, 8000, 63999, 1).more).toBe(false);
+  expect(() => windowBatch(["one"], 7999, 0, 8000, 63999, 1)).toThrow("too_large");
+});
+
+it("keeps hosted and on-demand page boundaries separate", async () => {
+  const { readPdf } = await import("../../../../supabase/functions/matter-index/pdf");
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 200; i++) doc.addPage();
+  doc.addPage().drawText("Late witness");
+  const bytes = await doc.save();
+  const signal = AbortSignal.timeout(10000);
+  await expect(readPdf(bytes.slice(), signal, 201, 16)).resolves.toMatchObject({
+    count: 201,
+    pages: ["Late witness"],
+  });
+  await expect(pdfPages(bytes.slice(), signal)).rejects.toThrow("Too many pages");
+  await expect(readPdf(bytes, signal, 8001)).rejects.toThrow("Invalid page");
+  await expect(readPdf(bytes, signal, 1, 17)).rejects.toThrow("Invalid page");
 });
