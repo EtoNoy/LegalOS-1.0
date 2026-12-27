@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Contract reasoning, evidence tasks and large PDF review
+
+Application commit `20b00c9e809bfd7de291e80512e6c2ab60b1183b`. Check Actions on the following docs commit. [Workflow and constraints](MATTER-AI-HOSTED.md#contract-review-and-evidence-tasks). Added contract-map, evidence-task and bundle-reader components, worker, analysis and search modules. Updated intelligence, firm and search services, timeline, clauses, matter and task workspaces, database fixtures and regression tests.
+
+Applied `20261227121719_evidence_tasks.sql` on lxrairlqtdyfdoasuytw after local replay. No separate staging available. Verified ledger, private table restrictions, anonymous denial and synthetic owner create/link read in a rolled-back hosted transaction. No persistent test task. Keep hosted data synthetic. Signed-in frontend deployment and provider calls unverified.
+
+Passed 1,097 tests, lint, TypeScript, production build, database suite and scripts/matter-ai/check-bundle.mjs. Isolated Chromium review at 390px and production worker with synthetic PDF found blank page 2,777, matched pages 1, 4,000 and 8,000, and flagged receipt before dispatch. This tests local lexical search and rule-based chronology only. Hosted PDF indexing still caps at 8 MiB, 200 pages or 512 excerpts and intelligence reviews up to 12 files and 1,024 excerpts.
+
+Next test signed-in restricted tasks after access changes and source replacement. Benchmark contract grouping and missed amendments with solicitor labels. Prioritise resumable hosted ingestion, gap accounting, per-page provenance, citation-checked retrieval and abstention for long case files.
+
 ## 27 December 2026 (Sydney) — Interactive evidence reconciliation and contract comparisons
 
 Application commit `b29e41d8a861afcb97f1e435aafab276acda5b3b`. Verify Actions on the following documentation commit. See [workflow and limits](MATTER-AI-HOSTED.md#evidence-timeline-and-clause-comparison). Updated comparison, assessment, intelligence and search services, Matter AI components and tests. Added evidence-timeline and clause-review modules and shared the Drafting text comparison component. No migrations, Supabase changes or external provider calls. Existing hosted indexing, synthetic firm and access checks remain required.
