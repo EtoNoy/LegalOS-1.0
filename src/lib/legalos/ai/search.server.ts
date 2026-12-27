@@ -1,7 +1,7 @@
 import { evidenceScope, evidenceReport, assessmentPrompt, assessedText } from "./assessment";
 import { describeEvidence } from "./metadata";
 import { indexedSearch, coverageForMatter } from "./indexed.server";
-import { analyseSources } from "./comparison";
+import { analyseSources, reviewWindow } from "./comparison";
 import { localAI } from "./local.server";
 import { pdfPages } from "./pdf.server";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -343,6 +343,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       structured: remote?.structured ?? false,
       usage: result?.usage ?? null,
       model: remote?.model ?? (local ? "DistilBERT" : null),
+      ...reviewWindow(analysis.accounts),
       comparisons,
       sequenceIssues,
       timeline,

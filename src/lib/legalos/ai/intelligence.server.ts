@@ -1,7 +1,8 @@
+import { clauseReview } from "./clause-review";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
-import { analyseSources } from "./comparison";
+import { analyseSources, reviewWindow } from "./comparison";
 import { coverageForMatter } from "./indexed.server";
 import { describeEvidence } from "./metadata";
 import type { RetrievedMatterPassage } from "./contracts";
@@ -152,7 +153,13 @@ export function buildIntelligence(scope: Scope, raw: unknown) {
     items: items.slice(0, 100),
   }));
   const visible = new Set(sections.flatMap((s) => s.items.map((i) => i.sourceId)));
+  const contract = clauseReview(passages);
+  for (const c of contract.clauses) visible.add(c.sourceId);
+  const window = reviewWindow(analysis.accounts);
+  for (const a of window.accounts) for (const c of a.citations) visible.add(c.sourceId);
   return {
+    ...window,
+    ...contract,
     files: [...files.values()],
     excerptCount: parts.length,
     more,

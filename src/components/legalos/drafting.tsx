@@ -1,4 +1,4 @@
-import { TextChanges } from "./draft-review";
+import { TextChanges } from "./text-changes";
 import { mergeSources, quoteRange } from "@/lib/legalos/draft-review";
 import { pageExtensions } from "./page-layout";
 import { ParagraphLayout } from "./draft-tools";

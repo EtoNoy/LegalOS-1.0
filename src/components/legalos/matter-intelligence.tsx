@@ -1,13 +1,17 @@
+import { ClauseReview } from "./clause-review";
+import { EvidenceTimeline } from "./evidence-timeline";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { loadIntelligence } from "@/lib/legalos/ai/search.functions";
 import { Button } from "@/components/ui/button";
 
 export function MatterIntelligence({
+  prepare,
   firmId,
   matterId,
   open,
 }: {
+  prepare?: ((q: string) => void) | undefined;
   firmId: string;
   matterId: string;
   open: (id: string) => void;
@@ -63,6 +67,32 @@ export function MatterIntelligence({
               <strong>Partial coverage. Limit of 12 files or 1,024 excerpts reached.</strong>
             )}
           </p>
+          {result.accounts?.length > 0 && (
+            <EvidenceTimeline
+              prepare={prepare}
+              open={open}
+              accounts={result.accounts}
+              accountCount={result.accountCount}
+              sources={Object.fromEntries(
+                Object.entries(result.sources).map(([id, s]) => [
+                  id,
+                  {
+                    ...s,
+                    file: result.files.find((f) => f.version === s.version)?.name ?? s.label,
+                  },
+                ]),
+              )}
+            />
+          )}
+          {result.clauses?.length > 0 && (
+            <ClauseReview
+              clauses={result.clauses}
+              clauseCount={result.clauseCount}
+              sources={result.sources}
+              open={open}
+              prepare={prepare}
+            />
+          )}
           <details>
             <summary>Files reviewed</summary>
             {result.files.map((f) => (
@@ -75,7 +105,9 @@ export function MatterIntelligence({
             ))}
           </details>
           {!result.sections.length ? (
-            <p>No matching patterns found. Check original files before drawing conclusions.</p>
+            result.clauseCount ? null : (
+              <p>No matching patterns found. Check original files before drawing conclusions.</p>
+            )
           ) : (
             <>
               <input

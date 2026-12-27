@@ -1007,38 +1007,6 @@
 .draft-panel nav button {
   min-height: 36px;
 }
-.change-review {
-  font-size: 14px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-.change-body,
-.check-list {
-  max-height: 310px;
-  overflow: auto;
-  white-space: pre-wrap;
-  padding: 10px 0;
-}
-.change-review del,
-.change-review ins {
-  padding: 1px 2px;
-  border-radius: 3px;
-}
-.change-review del {
-  background: #fce3dd;
-  color: #882f21;
-}
-.change-review ins {
-  background: #d6f3e6;
-  color: #155540;
-}
-.figure-check {
-  background: #fff1d7;
-  color: #684111;
-  padding: 12px;
-  border-radius: 8px;
-  margin: 8px 0;
-}
 .prompt-actions {
   display: flex;
   flex-wrap: wrap;

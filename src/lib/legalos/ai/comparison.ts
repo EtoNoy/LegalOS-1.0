@@ -16,7 +16,13 @@ type Kind =
   | "end times"
   | "totals"
   | "due dates"
-  | "issue dates";
+  | "issue dates"
+  | "payment dates"
+  | "dispatch dates"
+  | "receipt dates"
+  | "collection dates"
+  | "submission dates"
+  | "analysis dates";
 type Group = { kind: Kind; label: string; entries: Entry[] };
 
 const months =
@@ -31,7 +37,7 @@ function dateKey(day: string, month: string, year?: string) {
   return Number(day) + " " + months[index] + (year ? " " + year : " (year unspecified)");
 }
 
-type Subject = "attendance" | "total" | "due" | "issued";
+type Subject = "event" | "attendance" | "total" | "due" | "issued";
 
 function qualifiedAfter(after: string, subject: Subject) {
   // Look only at the immediate qualification. A disputed due date must
@@ -45,7 +51,7 @@ function qualifiedAfter(after: string, subject: Subject) {
   const marker = qualifier.exec(next.replace(/^\(\s*/, ""));
   if (marker && /^\s*(?:[.)!]|$)/.test(marker.input.slice(marker[0].length))) return true;
   const statement =
-    /^(this|that|the|it)(?: (attendance|absence|presence|amount|figure|total|date|due date|issue date|claim|statement|information))? (?:is|was|remains|has been|has(?= (?:not|never) )) (.+)$/i.exec(
+    /^(this|that|the|it)(?: (attendance|absence|presence|amount|figure|total|date|time|start time|end time|location|payment date|dispatch date|receipt date|collection date|submission date|analysis date|due date|issue date|claim|statement|information))? (?:is|was|remains|has been|has(?= (?:not|never) )) (.+)$/i.exec(
       next,
     );
   if (!statement) return false;
@@ -61,7 +67,7 @@ function qualifiedAfter(after: string, subject: Subject) {
     case "total":
       return subject === "total";
     case "date":
-      return subject === "due" || subject === "issued";
+      return subject === "due" || subject === "issued" || subject === "event";
     case "due date":
       return subject === "due";
     case "issue date":
@@ -85,7 +91,7 @@ function isDirectStatement(content: string, match: RegExpExecArray, subject?: Su
     !/^[ \t]*(?:\s*$|[.!](?=\s|$)|\r?\n[ \t]*\r?\n)/.test(after)
   )
     return false;
-  if (!subject) return true;
+  subject ??= "event";
   if (
     /(?:^|[.!?\n])\s*(?:unconfirmed|unverified|disputed|provisional|uncertain|tentative)\s*[:.]?\s*(?:the\s+)?$/i.test(
       before,
@@ -155,7 +161,13 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
   }[] = [];
   const groups = new Map<string, Group>();
   const mentions: Mention[] = [];
+  const origin = new Map<string, string>();
+  const seenText = new Map<string, string>();
   for (const { source, content } of passages) {
+    if (source.ocr) continue;
+    const text = content.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ");
+    if (!seenText.has(text)) seenText.set(text, source.sourceId);
+    origin.set(source.sourceId, seenText.get(text)!);
     function add(
       kind: Kind,
       label: string,
@@ -297,6 +309,50 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
         match[0],
       );
     }
+    // Require a numbered object and an explicit action. Do not infer service
+    // from dispatch, or treat an early payment as proof of an error.
+    for (const match of content.matchAll(
+      /\b(invoice|notice|exhibit)\s+#?([a-z0-9-]{1,30})\s+(?:was\s+)?(paid(?:\s+in\s+full)?|sent|dispatched|received|collected|submitted|analysed|analyzed)\s+on\s+(?:(\d{1,2})\s+([a-z]+)\s+(\d{4})|(\d{4})-(\d{2})-(\d{2}))\b/gi,
+    )) {
+      const [, object, reference, verb, d, m, y, isoYear, isoMonth, isoDay] = match;
+      if (!/\d/.test(reference!) || !isDirectStatement(content, match)) continue;
+      const action = verb!.toLowerCase();
+      const kind: Kind | undefined =
+        object!.toLowerCase() === "invoice"
+          ? action.startsWith("paid")
+            ? "payment dates"
+            : undefined
+          : object!.toLowerCase() === "notice"
+            ? action === "received"
+              ? "receipt dates"
+              : ["sent", "dispatched"].includes(action)
+                ? "dispatch dates"
+                : undefined
+            : action === "collected"
+              ? "collection dates"
+              : action === "submitted"
+                ? "submission dates"
+                : /^analy[sz]ed$/.test(action)
+                  ? "analysis dates"
+                  : undefined;
+      const day = d ?? isoDay!,
+        month = m ?? months[Number(isoMonth) - 1],
+        year = y ?? isoYear!;
+      if (!kind || !month) continue;
+      const date = dateKey(day, month, year);
+      if (date)
+        add(
+          kind,
+          object![0]!.toUpperCase() +
+            object!.slice(1).toLowerCase() +
+            " " +
+            reference!.toUpperCase(),
+          date,
+          date,
+          match[0],
+          stamp(day, month, year),
+        );
+    }
     const deadlines = content.matchAll(
       /\b(?:(?:correction|revision)[ \t]*:[ \t]*(?:the[ \t]+)?|(?:corrected|revised)[ \t]+)?invoice\s+#?([a-z0-9-]{1,30})\s+(?:(?:is|was)\s+)?(due|issued)\s+(?:on\s+)?(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
     );
@@ -319,21 +375,42 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
   const { identityIssues, unresolved } = checkIdentities(mentions);
   for (const key of unresolved) groups.delete(key);
   const sequenceIssues = [];
+  const orderRules: [Kind, Kind, string][] = [
+    ["times", "end times", "End time precedes start time"],
+    ["issue dates", "due dates", "Due date precedes issue date"],
+    ["issue dates", "payment dates", "Payment recorded before issue · check prepayment"],
+    ["dispatch dates", "receipt dates", "Receipt precedes dispatch"],
+    ["collection dates", "submission dates", "Submission precedes collection"],
+    ["collection dates", "analysis dates", "Analysis precedes collection"],
+  ];
+  const pairs = new Map<Entry, Set<Entry>>();
+  function pair(entry: Entry, other: Entry) {
+    const linked = pairs.get(entry) ?? new Set<Entry>();
+    linked.add(other);
+    pairs.set(entry, linked);
+  }
+  const flagged = new Map<Entry, string[]>();
   for (const group of groups.values()) {
-    const event = group.kind === "end times";
-    if (!event && group.kind !== "due dates") continue;
-    if (event && group.label.endsWith("(year unspecified)")) continue;
-    const start = groups.get((event ? "times" : "issue dates") + "/" + group.label);
-    if (!start) continue;
-    // Flag one representative inversion per anchor, even when accounts disagree.
-    const latest = start.entries.reduce((a, b) => (a.order > b.order ? a : b));
-    const earliest = group.entries.reduce((a, b) => (a.order < b.order ? a : b));
-    if (earliest.order < latest.order)
+    for (const [from, to, reason] of orderRules) {
+      if (group.kind !== to || group.label.endsWith("(year unspecified)")) continue;
+      const start = groups.get(from + "/" + group.label);
+      if (!start) continue;
+      const latest = start.entries.reduce((a, b) => (a.order > b.order ? a : b));
+      const earliest = group.entries.reduce((a, b) => (a.order < b.order ? a : b));
+      if (earliest.order >= latest.order) continue;
+      const affected = [
+        ...start.entries.filter((e) => e.order > earliest.order),
+        ...group.entries.filter((e) => e.order < latest.order),
+      ];
+      for (const e of start.entries) if (e.order > earliest.order) pair(e, earliest);
+      for (const e of group.entries) if (e.order < latest.order) pair(e, latest);
+      for (const entry of affected) flagged.set(entry, [...(flagged.get(entry) ?? []), reason]);
       sequenceIssues.push({
         label: group.label,
-        reason: event ? "End time precedes start time" : "Due date precedes issue date",
-        entries: [latest, earliest].map(({ sourceId, quote }) => ({ sourceId, quote })),
+        reason,
+        entries: affected.map(({ sourceId, quote }) => ({ sourceId, quote })),
       });
+    }
   }
   const comparisons = [...groups.values()]
     .flatMap(({ kind, label, entries }) => {
@@ -368,6 +445,13 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     reconciled.set(id, { sourceId, quote, support: [], disputed });
   }
   const checks: Record<Kind, string> = {
+    "payment dates": "Check remittance and bank records for the payment and any prepayment.",
+    "dispatch dates": "Check the original dispatch log and addressee.",
+    "receipt dates":
+      "Check delivery confirmation and recipient identity. Receipt alone may not establish service.",
+    "collection dates": "Check the original collection log and exhibit identifier.",
+    "submission dates": "Compare the custody transfer and laboratory records.",
+    "analysis dates": "Check the laboratory notes and date of analysis.",
     locations:
       "Does a recording or venue record confirm where the event took place? Arrival alone does not establish participation.",
     attendance: "Can an attendance register or recording confirm who was present?",
@@ -383,7 +467,54 @@ export function analyseSources(passages: RetrievedMatterPassage[]) {
     const { sourceId, quote } = entries[0]!;
     return [{ sourceId, quote, check: checks[kind] }];
   });
+  const prior: Partial<Record<Kind, [Kind, string]>> = {
+    "analysis dates": ["collection dates", "collection log"],
+    "submission dates": ["collection dates", "collection log"],
+    "receipt dates": ["dispatch dates", "dispatch record"],
+    "payment dates": ["issue dates", "issued invoice"],
+    "due dates": ["issue dates", "issued invoice"],
+    "end times": ["times", "start time"],
+  };
+  const timelineByKey = new Map(timeline.map((e) => [e.key + "/" + e.normalized, e]));
+  // Keep both competing values and their supporting quotations together.
+  const accounts = [...groups.values()]
+    .flatMap(({ kind, label, entries }) => {
+      const values = new Map<string, Entry[]>();
+      for (const entry of entries) {
+        const rows = values.get(entry.normalized) ?? [];
+        rows.push(entry);
+        values.set(entry.normalized, rows);
+      }
+      return [...values.values()].map((rows) => {
+        const row = rows[0]!;
+        const dependency = prior[kind];
+        const missing =
+          dependency && !groups.has(dependency[0] + "/" + label) ? dependency[1] : null;
+        const event = timelineByKey.get(kind + "/" + label + "/" + row.normalized);
+        const day = event?.day.toString().padStart(8, "0");
+        const date = day ? day.slice(0, 4) + "-" + day.slice(4, 6) + "-" + day.slice(6) : "";
+        return {
+          kind,
+          label,
+          date,
+          missing,
+          related: [...(pairs.get(row) ?? [])].map(({ sourceId, quote }) => ({ sourceId, quote })),
+          minutes: event?.minutes ?? -1,
+          value: row.value,
+          disputed: values.size > 1,
+          check: checks[kind],
+          warnings: [...new Set(rows.flatMap((e) => flagged.get(e) ?? []))],
+          distinct: new Set(rows.map((e) => origin.get(e.sourceId))).size,
+          citations: rows.map(({ sourceId, quote }) => ({ sourceId, quote })),
+        };
+      });
+    })
+    .sort(
+      (a, b) =>
+        Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date) || a.minutes - b.minutes,
+    );
   return {
+    accounts,
     comparisons,
     identityIssues,
     sequenceIssues,
@@ -399,4 +530,14 @@ function stamp(day: string, month: string, year: string) {
     (months.findIndex((name) => name.toLowerCase() === month.toLowerCase()) + 1) * 100 +
     Number(day)
   );
+}
+
+export type EvidenceAccount = ReturnType<typeof analyseSources>["accounts"][number];
+
+export function reviewWindow(accounts: EvidenceAccount[]) {
+  const priority = (a: EvidenceAccount) => a.disputed || a.warnings.length > 0;
+  const chosen = new Set(
+    [...accounts.filter(priority), ...accounts.filter((a) => !priority(a))].slice(0, 200),
+  );
+  return { accounts: accounts.filter((a) => chosen.has(a)), accountCount: accounts.length };
 }

@@ -401,3 +401,34 @@ it("reviews the index without generation, filters findings and clears stale resu
   await screen.findByText(/Review unavailable/);
   expect(screen.queryByText(/Witness: Casey/)).toBeNull();
 });
+it("compares two payment terms and prepares a question without sending the excerpts", async () => {
+  review.mockResolvedValueOnce({
+    files: [],
+    coverage: { pending: 0, failed: 0 },
+    excerptCount: 2,
+    sections: [],
+    clauseCount: 2,
+    sources: {
+      E1: { version: "v1", label: "First agreement" },
+      E2: { version: "v2", label: "Second agreement" },
+    },
+    clauses: [7, 30].map((n, i) => ({
+      sourceId: "E" + (i + 1),
+      quote: "The Tenant must pay within " + n + " days.",
+      topics: [{ title: "Payment", check: "Check the trigger." }],
+    })),
+  });
+  render(<MatterSearch firmId="f" matterId="m" />);
+  fireEvent.click(await screen.findByText("Review indexed files"));
+  fireEvent.click(await screen.findByText("Contract review"));
+  for (const button of screen.getAllByText("Select to compare")) fireEvent.click(button);
+  expect(screen.getByText("Removed · 7")).toBeVisible();
+  expect(screen.getByText("New · 30")).toBeVisible();
+  fireEvent.click(screen.getByText("Reverse comparison"));
+  expect(screen.getByText("Removed · 30")).toBeVisible();
+  fireEvent.click(screen.getAllByText("Prepare AI question")[0]!);
+  const question = screen.getByLabelText("Question or keywords") as HTMLInputElement;
+  expect(question.value).toContain("payment provisions");
+  expect(question.value).not.toContain("Tenant");
+  expect(search).not.toHaveBeenCalled();
+});

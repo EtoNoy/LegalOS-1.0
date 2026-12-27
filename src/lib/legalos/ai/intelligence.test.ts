@@ -190,3 +190,107 @@ it.each([
     "Unmatched quotation",
   );
 });
+
+it("links the actual out-of-order accounts, retaining an alternative consistent date", () => {
+  const third = { ...second, id: crypto.randomUUID(), version: crypto.randomUUID() };
+  const result = build(
+    { ...page, body: "Notice N-7 sent on 4 May 2026." },
+    { ...second, body: "Notice N-7 was received on 2026-05-03." },
+    { ...third, body: "Notice N-7 was received on 6 May 2026." },
+  );
+  expect(result.accounts.map((a) => a.date)).toEqual(["2026-05-03", "2026-05-04", "2026-05-06"]);
+  expect(result.accounts.map((a) => a.disputed)).toEqual([true, false, true]);
+  expect(result.accounts[0]?.related[0]?.sourceId).toBe("E1");
+  expect(result.accounts[1]?.related[0]?.sourceId).toBe("E2");
+  expect(result.accounts[2]?.warnings).toEqual([]);
+  expect(result.accounts[0]?.missing).toBeNull();
+});
+it("distinguishes repeated excerpts from independent wording and excludes OCR", () => {
+  const body = "Exhibit E7 collected on 29 February 2024.";
+  const r = build(
+    { ...page, body },
+    { ...second, body },
+    { ...page, ordinal: 2, body: "Exhibit E7 collected on 2 March 2024.", is_ocr: true },
+  );
+  expect(r.accounts).toHaveLength(1);
+  expect(r.accounts[0]).toMatchObject({
+    date: "2024-02-29",
+    distinct: 1,
+    disputed: false,
+    citations: [{ sourceId: "E1" }, { sourceId: "E2" }],
+  });
+});
+it.each([
+  "Exhibit E7 collected on 29 February 2025.",
+  "Exhibit E7 collected on 2026-13-02.",
+  "Notice N7 received on 4 May 2026. This receipt date is disputed.",
+  "Invoice 7 was possibly paid on 3 May 2026.",
+  "Notice was sent on 2 May 2026.",
+  "Exhibit E7 analysed on 4 May 2026?",
+  "The interview started at 09:20 on 1 May 2026. This time is uncertain.",
+])("rejects unsupported event %s", (body) => {
+  expect(build({ ...page, body }).accounts).toEqual([]);
+});
+it("keeps different IDs apart and reports only a missing prerequisite in this snapshot", () => {
+  const r = build(
+    { ...page, body: "Exhibit A-1 collected on 2 March 2026." },
+    { ...second, body: "Exhibit A-11 analysed on 1 March 2026." },
+  );
+  expect(r.accounts[0]).toMatchObject({ missing: "collection log", warnings: [] });
+});
+it.each([
+  ["Exhibit A-1 collected", "Exhibit A-1 submitted", "Submission precedes collection"],
+  ["Exhibit A-1 collected", "Exhibit A-1 analysed", "Analysis precedes collection"],
+  [
+    "Invoice 7 issued",
+    "Invoice 7 was paid in full",
+    "Payment recorded before issue · check prepayment",
+  ],
+])("checks chronology for %s", (first, secondAction, warning) => {
+  const r = build(
+    { ...page, body: first + " on 3 May 2026." },
+    { ...second, body: secondAction + " on 2 May 2026." },
+  );
+  expect(r.accounts.map((a) => a.warnings)).toEqual([[warning], [warning]]);
+});
+it("prioritises late conflicts and preserves citations outside the section cap", () => {
+  const r = build(
+    ...Array.from({ length: 202 }, (_, i) => ({
+      ...page,
+      ordinal: i + 1,
+      body: "Notice N" + i + " sent on 1 May 2026.",
+    })),
+    { ...second, body: "Notice N201 sent on 4 May 2026." },
+  );
+  expect(r.accounts).toHaveLength(200);
+  expect(r.accountCount).toBe(203);
+  expect(r.accounts.filter((a) => a.disputed)).toHaveLength(2);
+  for (const a of r.accounts)
+    for (const c of a.citations) expect(r.sources[c.sourceId]).toBeDefined();
+});
+it("preserves the original wording and identifies overlapping contract topics without OCR", () => {
+  const body = "12. The Supplier must indemnify the Buyer for consequential loss.";
+  const r = build(
+    { ...page, body },
+    { ...page, ordinal: 2, body },
+    { ...second, body, is_ocr: true },
+  );
+  expect(r.clauseCount).toBe(1);
+  expect(r.clauses[0]?.quote).toBe(body);
+  expect(r.clauses[0]?.topics.map((t) => t.title)).toEqual(["Indemnity", "Liability"]);
+  expect(r.sources["E1"]?.version).toBe(page.version);
+});
+it("makes room for another agreement even with more than 60 matches", () => {
+  const r = build(
+    ...Array.from({ length: 68 }, (_, i) => ({
+      ...page,
+      ordinal: i + 1,
+      body: "Clause " + i + ". The Tenant must pay within 7 days.",
+    })),
+    { ...second, body: "The Tenant must pay within 30 days." },
+  );
+  expect(r.clauseCount).toBe(69);
+  expect(r.clauses).toHaveLength(60);
+  expect(r.clauses[1]?.sourceId).toBe("E69");
+  expect(r.sources["E69"]?.version).toBe(second.version);
+});

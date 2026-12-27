@@ -1,3 +1,4 @@
+import { EvidenceTimeline } from "./evidence-timeline";
 import { EvidenceGraph } from "./evidence-graph";
 import { MatterIntelligence } from "./matter-intelligence";
 import { useState, useEffect, useRef } from "react";
@@ -203,7 +204,27 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       {snapshot && (
         <>
           <EvidenceGraph firmId={firmId} matterId={matterId} open={open} key={"graph" + refresh} />
-          <MatterIntelligence key={refresh} firmId={firmId} matterId={matterId} open={open} />
+          <MatterIntelligence
+            prepare={
+              busy
+                ? undefined
+                : (q) => {
+                    if (
+                      question.trim() &&
+                      !result &&
+                      !window.confirm("Replace the current unsent question?")
+                    )
+                      return;
+                    followUp();
+                    setQuestion(q);
+                    input.current?.scrollIntoView?.({ block: "center" });
+                  }
+            }
+            key={refresh}
+            firmId={firmId}
+            matterId={matterId}
+            open={open}
+          />
         </>
       )}
       {snapshot && (
@@ -504,32 +525,52 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               </p>
             </article>
           ))}
-          {result.timeline?.length > 1 && (
-            <details className="rounded-lg border p-4">
-              <summary className="cursor-pointer">
-                Recorded chronology · {result.timeline.length} entries
-              </summary>
-              <p className="my-2">
-                Only explicit dates with years from these excerpts are shown. Invoice dates have no
-                assumed time. Check each account against its source.
-              </p>
-              <ol className="space-y-2">
-                {result.timeline.map((item, i) => (
-                  <li key={i}>
-                    <a className="underline" href={"#matter-source-" + item.sourceId}>
-                      {item.sourceId}
-                    </a>{" "}
-                    · “{item.quote}”
-                    {item.support?.map((id) => (
-                      <a key={id} href={"#matter-source-" + id} className="ml-2 underline">
-                        Also recorded in {id}
-                      </a>
-                    ))}
-                    {item.disputed && <strong className="ml-2">Accounts differ</strong>}
-                  </li>
-                ))}
-              </ol>
-            </details>
+          {result.accounts?.length > 0 ? (
+            <EvidenceTimeline
+              key={result.evidenceId}
+              search
+              open={open}
+              accounts={result.accounts}
+              accountCount={result.accountCount}
+              sources={Object.fromEntries(
+                result.passages.map(({ source: s }) => [
+                  s.sourceId,
+                  {
+                    file: s.documentName,
+                    label: [s.documentName, s.heading].filter(Boolean).join(" · "),
+                    version: s.documentVersionId,
+                  },
+                ]),
+              )}
+            />
+          ) : (
+            result.timeline?.length > 1 && (
+              <details className="rounded-lg border p-4">
+                <summary className="cursor-pointer">
+                  Recorded chronology · {result.timeline.length} entries
+                </summary>
+                <p className="my-2">
+                  Only explicit dates with years from these excerpts are shown. Invoice dates have
+                  no assumed time. Check each account against its source.
+                </p>
+                <ol className="space-y-2">
+                  {result.timeline.map((item, i) => (
+                    <li key={i}>
+                      <a className="underline" href={"#matter-source-" + item.sourceId}>
+                        {item.sourceId}
+                      </a>{" "}
+                      · “{item.quote}”
+                      {item.support?.map((id) => (
+                        <a key={id} href={"#matter-source-" + id} className="ml-2 underline">
+                          Also recorded in {id}
+                        </a>
+                      ))}
+                      {item.disputed && <strong className="ml-2">Accounts differ</strong>}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )
           )}
           {!result.passages.length ? (
             <p>No matching passages. Try specific names, dates or terms from the file.</p>

@@ -1,3 +1,4 @@
+import { clauseReview } from "./clause-review";
 import type { RetrievedMatterPassage as Passage } from "./contracts";
 import { analyseSources } from "./comparison";
 type Analysis = ReturnType<typeof analyseSources>;
@@ -97,6 +98,41 @@ export function evidenceReport(
     !analysis.sequenceIssues.length
   )
     lines.push("No comparable claims detected by the rules. Agreement has not been established.");
+  for (const a of analysis.accounts.filter((a) => a.disputed || a.warnings.length)) {
+    lines.push(
+      "Verify · " +
+        a.label +
+        " · " +
+        a.kind +
+        " · " +
+        a.value +
+        " [" +
+        a.citations.map((c) => c.sourceId).join(", ") +
+        "]",
+      a.check,
+    );
+  }
+  for (const a of analysis.accounts.filter((a) => a.missing))
+    lines.push(
+      "Check " +
+        a.label +
+        " [" +
+        a.citations.map((c) => c.sourceId).join(", ") +
+        "] · No matching " +
+        a.missing +
+        " detected in these excerpts.",
+    );
+  const contract = clauseReview(passages);
+  if (contract.clauseCount)
+    lines.push(
+      "Contract review leads · verify context and operative version",
+      ...contract.clauses
+        .slice(0, 10)
+        .map(
+          (c) => "[" + c.sourceId + "] " + c.quote + " — " + c.topics.map((t) => t.check).join(" "),
+        ),
+      "Showing " + Math.min(10, contract.clauseCount) + " of " + contract.clauseCount + " matches.",
+    );
   for (const ids of scope.duplicates)
     lines.push("Repeated excerpt · " + ids.join(", ") + " · Check common origin.");
   lines.push(
