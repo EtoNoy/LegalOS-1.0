@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Interactive evidence reconciliation and contract comparisons
+
+Application commit `b29e41d8a861afcb97f1e435aafab276acda5b3b`. Verify Actions on the following documentation commit. See [workflow and limits](MATTER-AI-HOSTED.md#evidence-timeline-and-clause-comparison). Updated comparison, assessment, intelligence and search services, Matter AI components and tests. Added evidence-timeline and clause-review modules and shared the Drafting text comparison component. No migrations, Supabase changes or external provider calls. Existing hosted indexing, synthetic firm and access checks remain required.
+
+1,089 tests passed in 179 files. TypeScript, lint and production build passed. Synthetic Chromium fixtures at 1280, 390 and 320 px checked account pairing, original-version actions, date inversion, filtering, payment clause redlines and question preparation. Version actions used fixture callbacks. No live signed-in, hosted download or model run. Verify restricted matters and refreshed access before wider use.
+
+Next test against solicitor-labelled accounts, ambiguous object identifiers, repeated notices and prepayments. Extend the snapshot and link originals to exact pages and assigned verification tasks. Clause candidates use keyword rules on excerpt lines. Review the full agreement before relying on a comparison. Add defined terms and amendment chains before risk scoring. The indexed snapshot and retrieved search excerpts have different coverage. Neither represents every file in a matter.
+
 ## 27 December 2026 (Sydney) — Evidence-linked drafting and solicitor review
 
 Application commit `cef1e101ea762a8236987f837476fd9a1806e568`. Check Actions on the following documentation commit. See [the review workflow](DRAFTING-EDITOR.md#review-a-working-copy). Changes cover drafting, draft-review, ribbon, tools, page layout, draft schema and server, evidence validation, gateway, diff dependency and tests. No SQL, Supabase or provider configuration changes. Deploy client and server together. Previous clients may reject the new optional source references in revision bodies.
