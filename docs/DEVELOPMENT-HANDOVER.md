@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Segmented processing and conversational case search
+
+Application commit `ab18ecaae865d608ca54e9391ea9ec362526825f`. Check Actions on the following documentation commit. Updated matter-index extraction, batching and query handling, case-search, indexed search, grounding, search service, Matter AI interface, test fixtures and database regression suite. See [operations](MATTER-AI-HOSTED.md#conversational-case-search).
+
+Applied `20261227125211_segmented_cases.sql` to synthetic lxrairlqtdyfdoasuytw after local replay. No separate staging used. Verified ledger, worker-only claims and private job restrictions. JWT-verified worker v14 matched all six files. Reindexed the synthetic 200-page Storage PDF. Worker v13 exhausted CPU on a 16-excerpt batch. After confirming the 503 we reset the failed lease and resumed at page 5 with v14 using four excerpts. Invoked the normal dispatcher between bursts without changing cron. Verified 200 ordered pages, 200 vectors, scans at 4, 22, 51 and 200, zero gaps and cleared segment. A separate hosted rollback test recovered physical pages 1, 4,000 and 8,000 plus vector and text hits from synthetic rows.
+
+Passed 1,102 tests, TypeScript, Deno checks, lint, production build, PostgreSQL replay of 125 migrations and 68 definer checks. Local 8,000-page mixed PDF used 70 verified-file reads in 2,005 simulated leases. Provider responses in chat tests were mocked. No signed-in browser or full hosted 8,000-page Storage benchmark. Verify latency, provider citations and quota usage before expanding. Search is limited to 12 reviewed excerpts and physical page focus applies across accessible documents. Next add document selection, scan segmentation and coverage-tracked case reports. Keep hosted data synthetic pending residency approval.
+
 ## 27 December 2026 (Sydney) — Hosted case indexing and hybrid search
 
 Application commit `e469d83b52be8baac4004f92f0252be13cbd380c`. Verify Actions on the documentation commit. Updated matter-index worker, PDF parser and batching, indexed search, source validation, coverage UI, SQL regression suite and large-fixture scripts. See [operations and scale checks](MATTER-AI-HOSTED.md).
