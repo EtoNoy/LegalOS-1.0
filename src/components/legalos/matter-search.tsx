@@ -1,3 +1,4 @@
+import { BundleReader } from "./bundle-reader";
 import { EvidenceTimeline } from "./evidence-timeline";
 import { EvidenceGraph } from "./evidence-graph";
 import { MatterIntelligence } from "./matter-intelligence";
@@ -203,6 +204,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       )}
       {snapshot && (
         <>
+          <BundleReader />
           <EvidenceGraph firmId={firmId} matterId={matterId} open={open} key={"graph" + refresh} />
           <MatterIntelligence
             prepare={

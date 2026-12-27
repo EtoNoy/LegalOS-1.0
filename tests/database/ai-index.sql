@@ -100,6 +100,26 @@ begin
  if jsonb_array_length(payload->'parts')<>200 or payload->'parts'->199->>'body' is distinct from 'Witness statement page 200'
     or payload->'parts'->199->>'is_ocr' is distinct from 'true' or payload->'parts'->0 ? 'embedding' then raise exception 'Incomplete or unsafe snapshot';end if;
  update matters set is_restricted=false where id=m;
+ declare t uuid:=gen_random_uuid(); r jsonb:=payload->'parts'->0; v uuid:=(r->>'version')::uuid; g uuid:=(r->>'generation')::uuid; a uuid:=md5('2')::uuid;
+ begin
+ for i in 1..2 loop
+ perform public.evidence_task_create(f,m,t,v,g,1,'Review exhibit',a,null);
+ end loop;
+ if (public.evidence_task_links(f,array[t])->t::text->>'page') is distinct from '1' then raise exception 'Missing locator';end if;
+ for n in 1..4 loop
+ begin
+ perform public.evidence_task_create(f,m,gen_random_uuid(),v,case when n=1 then gen_random_uuid() else g end,case when n=2 then 4 else 1 end,'Check',case when n=3 then gen_random_uuid() else a end,null);
+ if n<>4 then raise exception 'Unsafe evidence link';end if;
+ exception when raise_exception then if sqlerrm<>'Unavailable' or n=4 then raise;end if;end;
+ end loop;
+ update public.matters set is_restricted=true where id=m;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ if public.evidence_task_links(f,array[t])<>'{}' then raise exception 'Wall disclosure';end if;
+ begin perform public.evidence_task_create(f,m,gen_random_uuid(),v,g,1,'Check',a,null);raise exception 'Wall bypass';
+ exception when raise_exception then if sqlerrm<>'Unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
+ update public.matters set is_restricted=false where id=m;
+ end;
  payload:=public.ai_graph(f,m,false,0,'represents');
  edge_id:=(payload->'edges'->0->>'id')::uuid;
  if edge_id is null or payload->>'canReview'<>'false' then raise exception 'Owner projection %',payload;end if;

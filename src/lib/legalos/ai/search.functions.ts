@@ -89,3 +89,57 @@ export const reviewClaim = createServerFn({ method: "POST" })
       AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
     );
   });
+export const evidenceTask = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) =>
+    z
+      .strictObject({
+        firmId: z.uuid(),
+        matterId: z.uuid(),
+        version: z.uuid(),
+        generation: z.uuid(),
+        ordinal: z.int().positive(),
+        task: z.uuid(),
+        title: z.string().trim().min(1).max(200),
+        assignee: z.uuid(),
+        due: z.iso.datetime().nullable(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data: q, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { taskApi } = await import("./evidence-tasks.server");
+    const { error, data } = await taskApi(context.supabase).rpc("evidence_task_create", {
+      _firm: q.firmId,
+      _matter: q.matterId,
+      _task: q.task,
+      _version: q.version,
+      _generation: q.generation,
+      _ordinal: q.ordinal,
+      _title: q.title,
+      _assignee: q.assignee,
+      _due: q.due,
+    });
+    if (error || data !== q.task)
+      throw Error("Check matter access, assignment and source version.");
+    return data;
+  });
+
+export const evidenceAssignees = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => z.strictObject({ firmId: z.uuid(), matterId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { loadFirmMemberDirectory } = await import("../member-directory");
+    const members = await loadFirmMemberDirectory(context.supabase, data.firmId);
+    const access = await context.supabase.rpc("record_matter_ai_access", {
+      _firm: data.firmId,
+      _matter: data.matterId,
+      _versions: [],
+      _phase: "read",
+    });
+    if (access.error || !access.data) throw Error("Unavailable");
+    return members
+      .filter((m) => m.status === "active" && m.role !== "staff")
+      .map((m) => ({ id: m.user_id, name: m.full_name || m.email || m.role }));
+  });

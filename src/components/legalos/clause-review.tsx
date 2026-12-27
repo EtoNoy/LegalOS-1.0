@@ -1,3 +1,4 @@
+import type { Assignment } from "./evidence-task";
 import { useState } from "react";
 import { TextChanges } from "./text-changes";
 import type { ClauseHit } from "@/lib/legalos/ai/clause-review";
@@ -7,12 +8,14 @@ export function ClauseReview({
   clauseCount,
   sources,
   open,
+  assign,
   prepare,
 }: {
   clauses: ClauseHit[];
   clauseCount: number;
   sources: Record<string, { version: string; label: string }>;
   open: (id: string) => void;
+  assign?: Assignment;
   prepare?: ((q: string) => void) | undefined;
 }) {
   const [topic, select] = useState("");
@@ -83,6 +86,15 @@ export function ClauseReview({
                 >
                   {active ? "Deselect" : "Select to compare"}
                 </button>
+                {assign && (
+                  <button
+                    onClick={() =>
+                      assign(c.sourceId, "Check " + checks[0]!.title.toLowerCase() + " clause")
+                    }
+                  >
+                    Assign review
+                  </button>
+                )}
                 {prepare && (
                   <button
                     onClick={() =>

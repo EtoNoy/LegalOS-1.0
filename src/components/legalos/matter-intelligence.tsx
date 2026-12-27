@@ -1,3 +1,5 @@
+import { EvidenceTask, type Assignment } from "./evidence-task";
+import { ContractMap } from "./contract-map";
 import { ClauseReview } from "./clause-review";
 import { EvidenceTimeline } from "./evidence-timeline";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +18,8 @@ export function MatterIntelligence({
   matterId: string;
   open: (id: string) => void;
 }) {
+  const [task, selectTask] = useState<{ id: string; title: string }>();
+  const assign: Assignment = (id, title) => selectTask({ id, title });
   const read = useServerFn(loadIntelligence);
   const [result, setResult] = useState<Awaited<ReturnType<typeof read>>>();
   const [busy, setBusy] = useState(false);
@@ -67,8 +71,27 @@ export function MatterIntelligence({
               <strong>Partial coverage. Limit of 12 files or 1,024 excerpts reached.</strong>
             )}
           </p>
+          {task && result.sources[task.id] && (
+            <EvidenceTask
+              initial={task.title}
+              firmId={firmId}
+              matterId={matterId}
+              source={result.sources[task.id]!}
+              close={() => selectTask(undefined)}
+            />
+          )}
+          {result.contractFindings?.length > 0 && (
+            <ContractMap
+              assign={assign}
+              items={result.contractFindings}
+              total={result.contractFindingCount}
+              sources={result.sources}
+              open={open}
+            />
+          )}
           {result.accounts?.length > 0 && (
             <EvidenceTimeline
+              assign={assign}
               prepare={prepare}
               open={open}
               accounts={result.accounts}
@@ -86,6 +109,7 @@ export function MatterIntelligence({
           )}
           {result.clauses?.length > 0 && (
             <ClauseReview
+              assign={assign}
               clauses={result.clauses}
               clauseCount={result.clauseCount}
               sources={result.sources}
@@ -105,7 +129,7 @@ export function MatterIntelligence({
             ))}
           </details>
           {!result.sections.length ? (
-            result.clauseCount ? null : (
+            result.clauseCount || result.contractFindingCount ? null : (
               <p>No matching patterns found. Check original files before drawing conclusions.</p>
             )
           ) : (
@@ -141,6 +165,14 @@ export function MatterIntelligence({
                           <button className="text-link text-left" onClick={() => open(s.version)}>
                             {r.sourceId} · {s.label}
                           </button>
+                          {!s.ocr && (
+                            <button
+                              className="text-link block"
+                              onClick={() => assign(r.sourceId, "Check original evidence")}
+                            >
+                              Assign review
+                            </button>
+                          )}
                         </article>
                       );
                     })}

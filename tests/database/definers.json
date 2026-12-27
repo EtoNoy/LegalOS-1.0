@@ -22,6 +22,8 @@
     "draft_time_invoice(uuid, uuid, uuid, date, text, numeric, jsonb, text)",
     "drafting_read(uuid, uuid, uuid, integer)",
     "drafting_save(uuid, uuid, uuid, integer, text, jsonb)",
+    "evidence_task_create(uuid, uuid, uuid, uuid, uuid, integer, text, uuid, timestamp with time zone)",
+    "evidence_task_links(uuid, uuid[])",
     "fail_document_version(uuid, uuid)",
     "finalize_document_version(uuid, uuid)",
     "find_accessible_document_duplicates(uuid, text, uuid)",

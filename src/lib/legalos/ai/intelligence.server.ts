@@ -1,3 +1,4 @@
+import { contractMap } from "./contract-map";
 import { clauseReview } from "./clause-review";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -39,7 +40,10 @@ type Scope = { firmId: string; matterId: string };
 type Row = { section: string; label: string; quote: string; sourceId: string };
 export function buildIntelligence(scope: Scope, raw: unknown) {
   const { more, parts } = snapshot.parse(raw);
-  const sources: Record<string, { label: string; version: string; ocr: boolean }> = {};
+  const sources: Record<
+    string,
+    { label: string; version: string; generation: string; ordinal: number; ocr: boolean }
+  > = {};
   const files = new Map<string, { version: string; name: string; count: number; scans: number }>();
   const generations = new Map<string, string>();
   const passages = parts.map((part, i): RetrievedMatterPassage => {
@@ -50,7 +54,13 @@ export function buildIntelligence(scope: Scope, raw: unknown) {
     const name = part.name + " · v" + part.version_number;
     const heading =
       (part.page_number ? "Page " + part.page_number + " · " : "") + "excerpt " + part.ordinal;
-    sources[sourceId] = { label: name + " · " + heading, version: part.version, ocr: part.is_ocr };
+    sources[sourceId] = {
+      label: name + " · " + heading,
+      version: part.version,
+      generation: part.generation,
+      ordinal: part.ordinal,
+      ocr: part.is_ocr,
+    };
     const file = files.get(part.id) ?? { version: part.version, name, count: 0, scans: 0 };
     if (file.version !== part.version) throw Error("Mixed revisions");
     file.count++;
@@ -154,12 +164,16 @@ export function buildIntelligence(scope: Scope, raw: unknown) {
   }));
   const visible = new Set(sections.flatMap((s) => s.items.map((i) => i.sourceId)));
   const contract = clauseReview(passages);
+  const links = contractMap(passages);
+  for (const finding of links.contractFindings)
+    for (const r of finding.records) visible.add(r.sourceId);
   for (const c of contract.clauses) visible.add(c.sourceId);
   const window = reviewWindow(analysis.accounts);
   for (const a of window.accounts) for (const c of a.citations) visible.add(c.sourceId);
   return {
     ...window,
     ...contract,
+    ...links,
     files: [...files.values()],
     excerptCount: parts.length,
     more,

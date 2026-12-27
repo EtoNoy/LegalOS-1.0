@@ -1,3 +1,4 @@
+import type { Assignment } from "./evidence-task";
 import { useState, useRef, useEffect } from "react";
 import { ArrowDownUp, ArrowRightLeft, CalendarDays, TriangleAlert } from "lucide-react";
 import type { EvidenceAccount } from "@/lib/legalos/ai/comparison";
@@ -9,7 +10,9 @@ type Props = {
   accountCount: number;
   sources: Record<string, Source>;
   open: (version: string) => void;
+  local?: boolean;
   search?: boolean;
+  assign?: Assignment;
   prepare?: ((q: string) => void) | undefined;
 };
 const dateLabel = (a: EvidenceAccount) =>
@@ -52,7 +55,9 @@ export function EvidenceTimeline({
   accountCount,
   sources,
   open,
+  local,
   search,
+  assign,
   prepare,
 }: Props) {
   const [term, setTerm] = useState("");
@@ -71,11 +76,12 @@ export function EvidenceTimeline({
   }, [pins]);
   const [limit, expand] = useState(15);
   const files = new Map<string, string>();
-  for (const a of accounts)
-    for (const c of a.citations) {
-      const s = sources[c.sourceId];
-      if (s?.version) files.set(s.version, s.file);
-    }
+  if (!local)
+    for (const a of accounts)
+      for (const c of a.citations) {
+        const s = sources[c.sourceId];
+        if (s?.version) files.set(s.version, s.file);
+      }
   const matching = accounts
     .map((a, i) => ({ a, i }))
     .filter(
@@ -126,6 +132,11 @@ export function EvidenceTimeline({
               ) : (
                 <span>{s?.label}</span>
               )}
+              {assign && (
+                <button onClick={() => assign(sourceId, "Verify recorded " + a.kind)}>
+                  Assign review
+                </button>
+              )}
             </div>
           );
         })}
@@ -142,8 +153,14 @@ export function EvidenceTimeline({
       </summary>
       <div className="ev-inner">
         <p>
-          Explicit statements in {search ? "retrieved excerpts" : "indexed files"}. OCR is excluded.
-          Matching text can share an origin. Verify the event, parties and original documents.
+          Explicit statements in{" "}
+          {local
+            ? "this PDF. Repeated values retain the first page"
+            : search
+              ? "retrieved excerpts"
+              : "indexed files"}
+          . OCR is excluded. Matching text can share an origin. Verify the event, parties and
+          original documents.
         </p>
         {accountCount > accounts.length && (
           <strong role="status">
@@ -168,17 +185,19 @@ export function EvidenceTimeline({
               onChange={(e) => setTerm(e.target.value)}
             />
           </label>
-          <label>
-            Document
-            <select value={file} onChange={(e) => setFile(e.target.value)}>
-              <option value="">All documents</option>
-              {[...files].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!local && (
+            <label>
+              Document
+              <select value={file} onChange={(e) => setFile(e.target.value)}>
+                <option value="">All documents</option>
+                {[...files].map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             From
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
