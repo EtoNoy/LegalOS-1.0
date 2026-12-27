@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 11), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 12), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 
@@ -15,14 +15,17 @@ The hosted database has these forward migrations.
 | 20261222212400 | Physical page validation and OCR provenance |
 | 20261222212845 | Opening type and reference suggestions returned with authorised file hits |
 | 20261222214621 | Atomic page completion markers and resume positions for PDF jobs |
+| 20261227124005 | Durable PDF progress, gap list, adaptive retries and independent text retrieval |
+| 20261227124213 | Exact cosine ranking within accessible documents |
 
 ## How it works
 
 1. A document insert, matter move, status or description change, or current version switch invalidates the old job and its chunks in the same transaction. Eligible records in an enabled firm receive a new generation. Unfiled and archived records are excluded. A fileless register description is labelled separately and has no download or external generation.
 2. Once a minute the scheduler dispatches up to four due jobs using short-lived random tickets. Workers claim one ticket once. Only the service role may claim or finish. The request cannot specify a Storage path. The database resolves the version and the worker checks path, size and SHA-256 before extraction. Do not log tickets or document contents.
-3. TXT, CSV and DOCX are limited to 1 MiB each. Hosted PDFs may be up to 8 MiB. DOCX expansion is bounded to 2 MiB for the story. Hosted PDFs are limited to 200 physical pages and 1 MiB of extracted text per page. On-demand reading retains the smaller 1 MiB file and 50-page limits. Each passage stays within one page. A PDF invocation reads ahead by one page when the first page has short digital text. An empty text layer receives English OCR on its own lease. If a page still has no text, including a blank separator, the job fails. A page with only a text header may still omit scanned content. Check the original. The worker records the physical PDF page (starting at one) with each excerpt. Printed labels may differ. Older excerpts without metadata show the ordinal alone until refreshed. English GTE-small produces 384-dimensional vectors from overlapping excerpts of up to 900 characters. At most 512 excerpts are accepted. Each invocation verifies the entire file and embeds up to two passages. Two short digital pages can share a batch. Each passage keeps its own page number. A 60-page scan takes at least 60 successful invocations. A 37-passage file takes at least 19 successful invocations. A larger batch exhausted hosted CPU during testing. The temporary faster verification schedule has been restored to one minute.
+3. TXT, CSV and DOCX retain the 1 MiB and 512-excerpt limits. Hosted PDFs accept up to 24 MiB, 8,000 physical pages and 64,000 excerpts. On-demand PDFs retain 1 MiB and 50 pages. Each lease verifies the entire object, reads up to 16 pages and embeds up to 16 overlapping 900-character excerpts using English GTE-small. Retries reduce the window to four and then one and retain that reduction for the generation. Dense pages may require multiple passes. The parser caps extracted text at 1 MiB per window and 512 excerpts per page.
+   - An empty text layer triggers English OCR on a separate page. No recognised text advances the cursor with a gap. A wholly unreadable PDF fails. Search coverage shows total missing pages and up to 20 page numbers per affected file. Check originals for partial layers and header-only text. Hosted gaps suppress answer generation. Older indexed files require refresh for page progress.
 4. Worker leases expire after three minutes. Stale completion cannot publish after a change. A batch may be attempted three times. Permanent errors stop immediately. Incomplete chunks are excluded from search until the final batch commits. Existing rows can remain in a failed generation until refresh or removal.
-5. Queries require a signed-in owner or solicitor, current active membership, an accessible matter and accessible documents. The service role is reserved for the worker. `ai_match` ranks up to 48 vector candidates with lexical evidence and returns up to eight excerpts, favouring distinct documents. The application checks current document links and versions again. Coverage shows ready, pending, failed and total non-archived records. Ineligible records may appear only in the total.
+5. Queries require a signed-in owner or solicitor, current active membership, an accessible matter and accessible documents. The service role is reserved for the worker. `ai_match` unions up to 48 exact cosine candidates within accessible documents with up to 48 independent English full-text hits and returns up to eight excerpts, favouring distinct documents. The application checks current document links and versions again. Coverage shows ready, pending, failed and total non-archived records. Ineligible records may appear only in the total.
 6. The web branch lists explicit event starts and invoice due dates in chronological order when at least two statements include a year. It links back to excerpts and does not write to the matter chronology. Same-day deadlines appear before timed events for display only. The UI highlights explicit differences and agreements in start times by event and date, and invoice totals, issue dates and due dates by reference. Bare dollar amounts stay separate from AUD. Comparisons include quotations and source links. A possible conflict suppresses generation. Similar events or reused invoice numbers can be unrelated. The checks cannot determine which account is correct, and they miss paraphrases and facts outside retrieved passages.
 
 ## Deployment and recovery
@@ -91,18 +94,20 @@ For a private Node deployment build with `NITRO_PRESET=node-server npm run build
 
 A normal signed-in Document Centre upload filed LegalOS-synthetic-large-scan.pdf against the linked test matter. The 1,491,332-byte PDF has one text page and four image-only pages. The stored version digest matched the source. Cron advanced the job to ready with physical pages 1–5, four OCR flags and no failure. The authenticated Matter AI panel reported three ready records and zero failures. Searching “Witness statement page 60” returned version 1, OCR, physical page 5 as S1. The final scan carries the printed number 60 because this file is a subset of the larger fixture. The browser preview displayed five pages. This verifies the previous size and scan limits were exceeded in a real hosted job. A full 200-page hosted upload and generated legal answers remain untested. Retain the synthetic upload for regression checks.
 
-### Repeatable 200-page extraction and database checks
+### Repeatable 8,000-page extraction and database checks
 
 Run from the repository root with Python 3, PyMuPDF and Deno 2. The generator writes a synthetic PDF to stdout. The verifier uses the worker's parser, OCR engine and page batching with fixed, checksum-verified software assets from jsDelivr. No document upload is involved.
 
 ```sh
-python3 scripts/matter-ai/large-fixture.py > /tmp/legalos-200.pdf
+python3 scripts/matter-ai/large-fixture.py > /tmp/legalos-8000.pdf
 deno run --no-lock --config supabase/functions/matter-index/deno.json \
-  --allow-net=cdn.jsdelivr.net --allow-read=/tmp/legalos-200.pdf \
-  scripts/matter-ai/check-large-pdf.ts /tmp/legalos-200.pdf
+  --allow-net=cdn.jsdelivr.net --allow-read=/tmp/legalos-8000.pdf \
+  scripts/matter-ai/check-large-pdf.ts /tmp/legalos-8000.pdf
 ```
 
-The 2.2 MiB fixture has 196 text pages and scans on pages 4, 22, 51 and 200. Check the text and page identity of every excerpt, including the final OCR result. The disposable PostgreSQL suite separately exercises 200 worker claims and completions with synthetic embeddings, checks that the partial PDF stays unpublished at page 199 and verifies final publication. A hosted rollback test also passed 200 cycles using synthetic page bodies and vectors. After rollback the original ready job still had five excerpts and four scans. This does not measure a 200-page hosted upload, model throughput or cron latency.
+The 5.2 MiB synthetic fixture passed 506 local batches including English OCR on pages 4, 22, 4,000 and 8,000. Local PostgreSQL and a rolled-back hosted test separately processed 500 batches of 16 synthetic vectors, recovering page 8,000 by text and independently by vector. Keep the arithmetic offset in the vector ORDER BY. It prevents approximate global HNSW selection before access filtering. The hosted approximate plan missed the final vector in this test.
+
+Worker v12 rebuilt the existing five-page synthetic Storage PDF with four OCR excerpts. The full hosted 8,000-page Storage run remains outstanding. At one scheduled dispatch per minute, budget at least 506 minutes and approximately 2.6 GiB of repeated reads for this fixture alone. Retries, scans and dense text can increase this substantially. Do not assume capacity for image-heavy bundles. Measure quotas and CPU before scale testing. Next implement immutable segmented storage and resumable workers to avoid repeated whole-file reads.
 
 ## Version 11 verification
 

@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 27 December 2026 (Sydney) — Hosted case indexing and hybrid search
+
+Application commit `e469d83b52be8baac4004f92f0252be13cbd380c`. Verify Actions on the documentation commit. Updated matter-index worker, PDF parser and batching, indexed search, source validation, coverage UI, SQL regression suite and large-fixture scripts. See [operations and scale checks](MATTER-AI-HOSTED.md).
+
+Applied and verified migrations `20261227124005` and `20261227124213` on synthetic lxrairlqtdyfdoasuytw. No separate staging project used. JWT-verified worker v12 matches all six local files. Reindexed the synthetic five-page file with four scans via the hosted scheduler function. Ready with zero gaps. Local replay passed 124 migrations and 68 definer checks. Passed 1,097 tests, typecheck, lint, production build and Deno checks. Local Deno extracted 8,000 physical pages including four real scans. Hosted transaction rolled back after 8,000 synthetic rows verified cursor, coverage and final-page text and vector retrieval. The first approximate search missed the vector. The second migration fixed it and the hosted retest passed.
+
+Still unverified end to end on an 8,000-page hosted upload, signed-in frontend and conversational synthesis. Current caps are 24 MiB, 64,000 excerpts and eight hits. Intelligence snapshots still read 12 files and 1,024 excerpts. Next reduce repeated Storage reads with segmented processing, measure CPU and quota use, verify signed-in coverage and build multi-pass cited answers. Keep real client data out pending residency approval.
+
 ## 27 December 2026 (Sydney) — Contract reasoning, evidence tasks and large PDF review
 
 Application commit `20b00c9e809bfd7de291e80512e6c2ab60b1183b`. Check Actions on the following docs commit. [Workflow and constraints](MATTER-AI-HOSTED.md#contract-review-and-evidence-tasks). Added contract-map, evidence-task and bundle-reader components, worker, analysis and search modules. Updated intelligence, firm and search services, timeline, clauses, matter and task workspaces, database fixtures and regression tests.
