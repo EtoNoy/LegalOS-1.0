@@ -1,3 +1,4 @@
+import { caseSearch } from "./case-search";
 import { evidenceScope, evidenceReport, assessmentPrompt, assessedText } from "./assessment";
 import { describeEvidence } from "./metadata";
 import { indexedSearch, coverageForMatter } from "./indexed.server";
@@ -88,10 +89,23 @@ export async function search(client: Client, userId: string, input: Request, sig
     const hosted = !local && process.env["LEGALOS_HOSTED_INDEX"] === "1";
     const coverage = hosted ? await coverageForMatter(client, firmId, matterId, signal) : null;
     if (coverage?.gaps) incompleteOCR = true;
-    const indexed = coverage?.ready
-      ? await indexedSearch(client, firmId, matterId, query.retrieval, signal)
-      : [];
-    const useIndex = indexed.length > 0;
+    const review = hosted
+      ? await caseSearch(prompt, query.retrieval, input.previousQuestions ?? [], (term) =>
+          coverage?.ready
+            ? indexedSearch(
+                client,
+                firmId,
+                matterId,
+                term,
+                signal,
+                /^page [0-9]+$/.test(term) ? query.retrieval : undefined,
+              )
+            : Promise.resolve([]),
+        )
+      : null;
+    const indexed = review?.passages ?? [];
+    const useIndex = indexed.length > 0 || !!review?.targeted;
+    const missingPages = !!review?.missing.length || !!review?.overflow;
     const docs = await client
       .from("documents")
       .select("id,name,current_version_id")
@@ -238,6 +252,7 @@ export async function search(client: Client, userId: string, input: Request, sig
     const { comparisons, timeline, sequenceIssues, singleSource } = analysis;
     const hasOCR = passages.some((p) => p.source.ocr === true);
     const allowInference =
+      !missingPages &&
       !hasOCR &&
       !incompleteOCR &&
       !hybrid?.partial &&
@@ -289,7 +304,13 @@ export async function search(client: Client, userId: string, input: Request, sig
           firmId,
           matterId,
           task: input.assessment ? "matter_summary" : "matter_question",
-          prompt: input.assessment ? assessmentPrompt(query.prompt) : query.prompt,
+          prompt:
+            (input.assessment ? assessmentPrompt(query.prompt) : query.prompt) +
+            (review?.focus.length
+              ? "\nUse and cite evidence from each requested physical page (" +
+                review.focus.join(", ") +
+                "). Identify separate documents. Explain what each excerpt does and does not establish."
+              : ""),
         },
         signal,
       );
@@ -297,6 +318,14 @@ export async function search(client: Client, userId: string, input: Request, sig
         throw Error("Question echoed without an answer");
     }
     const cited = result?.citations.map((c) => c.source.sourceId) ?? [];
+    if (
+      result &&
+      review?.focus.some(
+        (page) =>
+          !passages.some((p) => p.source.pageStart === page && cited.includes(p.source.sourceId)),
+      )
+    )
+      throw Error("Insufficient cited pages");
     const answer =
       input.assessment && result
         ? assessedText(result.answer, cited, passages)
@@ -332,6 +361,7 @@ export async function search(client: Client, userId: string, input: Request, sig
                 " pending · " +
                 coverage.failed +
                 " failed or unsupported." +
+                (missingPages ? " Requested pages incomplete." : "") +
                 (coverage.gaps ? " " + coverage.gaps + " unreadable or blank pages excluded." : "")
               : "On-demand · " + files.length + " of " + scope.length + " recent files searched.") +
               (incompleteOCR || hybrid?.partial || hasOCR ? " Check skipped or OCR pages." : ""),
@@ -351,10 +381,19 @@ export async function search(client: Client, userId: string, input: Request, sig
       timeline,
       useIndex,
       coverage,
+      searchPlan:
+        review && useIndex
+          ? {
+              pages: review.focus,
+              missing: review.missing,
+              overflow: review.overflow,
+              passes: review.passes,
+            }
+          : null,
       local: !!local,
       indexed: hybrid?.indexed ?? 0,
       hits: hybrid?.hits ?? 0,
-      partial: !!hybrid?.partial || incompleteOCR,
+      partial: missingPages || !!hybrid?.partial || incompleteOCR,
     };
   } finally {
     active.delete(userId);

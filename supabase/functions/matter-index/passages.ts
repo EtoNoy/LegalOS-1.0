@@ -45,3 +45,12 @@ export function windowBatch(
   if (offset + batch.length + Number(more) > 64000) throw new Unsupported("too_large");
   return { batch, more, total, gap: null };
 }
+
+// Stop before the first scan so a later claim will render it from verified bytes.
+export function textSegment(pages: string[]) {
+  const end = pages.findIndex((page) => !page.trim());
+  const segment = end < 0 ? pages : pages.slice(0, end);
+  return segment.length && new TextEncoder().encode(JSON.stringify(segment)).length < 500000
+    ? segment
+    : null;
+}

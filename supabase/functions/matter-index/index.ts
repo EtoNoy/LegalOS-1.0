@@ -1,4 +1,4 @@
-import { windowBatch, passages, Unsupported } from "./passages.ts";
+import { textSegment, windowBatch, passages, Unsupported } from "./passages.ts";
 import { readPdf, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
@@ -25,6 +25,8 @@ async function embed(text: string) {
 }
 
 type Job = {
+  segment: string[] | null;
+  total: number | null;
   attempt: number;
   offset: number;
   pdfPage: number;
@@ -65,6 +67,10 @@ async function read(
     !/[.](txt|csv|docx|pdf)$/i.test(job.filename)
   )
     throw new Unsupported("format");
+  const limit = job.attempt >= 3 ? 1 : job.attempt === 2 ? 2 : 4;
+  if (job.segment?.length && job.total && /\.pdf$/i.test(job.filename)) {
+    return windowBatch(job.segment, job.pdfPage, job.pageOffset, job.total, job.offset, limit);
+  }
   const { data, error } = await client.storage.from("legal-documents").download(job.path);
   if (error || !data || data.size !== job.size) throw Error("storage");
   const buffer = await data.arrayBuffer();
@@ -74,12 +80,11 @@ async function read(
   if (digest !== job.digest) throw new Unsupported("digest");
   const bytes = new Uint8Array(buffer);
   if (/\.pdf$/i.test(job.filename)) {
-    const limit = job.attempt >= 3 ? 1 : job.attempt === 2 ? 4 : 16;
     const { pages, count } = await readPdf(
       bytes.slice(),
       AbortSignal.timeout(15000),
       job.pdfPage,
-      limit,
+      job.attempt >= 3 ? 1 : 128,
     );
     if (!pages[0]!.trim()) {
       const { recognise } = await import("./ocr.ts");
@@ -92,7 +97,9 @@ async function read(
         return { batch: [], gap: job.pdfPage, total: count, more: job.pdfPage < count };
       }
     }
-    return windowBatch(pages, job.pdfPage, job.pageOffset, count, job.offset, limit);
+    const result = windowBatch(pages, job.pdfPage, job.pageOffset, count, job.offset, limit);
+    // OCR must retain scan provenance and is never cached as digital text.
+    return { ...result, segment: scanned.size ? null : textSegment(pages) };
   }
   return plain(extract(bytes, job.filename).join("\n"));
 }
@@ -108,12 +115,14 @@ async function work(ticket: string) {
   const chunks = [];
   let more = false;
   let total: number | null = null;
+  let segment: string[] | null = null;
   let gap: number | null = null;
   const started = Date.now();
   let stage = "extraction";
   try {
     const scanned = new Set<number>();
     const result = await read(job, scanned, service);
+    if ("segment" in result && Array.isArray(result.segment)) segment = result.segment;
     more = result.more;
     total = result.total;
     gap = result.gap;
@@ -139,7 +148,7 @@ async function work(ticket: string) {
   }
   const completed = await service.rpc("ai_finish", {
     _lease: job.lease,
-    _chunks: failure ? null : { offset: job.offset, total, gap, more, parts: chunks },
+    _chunks: failure ? null : { offset: job.offset, total, segment, gap, more, parts: chunks },
     _failure: failure,
   });
   return reply({ accepted: completed.data === true }, completed.error ? 500 : 200);
@@ -174,7 +183,14 @@ Deno.serve(async (req) => {
     const matches = await client.rpc("ai_match", {
       _firm: firmId,
       _matter: matterId,
-      _query: await embed(prompt),
+      _query: await embed(
+        /^page [0-9]+$/.test(prompt) &&
+          typeof body.question === "string" &&
+          body.question.trim() &&
+          body.question.length <= 500
+          ? body.question
+          : prompt,
+      ),
       _terms: prompt,
     });
     if (matches.error) return reply({}, 403);

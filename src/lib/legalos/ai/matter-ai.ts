@@ -100,7 +100,7 @@ export function createMatterAiService(dependencies: MatterAiDependencies) {
       throw new Error("Matter AI context could not be authorised.");
     }
 
-    const passages = await dependencies.retrieveMatterPassages(context, request.prompt, 8);
+    const passages = await dependencies.retrieveMatterPassages(context, request.prompt, 12);
     assertAuthorisedPassages(passages, context);
     if (!passages.length)
       return {

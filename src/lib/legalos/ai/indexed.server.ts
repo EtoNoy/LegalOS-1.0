@@ -25,9 +25,10 @@ export async function indexedSearch(
   matterId: string,
   prompt: string,
   signal: AbortSignal,
+  question?: string,
 ) {
   const res = await client.functions.invoke("matter-index", {
-    body: { firmId, matterId, prompt },
+    body: { firmId, matterId, prompt, question },
     signal,
   });
   if (res.error) throw Error("Index unavailable");

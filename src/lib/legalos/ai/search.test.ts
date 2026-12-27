@@ -364,3 +364,58 @@ it("requires reviewed and distinct citations and blocks disputed assessments bef
     coverage.mockRestore();
   }
 });
+
+it("requires all requested pages in a reviewed answer and refuses missing pages", async () => {
+  const f = fixture();
+  vi.stubEnv("LEGALOS_HOSTED_INDEX", "1");
+  const hosted = await import("./indexed.server");
+  const coverage = vi
+    .spyOn(hosted, "coverageForMatter")
+    .mockResolvedValue({ total: 1, ready: 1, pending: 0, failed: 0 });
+  const hit = rank([{ file, lines: ["Witness evidence"] }], "witness")[0]!;
+  const matches = vi
+    .spyOn(hosted, "indexedSearch")
+    .mockImplementation(async (_client, _firm, _matter, term) => {
+      const page = Number(term.slice(5));
+      if (page === 4000) return [];
+      return [
+        {
+          ...hit,
+          content: "Evidence on physical page " + page,
+          source: { ...hit.source, pageStart: page, pageEnd: page, chunkId: "generation/" + page },
+        },
+      ];
+    });
+  try {
+    const question = "Compare pages 1 and 8,000";
+    const preview = await f.query(question, false);
+    expect(preview.searchPlan?.pages).toEqual([1, 8000]);
+    expect(preview.enabled).toBe(true);
+    await expect(f.query(question, true, preview.evidenceId)).rejects.toThrow(
+      "Insufficient cited pages",
+    );
+    f.provider.mockResolvedValueOnce(
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                text: "Both pages record evidence.",
+                citedSourceIds: ["S1", "S2"],
+              }),
+            },
+          },
+        ],
+      }),
+    );
+    expect((await f.query(question, true, preview.evidenceId)).cited).toEqual(["S1", "S2"]);
+    const follow = await f.query("How do those pages differ?", false, undefined, [question]);
+    expect(follow.searchPlan?.pages).toEqual([1, 8000]);
+    const gap = await f.query("Compare pages 1, 4000 and 8000", false);
+    expect(gap.searchPlan?.missing).toEqual([4000]);
+    expect(gap.enabled).toBe(false);
+  } finally {
+    matches.mockRestore();
+    coverage.mockRestore();
+  }
+});

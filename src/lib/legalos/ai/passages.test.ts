@@ -62,5 +62,5 @@ it("keeps hosted and on-demand page boundaries separate", async () => {
   });
   await expect(pdfPages(bytes.slice(), signal)).rejects.toThrow("Too many pages");
   await expect(readPdf(bytes, signal, 8001)).rejects.toThrow("Invalid page");
-  await expect(readPdf(bytes, signal, 1, 17)).rejects.toThrow("Invalid page");
+  await expect(readPdf(bytes, signal, 1, 129)).rejects.toThrow("Invalid page");
 });

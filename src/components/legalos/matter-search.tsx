@@ -340,8 +340,10 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
       <details>
         <summary>Search coverage and file limits</summary>
         <p>
-          Hosted search returns up to eight excerpts. Hosted PDF indexing accepts up to 24 MiB,
-          8,000 pages and 64,000 excerpts, including scanned pages. On-demand search covers up to 12
+          Hosted search combines up to four searches and returns up to 12 excerpts. Ask about up to
+          four physical pages, for example “Compare pages 1, 4000 and 8000”. Page numbers apply
+          across accessible PDFs in this matter. Hosted PDF indexing accepts up to 24 MiB, 8,000
+          pages and 64,000 excerpts, including scanned pages. On-demand search covers up to 12
           recently updated, non-archived files. Supports verified digital PDF (up to 50 pages), TXT,
           CSV and DOCX body text up to 1 MiB each and 3 MiB total.
         </p>
@@ -407,6 +409,49 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
               covers up to four scanned pages or images. Verify recognised text against the
               original. {result.partial && "Some passages or pages were skipped."}
             </p>
+          )}
+          {result.searchPlan && (
+            <div className="rounded-lg border p-3 space-y-1 text-sm">
+              <strong>
+                {result.searchPlan.passes} {result.searchPlan.passes === 1 ? "search" : "searches"}{" "}
+                · {result.passages.length} excerpts
+              </strong>
+              {!!result.searchPlan.pages.length && (
+                <p>
+                  Physical PDF pages {result.searchPlan.pages.join(", ")} across this matter. Check
+                  the document name for each match.
+                </p>
+              )}
+              <nav aria-label="Jump to matching evidence" className="flex flex-wrap gap-2 pt-1">
+                {result.passages.map(({ source }) => (
+                  <a
+                    key={source.sourceId}
+                    href={"#matter-source-" + source.sourceId}
+                    title={source.documentName}
+                    aria-label={[source.sourceId, source.documentName, source.heading]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    className="rounded-md border bg-background px-2 py-1.5 text-xs hover:bg-muted focus-visible:ring-2"
+                  >
+                    {source.sourceId}
+                    {source.pageStart ? " · p. " + source.pageStart : ""}
+                    {source.ocr ? " · OCR" : ""}
+                  </a>
+                ))}
+              </nav>
+              {!!result.searchPlan.missing.length && (
+                <p role="alert">
+                  No indexed text for pages {result.searchPlan.missing.join(", ")}. Check the
+                  original before drawing conclusions.
+                </p>
+              )}
+              {result.searchPlan.overflow && (
+                <p role="alert">
+                  Ask for up to four pages between 1 and 8,000. This request could only be reviewed
+                  in part.
+                </p>
+              )}
+            </div>
           )}
           <p role="status">
             {result.useIndex ? (
@@ -671,6 +716,7 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
           )}
           {result.passages.map(({ source, content, opening }) => (
             <article
+              tabIndex={-1}
               id={"matter-source-" + source.sourceId}
               key={source.chunkId}
               className="rounded-lg border p-4 space-y-2"

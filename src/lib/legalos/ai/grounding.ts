@@ -5,7 +5,7 @@ export type EvidenceText = { id: string; content: string };
 const finding = z.strictObject({
   kind: z.enum(["record", "inference", "check"]),
   statement: z.string().trim().min(1).max(650),
-  sourceId: z.string().regex(/^S[1-8]$/),
+  sourceId: z.string().regex(/^S([1-9]|1[0-2])$/),
   quote: z.string().trim().min(8).max(400),
 });
 const response = z.strictObject({ findings: z.array(finding).min(1).max(8) });

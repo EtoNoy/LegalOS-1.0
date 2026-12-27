@@ -82,14 +82,18 @@ begin
   token:=gen_random_uuid();
   update private.ai_jobs set attempts=case when i=0 then 2 else 1 end,state='sent',ticket=token,due=now()+interval '1 minute' where document_id=md5('doc')::uuid;
   work:=public.ai_claim(token);
+  if i=1 and work->'segment'->>0 is distinct from 'Routine' then raise exception 'Lost cached text';end if;
+  if i=2 and work->>'segment' is not null then raise exception 'Segment did not expire';end if;
   if (work->>'pdfPage')::int is distinct from i*16+1 then raise exception 'Wrong cursor';end if;
   if work->>'attempt' is distinct from '2' then raise exception 'Forgot batch backoff';end if;
   select jsonb_agg(jsonb_build_object('body',case when n=8000 then 'Kestrel993' else 'Routine' end,
    'embedding',case when n=8000 then array_fill(0.05::real,array[384]) else q end,'page',n,'pageEnd',true,'ocr',n=8000) order by n)
    into payload from generate_series(i*16+1,i*16+16) n;
-  if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i*16,'more',i<499,'total',8000),null)
+  if not public.ai_finish((work->>'lease')::uuid,jsonb_build_object('parts',payload,'offset',i*16,'segment',case when i=0 then array_fill('Routine'::text,array[32]) end,'more',i<499,'total',8000),null)
    then raise exception 'Rejected large batch';end if;
  end loop;
+ if public.ai_match(f,m,q,'page 8000')->0->>'page_number' is distinct from '8000' or
+    public.ai_match(f,m,q,'page 8001')<>'[]'::jsonb then raise exception 'Page targeting';end if;
  if public.ai_match(f,m,q,'Kestrel993')->0->>'page_number' is distinct from '8000' then raise exception 'Lost lexical result'; end if;
  if public.ai_match(f,m,array_fill(0.05::real,array[384]),'unrelated')->0->>'page_number' is distinct from '8000' then raise exception 'Lost vector result'; end if;
  perform private.ai_refresh(md5('doc')::uuid);

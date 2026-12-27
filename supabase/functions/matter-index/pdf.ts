@@ -12,7 +12,7 @@ export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: n
       number > 8000 ||
       !Number.isInteger(window) ||
       window < 1 ||
-      window > 16)
+      window > 128)
   )
     throw Error("Invalid page range");
   if (
@@ -49,7 +49,7 @@ export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: n
       pages.push(parts.join(" "));
       page.cleanup();
       // Leave OCR and multi-excerpt pages their full processing budget.
-      if (number && (!pages.at(-1)!.trim() || length >= window * 900)) break;
+      if (number && (!pages.at(-1)!.trim() || length >= Math.min(window * 900, 96000))) break;
     }
     return { pages, count: pdf.numPages };
   } finally {
