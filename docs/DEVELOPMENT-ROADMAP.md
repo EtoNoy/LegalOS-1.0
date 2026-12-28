@@ -54,7 +54,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Keep shared coding instructions in `AGENTS.md`.
 - [x] Add a Claude Code entry point that imports the same instructions.
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
-- [ ] Reconcile the three latest repository-only migrations (`20261228170000`–`20261228190000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 130.
+- [ ] Reconcile the four latest repository-only migrations (`20261228170000`–`20261228200000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 131.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
@@ -139,7 +139,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] The 20 December 2026 baseline had 97 repository migrations matching 97 applied versions. The 28 December hosted snapshot recorded 127 applied migrations through `20261228013551`; the repository now has 130 migrations through `20261228190000`, with the latest three not applied to the hosted project. Do not treat the repository and hosted ledgers as currently aligned.
+- [x] The 20 December 2026 baseline had 97 repository migrations matching 97 applied versions. The 28 December hosted snapshot recorded 127 applied migrations through `20261228013551`; the repository now has 131 migrations through `20261228200000`, with the latest four not applied to the hosted project. Do not treat the repository and hosted ledgers as currently aligned.
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.

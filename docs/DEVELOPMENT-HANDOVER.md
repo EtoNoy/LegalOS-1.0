@@ -6,7 +6,7 @@ Added migration `20261228200000_matter_ai_distributed_rate_limits.sql`. It creat
 
 The server-side drafting/assist path keeps the existing in-process guard and calls the database RPC only when `LEGALOS_AI_DISTRIBUTED_LIMITS=1`. If enabled, a missing RPC or database error fails closed. The flag is deliberately unset by default: the hosted synthetic project remains at 127 applied migrations through `20261228013551`, while the repository now has 131 migrations through `20261228200000`. Apply and verify the migration on the intended target before enabling the flag. No hosted migration was applied. Provider-wide quotas and token/spend budgets remain outstanding.
 
-The isolated PostgreSQL suite now tests two concurrent sessions for the same actor (exactly ten allowed), actor isolation, the shared firm ceiling, window expiry, cross-firm denial and suspended-member denial. CI must pass before treating this as verified.
+The isolated PostgreSQL suite tests two concurrent sessions for the same actor (exactly ten allowed), actor isolation, the shared firm ceiling, window expiry, cross-firm denial and suspended-member denial. GitHub Actions run **1982** passed both jobs, including the full 131-migration replay/RLS suite, application tests, lint, production build, Supabase bundle-target assertion, TypeScript and Deno checks.
 
 ## 28 December 2026 (Sydney) — Build-time Supabase target boundary
 

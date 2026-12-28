@@ -78,7 +78,7 @@ The following is a historical, dated snapshot rather than a continuously refresh
 - Live and repository migration version lists matched on that date, before the three later repository-only migrations were added.
 
 **28 December 2026 handover**
-- The repository now contains 130 migration files through `20261228190000`; the hosted synthetic-project ledger remains at 127 applied versions through `20261228013551`. The three latest repository migrations are not applied to the hosted project.
+- The repository now contains 131 migration files through `20261228200000`; the hosted synthetic-project ledger remains at 127 applied versions through `20261228013551`. The four latest repository migrations are not applied to the hosted project.
 - The latest recorded project inspection still identified `ap-northeast-1`; no Australian-region migration has been performed.
 - The connected organisation was last verified on the Supabase Free plan. Recheck the current plan, region, migration ledger and provider configuration before relying on this snapshot.
 
