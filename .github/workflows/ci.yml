@@ -65,7 +65,8 @@ jobs:
       - name: Exercise managed intake with isolated ClamAV and synthetic Storage
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libclamav12 rclone
+          sudo apt-get install -y --no-install-recommends clamav-base libclamav12 rclone
+          sudo mkdir -p /etc/clamav/certs
           mkdir "$RUNNER_TEMP/av"
           (cd "$RUNNER_TEMP/av" && apt-get download clamav-daemon && dpkg-deb -x clamav-daemon*.deb .)
           PATH="$RUNNER_TEMP/av/usr/sbin:$PATH" python3 -B scripts/intake/daemon_drill.py --count 100

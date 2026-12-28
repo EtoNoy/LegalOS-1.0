@@ -2,7 +2,7 @@
 
 ## 28 December 2026 (Sydney) — Replica monitoring and scanner rehearsal
 
-Application commit `deb09d51ed811c227ee5585789ba560da0d13923`. See scripts/operations, scripts/intake, scripts/recovery, the database restore drill, CI and the updated [intake](operations/MANAGED-INTAKE.md) and [backup](operations/BACKUP-AND-RESTORE.md) runbooks. Check Actions on the documentation commit.
+Application commit `deb09d51ed811c227ee5585789ba560da0d13923`. See scripts/operations, scripts/intake, scripts/recovery, the database restore drill, CI and the updated [intake](operations/MANAGED-INTAKE.md) and [backup](operations/BACKUP-AND-RESTORE.md) runbooks. Initial Actions run failed on the missing Ubuntu ClamAV 1.5 certificate directory. CI now installs clamav-base and ensures the directory exists. Check Actions on the follow-up commit.
 
 Hosted synthetic lxrairlqtdyfdoasuytw inspection found four legal document objects and zero managed intake records. Latest migration 20261228013551 unchanged. No hosted writes, new migrations, web deployments or timers enabled. No configured independent remote, scanner credentials or uploader session available. GitHub integration cannot list Actions secrets. Next provision an approved destination, export trigger, independent key custody, supervised scanner and authorised pilot account. Verify an isolated hosted canary before scaling up. Browser uploads remain outside managed intake.
 
