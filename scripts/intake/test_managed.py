@@ -249,7 +249,7 @@ class Intake(unittest.TestCase):
         self.assertTrue(all(c.args[0]=='GET' for c in api.request.call_args_list))
 
     @patch('managed.API')
-    @patch('managed.scanner_ready')
+    @patch('managed.scanner_preflight')
     @patch('managed.scan_one')
     def test_scan_stops_before_claim_and_reports_alerts(self, claim, ready, api):
         with patch('sys.argv',['managed.py','scan','--socket','/socket','--project','a'*20]), \
@@ -263,3 +263,58 @@ class Intake(unittest.TestCase):
             with self.assertRaises(SystemExit) as result:
                 m.main()
             self.assertEqual(result.exception.code, 4)
+
+    @patch('managed.scanner_ready')
+    @patch('managed.clam')
+    def test_control_verdicts(self, scan, ready):
+        for pair in [('clean','clean'), ('infected','infected'), ('clean','error')]:
+            scan.side_effect = pair
+            with self.assertRaises(ValueError):
+                m.scanner_preflight('/socket')
+        scan.side_effect = ['clean','infected']
+        m.scanner_preflight('/socket')
+        probe, endpoint = scan.call_args.args
+        self.assertEqual(endpoint, '/socket')
+        self.assertEqual(hashlib.sha256(probe).hexdigest(),
+                         '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f')
+        scan.reset_mock()
+        ready.side_effect = ValueError()
+        with self.assertRaises(ValueError):
+            m.scanner_preflight('/socket')
+        scan.assert_not_called()
+
+    @patch('managed.API')
+    @patch('managed.scanner_preflight')
+    def test_health_check_needs_no_database_credentials(self, preflight, api):
+        with patch('sys.argv',['managed.py','check-scanner','--socket','/socket']), \
+                patch('managed.os.umask'), patch('builtins.print'):
+            m.main()
+        preflight.assert_called_once_with('/socket')
+        api.assert_not_called()
+
+    def test_readback_worker_limits(self):
+        for workers in [0,5]:
+            with self.assertRaises(ValueError):
+                m.verify(self.db, 1, workers=workers)
+        self.assertFalse(self.db.exists())
+
+    def test_prevent_misdirected_credentials_before_network(self):
+        project = 'a'*20
+        user = dict(role='authenticated', iss=f'https://{project}.supabase.co/auth/v1',
+                    sub=str(uuid4()), exp=int(m.time.time())+600)
+        service = dict(role='service_role', ref=project, exp=user['exp'])
+        def fixture(claims):
+            payload = m.base64.urlsafe_b64encode(m.json.dumps(claims).encode()).decode().rstrip('=')
+            return f'fixture.{payload}.fixture'
+        for claims, scanner in [(user,False),(service,True)]:
+            m.check_credential_scope(fixture(claims), project, scanner)
+            for token, target, mode in [(fixture(claims), 'b'*20, scanner),
+                                        (fixture(claims), project, not scanner),
+                                        (fixture(dict(claims, exp=1)), project, scanner),
+                                        ('invalid', project, scanner)]:
+                with self.assertRaises(ValueError):
+                    m.check_credential_scope(token, target, mode)
+        with patch('managed.secret',return_value=fixture(user)), \
+                patch.dict(os.environ, {'INTAKE_PUBLIC_KEY':fixture(service)}), \
+                self.assertRaises(ValueError):
+            m.API(project)

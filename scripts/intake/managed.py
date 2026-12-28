@@ -1,5 +1,7 @@
 """Private, resumable single-matter intake. Run the scanner on a separate trusted host."""
 import argparse
+import base64
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import hashlib
 import http.client
@@ -53,12 +55,30 @@ def secret(name):
             os.close(fd)
 
 
+def check_credential_scope(token, project, scanner):
+    # Local configuration guard only. Supabase authenticates the token and enforces access.
+    parts = token.split(".")
+    require(len(parts) == 3 and all(re.fullmatch(r"[A-Za-z0-9_-]+", part) for part in parts))
+    claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    require(isinstance(claims, dict))
+    if scanner:
+        require(claims.get("role") == "service_role" and claims.get("ref") == project)
+    else:
+        require(claims.get("role") == "authenticated")
+        require(claims.get("iss") == f"https://{project}.supabase.co/auth/v1")
+        require(str(UUID(claims["sub"])) == claims["sub"])
+    require(type(claims.get("exp")) is int and claims["exp"] > time.time())
+
+
 class API:
     def __init__(self, project, scanner=False):
         require(re.fullmatch("[a-z]{20}", project))
         self.host = project + ".supabase.co"
         self.token = secret("INTAKE_SERVICE_FILE" if scanner else "INTAKE_USER_FILE")
+        check_credential_scope(self.token, project, scanner)
         self.key = self.token if scanner else os.environ["INTAKE_PUBLIC_KEY"]
+        if not scanner:
+            require(self.key.startswith("sb_publishable_"))
 
     def request(self, method, path, body=None, mime="application/json"):
         connection = http.client.HTTPSConnection(self.host, timeout=90)
@@ -285,7 +305,16 @@ def scanner_ready(endpoint):
     require(0 <= time.time() - updated <= 48 * 3600)
 
 
-def verify(db, expected, factory=API):
+def scanner_preflight(endpoint):
+    scanner_ready(endpoint)
+    # Harmless industry-standard EICAR test, sent only to the local socket.
+    probe = br"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+    require(clam(b"LegalOS scanner health check", endpoint) == "clean")
+    require(clam(probe, endpoint) == "infected")
+
+
+def verify(db, expected, factory=API, workers=1):
+    require(1 <= workers <= 4)
     # No prepare RPC. A readback should never create or alter a filing.
     with sqlite3.connect(db) as con:
         _, project, firm, matter = con.execute("select * from scope").fetchone()
@@ -294,8 +323,9 @@ def verify(db, expected, factory=API):
             "select count(*),sum(state='filed'),count(distinct version) from files").fetchone()
         require(count == filed == distinct == expected)
         api = factory(project)
-        total = 0
-        for version, size, digest in con.execute("select version,size,digest from files"):
+
+        def check(record):
+            version, size, digest = record
             version = str(UUID(version))
             query = ("/rest/v1/document_versions?select=storage_path,file_size,content_sha256,document_id"
                      f"&firm_id=eq.{firm}&id=eq.{version}&status=eq.available&storage_cleaned_at=is.null")
@@ -312,21 +342,35 @@ def verify(db, expected, factory=API):
             data = api.request("GET", download_path(path))
             require(len(data) == size and hashlib.sha256(data).hexdigest() == digest)
             require(json.loads(api.request("GET", current)) == [{"id": doc}])
-            total += size
+            return size
+
+        total = 0
+        # Bound memory and requests after a failure. Each API request owns its connection.
+        rows = con.execute("select version,size,digest from files")
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            while batch := rows.fetchmany(workers):
+                total += sum(pool.map(check, batch))
         return {"verified": count, "bytes": total}
 
 
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["plan","run","status","scan","review","verify"])
+    parser.add_argument("action", choices=["plan","run","status","scan","review","verify","check-scanner"])
     parser.add_argument("--db", type=Path)
     parser.add_argument("--root", type=Path)
     for arg in ["firm","matter","project","socket"]:
         parser.add_argument("--"+arg)
     parser.add_argument("--limit",type=int,default=100)
     parser.add_argument("--expected", type=int)
+    parser.add_argument("--workers", type=int, choices=range(1, 5))
     args = parser.parse_args()
+    require(args.workers is None or args.action == "verify")
+    if args.action == "check-scanner":
+        require(args.socket and os.path.isabs(args.socket))
+        scanner_preflight(args.socket)
+        print("Scanner freshness and both control verdicts verified.")
+        return
     require(1 <= args.limit <= 15000)
     if args.action == "scan":
         require(args.socket and os.path.isabs(args.socket))
@@ -335,7 +379,7 @@ def main():
         alerts = False
         for _ in range(args.limit):
             if checked is None or time.monotonic() - checked >= 60:
-                scanner_ready(args.socket)
+                scanner_preflight(args.socket)
                 checked = time.monotonic()
             outcome = scan_one(api, args.socket)
             if not outcome:
@@ -355,7 +399,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action == "verify":
                 require(args.expected and 1 <= args.expected <= 15000)
-                print(json.dumps(verify(db,args.expected)))
+                print(json.dumps(verify(db,args.expected,workers=args.workers or 1)))
                 return
             run(db,args.limit)
     with sqlite3.connect(db) as con:

@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Private deployment and scanner checks
+
+Private Cloud port 3000 serves release22 from f856859, built with NITRO_PRESET=node-server. The default Cloudflare preset does not start a Node listener. Verified signed-in Today, three loaded matters, Drafting, Document Centre records and authenticated reload in Chromium. Public Lovable publishing remains pending.
+
+The managed scanner now checks a benign control and EICAR as well as freshness. FreshClam supplied official daily revision 28224. Both synthetic PDF fixtures scanned clean locally. Intake checks reject incorrect credential scopes and support up to four concurrent readbacks. See [managed intake](operations/MANAGED-INTAKE.md) for the commands. Twenty intake tests passed. With official signatures and simulated Storage, the installed daemon drill verified 15,000 small text files (453,890 bytes) in 124.66 seconds, including four-worker readback. This is a local measurement only.
+
+The local scanner is temporary. Hosted processing requires an isolated scanner with a service credential and a separate authorised uploader with an end-user JWT. Verify quota and a one-file canary on a dedicated synthetic matter before scaling. Ordinary browser uploads still need quarantine.
+
 ## 28 December 2026 (Sydney) — Hosted intake and AI safeguards
 
 Code through ca37e6d integrates #96, cancels rejected request streams and requires both chat and drafting to reserve a shared generation slot. Deploy the web build separately. Keep #91 as a separate design experiment.

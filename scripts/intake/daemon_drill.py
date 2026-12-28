@@ -1,4 +1,4 @@
-"""Exercise a real, temporary clamd with a harmless local test signature only."""
+"""Exercise managed intake against synthetic Storage and temporary or installed clamd."""
 from pathlib import Path
 import argparse
 from collections import deque
@@ -88,7 +88,7 @@ def transfer(root, count, endpoint):
         managed.require(managed.scan_one(api, endpoint) == 'clean')
     managed.run(db, count, factory)
     managed.require(len(api.objects) == count)
-    print(managed.verify(db, count, factory))
+    print(managed.verify(db, count, factory, workers=4))
 
 
 def drill(count):
@@ -133,4 +133,20 @@ AlertExceedsMax yes
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--count', type=int, default=10)
-    drill(parser.parse_args().count)
+    parser.add_argument('--socket', type=Path, help='Use a running clamd with fresh signatures')
+    args = parser.parse_args()
+    if not 1 <= args.count <= 15000:
+        parser.error('count must be 1 to 15000')
+    if args.socket is None:
+        drill(args.count)
+    else:
+        if not args.socket.is_absolute():
+            parser.error('use an absolute socket path')
+        endpoint = str(args.socket)
+        managed.scanner_preflight(endpoint)
+        started = time.monotonic()
+        with tempfile.TemporaryDirectory() as tmp:
+            transfer(Path(tmp), args.count, endpoint)
+        managed.scanner_preflight(endpoint)
+        print(f'{args.count} streams verified with installed clamd and simulated Storage in '
+              f'{time.monotonic()-started:.2f}s')
