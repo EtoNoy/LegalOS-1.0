@@ -28,10 +28,10 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify encrypted queue recovery in Chromium
+      - name: Verify encrypted recovery of 15,000 files in Chromium
         run: |
           npm ci --prefix tests/browser --ignore-scripts
-          CHROMIUM_PATH="$(command -v google-chrome)" node tests/browser/filing-reload.cjs
+          LEGALOS_SCALE_TEST=1 CHROMIUM_PATH="$(command -v google-chrome)" node tests/browser/filing-reload.cjs
 
       - name: Run automated tests
         run: bun run test

@@ -1,5 +1,17 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Filing review, scanner recovery and conversational page navigation
+
+Application changes de18c00, 3c53c3f and a7a5b7d. Release23 served the updated Node build at /documents on private Cloud port 3000. Lovable still reported unpublished and out of credits. Check GitHub Actions on the final documentation and CI commit.
+
+- Applied 20261228233000_report_exhausted_scanner_leases.sql to the synthetic Supabase project after a rollback rehearsal. Verified the exact migration statement, anonymous denial, authenticated grant, active third lease and expired lease with rolled-back fixtures. The scanner stays fenced. No separate hosted staging target was used.
+- scripts/intake and tests/database/intake.sql cover inconsistent replay and final lease exhaustion. Run the local audit before a hosted canary. See [managed intake](operations/MANAGED-INTAKE.md).
+- documents-workspace, filing-review, document-file-signature and filing-recovery now support local review, filtering, full UTF-8 validation, Office directory checks, bounded encrypted transactions and cleanup. Chromium recovered and compared 15,000 tiny same-name synthetic files in 16.9 seconds. CI now runs that scale check.
+- case-search, search.server and matter-search resolve relative page references using recent questions and withhold generation on unresolved references. Check document identities when several PDFs share page numbers.
+- Local verification passed 1,169 application tests across 191 files, TypeScript, lint, production build and target check, 23 Python tests and PostgreSQL replay of 134 migrations including 15,000 search records. A local ClamAV run with official definitions and simulated Storage verified 15,000 synthetic streams (453,890 bytes) in 61.66 seconds.
+
+Outstanding work includes signed-in testing of the new controls, a dedicated scanner host, quarantine for ordinary browser uploads, real hosted transfer and verification, plus independent off-site recovery. No real client data.
+
 ## 28 December 2026 (Sydney) — Private deployment and scanner checks
 
 Private Cloud port 3000 serves release22 from f856859, built with NITRO_PRESET=node-server. The default Cloudflare preset does not start a Node listener. Verified signed-in Today, three loaded matters, Drafting, Document Centre records and authenticated reload in Chromium. Public Lovable publishing remains pending.
