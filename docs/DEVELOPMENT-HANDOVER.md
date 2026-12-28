@@ -1,5 +1,16 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Managed-intake scan/write race hardening
+
+Found a scan-to-finalisation race in managed intake: the scanner could record a clean verdict while the version remained in the ordinary `uploading` state, and the existing Storage UPDATE policy still allowed the uploader to replace that object before finalisation. Added migration `20261228170000_lock_managed_intake_objects_during_scan.sql` to serialize Storage INSERT/UPDATE transactions against the intake row and transition claimed jobs into `scanning`. Once claimed, managed objects cannot be replaced during scanning, after scanner errors, or after a clean verdict. Ordinary Document Centre uploads without a managed-intake row retain their existing upload/resume policy; this does not add malware scanning to those uploads.
+
+Expired scanning leases can be reclaimed after their five-minute deadline. The new lease fences out a stale worker, and finalisation also requires a clean verdict with no active lease. Added database coverage for pending upload updates, blocked updates during and after scanning, lease replacement, stale-worker rejection and clean release, plus source-level policy regression checks.
+
+The first Deno CI check exposed a configuration issue rather than a worker type error: Deno could not resolve the Edge Function's `npm:@supabase/supabase-js@2.95.3` import because the function's `deno.json` did not enable automatic npm node_modules installation. Set `nodeModulesDir` to `auto` so CI can resolve the declared npm import. On the preceding commit, application tests, lint, production build, TypeScript and PostgreSQL/RLS jobs passed; Deno check failed at dependency resolution. Verify the complete CI run for the commit containing this migration and test update before treating it as validated. No hosted migration, Storage policy, scanner configuration or deployment was applied.
+
+No scanner provider, Australian hosting region, or production data approval is implied. The managed scanner remains a synthetic pilot, and ordinary browser uploads still lack the mandatory server-side verification/quarantine gate.
+
+
 ## 28 December 2026 (Sydney) — AI gateway guard regression tests and environment separation review
 
 Added `src/lib/legalos/ai/gateway.server.test.ts` to cover explicit provider selection/no silent fallback, the ten-per-minute per-actor generation window, expiry cleanup and the 1,000-actor in-process bucket cap. These tests exercise the existing guard; they do not convert it into a distributed or firm-wide quota. Shared limits across serverless instances remain a production requirement.

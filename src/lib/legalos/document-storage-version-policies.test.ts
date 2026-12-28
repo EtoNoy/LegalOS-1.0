@@ -10,6 +10,10 @@ const storagePolicyHardening = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261218115056_remove_permissive_storage_all_policy.sql'),
   'utf8',
 );
+const intakeFenceMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261228170000_lock_managed_intake_objects_during_scan.sql'),
+  'utf8',
+);
 const cleanupMigration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261216063627_atomic_failed_document_cleanup.sql'),
   'utf8',
@@ -46,5 +50,14 @@ describe('Version-aware private document storage policies', () => {
     expect(migration).not.toContain('v.storage_cleaned_at');
     expect(cleanupMigration).toContain('add column if not exists storage_cleaned_at timestamptz');
     expect(cleanupMigration).toContain('public.complete_failed_document_version_cleanup');
+  });
+  it('serializes Storage writes against managed scanner claims and blocks post-claim replacement', () => {
+    expect(intakeFenceMigration).toContain('for share');
+    expect(intakeFenceMigration).toContain("set state = 'scanning'");
+    expect(intakeFenceMigration).toContain("i.state in ('pending','error','scanning')");
+    expect(intakeFenceMigration).toContain("i.state = 'scanning'");
+    expect(intakeFenceMigration).toContain("i.state <> 'clean'");
+    expect(intakeFenceMigration).toContain('public.can_write_document_storage_object(storage.objects.name)');
+    expect(intakeFenceMigration).toContain('if not found then\n    -- Ordinary Document Centre uploads');
   });
 });
