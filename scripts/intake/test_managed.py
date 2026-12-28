@@ -72,11 +72,12 @@ class Intake(unittest.TestCase):
     def test_resume(self):
         self.plan()
         api = Mock()
-        record = dict(self.job, status='uploading', version='one', present=False,
+        version = str(uuid4())
+        record = dict(self.job, status='uploading', version=version, present=False,
                       recorded=False, scan='pending', attempts=0)
         api.rpc.side_effect = [record, OSError(), dict(record, present=True), None,
                                dict(record, present=True, recorded=True, scan='clean'),
-                               {'id': 'one', 'status': 'available'}]
+                               {'id': version, 'status': 'available'}]
         for expected in ['retry', 'waiting', 'filed']:
             m.run(self.db, 1, lambda _: api)
             self.assertEqual(self.states()['proof.txt'], expected)
@@ -89,7 +90,8 @@ class Intake(unittest.TestCase):
     def test_finalisation_must_confirm_the_expected_available_version(self):
         self.plan()
         api = Mock()
-        record = dict(self.job, status='uploading', version='one', present=True,
+        version = str(uuid4())
+        record = dict(self.job, status='uploading', version=version, present=True,
                       recorded=True, scan='clean', attempts=1)
         api.rpc.return_value = record
         m.run(self.db, 1, lambda _: api)
@@ -167,7 +169,7 @@ class Intake(unittest.TestCase):
     def test_blocked(self):
         self.plan()
         api = Mock()
-        api.rpc.return_value = dict(self.job, status='uploading', version='one', present=True,
+        api.rpc.return_value = dict(self.job, status='uploading', version=str(uuid4()), present=True,
                                     recorded=True, scan='error', attempts=3)
         m.run(self.db, 1, lambda _: api)
         self.assertEqual(self.states()['proof.txt'], 'blocked')
