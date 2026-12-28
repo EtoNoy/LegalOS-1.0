@@ -42,7 +42,7 @@ def secret(name):
             raw = handle.read(4097)
         require(len(raw) == info.st_size and len(raw) <= 4096)
         value = raw.decode("utf-8").strip()
-        require(value and not re.search(r"\\s", value))
+        require(value and not re.search(r"\s", value))
         return value
     finally:
         if fd >= 0:
