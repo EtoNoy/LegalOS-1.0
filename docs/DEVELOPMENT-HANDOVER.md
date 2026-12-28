@@ -1,3 +1,9 @@
+## 28 December 2026 (Sydney) — Checksum metadata required for finalisation
+
+Added repository migration `20261228210000_require_document_version_checksum_before_finalization.sql`. A pending document version can no longer transition to `available` unless its SHA-256 metadata has first been recorded. Added a PostgreSQL regression assertion that an uploaded object without recorded checksum metadata remains `uploading` and cannot be finalised. This is a completeness guard only: the browser still computes the digest, so it is not a server-side verification of the stored bytes. Managed intake independently compares the downloaded bytes with its planned digest before issuing a clean verdict.
+
+This is the fifth repository-only migration after the last verified hosted synthetic ledger at `20261228013551`; the repository now contains 132 migration files through `20261228210000`. Do not apply it to the hosted project without an intentional migration rollout. GitHub Actions run **2002** is pending for the code, test and migration changes in this batch; do not claim this change has passed CI until the run completes.
+
 ## 28 December 2026 (Sydney) — Resumable upload acknowledgement and intake credential hardening
 
 Tightened the TUS upload protocol handling in `src/lib/legalos/resumable-document-upload.ts`. Upload offsets now require a present, canonical decimal header and must be safe integers within the file size. A successful PATCH must acknowledge exactly the end of the chunk LegalOS sent; a partial, unchanged or unexpectedly advanced acknowledgement is rejected instead of being treated as confirmed progress. Authenticated create, HEAD and PATCH requests reject redirects, and returned/resumed upload URLs remain restricted to the configured HTTPS Storage origin and TUS path. Legacy v2 sessions are cleared, while v3 session identity is bound to the signed-in user, storage path and content digest.
