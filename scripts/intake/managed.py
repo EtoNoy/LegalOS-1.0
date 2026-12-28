@@ -29,7 +29,8 @@ def secret(name):
     # Do not silently weaken the no-symlink guarantee on platforms without
     # O_NOFOLLOW. The managed scanner is a Linux service and must fail closed.
     require(hasattr(os, "O_NOFOLLOW"))
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    # O_NONBLOCK prevents a misconfigured FIFO/device path from hanging before fstat.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
     fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
