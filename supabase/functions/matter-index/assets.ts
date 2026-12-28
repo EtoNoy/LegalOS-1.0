@@ -46,3 +46,19 @@ export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 
   }
   return bytes;
 }
+
+
+/** Share one in-flight runtime-asset load per isolate; failed loads remain retryable. */
+export function createCachedAssetLoader<T>(load: () => Promise<T>): () => Promise<T> {
+  let cached: Promise<T> | null = null;
+  return () => {
+    if (!cached) {
+      const pending = Promise.resolve().then(load);
+      cached = pending;
+      void pending.catch(() => {
+        if (cached === pending) cached = null;
+      });
+    }
+    return cached;
+  };
+}
