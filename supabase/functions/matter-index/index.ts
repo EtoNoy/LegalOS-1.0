@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({}, 400);
   const declaredLength = req.headers.get("content-length");
   if (declaredLength !== null) {
-    const validLength = /^\\d+$/.test(declaredLength);
+    const validLength = /^\d+$/.test(declaredLength);
     const length = Number(declaredLength);
     if (!validLength || !Number.isSafeInteger(length) || length > 4096) {
       await cancelRequestBody(req);
