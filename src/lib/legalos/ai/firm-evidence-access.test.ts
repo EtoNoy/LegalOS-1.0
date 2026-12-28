@@ -74,7 +74,7 @@ it("rechecks current documents and privileged membership after the index returns
   );
 });
 it("returns only excerpts whose document version and matter link remain current", async () => {
-  const { invoke, query } = setup();
+  const { invoke, query, supabase } = setup();
   const superseded = { ...hit, id: crypto.randomUUID(), version: crypto.randomUUID() };
   const moved = { ...hit, id: crypto.randomUUID(), matter_id: crypto.randomUUID() };
   query.in.mockResolvedValueOnce({
@@ -88,7 +88,6 @@ it("returns only excerpts whose document version and matter link remain current"
       { id: moved.id, current_version_id: moved.version, matter_id: crypto.randomUUID() },
     ],
   });
-  const supabase = (await setup()).supabase;
   supabase.functions.invoke.mockResolvedValueOnce({ data: [hit, superseded, moved] });
   expect(await invoke()).toEqual([hit]);
 });
