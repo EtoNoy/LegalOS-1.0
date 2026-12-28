@@ -26,7 +26,10 @@ def require(ok):
 
 def secret(name):
     path = Path(os.environ[name])
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    # Do not silently weaken the no-symlink guarantee on platforms without
+    # O_NOFOLLOW. The managed scanner is a Linux service and must fail closed.
+    require(hasattr(os, "O_NOFOLLOW"))
+    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
