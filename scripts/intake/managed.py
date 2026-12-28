@@ -197,8 +197,21 @@ def step(api, root, firm, matter, row):
         and type(record.get("recorded")) is bool
         and type(record.get("attempts")) is int
         and record["attempts"] >= 0
-        and record.get("mime") in ("application/pdf", "text/plain", "text/csv")
         and isinstance(record.get("path"), str)
+    )
+    parts = record["path"].split("/")
+    expected_mime = {
+        ".pdf": "application/pdf",
+        ".txt": "text/plain",
+        ".csv": "text/csv",
+    }.get(Path(path).suffix.lower())
+    require(
+        expected_mime is not None
+        and record["mime"] == expected_mime
+        and len(parts) == 4
+        and parts[0] == firm
+        and all(str(UUID(part)) == part for part in parts[:3])
+        and parts[3] == Path(path).name
     )
     require(not version or record["version"] == version)
     version = record["version"]
