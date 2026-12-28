@@ -363,3 +363,22 @@ class Intake(unittest.TestCase):
             self.assertEqual(report[field], 1)
         self.assertNotIn('added.txt', str(report))
         self.assertEqual(self.states()['proof.txt'], 'queued')
+
+    def test_browser_formats_require_scanner_after_format_validation(self):
+        cases = {'image/jpeg': b'\xff\xd8\xff', 'image/png': b'\x89PNG\r\n\x1a\n',
+                 'image/webp': b'RIFF1234WEBP', 'image/tiff': b'II*\0',
+                 'application/rtf': b'{\\rtf1}', 'message/rfc822': b'From: example',
+                 'application/msword': bytes.fromhex('d0cf11e0a1b11ae1')}
+        for mime, part in m.OFFICE_PARTS.items():
+            stream = m.io.BytesIO()
+            with m.zipfile.ZipFile(stream, 'w') as archive:
+                archive.writestr('[Content_Types].xml', '<Types/>')
+                archive.writestr(part, '<test/>')
+            cases[mime] = stream.getvalue()
+            self.assertFalse(m.matches_format(stream.getvalue()[:-1], mime))
+        for mime, data in cases.items():
+            job = dict(mime=mime, size=len(data), digest=hashlib.sha256(data).hexdigest())
+            scanner = Mock(return_value='infected')
+            self.assertEqual(m.verdict(job, data, scanner), 'infected')
+            scanner.assert_called_once_with(data)
+            self.assertFalse(m.matches_format(b'\0bad', mime))

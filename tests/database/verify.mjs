@@ -47,6 +47,7 @@ try {
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("intake.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("browser-quarantine.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("discovery.sql", import.meta.url), "utf8"));
   if (process.env.LEGALOS_SCALE_TEST === "1") {
     const start = Date.now();

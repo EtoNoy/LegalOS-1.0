@@ -1,3 +1,4 @@
+import { releaseNotice } from '@/lib/legalos/quarantine';
 import { parseCents, parseQuantity } from '@/lib/legalos/billing-decimal';
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
@@ -327,7 +328,9 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       }
       try {
         await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: record.version_id, contentSha256 } });
-        await finalize({ data: { firmId, versionId: record.version_id } });
+        const { quarantine } = await finalize({ data: { firmId, versionId: record.version_id } });
+        const notice = releaseNotice(quarantine);
+        if (notice) return notice;
       } catch (finalizeError) {
         try { await failVersion({ data: { firmId, versionId: record.version_id } }); } catch { /* keep original error */ }
         throw finalizeError;
@@ -335,7 +338,8 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
       return `Scan filed (${pages.length} page${pages.length === 1 ? '' : 's'}).`;
     },
     onSuccess: async message => {
-      toast.success(message);
+      if (message === releaseNotice('pending') || message === releaseNotice('blocked')) toast.warning(message);
+      else toast.success(message);
       if (message.startsWith('Draft invoice created')) invoiceCreationKey.current = '';
       await Promise.all([
         invalidateDates(),

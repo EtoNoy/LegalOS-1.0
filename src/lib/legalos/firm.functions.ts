@@ -1,3 +1,4 @@
+import { quarantineResult } from './quarantine';
 import { documentMimeType } from './document-file-signature';
 import { registerCounts, registerFilters } from './document-register';
 import { taskChanges, taskEditSchema } from './task-edit';
@@ -1507,8 +1508,13 @@ export const finalizeFirmDocumentVersion = createServerFn({ method: 'POST' })
     const result = await context.supabase.rpc('finalize_document_version', {
       _firm_id: data.firmId, _version_id: data.versionId,
     });
-    fail(result.error);
-    return result.data;
+    const quarantine = quarantineResult(result.error);
+    if (!quarantine) {
+      fail(result.error);
+      if (result.data?.status !== 'available' || result.data.id !== data.versionId)
+        throw new Error('Document release could not be confirmed.');
+    }
+    return { quarantine };
   });
 
 export const failFirmDocumentVersion = createServerFn({ method: 'POST' })

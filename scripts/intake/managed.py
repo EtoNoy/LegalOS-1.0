@@ -6,6 +6,8 @@ import fcntl
 import hashlib
 import http.client
 import json
+import io
+import zipfile
 import os
 from pathlib import Path
 import re
@@ -122,11 +124,49 @@ def verdict(job, data, scanner):
 MIME = {".pdf": "application/pdf", ".txt": "text/plain", ".csv": "text/csv"}
 
 
+OFFICE_PARTS = {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "word/document.xml",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xl/workbook.xml",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "ppt/presentation.xml",
+}
+
+
 def matches_format(data, mime):
     if mime == "application/pdf":
         if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
             return False
-    elif mime in ("text/plain", "text/csv"):
+    elif mime == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+    elif mime == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    elif mime == "image/tiff":
+        return data.startswith((b"II*\x00", b"MM\x00*"))
+    elif mime == "image/webp":
+        return data.startswith(b"RIFF") and data[8:12] == b"WEBP"
+    elif mime == "application/rtf":
+        return data.startswith(b"{\\rtf")
+    elif mime in ("application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint"):
+        return data.startswith(bytes.fromhex("d0cf11e0a1b11ae1"))
+    elif mime in OFFICE_PARTS:
+        # Inspect the ZIP directory only. ClamAV separately scans the original stream.
+        if not data.startswith(b"PK\x03\x04"):
+            return False
+        end = data.rfind(b"PK\x05\x06", max(0, len(data)-65557))
+        if end < 0 or end+22 > len(data):
+            return False
+        count, size, offset, comment = struct.unpack_from("<HIIH", data, end+10)
+        if count == 65535 or size > 8*1024*1024 or offset+size != end or end+22+comment != len(data):
+            return False
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                entries = archive.infolist()
+                names = archive.namelist()
+                return (len(entries) == count and names.count("[Content_Types].xml") == 1
+                        and names.count(OFFICE_PARTS[mime]) == 1
+                        and all(not entry.flag_bits & 1 for entry in entries))
+        except (zipfile.BadZipFile, ValueError, NotImplementedError, EOFError, struct.error):
+            return False
+    elif mime in ("text/plain", "text/csv", "message/rfc822"):
         try:
             if b"\0" in data or not data.decode("utf-8-sig").strip():
                 return False
