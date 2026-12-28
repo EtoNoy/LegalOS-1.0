@@ -130,6 +130,28 @@ class Intake(unittest.TestCase):
         m.run(self.db, 1, lambda _: api)
         self.assertEqual(self.states()['proof.txt'], 'retry')
 
+        version = str(uuid4())
+        document = str(uuid4())
+        with sqlite3.connect(self.db) as con:
+            firm, = con.execute('select firm from scope').fetchone()
+        api.rpc.return_value = {
+            'version': version,
+            'status': 'available',
+            'scan': 'clean',
+            'present': True,
+            'recorded': True,
+            'attempts': 1,
+            'mime': 'text/plain',
+            'path': f"{str(uuid4())}/{document}/{version}/proof.txt",
+        }
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+
+        api.rpc.return_value['path'] = f"{firm}/{document}/{version}/proof.txt"
+        api.rpc.return_value['mime'] = 'application/pdf'
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+
     def test_change(self):
         (self.root/'bad.txt').symlink_to(self.path)
         (self.root/'bad.exe').write_bytes(b'x')
