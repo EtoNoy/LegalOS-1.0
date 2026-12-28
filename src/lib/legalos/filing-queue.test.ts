@@ -65,12 +65,9 @@ it("recovers lost confirmation only for the matching published digest", async ()
     confirmFiling("a", commit, async () => {
       throw Error("sensitive database detail");
     }),
-  ).rejects.toThrow("Could not confirm this version");
-  await expect(
-    confirmFiling("a", commit, async () => {
-      throw Error("sensitive database detail");
-    }),
-  ).rejects.not.toThrow("sensitive database detail");
+  ).rejects.toMatchObject({
+    message: "Could not confirm this version. Check the document and your access before trying again.",
+  });
   await confirmFiling(
     "a",
     async () => {},
