@@ -172,6 +172,30 @@ export function parseResumableUploadOffset(header: string | null, fileSize: numb
   return offset;
 }
 
+
+/** A successful TUS PATCH must acknowledge the entire submitted chunk. */
+export function parseResumableUploadChunkOffset(
+  header: string | null,
+  currentOffset: number,
+  chunkEnd: number,
+  fileSize: number,
+): number {
+  if (
+    !Number.isSafeInteger(currentOffset) ||
+    !Number.isSafeInteger(chunkEnd) ||
+    currentOffset < 0 ||
+    chunkEnd <= currentOffset ||
+    chunkEnd > fileSize
+  ) {
+    throw new PermanentUploadError('The resumable upload chunk is invalid.');
+  }
+  const nextOffset = parseResumableUploadOffset(header, fileSize);
+  if (nextOffset !== chunkEnd) {
+    throw new PermanentUploadError('Secure storage acknowledged an incomplete upload chunk.');
+  }
+  return nextOffset;
+}
+
 async function getUploadOffset(url: string, accessToken: string, fileSize: number): Promise<number | null> {
   const response = await fetch(url, {
     method: 'HEAD',
@@ -275,10 +299,12 @@ export async function uploadLegalDocument(
         });
 
         if (response.status === 204) {
-          const nextOffset = parseResumableUploadOffset(response.headers.get('Upload-Offset'), file.size);
-          if (nextOffset <= offset) {
-            throw new PermanentUploadError('Secure storage returned an invalid upload position.');
-          }
+          const nextOffset = parseResumableUploadChunkOffset(
+            response.headers.get('Upload-Offset'),
+            offset,
+            end,
+            file.size,
+          );
           offset = nextOffset;
           saveUpload(fingerprint, uploadUrl);
           onProgress?.(offset, file.size);
