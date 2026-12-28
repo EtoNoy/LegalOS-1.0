@@ -4,8 +4,10 @@ export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 
     throw new Error("OCR asset unavailable");
   }
   const declared = response.headers.get("content-length");
+  let declaredBytes: number | null = null;
   if (declared !== null) {
-    if (!/^[0-9]+$/.test(declared) || Number(declared) > maxBytes) {
+    declaredBytes = Number(declared);
+    if (!/^[0-9]+$/.test(declared) || declaredBytes > maxBytes) {
       throw new Error("OCR asset exceeds size limit");
     }
   }
@@ -29,6 +31,9 @@ export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 
     throw error;
   } finally {
     reader.releaseLock();
+  }
+  if (declaredBytes !== null && size !== declaredBytes) {
+    throw new Error("OCR asset length mismatch");
   }
   const bytes = new Uint8Array(size);
   let offset = 0;
