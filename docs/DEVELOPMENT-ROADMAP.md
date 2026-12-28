@@ -58,6 +58,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
+- [x] Add a build-time Supabase target guard: explicit VITE URL/publishable key for builds, secret/service-role rejection, generated-client drift failure and CI bundle-target assertion. This does not create separate staging/production projects or settle data residency.
 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
 

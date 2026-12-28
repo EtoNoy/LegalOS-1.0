@@ -249,7 +249,7 @@ Longer-term intended domain arrangement:
 - Marketing website: `legalos.com.au`.
 - Application: `app.legalos.com.au`.
 
-Keep the marketing website separate from the authenticated legal application. Hosting, custom domains, production environment separation, secrets, CI/CD and rollback need to be explicitly configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
+Keep the marketing website separate from the authenticated legal application. The generated Supabase browser client is now transformed by a Vite pre-build plugin: builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, reject secret/service-role keys, and fail if the generated client format changes. Local development can explicitly target loopback Supabase with `LEGALOS_LOCAL_DEV=1`. CI verifies the compiled bundle contains the configured target rather than the generated synthetic default. This is a build-time safety boundary only; separate staging/production projects, Australian data residency, secrets management, hosted CI/CD, custom domains and rollback still need to be configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
 
 ## 9. Scaling and portability
 
