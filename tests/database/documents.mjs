@@ -32,6 +32,11 @@ export async function verifyDocuments(owner, solicitor, restrict, grant, revokeD
   await assert.rejects(insertObject(owner, doc.storage_path), { code: "42501" });
   await insertObject(solicitor, doc.storage_path);
   assert.equal((await solicitor.query(visible, [doc.storage_path])).rowCount, 0);
+  await assert.rejects(solicitor.query(finalize, [doc.version_id]), /checksum must be recorded/);
+  assert.equal(
+    (await owner.query("select status from document_versions where id=$1", [doc.version_id])).rows[0].status,
+    "uploading",
+  );
   const checksum = `select record_document_version_checksum(${firm},$1,repeat('a',64))`;
   await revokeDuring(checksum, [doc.version_id], /restricted/);
   assert.equal(
