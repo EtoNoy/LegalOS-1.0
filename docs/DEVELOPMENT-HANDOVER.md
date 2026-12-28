@@ -1,5 +1,18 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — AI architecture, backup and repository hygiene reconciliation
+
+Verified GitHub Actions run **1936** for the previous filing/evidence hardening handover: both application and PostgreSQL/access jobs completed successfully. This confirms the tested commit through `4a8752951e09f98d9ab26b255606385567036109`; it does not automatically validate later documentation/repository-hygiene commits.
+
+Updated `docs/ARCHITECTURE.md` to describe the actual synthetic hosted matter-index, OCR/page coverage, hybrid retrieval, firm evidence rechecks and drafting/generation boundaries instead of labelling all AI architecture as unimplemented. Marked `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` as a historical design record so its original limits are not mistaken for current deployment state. Updated roadmap checkboxes and notes to distinguish implemented synthetic indexing from the still-incomplete mandatory ordinary-upload scanner/quarantine pipeline. Updated the backup runbook's migration and project snapshot so the old 89-migration/zero-object snapshot is clearly historical and the later 127-migration/four-object synthetic inspection is recorded separately.
+
+Repository hygiene: the tracked root `.env` contained only the Supabase project reference, URL and publishable client key (no service-role key, database password or provider secret in that file). Removed it, added ignore rules for local environment files and added a placeholder `.env.example`. The publishable key is designed for client exposure and is not a service credential; this change does not establish that the full Git history has been independently secret-scanned. Do not place service-role keys or provider/scanner credentials in the repository or any `VITE_*` variable.
+
+No application code, migrations, hosted configuration, Supabase data or deployments were changed in this documentation/repository-hygiene pass. The earlier run 1939 associated with a roadmap commit was cancelled during the rapid sequence of subsequent commits; the later commits did not return a confirmed CI run when checked. A fresh successful CI run is still required for the latest default-branch state.
+
+Next: confirm CI on the current head, review the actual hosted project against the updated runbooks, then prioritise the missing trusted browser upload gate and independent backup destination. Keep real client data excluded until those release controls are complete.
+
+
 ## 28 December 2026 (Sydney) — Confirmation error handling and retrieval regression coverage
 
 Application change `8f06e0e0cb24cc8c2737df71c76f3c8a8f476380` hardens uncertain document-filing confirmation: if the follow-up database read also fails, the client receives a safe generic message rather than raw database/provider details. An upload still marked `uploading` retains its original retry error, and a matching `available` version with the expected digest is still accepted. Added regression coverage in `6ead2a2ee8366275159f0e2873168076eb81d57e` and `c401e6404c6677dd6e4f7a0ab6f63fdcae8a48e0`.
