@@ -101,6 +101,25 @@ class Intake(unittest.TestCase):
         m.run(self.db, 1, lambda _: api)
         self.assertEqual(self.states()['proof.txt'], 'filed')
 
+    def test_malformed_prepare_response_is_retried_not_marked_filed(self):
+        self.plan()
+        api = Mock()
+        api.rpc.return_value = None
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+        api.rpc.return_value = {
+            'version': 'not-a-uuid',
+            'status': 'available',
+            'scan': 'clean',
+            'present': True,
+            'recorded': True,
+            'attempts': 1,
+            'mime': 'text/plain',
+            'path': self.job['path'],
+        }
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+
     def test_change(self):
         (self.root/'bad.txt').symlink_to(self.path)
         (self.root/'bad.exe').write_bytes(b'x')
