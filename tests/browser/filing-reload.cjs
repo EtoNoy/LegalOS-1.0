@@ -120,6 +120,91 @@ const assert = require("node:assert/strict");
       }),
       true,
     );
+    const batchCheck = await page.evaluate(async () => {
+      const lib = await import("/module.js");
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("legalos-filing-v1");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const count = (id) =>
+        new Promise((resolve, reject) => {
+          const request = db
+            .transaction("queue")
+            .objectStore("queue")
+            .count(IDBKeyRange.bound(id + ":", id + ":\uffff"));
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const files = Array.from({ length: 130 }, (_, i) => new File([String(i)], "same.txt"));
+      const fields = { category: {}, description: {}, tags: {}, status: {} };
+      const save = (q, progress) => q.save(files, { scope: "general" }, fields, {}, progress);
+      const good = await lib.recovery("good", true);
+      const checkpoints = [];
+      await save(good, (n) => checkpoints.push(n));
+      const initial = await count(good.id);
+      await good.start(files[65]);
+      await good.mark(files[65], "done");
+      const remaining = await count(good.id);
+      const broken = await lib.recovery("broken", true);
+      const rejected = await save(broken, () => {
+        throw Error("interrupted");
+      }).then(
+        () => false,
+        () => true,
+      );
+      const orphaned = await count(broken.id);
+      const restored = await (await lib.recovery("good")).restore();
+      const result = [
+        checkpoints,
+        initial,
+        remaining,
+        rejected,
+        orphaned,
+        lib.hasRecovery("broken"),
+        restored.files.length,
+        await restored.files[65].text(),
+      ];
+      db.close();
+      lib.forgetAllRecovery();
+      return result;
+    });
+    assert.deepEqual(batchCheck, [[64, 128], 261, 260, true, 0, false, 129, "66"]);
+    if (process.env.LEGALOS_SCALE_TEST === "1") {
+      const start = Date.now();
+      await page.evaluate(async () => {
+        const lib = await import("/module.js");
+        const q = await lib.recovery("scale", true);
+        const files = Array.from(
+          { length: 15000 },
+          (_, i) => new File(["synthetic " + i], "record.txt", { lastModified: 42 }),
+        );
+        await q.save(
+          files,
+          { scope: "matter", matter: "scale" },
+          { category: {}, description: {}, tags: {}, status: {} },
+          {},
+        );
+      });
+      await page.reload();
+      const restored = await page.evaluate(async () => {
+        const lib = await import("/module.js");
+        const q = await lib.recovery("scale");
+        const { files, details } = await q.restore();
+        for (let i = 0; i < files.length; i += 64) {
+          const texts = await Promise.all(files.slice(i, i + 64).map((file) => file.text()));
+          if (texts.some((text, n) => text !== "synthetic " + (i + n)))
+            throw Error("Incorrect restored bytes");
+        }
+        lib.forgetAllRecovery();
+        return [files.length, details.matter];
+      });
+      assert.deepEqual(restored, [15000, "scale"]);
+      console.log(
+        "15,000 encrypted browser files saved, reloaded and compared in ms",
+        Date.now() - start,
+      );
+    }
     console.log(
       "Chromium reload, completed exclusion, uncertain creation, digest, scope, tampering and sign-out passed",
     );

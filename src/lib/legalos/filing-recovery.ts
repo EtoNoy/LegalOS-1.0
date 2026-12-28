@@ -22,6 +22,7 @@ type Entry = {
   name: string;
   type: string;
   modified: number;
+  size?: number;
   category?: string | undefined;
   status?: string | undefined;
   description?: string | undefined;
@@ -131,7 +132,7 @@ export async function recovery(scope: string, create = false) {
       throw Error("Recovery expired or discarded. Review your files.");
   };
   const aad = (part: string) => enc.encode(JSON.stringify([scope, id, expires, part]));
-  async function put(part: string, v: ArrayBuffer) {
+  async function encrypt(part: string, v: ArrayBuffer): Promise<Packet> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: aad(part) },
@@ -140,11 +141,19 @@ export async function recovery(scope: string, create = false) {
     );
     if (epoch !== sessionEpoch) throw Error("Session changed");
     if (!create || ready) check();
-    await access((s) => s.put({ iv, data, expires }, id + ":" + part), "readwrite");
+    return { iv, data, expires };
   }
-  async function get(part: string) {
-    check();
-    const packet: Packet = await access((s) => s.get(id + ":" + part));
+  async function put(part: string, v: ArrayBuffer, remove?: string) {
+    const packet = await encrypt(part, v);
+    await access((s) => {
+      check();
+      // Keep the completion marker and release the encrypted file atomically.
+      const request = s.put(packet, id + ":" + part);
+      if (remove) s.delete(id + ":" + remove);
+      return request;
+    }, "readwrite");
+  }
+  async function decrypt(part: string, packet: Packet) {
     if (!packet) throw Error("Recovery incomplete");
     return crypto.subtle.decrypt(
       { name: "AES-GCM", iv: packet.iv, additionalData: aad(part) },
@@ -152,7 +161,51 @@ export async function recovery(scope: string, create = false) {
       packet.data,
     );
   }
+  async function get(part: string) {
+    check();
+    return decrypt(part, await access((s) => s.get(id + ":" + part)));
+  }
+
+  // Read each bounded group in one snapshot. Older manifests lack sizes and
+  // therefore use a single entry per transaction to bound decrypted data.
+  async function* readEntries(entries: Entry[]) {
+    let start = 0;
+    while (start < entries.length) {
+      check();
+      let size = 0;
+      let end = start;
+      while (end < entries.length && end - start < 64) {
+        const next = entries[end]!.size ?? Infinity;
+        if (end > start && size + next > 4 * 1024 * 1024) break;
+        size += next;
+        end++;
+      }
+      const requests: { step: IDBRequest<Packet>; file: IDBRequest<Packet> }[] = [];
+      await access((store) => {
+        for (let i = start; i < end; i++)
+          requests.push({
+            step: store.get(id + ":step" + i),
+            file: store.get(id + ":file" + i),
+          });
+        return requests[0]!.step;
+      });
+      check();
+      for (const [offset, request] of requests.entries()) {
+        const i = start + offset;
+        const step = decode<Step>(await decrypt("step" + i, request.step.result));
+        if (step === "done") continue;
+        const data = await decrypt("file" + i, request.file.result);
+        const entry = entries[i]!;
+        if (entry.size !== undefined && data.byteLength !== entry.size)
+          throw Error("Recovery incomplete");
+        yield { i, entry, step, data };
+      }
+      start = end;
+    }
+  }
+
   let ready = !create;
+  let attempted = false;
   const indices = new WeakMap<File, number>();
   const stages = new WeakMap<File, Step>();
   return {
@@ -162,31 +215,66 @@ export async function recovery(scope: string, create = false) {
       details: FilingDetails,
       fields: { category: Fields; description: Fields; tags: Fields; status: Fields },
       pending: Record<string, Pending>,
+      progress?: (saved: number) => void,
     ) {
-      if (!create || ready || !files.length) throw Error("Invalid queue");
-      const entries: Entry[] = [];
-      for (const [i, file] of files.entries()) {
-        const k = fileQueueKey(file);
-        entries.push({
-          name: file.name,
-          type: file.type,
-          modified: file.lastModified,
-          category: fields.category[k],
-          description: fields.description[k],
-          tags: fields.tags[k],
-          status: fields.status[k],
-        });
-        indices.set(file, i);
-        const step = pending[k] ?? null;
-        stages.set(file, step);
-        await put("file" + i, await file.arrayBuffer());
-        await put("step" + i, bytes(step));
+      if (!create || ready || attempted || !files.length) throw Error("Invalid queue");
+      attempted = true;
+      if (files.reduce((n, file) => n + file.size, 0) > 256 * 1024 * 1024)
+        throw Error("Queue exceeds the reload protection limit.");
+      const batch: [string, Packet][] = [];
+      let buffered = 0;
+      async function flush() {
+        if (!batch.length) return;
+        await access((store) => {
+          if (epoch !== sessionEpoch || Date.now() >= expires) throw Error("Session expired");
+          const first = batch[0]!;
+          const request = store.put(first[1], id + ":" + first[0]);
+          for (const [part, packet] of batch.slice(1)) store.put(packet, id + ":" + part);
+          return request;
+        }, "readwrite");
+        batch.length = 0;
+        buffered = 0;
       }
-      await put("manifest", bytes({ entries, details }));
-      if (epoch !== sessionEpoch || hasRecovery(scope))
-        throw Error("Session changed or another queue exists");
-      sessionStorage.setItem(slot, raw);
-      ready = true;
+      try {
+        const entries: Entry[] = [];
+        for (const [i, file] of files.entries()) {
+          const k = fileQueueKey(file);
+          entries.push({
+            name: file.name,
+            type: file.type,
+            modified: file.lastModified,
+            size: file.size,
+            category: fields.category[k],
+            description: fields.description[k],
+            tags: fields.tags[k],
+            status: fields.status[k],
+          });
+          indices.set(file, i);
+          const step = pending[k] ?? null;
+          stages.set(file, step);
+          if (buffered + file.size > 4 * 1024 * 1024) await flush();
+          batch.push(["file" + i, await encrypt("file" + i, await file.arrayBuffer())]);
+          batch.push(["step" + i, await encrypt("step" + i, bytes(step))]);
+          buffered += file.size;
+          if (batch.length >= 128 || buffered >= 4 * 1024 * 1024) {
+            await flush();
+            progress?.(i + 1);
+          }
+        }
+        batch.push(["manifest", await encrypt("manifest", bytes({ entries, details }))]);
+        await flush();
+        if (epoch !== sessionEpoch || hasRecovery(scope))
+          throw Error("Session changed or another queue exists");
+        sessionStorage.setItem(slot, raw);
+        ready = true;
+      } catch (error) {
+        // Failed saves never publish a session key. Clean this attempt only.
+        await access(
+          (s) => s.delete(IDBKeyRange.bound(id + ":", id + ":\uffff")),
+          "readwrite",
+        ).catch(() => {});
+        throw error;
+      }
     },
     async restore() {
       const { entries, details } = decode<{ entries: Entry[]; details: FilingDetails }>(
@@ -198,10 +286,8 @@ export async function recovery(scope: string, create = false) {
         description: Fields = {},
         tags: Fields = {},
         status: Fields = {};
-      for (const [i, entry] of entries.entries()) {
-        const step = decode<Step>(await get("step" + i));
-        if (step === "done") continue;
-        const file = new File([await get("file" + i)], entry.name, {
+      for await (const { i, entry, step, data } of readEntries(entries)) {
+        const file = new File([data], entry.name, {
           type: entry.type,
           lastModified: entry.modified,
         });
@@ -238,7 +324,7 @@ export async function recovery(scope: string, create = false) {
     async mark(file: File, step: Step) {
       const i = indices.get(file);
       if (i === undefined) throw Error("Unknown queue item");
-      await put("step" + i, bytes(step));
+      await put("step" + i, bytes(step), step === "done" ? "file" + i : undefined);
       stages.set(file, step);
     },
   };

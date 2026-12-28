@@ -218,7 +218,7 @@ def step(api, root, firm, matter, row):
              ("recorded" in record and record["recorded"] is None
               and record["scan"] == "pending" and record["status"] == "uploading"))
         and type(record.get("attempts")) is int
-        and record["attempts"] >= 0
+        and 0 <= record["attempts"] <= 3
         and isinstance(record.get("path"), str)
     )
     parts = record["path"].split("/")
@@ -237,12 +237,15 @@ def step(api, root, firm, matter, row):
     )
     require(not version or record["version"] == version)
     version = record["version"]
+    # Never rewrite a fenced object or trust an inconsistent replay.
+    if record["scan"] != "pending":
+        require(record["present"] and record["recorded"])
     if record["status"] == "available":
+        require(record["scan"] == "clean")
         return "filed", version
     if record["status"] != "uploading" or record["scan"] in ("mismatch", "infected"):
         return "blocked", version
     if record["scan"] == "scanning":
-        require(record["present"] and record["recorded"])
         return "waiting", version
     if not record["present"]:
         api.request("POST", object_path(record["path"]), data, record["mime"])

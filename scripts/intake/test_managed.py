@@ -318,3 +318,20 @@ class Intake(unittest.TestCase):
                 patch.dict(os.environ, {'INTAKE_PUBLIC_KEY':fixture(service)}), \
                 self.assertRaises(ValueError):
             m.API(project)
+
+    def test_inconsistent_replays_never_write_or_publish(self):
+        self.plan()
+        version = str(uuid4())
+        for changes in [dict(status='available', scan='pending'),
+                        dict(status='available', scan='infected'),
+                        dict(status='available', recorded=False),
+                        dict(present=False), dict(recorded=False),
+                        dict(scan='error', present=False), dict(attempts=4)]:
+            api = Mock()
+            record = dict(self.job, status='uploading', version=version,
+                          scan='clean', attempts=1, present=True, recorded=True)
+            api.rpc.return_value = dict(record, **changes)
+            m.run(self.db, 1, lambda _: api)
+            self.assertEqual(self.states()['proof.txt'], 'retry')
+            api.request.assert_not_called()
+            api.rpc.assert_called_once()

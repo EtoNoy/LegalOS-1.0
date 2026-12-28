@@ -7,7 +7,7 @@ begin
  has_function_privilege('anon','public.intake_claim()','execute') or
  has_table_privilege('authenticated','private.intake','select') then raise exception 'Scanner exposed';end if;
  perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
- foreach verdict in array array['infected','mismatch','error','clean'] loop
+ foreach verdict in array array['infected','mismatch','expired','error','clean'] loop
   item:=gen_random_uuid();
   r:=public.intake_prepare(f,m,item,'proof.pdf',128,repeat('a',64));
   v:=(r->>'version')::uuid;
@@ -20,6 +20,22 @@ begin
   perform public.record_document_version_checksum(f,v,repeat('a',64));
   begin perform public.finalize_document_version(f,v);raise exception 'Published before scan';
   exception when others then if sqlerrm<>'Import not cleared' then raise;end if;end;
+  if verdict='expired' then
+   for attempt in 1..3 loop
+    job:=public.intake_claim();
+    if job is null or public.intake_prepare(f,m,item,'proof.pdf',128,repeat('a',64))->>'scan' is distinct from 'scanning' then
+     raise exception 'Live lease marked exhausted';
+    end if;
+    update private.intake set due=now()-interval '1 second' where version=v;
+   end loop;
+   if public.intake_claim() is not null or public.intake_finish((job->>'lease')::uuid,'clean')
+      or public.intake_prepare(f,m,item,'proof.pdf',128,repeat('a',64))->>'scan' is distinct from 'error' then
+    raise exception 'Exhausted lease not fenced and reported';
+   end if;
+   begin perform public.finalize_document_version(f,v);raise exception 'Expired scanner released file';
+   exception when others then if sqlerrm<>'Import not cleared' then raise;end if;end;
+   continue;
+  end if;
   job:=public.intake_claim();
   if job->>'path' is distinct from r->>'path' or public.intake_claim() is not null then raise exception 'Claim failed'; end if;
   if not public.intake_finish((job->>'lease')::uuid,verdict) or public.intake_finish((job->>'lease')::uuid,'clean') then raise exception 'Replay';end if;
