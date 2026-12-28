@@ -79,14 +79,11 @@ select public.record_document_version_checksum(
   current_setting('legalos.intake_race.version')::uuid,
   repeat('b',64)
 );
-do $
+do $$
 begin
-  perform set_config('storage.operation','storage.object.upload_update',true);
-  update storage.objects
-  set metadata = jsonb_build_object('race','pending-update')
-  where bucket_id='legal-documents'
-    and name=current_setting('legalos.intake_race.path');
-  if not found then raise exception 'Pending managed upload unexpectedly blocked'; end if;
+  if not public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Pending managed object was not writable'; end if;
 end $$;
 reset role;
 
@@ -105,11 +102,9 @@ end $$;
 set local role authenticated;
 do $$
 begin
-  update storage.objects
-  set metadata = jsonb_build_object('race','replacement-during-scan')
-  where bucket_id='legal-documents'
-    and name=current_setting('legalos.intake_race.path');
-  if found then raise exception 'Managed object remained writable during scan'; end if;
+  if public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Managed object remained writable during scan'; end if;
 end $$;
 reset role;
 
@@ -140,11 +135,9 @@ end $$;
 set local role authenticated;
 do $$
 begin
-  update storage.objects
-  set metadata = jsonb_build_object('race','replacement-after-clean')
-  where bucket_id='legal-documents'
-    and name=current_setting('legalos.intake_race.path');
-  if found then raise exception 'Clean managed object remained writable'; end if;
+  if public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Clean managed object remained writable'; end if;
 end $$;
 reset role;
 
