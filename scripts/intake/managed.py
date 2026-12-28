@@ -26,11 +26,27 @@ def require(ok):
 
 def secret(name):
     path = Path(os.environ[name])
-    info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077)
-    value = path.read_text().strip()
-    require(value and not re.search(r"\s", value))
-    return value
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid()
+            and info.st_nlink == 1
+            and not info.st_mode & 0o077
+            and 0 < info.st_size <= 4096
+        )
+        with os.fdopen(fd, "rb", closefd=True) as handle:
+            fd = -1
+            raw = handle.read(4097)
+        require(len(raw) == info.st_size and len(raw) <= 4096)
+        value = raw.decode("utf-8").strip()
+        require(value and not re.search(r"\\s", value))
+        return value
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 class API:
