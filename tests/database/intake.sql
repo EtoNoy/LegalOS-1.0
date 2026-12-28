@@ -39,18 +39,6 @@ end $$;
 -- Exercise the real authenticated Storage policies around a scanner lease.
 select set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
 set local role authenticated;
-select set_config('storage.operation','storage.object.sign_upload_url',true);
-do $$
-begin
-  begin
-    insert into storage.objects(bucket_id,name)
-    values ('legal-documents','signed-upload-must-be-blocked');
-    raise exception 'Signed upload URL creation was allowed';
-  exception when insufficient_privilege then
-    null;
-  end;
-end $$;
-select set_config('storage.operation','storage.object.upload',true);
 select
   set_config('legalos.intake_race.version', prepared.r->>'version', true),
   set_config('legalos.intake_race.path', prepared.r->>'path', true)
@@ -60,6 +48,18 @@ from (
     'race.pdf', 128, repeat('b',64)
   ) r
 ) prepared;
+select set_config('storage.operation','storage.object.sign_upload_url',true);
+do $$
+begin
+  begin
+    insert into storage.objects(bucket_id,name)
+    values ('legal-documents',current_setting('legalos.intake_race.path'));
+    raise exception 'Signed upload URL creation was allowed';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+select set_config('storage.operation','storage.object.upload',true);
 insert into storage.objects(bucket_id,name)
 values ('legal-documents',current_setting('legalos.intake_race.path'));
 do $$
