@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Mandatory quarantine and evidence search
+
+Code 8eb74ac and b0b60b4. Release24 served /documents on Cloud port 3000 with hosted retrieval enabled for the synthetic firm. Verify final CI against the pushed documentation commit. No public web publish.
+
+- Applied 20261229001500_browser_quarantine.sql on the synthetic Supabase project after disposable PostgreSQL tests and a rolled-back hosted rehearsal. No separate hosted staging target was available. Verified exact ledger contents, private grants and both reservation paths. Enrolled the one synthetic firm at the owner's request. No pending uploads at activation. Existing available files were left unchanged.
+- Document Centre, Quick Add and firm.functions handle pending and blocked verdicts. Use version history to check and release. scripts/intake/managed.py recognises browser formats. scripts/operations/quarantine-health.sql returned one enrolled firm, zero jobs and no verdict. Keep new uploads held until a dedicated scanner is connected.
+- Firm evidence search now explains matches and filters OCR and potentially disputed wording. Hosted SQL check with a synthetic vector returned current available sources only. No live model benchmark.
+- Local checks passed 1,173 app tests, 24 intake tests, types, lint, production build and target check, 135 migration replay, replacement-object rejection and 15,000 document search. Official-signature ClamAV drill verified 15,000 small streams with simulated Storage in 53.12 seconds.
+- Outstanding work includes a separate credentialled scanner and uploader, live canary then hosted bulk transfer and readback, signed-in release testing, off-site recovery and public web deployment. See [operations](operations/MANAGED-INTAKE.md). Do not use confidential files.
+
 ## 28 December 2026 (Sydney) — Filing review, scanner recovery and conversational page navigation
 
 Application changes de18c00, 3c53c3f and a7a5b7d. Release23 served the updated Node build at /documents on private Cloud port 3000. Lovable still reported unpublished and out of credits. Check GitHub Actions on the final documentation and CI commit.

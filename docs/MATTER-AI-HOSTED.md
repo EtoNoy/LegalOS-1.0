@@ -117,6 +117,10 @@ deno run --no-lock --config supabase/functions/matter-index/deno.json \
 
 The 5.2 MiB fixture passed with 70 full-file reads and 2,005 four-excerpt batches including four English scans. The previous 16-excerpt simulation needed 506 reads. These counts model the parser and cursor, excluding real embedding CPU, retries, queue time and network latency. The hosted 16-excerpt attempt hit the CPU limit. Do not derive a hosted time estimate from local execution. Repeated reads remain significant on scan-heavy files.
 
+## Evidence match review
+
+Firm evidence search ranks authorised current excerpts using matching concepts, quoted wording and reference IDs. The review filter keeps OCR, possible denials and reversed or mixed party roles visible for inspection. Labels describe words in a candidate passage. They do not establish identity, legal effect or a factual contradiction. Search is bounded to the retrieved candidates. Open the original version before relying on a match.
+
 ## Conversational case search
 
 With hosted indexing enabled, ask “Compare pages 1, 4,000 and 8,000” then “How do those pages differ?” Physical numbers apply across all accessible indexed PDFs in the matter. Check document names and versions. The worker ranks matches on each requested page using the question. Missing pages or ranges over four prevent generation. Generated answers must cite each requested page. OCR, incomplete text and conflict safeguards still apply. Search summaries link to excerpts, not original PDF coordinates.
