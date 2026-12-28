@@ -1,6 +1,19 @@
 import { fileLimit } from "./extract.ts";
 
 export const hostedPdfLimit = 24 * fileLimit;
+
+/** Always release a PDF page, including when text extraction or cancellation fails. */
+export async function withPdfPage<T extends { cleanup(): void }, R>(
+  page: T,
+  read: (page: T) => Promise<R>,
+): Promise<R> {
+  try {
+    return await read(page);
+  } finally {
+    page.cleanup();
+  }
+}
+
 export async function pdfPages(bytes: Uint8Array, signal: AbortSignal) {
   return (await readPdf(bytes, signal)).pages;
 }
@@ -37,17 +50,19 @@ export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: n
     for (let n = number ?? 1; n <= end; n++) {
       signal.throwIfAborted();
       const page = await pdf.getPage(n);
-      const text = await page.getTextContent();
-      const parts: string[] = [];
-      for (const item of text.items) {
-        if ("str" in item) {
-          length += item.str.length + 1;
-          if (length > fileLimit) throw Error("Too much text");
-          parts.push(item.str);
+      const parts = await withPdfPage(page, async (currentPage) => {
+        const text = await currentPage.getTextContent();
+        const extracted: string[] = [];
+        for (const item of text.items) {
+          if ("str" in item) {
+            length += item.str.length + 1;
+            if (length > fileLimit) throw Error("Too much text");
+            extracted.push(item.str);
+          }
         }
-      }
+        return extracted;
+      });
       pages.push(parts.join(" "));
-      page.cleanup();
       // Leave OCR and multi-excerpt pages their full processing budget.
       if (number && (!pages.at(-1)!.trim() || length >= Math.min(window * 900, 96000))) break;
     }
