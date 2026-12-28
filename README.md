@@ -54,21 +54,26 @@ See [Development Handover](docs/DEVELOPMENT-HANDOVER.md) and [Security Review](S
 - Tests: Vitest.
 - CI: GitHub Actions covers application checks, migration history, isolated PostgreSQL and recovery tests.
 
-Run from the repository root with Bun and Node 24. These application checks work without live credentials.
+Run from the repository root with Bun and Node 24.
 
 ```sh
 bun install --frozen-lockfile
 bun run test
 bun run lint
-bun run build
 bun x tsc --noEmit
 ```
+
+Tests, lint and TypeScript checks do not need hosted credentials. A production build requires an explicit browser target through `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; it validates the target and does not contact Supabase during the build. CI uses a deliberately non-routable `.invalid` URL and checks the compiled bundle.
 
 Run the [isolated database suite](tests/database/README.md) with Linux, PostgreSQL and Node. Run the offline restore checks with `python3 -B -m unittest discover -s scripts/recovery` using Python 3.11 or newer. Neither suite needs hosted credentials.
 
 ### Connected development
 
-Before using `bun run dev`, verify the target project. The generated browser client in `src/integrations/supabase/client.ts` embeds a project URL and publishable key. The authenticated server middleware separately reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from its runtime environment. Both must target the same approved instance. Changing server variables alone leaves the browser pointed at the original project. Use the supported generator to change targets. Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser or use it for normal user workflows.
+The generated browser client at `src/integrations/supabase/client.ts` is transformed by Vite; do not edit its generated constants. All builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The authenticated server middleware separately reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` at runtime. These four values must target the same approved Supabase project. A build without the browser variables intentionally fails instead of silently using the generated synthetic fallback.
+
+Only a Supabase publishable key or a legacy JWT key with role `anon` is accepted in the browser. Never expose `SUPABASE_SERVICE_ROLE_KEY`, provider secrets or scanner credentials through `VITE_*` variables.
+
+For local Supabase development, set `LEGALOS_LOCAL_DEV=1`, `SUPABASE_URL=http://127.0.0.1:54321` and the local `SUPABASE_PUBLISHABLE_KEY`. This explicit loopback override directs both browser and server development to local Supabase. An unconfigured dev server retains the generated synthetic target; do not use real client data in that mode. See [`.env.example`](.env.example).
 
 For end-to-end checks use isolated staging with the matching migration ledger, private bucket, Auth redirects and synthetic users. Create two firms, grant a solicitor access to one restricted matter and verify the following workflows.
 

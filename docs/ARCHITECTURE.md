@@ -58,7 +58,7 @@ Verify versions in `package.json` and the live service before relying on this in
 
 A source-code change does not prove a live service change has happened. A migration commit is not proof it has been applied. A successful migration is not proof the application workflow works. Record all three states separately.
 
-**Environment-separation warning:** the current generated browser client at `src/integrations/supabase/client.ts` contains a literal Supabase project URL and publishable key. The root `.env` file was removed from Git and ignored, but that alone does not switch the application between projects. A separate staging/production build requires an explicit, tested configuration mechanism for the generated client (or a supported regeneration step), plus checks that the built bundle targets the intended project. Do not assume changing `.env` or `.env.example` currently changes the browser client's backend. The publishable key is public by design; service-role keys and provider secrets must remain server-side.
+**Environment separation:** the generated browser client at `src/integrations/supabase/client.ts` is transformed by a Vite pre-build plugin rather than edited directly. All builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; the plugin rejects secret/service-role keys, non-HTTPS build URLs and unexpected generated-client formats. CI verifies the compiled bundle uses the configured target. The authenticated server runtime separately reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; these must match the browser target. Explicit local development uses `LEGALOS_LOCAL_DEV=1` with a loopback URL. This guard does not create separate staging/production projects or settle data residency. Service-role keys and provider secrets must remain server-side.
 
 ## 3. Supabase architecture
 
@@ -75,10 +75,10 @@ The following is a historical, dated snapshot rather than a continuously refresh
 - Reported region: `ap-northeast-1`.
 - Applied migrations: 97 (latest recorded ledger version `20261220001543`).
 - Repository migrations: 97.
-- Live and repository migration version lists were checked and matched on that date.
+- Live and repository migration version lists matched on that date, before the three later repository-only migrations were added.
 
 **28 December 2026 handover**
-- The development handover records 127 repository migrations and a hosted synthetic-project ledger through `20261228013551`.
+- The repository now contains 130 migration files through `20261228190000`; the hosted synthetic-project ledger remains at 127 applied versions through `20261228013551`. The three latest repository migrations are not applied to the hosted project.
 - The latest recorded project inspection still identified `ap-northeast-1`; no Australian-region migration has been performed.
 - The connected organisation was last verified on the Supabase Free plan. Recheck the current plan, region, migration ledger and provider configuration before relying on this snapshot.
 
