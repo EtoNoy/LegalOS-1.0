@@ -38,8 +38,14 @@ Deno.test("rejects an oversized streamed OCR asset and cancels its body", async 
   assert(cancelled, "Oversized response body must be cancelled");
 });
 
-Deno.test("rejects oversized or malformed declared lengths before reading", async () => {
-  for (const length of ["5", "01", "invalid"]) {
+Deno.test("accepts valid leading-zero lengths and rejects oversized or malformed declarations", async () => {
+  const leadingZero = await readBoundedAsset(
+    new Response(new Uint8Array([1]), { headers: { "content-length": "01" } }),
+    4,
+  );
+  assert(leadingZero.length === 1, "Valid decimal Content-Length should be accepted");
+
+  for (const length of ["5", "invalid"]) {
     const response = new Response(new Uint8Array([1]), {
       headers: { "content-length": length },
     });
