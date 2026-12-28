@@ -40,7 +40,7 @@ end $$;
 select set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
 set local role authenticated;
 select set_config('storage.operation','storage.object.sign_upload_url',true);
-do $
+do $$
 begin
   begin
     insert into storage.objects(bucket_id,name)
@@ -49,7 +49,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 select set_config('storage.operation','storage.object.upload',true);
 select
   set_config('legalos.intake_race.version', prepared.r->>'version', true),
@@ -62,7 +62,7 @@ from (
 ) prepared;
 insert into storage.objects(bucket_id,name)
 values ('legal-documents',current_setting('legalos.intake_race.path'));
-do $
+do $$
 begin
   perform set_config('storage.operation','storage.tus.upload.create',true);
   if not storage.allow_any_operation(array[
@@ -73,7 +73,7 @@ begin
     'storage.object.upload','storage.tus.upload.create','storage.tus.upload.part'
   ]) then raise exception 'Authenticated TUS part was blocked'; end if;
   perform set_config('storage.operation','storage.object.upload',true);
-end $;
+end $$;
 select public.record_document_version_checksum(
   md5('firm')::uuid,
   current_setting('legalos.intake_race.version')::uuid,
