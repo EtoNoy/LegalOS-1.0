@@ -1,3 +1,4 @@
+import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { searchFirmEvidence } from "@/lib/legalos/ai/search.functions";
@@ -58,6 +59,11 @@ export function FirmEvidenceSearch({
                 {hit.page_number ? "Page " + hit.page_number : "Excerpt " + hit.ordinal}
                 {hit.is_ocr ? " · OCR — verify original" : ""}
               </small>
+              {evidenceCue(question, hit.body) && (
+                <small className="font-medium text-amber-800 dark:text-amber-300">
+                  {evidenceCue(question, hit.body)} · Verify in context
+                </small>
+              )}
               <div className="my-1 text-sm">“{hit.body}”</div>
               <span>Open document</span>
             </button>

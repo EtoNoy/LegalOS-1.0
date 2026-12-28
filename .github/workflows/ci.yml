@@ -61,9 +61,11 @@ jobs:
           node tests/database/history.mjs "$BASE_SHA"
       - name: Check offline restore verifier with synthetic files
         run: python3 -B -m unittest discover -s scripts/recovery
+      - run: python3 -B -m unittest discover -s scripts/intake
       - run: npm ci --prefix tests/database --ignore-scripts
       - name: Replay migrations and exercise real RLS in an isolated cluster
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           LEGALOS_SCALE_TEST=1 bash tests/database/run.sh
+          if ! command -v rclone >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y rclone; fi
           bash tests/database/restore-drill.sh

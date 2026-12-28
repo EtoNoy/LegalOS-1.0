@@ -37,6 +37,7 @@
     "get_firm_member_directory(uuid)",
     "get_invoice_payment_totals(uuid, uuid[])",
     "has_firm_role(uuid, firm_role[])",
+    "intake_prepare(uuid, uuid, uuid, text, bigint, text)",
     "is_firm_member(uuid)",
     "issue_firm_invoice(uuid, uuid)",
     "publish_firm_requirement_template_version(uuid, uuid, integer)",
@@ -72,6 +73,8 @@
   "internal": [
     "ai_claim(uuid)",
     "ai_finish(uuid, jsonb, text)",
+    "intake_claim()",
+    "intake_finish(uuid, text)",
     "mark_failed_document_version_cleaned(uuid, uuid)",
     "record_failed_document_file_removal(uuid, uuid)",
     "record_invoice_payment(uuid, uuid, bigint, text, date)"

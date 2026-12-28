@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { evidenceTerms, rankEvidence } from "./firm-evidence";
+import { evidenceCue, evidenceTerms, rankEvidence } from "./firm-evidence";
 it("expands informal clues without inventing an incident", () => {
   const request =
     "I need a file that says a gf hitting her bf my client and it was about their child";
@@ -10,4 +10,16 @@ it("expands informal clues without inventing an incident", () => {
   const other = { body: "He denied hitting his girlfriend." };
   expect(rankEvidence(request, [other, match])).toEqual([match, other]);
   expect(evidenceTerms("Find INV-72").terms).toBe("INV-72");
+});
+it("retains denials and reversed accounts without guessing identities", () => {
+  const q = "gf hitting her bf about their child";
+  const reversed = { body: "Boyfriend hit his girlfriend over their child." };
+  const direct = { body: "The boyfriend was struck by his girlfriend over their child." };
+  const denied = { body: "Girlfriend did not hit her boyfriend over their child." };
+  expect(rankEvidence(q, [reversed, direct, denied])).toEqual([direct, denied, reversed]);
+  expect(evidenceCue(q, denied.body)).toContain("negation");
+  expect(evidenceCue(q, reversed.body)).toContain("Reversed");
+  expect(evidenceCue(q, direct.body + reversed.body)).toContain("Both");
+  expect(evidenceCue(q, "His partner slapped him.")).toBe("");
+  expect(evidenceCue("Find an invoice", direct.body)).toBe("");
 });

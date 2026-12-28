@@ -50,3 +50,13 @@ mv "$root/staging/database" "$data"
 mv "$root/staging/bucket" "$root/recovered"
 start_cluster
 node restore-drill.mjs "$root" check
+
+# Only a disposable local alias. Exercise the actual rclone transport without any external account.
+mkdir "$root/spool" "$root/replica"
+export RCLONE_CONFIG="$root/rclone.conf"
+printf '[drill]\ntype = alias\nremote = %s\n' "$root/replica" >"$RCLONE_CONFIG"
+bash ../../scripts/recovery/replicate.sh "$root/key" "$root/snapshot" "$root/spool" drill:backup
+test -s "$root/spool/"*.verified
+cmp "$root/spool/"*.gpg "$root/replica/backup/"*.gpg
+bash "$archive" open "$root/key" "$root/replica/backup/"*.gpg "$root/remote.tar"
+tar -xOf "$root/remote.tar" ./inventory.jsonl | cmp - "$root/inventory.jsonl"

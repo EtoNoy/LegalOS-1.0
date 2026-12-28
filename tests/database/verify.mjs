@@ -45,6 +45,7 @@ try {
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("intake.sql", import.meta.url), "utf8"));
   if (process.env.LEGALOS_SCALE_TEST === "1") {
     const start = Date.now();
     const steps = await db.query(readFileSync(new URL("firm-scale.sql", import.meta.url), "utf8"));
