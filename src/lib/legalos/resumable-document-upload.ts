@@ -133,6 +133,7 @@ async function createUploadUrl(
   ].join(',');
   const response = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       ...resumableHeaders(accessToken),
       'Upload-Length': String(file.size),
@@ -174,6 +175,7 @@ export function parseResumableUploadOffset(header: string | null, fileSize: numb
 async function getUploadOffset(url: string, accessToken: string, fileSize: number): Promise<number | null> {
   const response = await fetch(url, {
     method: 'HEAD',
+    redirect: 'error',
     headers: resumableHeaders(accessToken),
   });
   if (response.status === 404 || response.status === 410) return null;
@@ -263,6 +265,7 @@ export async function uploadLegalDocument(
         const end = Math.min(offset + CHUNK_SIZE, file.size);
         const response = await fetch(uploadUrl, {
           method: 'PATCH',
+          redirect: 'error',
           headers: {
             ...resumableHeaders(accessToken),
             'Content-Type': 'application/offset+octet-stream',
