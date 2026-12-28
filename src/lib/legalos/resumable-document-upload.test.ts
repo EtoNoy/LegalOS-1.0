@@ -7,6 +7,7 @@ import {
   parseSavedResumableUpload,
   parseResumableUploadOffset,
   parseResumableUploadChunkOffset,
+  isResumableUploadComplete,
 } from './resumable-document-upload';
 
 describe('isExpiredResumableUploadStatus', () => {
@@ -48,6 +49,16 @@ describe('resumable document upload identity', () => {
   });
 });
 
+
+describe('TUS upload recovery completion', () => {
+  it('recognises a recovered complete upload without treating partial offsets as complete', () => {
+    expect(isResumableUploadComplete(100, 100)).toBe(true);
+    expect(isResumableUploadComplete(99, 100)).toBe(false);
+    expect(isResumableUploadComplete(0, 100)).toBe(false);
+    expect(isResumableUploadComplete(101, 100)).toBe(false);
+    expect(isResumableUploadComplete(Number.NaN, 100)).toBe(false);
+  });
+});
 
 describe('TUS upload offset validation', () => {
   it('accepts valid decimal offsets including zero and the exact file size', () => {
