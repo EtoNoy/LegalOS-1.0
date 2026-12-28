@@ -2,6 +2,7 @@ import { textSegment, windowBatch, passages, Unsupported } from "./passages.ts";
 import { readPdf, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
+import { readJsonBody } from "./body.ts";
 
 declare const Supabase: {
   ai: {
@@ -155,15 +156,24 @@ async function work(ticket: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST" || Number(req.headers.get("content-length") || 0) > 4096)
-    return reply({}, 400);
+  if (req.method !== "POST") return reply({}, 400);
+  const declaredLength = req.headers.get("content-length");
+  if (declaredLength && Number(declaredLength) > 4096) return reply({}, 400);
+  let parsed: unknown;
   try {
-    const body = await req.json();
+    parsed = await readJsonBody(req, 4096);
+  } catch {
+    return reply({}, 400);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return reply({}, 400);
+  const body = parsed as Record<string, unknown>;
+  try {
     if (typeof body.ticket === "string" && uuid.test(body.ticket)) return await work(body.ticket);
     const { firmId, matterId, prompt } = body;
     if (
+      typeof firmId !== "string" ||
       !uuid.test(firmId) ||
-      (body.scope !== "firm" && !uuid.test(matterId)) ||
+      (body.scope !== "firm" && (typeof matterId !== "string" || !uuid.test(matterId))) ||
       typeof prompt !== "string" ||
       !prompt.trim() ||
       prompt.length > 500
