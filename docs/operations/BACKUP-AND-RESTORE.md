@@ -15,16 +15,13 @@ LegalOS must not be considered production-ready for real client files until data
 
 ## 2. Current project snapshot
 
-- Supabase project ref: `lxrairlqtdyfdoasuytw`
-- Region: `ap-northeast-1` (not Australia)
-- PostgreSQL: 17.12
-- Private Storage bucket: `legal-documents` (50 MiB per-object limit; allowlist covers PDF, Office documents, RTF, text/CSV, EML and common image formats)
-- Applied migrations at last verification: 89
-- No Supabase development branches were present at last verification.
-- Last read-only data snapshot: 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. This is a development dataset, not evidence of backup readiness.
-- Current Free-plan global upload limit is 50 MB; the bucket limit is 52,428,800 bytes (50 MiB). Supabase documents up to 500 GB per file on Pro/Team and custom Enterprise limits, subject to plan and configuration. The current published included Storage Size quota is 1 GB on Free and 100 GB on Pro/Team; overage is billed, and Enterprise quota is custom. Terabytes are therefore not included by default: they require a specific quota/overage model or Enterprise arrangement. This is a material constraint for large evidence archives and must be costed before firm rollout.
-- No off-site Storage object backup or restore drill has been verified.
-- The connected Supabase organization is currently on the Free plan (verified 18 December 2026). Do not assume automated daily database backups or PITR are available; re-check plan and backup entitlements before relying on them.
+**Historical baseline — 18 December 2026:** the connected Supabase organisation was reported on the Free plan. A read-only data snapshot at that time recorded 2 Auth users, 1 firm, 1 matter, 0 documents, 0 document versions and 0 objects in `legal-documents`. The bucket was reported with a 50 MiB per-object limit and an allowlist covering PDF, Office documents, RTF, text/CSV, EML and common image formats. These counts and plan details are historical, not a current live inventory.
+
+**Later synthetic-project verification — 28 December 2026:** the development handover records project ref `lxrairlqtdyfdoasuytw`, region `ap-northeast-1` (not Australia), PostgreSQL 17.12 and a hosted synthetic migration ledger through `20261228013551` (127 repository migrations). The same handover records four legal document objects and zero managed-intake records during one read-only inspection. It does not establish that the older zero-document snapshot remains current, nor that backups exist. Recheck the live ledger, object count, bucket configuration, plan and quotas before any operation.
+
+The current deployment has not been approved for real client data. No independent off-site Storage object backup, independent key custody, provider restoration or successful isolated hosted restore has been verified. The local encrypted restore drill and CI recovery tests are not substitutes for those controls.
+
+The earlier Free-plan capacity notes below are planning references only. Supabase plan limits, upload caps, Storage quotas and backup/PITR entitlements change; confirm current commercial terms and dashboard settings before sizing or purchasing. Do not assume daily database backups or PITR are available.
 
 ## 3. Storage capacity and accepted document types
 
