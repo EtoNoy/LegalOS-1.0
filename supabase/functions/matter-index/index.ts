@@ -198,6 +198,7 @@ Deno.serve(async (req) => {
       });
       return hits.error ? reply({}, 403) : reply(hits.data);
     }
+    if (typeof matterId !== "string" || !uuid.test(matterId)) return reply({}, 400);
     const check = await client.rpc("record_matter_ai_access", {
       _firm: firmId,
       _matter: matterId,
