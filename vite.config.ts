@@ -31,7 +31,7 @@ export default defineConfig({
           };
         },
         transform(code, id) {
-          const sourceId = id.split("?")[0].replaceAll(String.fromCharCode(92), "/");
+          const sourceId = (id.split("?")[0] ?? id).replaceAll(String.fromCharCode(92), "/");
           if (!sourceId.endsWith("/src/integrations/supabase/client.ts")) return;
 
           const localDev =
