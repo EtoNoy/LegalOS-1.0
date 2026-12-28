@@ -39,6 +39,12 @@ jobs:
 
       - name: Type-check TypeScript
         run: bun x tsc --noEmit
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Matter AI Edge Function
+        run: deno check supabase/functions/matter-index/index.ts
 
   database:
     name: PostgreSQL migration and access tests
