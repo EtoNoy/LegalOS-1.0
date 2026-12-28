@@ -78,6 +78,8 @@ describe('resumable upload session persistence', () => {
 
   it('accepts only HTTPS URLs on the configured storage origin and TUS path', () => {
     expect(isTrustedResumableUploadUrl(uploadUrl, endpoint)).toBe(true);
+    const endpointWithTrailingSlash = endpoint + '/';
+    expect(isTrustedResumableUploadUrl(endpointWithTrailingSlash + 'session-123?token=opaque', endpointWithTrailingSlash)).toBe(true);
     expect(isTrustedResumableUploadUrl(uploadUrl.replace('project-ref.storage.supabase.co', 'attacker.example'), endpoint)).toBe(false);
     expect(isTrustedResumableUploadUrl(uploadUrl.replace('https:', 'http:'), endpoint)).toBe(false);
     expect(isTrustedResumableUploadUrl('https://project-ref.storage.supabase.co/storage/v1/other/session', endpoint)).toBe(false);
