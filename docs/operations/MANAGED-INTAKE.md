@@ -18,10 +18,24 @@ For run, set INTAKE_PUBLIC_KEY to the project's publishable key and INTAKE_USER_
 
 ## Isolated scanner
 
-On a separate hardened host, provision INTAKE_SERVICE_FILE with a private 0600 legacy service-role JWT for this synthetic project only. This key bypasses RLS. Never install it on the uploader. Restrict egress, secure the local ClamAV socket, refresh signatures, enable alerts on exceeded limits and encrypted contents, and validate stream, expanded archive and file limits with harmless fixtures. Stop on stale signatures. The worker trusts the daemon's verdict and does not verify signature age or validate PDF structure.
+On a separate hardened host, provision INTAKE_SERVICE_FILE with a private 0600 legacy service-role JWT for this synthetic project only. This key bypasses RLS. Never install it on the uploader. Restrict egress, secure the local ClamAV socket, refresh signatures, enable alerts on exceeded limits and encrypted contents, and validate stream, expanded archive and file limits with harmless fixtures. Stop on stale signatures. The worker checks the reported signature timestamp before claiming work and every minute thereafter. It still trusts the daemon and does not validate PDF structure.
 
 ```sh
 python3 -B scripts/intake/managed.py scan --project "$REF" --socket /run/clamav/clamd.ctl --limit 100
 ```
 
-Workers claim across this project's managed imports. Each lease lasts five minutes with at most three attempts. Monitor individual output verdicts even on a successful process exit. Network and scanner failures leave documents unavailable. Investigate expired leases and failed scans before any manual remediation. Never change a verdict to force release. Test daemon outage, scanner test signatures, cleanup and access revocation end to end before enabling scheduled operation. Browser uploads still need a separate rollout of mandatory verification. No hosted scanner has been provisioned.
+Workers claim across this project's managed imports. Each lease lasts five minutes with at most three attempts. Exit 4 signals one or more non-clean verdicts. Monitor failures and individual verdicts. Network and scanner failures leave documents unavailable. Investigate expired leases and failed scans before any manual remediation. Never change a verdict to force release. Test daemon outage, scanner test signatures, cleanup and access revocation end to end before enabling scheduled operation. Browser uploads still need a separate rollout of mandatory verification. No hosted scanner has been provisioned.
+
+## Supervised pilot and readback
+
+The templates under scripts/operations assume a trusted checkout in /opt/legalos. Provision the dedicated legalos-scan user with socket access, a separately owned private working directory and a token file owned by that user. Set PROJECT_REF and INTAKE_SERVICE_FILE (path only) in /etc/legalos/scanner.env. Use UTC on both hosts and the C locale for ClamAV. Unknown, future or over 48-hour-old VERSION dates stop claims. Confirm signature refresh and alerts first. Install the service and timer under /etc/systemd/system, reload systemd and test a single service invocation before enabling legalos-scan.timer. It polls one minute after completion. Stop the timer on repeated failures.
+
+Begin with a single synthetic file in a dedicated matter. Then use separate ledgers for larger batches, checking project quota, transfer costs, worker capacity, pending uploads and cleanup intervals first. Keep the source unchanged. After run reports all filed, use the original end-user credentials for read-only verification.
+
+```sh
+python3 -B scripts/intake/managed.py verify --db "$LEDGER" --expected 15000
+```
+
+Use the actual planned count for smaller batches. Verification requires distinct published versions, checks the current matter and document before and after downloading each object, and compares length and SHA-256. Budget four GETs per item and full download egress. Verification stops on the first failure and restarts from the beginning. These are individual checks over time, not a simultaneous snapshot. Verify indexing separately.
+
+For a local rehearsal with clamd on PATH, run python3 -B scripts/intake/daemon_drill.py --count 15000. This creates a temporary daemon with only a harmless marker signature and bypasses the production freshness check. Storage and database requests are simulated. Never use the drill daemon to clear live files.

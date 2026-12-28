@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Replica monitoring and scanner rehearsal
+
+Application commit `deb09d51ed811c227ee5585789ba560da0d13923`. See scripts/operations, scripts/intake, scripts/recovery, the database restore drill, CI and the updated [intake](operations/MANAGED-INTAKE.md) and [backup](operations/BACKUP-AND-RESTORE.md) runbooks. Check Actions on the documentation commit.
+
+Hosted synthetic lxrairlqtdyfdoasuytw inspection found four legal document objects and zero managed intake records. Latest migration 20261228013551 unchanged. No hosted writes, new migrations, web deployments or timers enabled. No configured independent remote, scanner credentials or uploader session available. GitHub integration cannot list Actions secrets. Next provision an approved destination, export trigger, independent key custody, supervised scanner and authorised pilot account. Verify an isolated hosted canary before scaling up. Browser uploads remain outside managed intake.
+
+Passed 1,108 app tests, lint, build, TypeScript, 10 intake and 11 recovery tests, systemd user-mode syntax verification, 127-migration replay, 72 definer checks, 15,000-document SQL fixture and cold restore including deliberate replica corruption. A real temporary ClamAV daemon detected both custom markers. The local ledger drill with simulated API and Storage verified 15,000 tiny files (453,890 bytes) in 48.21 seconds. No official signature database or hosted throughput tested.
+
 ## 28 December 2026 (Sydney) — Managed import pilot and recovery replicas
 
 Application commit `7e4d976cf52a9ca6146af35070680308344ec8c2`. See [managed intake](operations/MANAGED-INTAKE.md), [replica transport](operations/BACKUP-AND-RESTORE.md#verified-replica-transport) and the roadmap. Applied `20261228013551_managed_intake.sql` to synthetic lxrairlqtdyfdoasuytw after a rollback rehearsal. Rechecked ledger, owner preparation, retry identity and authenticated verdict denial after application. Both hosted fixtures rolled back. No separate staging, Edge changes, web publication or provider configuration.

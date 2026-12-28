@@ -224,3 +224,9 @@ bash scripts/recovery/replicate.sh "$KEY_FILE" "$FROZEN_EXPORT" "$SPOOL" vault:l
 ```
 
 The job serialises on the spool, seals locally, uploads to a unique object and reads the entire ciphertext back before writing a local .verified receipt. Alert on failure, overdue receipts or low spool space. Budget for readback costs. Preserve unsuccessful attempts for investigation. Enforce independent retention and object locking at the destination. The client immutable flag alone cannot prevent deletion by other credentials. Test recovery with independently held keys. CI exercises a disposable local rclone alias. No schedule, provider destination or retention policy is active from this code alone.
+
+## Independent readback after transfer
+
+Run bash scripts/recovery/check-replica.sh "$SPOOL" "$DESTINATION" "$MAX_AGE_HOURS" with a dedicated spool per destination. Keep the local receipts separately protected. The check re-downloads the latest receipted ciphertext, rejects unexpected destinations, future dates, stale transfers and digest changes. It measures transfer age only. Monitor source snapshot age independently and rehearse decryption and full restoration.
+
+For daily monitoring, install the legalos-replica-check service and timer from scripts/operations under /etc/systemd/system on the approved backup host. The legalos-backup user needs spool access, a read-only rclone profile and /opt/legalos. Set SPOOL, DESTINATION, MAX_AGE_HOURS and RCLONE_CONFIG in /etc/legalos/backup.env. Reload systemd, run the service once and verify failure alerts before enabling the timer. The timer checks existing copies. Trigger replicate.sh separately on successful export completion. No timers have been activated.
