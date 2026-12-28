@@ -335,3 +335,31 @@ class Intake(unittest.TestCase):
             self.assertEqual(self.states()['proof.txt'], 'retry')
             api.request.assert_not_called()
             api.rpc.assert_called_once()
+
+    def test_source_audit_is_local_read_only_and_counts_duplicates(self):
+        (self.root/'copy.txt').write_bytes(b'proof')
+        (self.root/'case.pdf').write_bytes(b'%PDF-1.4\n%%EOF')
+        self.plan()
+        original = self.db.read_bytes()
+        with patch('managed.API', side_effect=AssertionError()):
+            report = m.audit(self.db, 3)
+            self.assertTrue(report['source_matches_plan'])
+            self.assertEqual(report['source_bytes'], 24)
+            self.assertEqual(report['repeated_content'], 1)
+            self.assertFalse(m.audit(self.db, 2)['source_matches_plan'])
+        self.assertEqual(self.db.read_bytes(), original)
+        self.assertNotIn('proof', str(report))
+
+    def test_source_audit_reports_each_class_of_drift_without_paths(self):
+        (self.root/'other.txt').write_bytes(b'other')
+        (self.root/'bad.pdf').write_bytes(b'bad')
+        (self.root/'unknown.exe').write_bytes(b'file')
+        self.plan()
+        self.path.write_bytes(b'alter')
+        (self.root/'other.txt').rename(self.root/'added.txt')
+        report = m.audit(self.db, 4)
+        self.assertFalse(report['source_matches_plan'])
+        for field in ['added','missing','malformed','changed','excluded']:
+            self.assertEqual(report[field], 1)
+        self.assertNotIn('added.txt', str(report))
+        self.assertEqual(self.states()['proof.txt'], 'queued')

@@ -80,6 +80,7 @@ def transfer(root, count, endpoint):
         (source/f'{i}.txt').write_text(f'LegalOS synthetic stream {i}.')
     db = root/'ledger'
     managed.plan(db, source, 'a'*20, str(uuid4()), str(uuid4()))
+    managed.require(managed.audit(db, count)["source_matches_plan"])
     api = LocalStorage()
     def factory(_):
         return api

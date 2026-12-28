@@ -114,18 +114,77 @@ def download_path(path):
 def verdict(job, data, scanner):
     if len(data) != job["size"] or hashlib.sha256(data).hexdigest() != job["digest"]:
         return "mismatch"
-    if job["mime"] == "application/pdf":
-        if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
-            return "mismatch"
-    elif job["mime"] in ("text/plain", "text/csv"):
-        try:
-            if b"\0" in data or not data.decode("utf-8-sig").strip():
-                return "mismatch"
-        except UnicodeDecodeError:
-            return "mismatch"
-    else:
+    if not matches_format(data, job["mime"]):
         return "mismatch"
     return scanner(data)
+
+
+MIME = {".pdf": "application/pdf", ".txt": "text/plain", ".csv": "text/csv"}
+
+
+def matches_format(data, mime):
+    if mime == "application/pdf":
+        if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
+            return False
+    elif mime in ("text/plain", "text/csv"):
+        try:
+            if b"\0" in data or not data.decode("utf-8-sig").strip():
+                return False
+        except UnicodeDecodeError:
+            return False
+    else:
+        return False
+    return True
+
+
+def audit(db, expected):
+    """Inspect the frozen source without credentials, remote requests or ledger writes."""
+    require(1 <= expected <= 15000)
+    with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as con:
+        root = Path(con.execute("select root from scope").fetchone()[0])
+        require(root.is_dir() and root.resolve(strict=True) == root)
+        rows = {path: (digest, size, state) for path, digest, size, state in
+                con.execute("select path,digest,size,state from files")}
+    report = dict(planned=len(rows), valid=0, added=0, missing=0, unreadable=0,
+                  changed=0, excluded=0, malformed=0, repeated_content=0,
+                  source_bytes=0, largest_file_bytes=0, previously_attempted=0)
+    seen = set()
+    def failed(error):
+        raise error
+    for folder, dirs, names in os.walk(root, onerror=failed):
+        require(not any((Path(folder) / d).is_symlink() for d in dirs))
+        for name in names:
+            path = str((Path(folder) / name).relative_to(root))
+            row = rows.pop(path, None)
+            if row is None:
+                report["added"] += 1
+                continue
+            digest, size, state = row
+            if state == "excluded":
+                report["excluded"] += 1
+                continue
+            if state != "queued":
+                report["previously_attempted"] += 1
+            try:
+                data = read_file(root, path)
+            except (OSError, ValueError):
+                report["unreadable"] += 1
+                continue
+            if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                report["changed"] += 1
+                continue
+            if not matches_format(data, MIME.get(Path(path).suffix)):
+                report["malformed"] += 1
+                continue
+            report["valid"] += 1
+            report["source_bytes"] += size
+            report["largest_file_bytes"] = max(report["largest_file_bytes"], size)
+            report["repeated_content"] += int(digest in seen)
+            seen.add(digest)
+    report["missing"] = len(rows)
+    report["source_matches_plan"] = (report["planned"] == expected == report["valid"]
+                                     and not report["added"])
+    return report
 
 
 def clam(data, endpoint):
@@ -222,11 +281,7 @@ def step(api, root, firm, matter, row):
         and isinstance(record.get("path"), str)
     )
     parts = record["path"].split("/")
-    expected_mime = {
-        ".pdf": "application/pdf",
-        ".txt": "text/plain",
-        ".csv": "text/csv",
-    }.get(Path(path).suffix.lower())
+    expected_mime = MIME.get(Path(path).suffix.lower())
     require(
         expected_mime is not None
         and record["mime"] == expected_mime
@@ -359,7 +414,7 @@ def verify(db, expected, factory=API, workers=1):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["plan","run","status","scan","review","verify","check-scanner"])
+    parser.add_argument("action", choices=["plan","audit","run","status","scan","review","verify","check-scanner"])
     parser.add_argument("--db", type=Path)
     parser.add_argument("--root", type=Path)
     for arg in ["firm","matter","project","socket"]:
@@ -397,9 +452,16 @@ def main():
     if args.action == "plan":
         plan(db,args.root.resolve(strict=True),args.project,args.firm,args.matter)
     require(db.is_file() and db.stat().st_uid == os.getuid() and not db.stat().st_mode & 0o077)
-    if args.action in ("run","verify"):
+    if args.action in ("run","verify","audit"):
         with db.open("rb") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if args.action == "audit":
+                require(args.expected is not None)
+                report = audit(db, args.expected)
+                print(json.dumps(report))
+                if not report["source_matches_plan"]:
+                    sys.exit(3)
+                return
             if args.action == "verify":
                 require(args.expected and 1 <= args.expected <= 15000)
                 print(json.dumps(verify(db,args.expected,workers=args.workers or 1)))
