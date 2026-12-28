@@ -186,6 +186,19 @@ def step(api, root, firm, matter, row):
         return "changed", version
     record = api.rpc("intake_prepare", _firm=firm, _matter=matter, _item=item,
                      _filename=Path(path).name, _size=size, _digest=digest)
+    require(
+        isinstance(record, dict)
+        and isinstance(record.get("version"), str)
+        and str(UUID(record["version"])) == record["version"]
+        and isinstance(record.get("status"), str)
+        and record.get("scan") in ("pending", "clean", "infected", "mismatch", "error")
+        and type(record.get("present")) is bool
+        and type(record.get("recorded")) is bool
+        and type(record.get("attempts")) is int
+        and record["attempts"] >= 0
+        and record.get("mime") in ("application/pdf", "text/plain", "text/csv")
+        and isinstance(record.get("path"), str)
+    )
     require(not version or record["version"] == version)
     version = record["version"]
     if record["status"] == "available":
