@@ -33,7 +33,10 @@ function fixture(finish = "stop", allow = true) {
     .fn()
     .mockResolvedValueOnce({ data: "ok" })
     .mockResolvedValue({ data: allow ? "ok" : null });
-  const rpc = vi.fn(() => ({ abortSignal }));
+  const rpc = vi.fn((name: string) => ({
+    abortSignal:
+      name === "consume_matter_ai_generation_slot" ? async () => ({ data: true }) : abortSignal,
+  }));
   const run = (q = input) =>
     assist({ rpc } as never, crypto.randomUUID(), q, new AbortController().signal);
   return { rpc, fetcher, run };
@@ -41,7 +44,11 @@ function fixture(finish = "stop", allow = true) {
 it("checks access twice and sends no matter identifier", async () => {
   const { rpc, fetcher, run } = fixture();
   expect(await run()).toBe("Draft text");
-  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+    "consume_matter_ai_generation_slot",
+    "record_matter_ai_access",
+    "record_matter_ai_access",
+  ]);
   expect(JSON.stringify(fetcher.mock.calls)).not.toContain(matterId);
   expect(JSON.stringify(fetcher.mock.calls)).toContain("store");
 });

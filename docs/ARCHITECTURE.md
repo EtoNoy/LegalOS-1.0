@@ -217,7 +217,7 @@ The authenticated drafting workspace supports working copies, autosave, revision
 - Keep drafts as drafts until a lawyer reviews and approves them. AI must not independently file documents, send correspondence, change authoritative matter facts or make legal decisions.
 - Keep deterministic dates, deadlines, requirement lifecycle and access decisions outside model judgement.
 - Record minimal audit metadata, provider/model, source revision IDs, outcome and usage without copying sensitive prompts or full evidence into ordinary logs.
-- Add shared firm/provider-wide quotas and distributed rate controls before multi-instance production use; per-process limits do not provide a firm-wide ceiling.
+- Chat and drafting share database limits of 10 generations per actor per firm and 25 per firm every 60 seconds. Provider-wide spend controls remain outstanding.
 - Review provider retention, training, subprocessors, processing locations, deletion, contractual confidentiality and incident handling before confidential material is transmitted.
 - Validate OCR gaps, source revisions, citation accuracy, abstention, denials, contradictory accounts and role revocation with solicitor-labelled synthetic or approved redacted evaluations.
 
