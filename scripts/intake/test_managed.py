@@ -24,7 +24,10 @@ class Intake(unittest.TestCase):
                         mime='text/plain', lease='lease')
 
     def plan(self):
-        m.plan(self.db, self.root, 'a'*20, str(uuid4()), str(uuid4()))
+        self.firm = str(uuid4())
+        self.matter = str(uuid4())
+        m.plan(self.db, self.root, 'a'*20, self.firm, self.matter)
+        self.job['path'] = f"{self.firm}/{uuid4()}/{uuid4()}/proof.txt"
 
     def states(self):
         with sqlite3.connect(self.db) as con:
