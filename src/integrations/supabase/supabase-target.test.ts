@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   replaceGeneratedSupabaseConfig,
   validateSupabaseTarget,
-} from "../../../../scripts/supabase-target";
+} from "../../../scripts/supabase-target";
 
 function jwt(role: string): string {
   const payload = Buffer.from(JSON.stringify({ role })).toString("base64url");
