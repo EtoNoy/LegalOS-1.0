@@ -1,3 +1,19 @@
+# LegalOS Development Handover
+
+## 28 December 2026 (Sydney) — Browser recovery and practice record discovery
+
+Application commit `92623f9f1d63496753b87bdb58bce92aa6913f10`. See [browser recovery](operations/MANAGED-INTAKE.md#reload-protection-in-the-document-centre) and [discovery](MATTER-AI-HOSTED.md#practice-record-discovery). Changes include filing-recovery, DocumentsWorkspace, sign-out cleanup, global search, record and evidence components, search.functions, database and Chromium tests and CI. Check Actions on the following documentation commit.
+
+Applied `20261228070620_workspace_discovery.sql` to synthetic lxrairlqtdyfdoasuytw after local replay and hosted transaction rehearsal. No separate hosted staging available. Verified ledger, authenticated owner eight matches and anonymous denial after application. No Edge deployment or web publication. Local 1,116 tests, lint, typecheck, build, 128 migrations, 73 definer checks, staff finance and draft isolation, restricted matter and cross-firm rejection, restore drill and Chromium reload checks passed. The local 15,000-document fixture returned Batch 15000.pdf first in 2,059 ms for record discovery. This was a database fixture, not a hosted transfer.
+
+Next verify the signed-in web flow through interrupted Storage calls. Chromium exercised the recovery module with synthetic files, not a live filing. Interrupted creation requires review. Saved queues use a 12-hour tab key and 256 MiB limit. Search across business records is lexical with query expansion. Semantic search remains document-specific. Independent off-site backups, hosted scanner, browser quarantine and hosted 15,000-file verification remain outstanding.
+
+### Combined verification
+
+Merged 119 concurrent main commits through cf362991311695ef6a69d4c51c84066292a7745c in `267deceba65481d7940f47b25756bf73b09f6814`. The synthetic ledger ends at 20261228070620. The five later repository migrations from 20261228170000 through 20261228210000 still await their own rollout. The migration history test admits only the exact concurrent discovery path and Git blob between these recorded versions. Preserved all 132 files previously on main.
+
+Combined local results were 1,139 application tests, 15 Deno tests, 27 Python tests, Chromium reload, TypeScript, lint, CI-target build and bundle check, 133 migrations, 75 definer checks and cold restore. Discovery took 3,676 ms on the 15,000-document fixture alongside application tests. The earlier 2,059 ms run used the pre-merge tree with no concurrent application suite. Neither is a hosted performance guarantee. Check Actions on this documentation commit.
+
 ## 28 December 2026 (Sydney) — Checksum metadata required for finalisation
 
 Added repository migration `20261228210000_require_document_version_checksum_before_finalization.sql`. A pending document version can no longer transition to `available` unless its SHA-256 metadata has first been recorded. Added a PostgreSQL regression assertion that an uploaded object without recorded checksum metadata remains `uploading` and cannot be finalised. This is a completeness guard only: the browser still computes the digest, so it is not a server-side verification of the stored bytes. Managed intake independently compares the downloaded bytes with its planned digest before issuing a clean verdict.
@@ -14,15 +30,6 @@ GitHub Actions run **1994** passed both jobs on the corrected preceding upload c
 
 These changes harden the existing authenticated upload and scanner-pilot paths. They do not make ordinary Document Centre uploads pass through mandatory hosted malware scanning, and the client-computed SHA-256 value is still not a server-verified digest. The managed intake scanner remains a separate synthetic pilot; no production scanner, real client data, hosted migration or deployment was enabled.
 
-# LegalOS Development Handover
-
-## 28 December 2026 (Sydney) — Browser recovery and practice record discovery
-
-Application commit `92623f9f1d63496753b87bdb58bce92aa6913f10`. See [browser recovery](operations/MANAGED-INTAKE.md#reload-protection-in-the-document-centre) and [discovery](MATTER-AI-HOSTED.md#practice-record-discovery). Changes include filing-recovery, DocumentsWorkspace, sign-out cleanup, global search, record and evidence components, search.functions, database and Chromium tests and CI. Check Actions on the following documentation commit.
-
-Applied `20261228070620_workspace_discovery.sql` to synthetic lxrairlqtdyfdoasuytw after local replay and hosted transaction rehearsal. No separate hosted staging available. Verified ledger, authenticated owner eight matches and anonymous denial after application. No Edge deployment or web publication. Local 1,116 tests, lint, typecheck, build, 128 migrations, 73 definer checks, staff finance and draft isolation, restricted matter and cross-firm rejection, restore drill and Chromium reload checks passed. The local 15,000-document fixture returned Batch 15000.pdf first in 2,059 ms for record discovery. This was a database fixture, not a hosted transfer.
-
-Next verify the signed-in web flow through interrupted Storage calls. Chromium exercised the recovery module with synthetic files, not a live filing. Interrupted creation requires review. Saved queues use a 12-hour tab key and 256 MiB limit. Search across business records is lexical with query expansion. Semantic search remains document-specific. Independent off-site backups, hosted scanner, browser quarantine and hosted 15,000-file verification remain outstanding.
 ## 28 December 2026 (Sydney) — Distributed Matter AI request limits
 
 Added migration `20261228200000_matter_ai_distributed_rate_limits.sql`. It creates private atomic counters for ten generation requests per actor per firm and 25 per firm per 60-second window. The RPC derives the actor from `auth.uid()`, checks active firm membership, owner/solicitor role and matter access before counting, and returns a generic denied result when a limit is reached. A denied actor request does not consume the shared firm allowance. Counters store only firm/user IDs and counts; no prompt or token content is retained.
