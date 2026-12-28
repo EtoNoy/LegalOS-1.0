@@ -5,6 +5,7 @@ import {
   isExpiredSavedResumableUpload,
   isTrustedResumableUploadUrl,
   parseSavedResumableUpload,
+  parseResumableUploadOffset,
 } from './resumable-document-upload';
 
 describe('isExpiredResumableUploadStatus', () => {
@@ -43,6 +44,23 @@ describe('resumable document upload identity', () => {
 
   it('uses a new fingerprint namespace so old unbound sessions cannot resume', () => {
     expect(buildResumableUploadFingerprint('user-a', 'path', file, 'd'.repeat(64))).toContain('legalos:tus:v3:');
+  });
+});
+
+
+describe('TUS upload offset validation', () => {
+  it('accepts valid decimal offsets including zero and the exact file size', () => {
+    expect(parseResumableUploadOffset('0', 100)).toBe(0);
+    expect(parseResumableUploadOffset('42', 100)).toBe(42);
+    expect(parseResumableUploadOffset('100', 100)).toBe(100);
+  });
+
+  it('rejects missing, empty, malformed, unsafe and out-of-range offsets', () => {
+    for (const header of [null, '', ' 0', '+1', '-1', '1.0', '1e2', '01', 'NaN', 'Infinity', '9007199254740992']) {
+      expect(() => parseResumableUploadOffset(header, 100)).toThrow();
+    }
+    expect(() => parseResumableUploadOffset('101', 100)).toThrow();
+    expect(() => parseResumableUploadOffset('0', Number.NaN)).toThrow();
   });
 });
 
