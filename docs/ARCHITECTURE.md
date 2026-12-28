@@ -187,51 +187,39 @@ The deterministic rules and temporal layer must work without an AI provider. AI 
 
 Template definitions, draft/publish workflows, additive appearance application and explicit lawyer reconciliation decisions are implemented in the repository and covered by disposable PostgreSQL tests. The migrations are committed to the repository; hosted Supabase application has not been verified or changed in this session. Event-driven reassessment and template matching/applicability rules remain unfinished.
 
-## 6. AI architecture — planned, not yet implemented
+## 6. AI architecture — partially implemented, synthetic-first
 
-LegalOS Intelligence should be built as a server-side application service, not by calling model APIs directly from browser components.
+LegalOS now has several distinct AI/evidence capabilities. They must not be described as one fully deployed, firm-wide AI system. The implementation is substantial, but provider verification, production controls and real-firm approval remain incomplete.
 
-```text
-Desktop / future mobile / future assistant interfaces
-                    |
-                    v
-          LegalOS Intelligence API
-                    |
-          Authentication + policy gate
-                    |
-       Permission-aware context retrieval
-        /           |             \
-  Postgres      Document index   Approved legal sources
-        \           |             /
-          Context + provenance builder
-                    |
-          Provider/model router
-             /            \
-        Provider A      Provider B
-                    |
-          Output validation and
-          source/provenance mapping
-                    |
-        User review / approval gate
-                    |
-          Save to LegalOS records
-                    |
-               Audit event
-```
+### A. Matter-scoped on-demand analysis
 
-Design requirements:
-- Provider API keys and prompts remain server-side.
-- Check firm membership, role and matter ethical walls before retrieving or transmitting context.
-- Retrieval must return only records the current user is permitted to access.
-- Apply the same access checks to semantic search, background jobs, cached results, generated files and mobile.
-- Store provider/model, request purpose, usage/cost, source IDs, output status and appropriate audit metadata without unnecessarily copying sensitive legal content into logs.
-- Distinguish authoritative legal sources from user files and model-generated analysis.
-- Use structured outputs, bounded context, timeouts, retries, rate limits and clear failure states.
-- Drafts remain drafts until a lawyer approves them.
-- Evaluate provider confidentiality, retention, training, subprocessors, processing location, deletion and contractual terms before confidential matter context is sent.
-- Build evaluations from synthetic or approved redacted matter data before production use.
+The original matter Q&A path authenticates through LegalOS server functions, resolves matter access, retrieves bounded current document versions, validates source identity and returns source-linked excerpts. The early path has strict per-file/request/page limits and does not prove that every document was read. It must be treated as a bounded evidence review, not exhaustive matter knowledge.
 
-Planned provider candidates include OpenAI and Anthropic, but no provider choice is final. No production LegalOS AI integration is established by this document.
+### B. Hosted document indexing and firm evidence search
+
+The synthetic Tokyo project has a JWT-verified `matter-index` worker, private job/chunk storage, pgvector and full-text retrieval, scheduled dispatch, retries, segmented PDF processing, OCR provenance and page-level coverage. The 28 December handover records worker v15 and migration ledger through `20261228013551`. The separate firm evidence search is explicitly enabled only when the server is configured with `LEGALOS_HOSTED_INDEX=1` and the synthetic `LEGALOS_AI_TEST_FIRM`. It returns a bounded set of source excerpts; it is not a general production-wide index.
+
+The retrieval server rechecks current caller-visible document IDs, current versions, matter links and firm role after the worker returns. This is important defence in depth, but the UI cannot continuously revoke text already displayed, and no access check can recall bytes already sent to an external processor.
+
+### C. Drafting and generation
+
+The authenticated drafting workspace supports working copies, autosave, revision restore, conflict recovery, reviewable generation and paragraph rewrites. A server-side gateway path exists. Synthetic tests and local model smoke checks are not equivalent to a validated commercial provider integration or a production confidentiality assessment. Provider responses in recent search/AI tests have been mocked. No real-client provider use is approved.
+
+### D. Required controls and limitations
+
+- Provider secrets remain server-side; browsers must never receive provider credentials.
+- Resolve active firm membership, role, matter access and ethical walls before retrieval and again before generation or returning sources.
+- Treat source text as untrusted evidence. Validate citation IDs against the exact source set supplied to the model.
+- Distinguish recorded facts, lawyer-reviewed facts, inferences, contradictions and unknowns. Absence from retrieved passages is not proof that a fact does not exist.
+- Keep drafts as drafts until a lawyer reviews and approves them. AI must not independently file documents, send correspondence, change authoritative matter facts or make legal decisions.
+- Keep deterministic dates, deadlines, requirement lifecycle and access decisions outside model judgement.
+- Record minimal audit metadata, provider/model, source revision IDs, outcome and usage without copying sensitive prompts or full evidence into ordinary logs.
+- Add shared firm/provider-wide quotas and distributed rate controls before multi-instance production use; per-process limits do not provide a firm-wide ceiling.
+- Review provider retention, training, subprocessors, processing locations, deletion, contractual confidentiality and incident handling before confidential material is transmitted.
+- Validate OCR gaps, source revisions, citation accuracy, abstention, denials, contradictory accounts and role revocation with solicitor-labelled synthetic or approved redacted evaluations.
+
+**Production boundary:** the connected project is synthetic infrastructure in `ap-northeast-1`, not an approved Australian production environment. Do not use real client information until residency, backup, hosted malware scanning/quarantine, provider processing, retention, access-control and release requirements are signed off. See [hosted Matter AI operations](MATTER-AI-HOSTED.md), [development handover](DEVELOPMENT-HANDOVER.md) and [backup and restore](operations/BACKUP-AND-RESTORE.md).
+
 
 ## 7. Mobile architecture — planned
 
