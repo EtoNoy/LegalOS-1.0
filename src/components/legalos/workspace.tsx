@@ -1,4 +1,4 @@
-import { FirmEvidenceSearch } from "./firm-evidence-search";
+import {RecordDiscovery} from "./record-discovery";
 import { ScheduleZoneContext } from './schedule-zone';
 import { scheduleZone } from '@/lib/legalos/scheduling';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -146,10 +146,10 @@ export function Workspace({ children }: { children: ReactNode }) {
   const getSearchResults = useServerFn(searchFirmWorkspace);
   const getDashboard = useServerFn(getFirmDashboard);
   const liveSearch = useQuery({
-    queryKey: ['firm', firm?.id, 'global-search', settledQuery],
+    queryKey: ['firm', firm?.id, 'global-search',userId,role, settledQuery],
     queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: debouncedSearch } }),
     enabled: pathname !== '/sample' && !!firm?.id && settledQuery.length >= 2 && settledQuery.length<=100,
-    staleTime: 15_000,
+    staleTime: 0, gcTime: 0,
   });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
   const zone = useMemo(() => {
@@ -174,6 +174,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + (dashboard?.counts.newEnquiries ?? newEnquiryNotifications.length) + (dashboard?.counts.unresolvedCourtDates ?? 0);
 
   const openSearchDestination = (result: { id: string; kind: string; title: string; destination: SearchDestination }) => {
+    if(result.destination==='drafting'){ setSearch(''); void navigate({to:'/drafting',search:{matter:result.id}});return; }
     setSearchRequest(result);
     setSearch('');
     if (result.destination === 'clients') void navigate({ to: '/clients' });
@@ -199,11 +200,11 @@ export function Workspace({ children }: { children: ReactNode }) {
     <div className="main-workspace" inert={mobileOpen}><header className="utility-header"><Button variant="ghost" size="icon" title={narrow ? 'Open navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} ref={navToggle} aria-label="Toggle navigation" aria-controls="firm-navigation" aria-expanded={narrow ? mobileOpen : !collapsed} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input ref={searchInput} aria-keyshortcuts="Control+k Meta+k" onKeyDown={event => { if (event.key === "Escape") { setSearch(""); event.currentTarget.blur(); } }} aria-label="Search LegalOS" placeholder="Search LegalOS…" value={search} onChange={event => setSearch(event.target.value)}/>{!search && <kbd>Ctrl / ⌘ K</kbd>}{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
         <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
-        {firm && pathname!=='/sample' && (role==='owner'||role==='solicitor') && query.length>=2 && <FirmEvidenceSearch key={firm.id+':'+userId+':'+search} firmId={firm.id} question={search.trim()} open={openSearchDestination}/>}
+        {firm && pathname!=="/sample" && query.length>=2 && <RecordDiscovery includeEvidence={role==='owner'||role==='solicitor'} key={JSON.stringify([firm.id,userId,role,search])} firmId={firm.id} question={search.trim()} open={openSearchDestination}/>}
         {pathname === '/sample' ? <>
           {results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
-        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query.length>100 ? <p>Use up to 100 characters for record names or 500 for indexed evidence.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
+        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query.length>100 ? <p>Use up to 100 characters for quick matches or 500 for expanded search.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
       <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest, openRecord: openSearchDestination }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS"}</span></footer></main>
     </div>

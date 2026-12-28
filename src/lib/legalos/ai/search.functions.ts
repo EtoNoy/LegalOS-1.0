@@ -179,3 +179,23 @@ export const searchFirmEvidence = createServerFn({ method: "POST" })
     if (role.error || role.data !== true) throw Error("Index unavailable");
     return rankEvidence(data.question, currentEvidence(hits, visible));
   });
+
+export const discoverWorkspace = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) =>
+    z.strictObject({ firmId: z.uuid(), question: z.string().trim().min(2).max(500) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { discovered, discoveryTerms } = await import("./discovery");
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      name: "workspace_discovery",
+      args: { _firm: string; _terms: string },
+    ) => Promise<{ data: unknown; error: unknown }>;
+    const result = await rpc("workspace_discovery", {
+      _firm: data.firmId,
+      _terms: discoveryTerms(data.question),
+    });
+    if (result.error) throw Error("Search unavailable");
+    return discovered.parse(result.data);
+  });

@@ -20,6 +20,7 @@
     "create_firm_invoice(uuid, uuid, uuid, date, date, text, jsonb, uuid)",
     "create_firm_requirement_template(uuid, text, text, text, text, text, text, text, text, jsonb)",
     "create_firm_requirement_template_version(uuid, uuid, jsonb)",
+    "discovery_draft_heads(uuid)",
     "draft_time_invoice(uuid, uuid, uuid, date, text, numeric, jsonb, text)",
     "drafting_read(uuid, uuid, uuid, integer)",
     "drafting_save(uuid, uuid, uuid, integer, text, jsonb)",

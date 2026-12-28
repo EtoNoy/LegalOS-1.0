@@ -31,4 +31,11 @@ begin
  if public.ai_firm_evidence(f,q,'unmatched')<>'[]'::jsonb then raise exception 'Incorrect match'; end if;
 end $$;
 select clock_timestamp() as search_end;
+set local role authenticated;
+select clock_timestamp() as discovery_start;
+do $$ declare hits jsonb;begin
+ hits:=public.workspace_discovery(md5('firm')::uuid,'Batch 15000.pdf');
+ if jsonb_array_length(hits)<>30 or hits->0->>'title' is distinct from 'Batch 15000.pdf' then raise exception 'Discovery ranking';end if;
+end $$;
+select clock_timestamp() as discovery_end;
 rollback;

@@ -10,7 +10,9 @@ export function FirmEvidenceSearch({
   firmId,
   question,
   open,
+  runRecords,
 }: {
+  runRecords?: () => void;
   firmId: string;
   question: string;
   open: (request: GlobalSearchRequest) => void;
@@ -50,10 +52,15 @@ export function FirmEvidenceSearch({
         disabled={isPending || question.length > 500}
         onClick={() => {
           setMatter("");
+          runRecords?.();
           mutate();
         }}
       >
-        {isPending ? "Searching evidence…" : "Search inside documents"}
+        {isPending
+          ? "Searching evidence…"
+          : runRecords
+            ? "Search records + document text"
+            : "Search inside documents"}
       </Button>
       {isError && (
         <p role="alert">

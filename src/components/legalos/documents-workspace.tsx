@@ -1,3 +1,4 @@
+import { recovery,hasRecovery,forgetRecovery,purgeExpired,type Recovery,type Pending } from '@/lib/legalos/filing-recovery';
 import {confirmFiling,fileBatches,fileQueueKey,queuePage} from '@/lib/legalos/filing-queue';
 import { Link, useBlocker } from "@tanstack/react-router";
 import { bulkDestination, initialBulk } from '@/lib/legalos/bulk-filing';
@@ -58,7 +59,7 @@ export function DocumentsWorkspace() {
 }
 
 function ScopedDocumentsWorkspace() {
-  const { firm, role } = useFirm();
+  const { firm, role, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
   const checkForContentDuplicates = async (contentSha256: string, excludeDocumentId?: string) => {
@@ -183,7 +184,44 @@ function ScopedDocumentsWorkspace() {
   const filingPage=queuePage(selectedFiles,queueIndex);
   const pauseQueue=useRef(false);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { digest?:string; destination:string; id: string; storage_path: string; mime_type: string; version_id: string }>>({});
+  const [pendingDocumentUploads,setPendingDocumentUploads]=useState<Record<string,Pending>>({});
+  const recoveryScope=JSON.stringify([firmId,userId]);
+  const [saved,setSaved]=useState<Recovery|null>(null);
+  const [recoverable,setRecoverable]=useState(()=>hasRecovery(recoveryScope));
+  const [saving,setSaving]=useState(false);
+  useEffect(()=>{void purgeExpired().catch(()=>{});},[]);
+  const discardSaved=()=>{
+    forgetRecovery(recoveryScope);
+    setSaved(null);setRecoverable(false);
+  };
+  const saveQueue=async()=>{
+    if(selectedFiles.reduce((total,file)=>total+file.size,0)>256*1024*1024){toast.error("For reload protection, split this queue into batches of 256 MiB or less.");return;}
+    setSaving(true);
+    try{
+      if(!navigator.locks)throw Error();
+      const queue=await recovery(recoveryScope,true);
+      await queue.save(selectedFiles,{scope:uploadScope,client:uploadClient,matter:uploadMatter,folderId:uploadFolderId,category:uploadFolder,description:uploadDescription,tags:uploadTags},
+        {category:fileCategories,status:fileStatuses,description:fileDescriptions,tags:fileTags},pendingDocumentUploads);
+      setSaved(queue);setRecoverable(true);
+    }catch{toast.error("Could not save this queue. Check available browser storage. Keep the tab open.");}
+    finally{setSaving(false);}
+  };
+  const restoreQueue=async()=>{
+    setSaving(true);
+    try{
+      const queue=await recovery(recoveryScope);
+      const {files,details,pending,category,status,description,tags}=await queue.restore();
+      if(!files.length){discardSaved();toast.success("All saved files were confirmed.");return;}
+      setSelectedFiles(files);setPendingDocumentUploads(pending);
+      setFileCategories(category);setFileStatuses(status);setFileDescriptions(description);setFileTags(tags);
+      setUploadScope(details.scope);setUploadClient(details.client);setUploadMatter(details.matter);
+      setUploadFolderId(details.folderId);setUploadFolder(details.category);
+      setUploadDescription(details.description);setUploadTags(details.tags);
+      setSaved(queue);setShowUpload(true);setQueueIndex(0);
+    }catch{toast.error("The saved queue is missing, damaged or expired. Check your library before filing again.");}
+    finally{setSaving(false);}
+  };
+
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const previewRequest = useRef<AbortController | null>(null);
   const closePreview = useCallback(() => {
@@ -351,6 +389,7 @@ function ScopedDocumentsWorkspace() {
   useEffect(()=>()=>{pauseQueue.current=true;},[]);
   const uploadDocumentsMutation = useMutation({
     mutationFn: async () => {
+      const sendQueue=async()=>{
       let uploaded=0;
       pauseQueue.current=false; setPausing(false); setFilingCount(0);
       const total = selectedFiles.length;
@@ -360,6 +399,7 @@ function ScopedDocumentsWorkspace() {
           const destination=JSON.stringify([firmId,uploadScope,uploadFolderId,uploadClient,uploadMatter,fileCategories[queueKey]??uploadFolder,fileStatuses[queueKey]??'received',fileDescriptions[queueKey]??uploadDescription,fileTags[queueKey]??uploadTags]);
           if (pendingDocumentUploads[queueKey] && pendingDocumentUploads[queueKey].destination!==destination) throw Error('Filing details changed. Restore the original selection before resuming this file.');
           if (!pendingDocumentUploads[queueKey]) await validateNewUpload(file);
+          await saved?.start(file,pendingDocumentUploads[queueKey]);
           const record = pendingDocumentUploads[queueKey] ?? await createDocumentUpload({ data: {
             firmId,
             name: file.name,
@@ -382,6 +422,7 @@ function ScopedDocumentsWorkspace() {
             version_id: record.version_id,
           };
           if (!pendingDocumentUploads[queueKey]) {
+            await saved?.mark(file,{...validatedRecord,destination});
             setPendingDocumentUploads(current => ({ ...current, [queueKey]: {...validatedRecord,destination} }));
           }
           let contentSha256 = pendingDocumentUploads[queueKey]?.digest ?? '';
@@ -392,13 +433,14 @@ function ScopedDocumentsWorkspace() {
               setUploadProgress('Uploading ' + file.name + ': ' + percent + '%');
             });
           } catch (uploadError) {
-            if (!(uploadError instanceof ResumableUploadPausedError)) {
+            if (!(uploadError instanceof ResumableUploadPausedError) && !saved) {
               try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
               try { await markDocumentUploadFailed({ data: { firmId, documentId: validatedRecord.id } }); } catch { /* retain original upload error */ }
               setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
             }
             throw uploadError;
           }
+          await saved?.mark(file,{...validatedRecord,destination,digest:contentSha256});
           setPendingDocumentUploads(current=>({...current,[queueKey]:{...validatedRecord,destination,digest:contentSha256}}));
           }
           await confirmFiling(contentSha256,async()=>{
@@ -411,6 +453,7 @@ function ScopedDocumentsWorkspace() {
             if(error) return null;
             return data;
           });
+          await saved?.mark(file,"done");
           setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
           setFilingCount(uploaded+1);
           setUploadProgress(++uploaded + ' of ' + total + ' uploaded');
@@ -420,6 +463,12 @@ function ScopedDocumentsWorkspace() {
       const failure=failures[0];
       if(failure)throw Error(formatDocumentUploadFailure(failure.file.name,completed.size,total,failure.error instanceof Error?failure.error.message:'Upload interrupted')+(failures.length>1?' Failed files: '+failures.length:''));
       return {count:completed.size,paused:completed.size<total};
+      };
+      if(!saved)return sendQueue();
+      return navigator.locks.request('legalos-filing-'+saved.id,{ifAvailable:true},lock=>{
+        if(!lock)throw Error('This queue is already running in another tab.');
+        return sendQueue();
+      });
     },
     onSuccess: async ({count,paused}) => {
       setUploadProgress('');
@@ -428,6 +477,7 @@ function ScopedDocumentsWorkspace() {
         await queryClient.invalidateQueries({queryKey:['firm',firmId,'documents-library']});
         return;
       }
+      if(saved)discardSaved();
       setPendingDocumentUploads({});
       setFileCategories({});
       setFileStatuses({});
@@ -1038,6 +1088,7 @@ function ScopedDocumentsWorkspace() {
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
   }, [docsQuery.isError, loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => {
+    if(recoverable&&!saved){void restoreQueue();return;}
     if(selectedFiles.length){setShowUpload(true);return;}
     const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter' : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' : 'firm');
     const destinationClientId = activeFolder?.client_id ?? (destinationScope === 'client' ? clientFilter : destinationScope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');
@@ -1059,7 +1110,7 @@ function ScopedDocumentsWorkspace() {
     setShowUpload(true);
   };
   const addFilesToQueue = (files: FileList | File[]) => {
-    if(uploadDocumentsMutation.isPending)return;
+    if(uploadDocumentsMutation.isPending||saving||saved)return;
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {
       const key = fileQueueKey(file);
@@ -1096,10 +1147,24 @@ function ScopedDocumentsWorkspace() {
     ? docs.filter(document => document.id !== selectedDoc.id && document.matter_id === selectedDoc.matter_id)
       .sort((a, b) => compareDocumentDates(a.created_at, b.created_at, 'desc'))
     : [];
-  const selectedUploadClient = clients.find(client => client.id === uploadClient);
+  // A restored destination may be outside the first register page. Re-read it
+  // under this session rather than trusting the local copy or paging the register.
+  const restoredDestination=useQuery({
+    queryKey:['firm',firmId,userId,'filing-destination',saved?.id,uploadClient,uploadMatter,uploadScope],
+    enabled:!!saved && showUpload && uploadScope!=='general',gcTime:0,retry:false,
+    queryFn:async({signal})=>{
+      const client=await supabase.from('clients').select('id,name,status').eq('firm_id',firmId).eq('id',uploadClient).abortSignal(signal).maybeSingle();
+      if(client.error||!client.data)throw Error('Client unavailable');
+      if(uploadScope!=='matter')return {client:client.data,matter:null};
+      const matter=await supabase.from('matters').select('id,title,client_id,reference').eq('firm_id',firmId).eq('id',uploadMatter).eq('client_id',uploadClient).abortSignal(signal).maybeSingle();
+      if(matter.error||!matter.data)throw Error('Matter unavailable');
+      return {client:client.data,matter:matter.data};
+    },
+  });
+  const selectedUploadClient = saved ? restoredDestination.data?.client : clients.find(client => client.id === uploadClient);
   const selectedUploadFolder = documentFolders.find(item => item.id === uploadFolderId);
-  const selectedUploadMatter = matters.find(matter => matter.id === uploadMatter && matter.client_id === uploadClient);
-  const filingDestinationReady = uploadScope === 'general' || (!!selectedUploadClient && (uploadScope !== 'matter' || !!selectedUploadMatter));
+  const selectedUploadMatter = saved ? restoredDestination.data?.matter : matters.find(matter => matter.id === uploadMatter && matter.client_id === uploadClient);
+  const filingDestinationReady = uploadScope === 'general' || ((!saved||(!restoredDestination.isFetching&&!restoredDestination.isError))&&!!selectedUploadClient && (uploadScope !== 'matter' || !!selectedUploadMatter));
   const activeMatter = matterFilter !== 'all' ? getMatter(matterFilter) : undefined;
   const activeClientContext = activeMatter
     ? clients.find(client => client.id === activeMatter.client_id)
@@ -1166,7 +1231,7 @@ function ScopedDocumentsWorkspace() {
     window.URL.revokeObjectURL(url);
   };
   useEffect(() => {
-    if (!showUpload && !selectedDoc) return;
+    if (saving || (!showUpload && !selectedDoc)) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !uploadDocumentsMutation.isPending) {
         setShowUpload(false);
@@ -1176,11 +1241,12 @@ function ScopedDocumentsWorkspace() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showUpload, selectedDoc, uploadDocumentsMutation.isPending]);
+  }, [showUpload, selectedDoc, uploadDocumentsMutation.isPending,saving]);
   useBlocker({
-    enableBeforeUnload: selectedFiles.length > 0,
+    enableBeforeUnload: !saved && selectedFiles.length > 0,
     shouldBlockFn: () => {
-      if (!selectedFiles.length) return false;
+      if(saving)return true;
+      if (!selectedFiles.length || (saved && !uploadDocumentsMutation.isPending)) return false;
       if (uploadDocumentsMutation.isPending) {
         toast.info("Pause filing and wait for active files to finish before leaving.");
         return true;
@@ -1191,7 +1257,8 @@ function ScopedDocumentsWorkspace() {
   if (!firm) return <FirmOnboarding />;
   return <div className={`documents-centre ${documentDensity === 'compact' ? 'document-density-compact' : ''}`}>
     <PageHeading eyebrow="DOCUMENT MANAGEMENT" title="Document centre">
-      <Button size="sm" onClick={openUpload}><UploadCloud size={15}/> Upload documents</Button>
+      {recoverable&&!saved && <><Button disabled={saving} onClick={restoreQueue}>{saving?'Restoring…':'Restore filing queue'}</Button><Button variant="outline" disabled={saving} onClick={()=>{if(window.confirm('Discard the saved queue from this tab?'))discardSaved();}}>Discard saved queue</Button></>}
+      <Button size="sm" disabled={saving||(recoverable&&!saved)} onClick={openUpload}><UploadCloud size={15}/> Upload documents</Button>
     </PageHeading>
     <details className="storage-guidance">
       <summary><ShieldCheck size={14}/> Private storage · Setup verification required before using real files</summary>
@@ -1441,11 +1508,11 @@ function ScopedDocumentsWorkspace() {
         )}
       </section>
     </div>
-    {showUpload && <div className="overlay" onClick={() => !uploadDocumentsMutation.isPending && setShowUpload(false)}>
+    {showUpload && <div className="overlay" onClick={() => !saving && !uploadDocumentsMutation.isPending && setShowUpload(false)}>
       <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="Prepare filing" onClick={event => event.stopPropagation()}>
-        <div className="dialog-header"><h2>Prepare filing</h2><Button disabled={uploadDocumentsMutation.isPending} size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
+        <div className="dialog-header"><h2>Prepare filing</h2><Button disabled={saving||uploadDocumentsMutation.isPending} size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         
-        <div inert={uploadDocumentsMutation.isPending}>
+        <div inert={uploadDocumentsMutation.isPending || saving || !!saved}>
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
           <div className="document-scope-options" role="group" aria-label="Choose filing destination">
@@ -1526,7 +1593,7 @@ function ScopedDocumentsWorkspace() {
         <div className="document-filing-summary">
           <strong>Filing summary</strong>
           <span><UserRound size={13}/>{uploadScope === 'general' ? 'General firm filing' : selectedUploadClient ? selectedUploadClient.name + ' (' + selectedUploadClient.status + ')' : 'Choose a client'}</span>
-          {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{matters.find(matter => matter.id === uploadMatter)?.title ?? 'Choose a matter'}</span>}
+          {uploadScope === 'matter' && <span><BriefcaseBusiness size={13}/>{selectedUploadMatter?.title ?? 'Choose a matter'}</span>}
           <span><Folder size={13}/>{selectedUploadFolder ? getFolderPath(selectedUploadFolder.id) : 'No physical folder selected'}</span>
           <span><Tag size={13}/>{selectedFiles.length ? 'Categories: ' + queueCategorySummary.map(item => item.value + ' × ' + item.count).join(', ') : 'Default category: ' + uploadFolder}</span>
           {selectedFiles.length > 0 && <span><Tag size={13}/>{'Statuses: ' + queueStatusSummary.map(item => pretty(item.value) + ' × ' + item.count).join(', ')}</span>}
@@ -1537,7 +1604,19 @@ function ScopedDocumentsWorkspace() {
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
         <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access requires active firm membership and, for restricted matters, owner status or an explicit matter grant. Apply the private-storage, immutable-version and ethical-wall migrations before uploading real client files.</div>
         </div>
-        {selectedFiles.length>0 && <p className="text-xs text-muted-foreground">Keep this workspace open until filing finishes. Unsent files stay in this tab only. Clear the queue to discard the selection.</p>}
+        {saved&&!uploadDocumentsMutation.isPending&&filingPage.pages>1&&<div className="heading-actions">
+          <Button variant="outline" size="sm" disabled={!filingPage.current} onClick={()=>setQueueIndex(filingPage.current-1)}>Previous files</Button>
+          <span>Saved queue · {filingPage.current+1} / {filingPage.pages}</span>
+          <Button variant="outline" size="sm" disabled={filingPage.current+1===filingPage.pages} onClick={()=>setQueueIndex(filingPage.current+1)}>Next files</Button>
+        </div>}
+        {saved&&uploadScope!=='general'&&restoredDestination.isError&&<div role="alert">Destination unavailable. Check access before resuming. <Button variant="outline" onClick={()=>void restoredDestination.refetch()}>Recheck access</Button></div>}
+        {selectedFiles.length>0 && <div className="flex flex-wrap items-center gap-2 text-xs">
+          {saved?<><span role="status">Saved for reload in this tab for up to 12 hours. Review the destination before resuming. Sign-out removes recovery.</span>
+            <Button size="sm" variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={()=>{if(window.confirm('Remove reload protection and unlock editing? Files will remain in this tab until you leave.'))discardSaved();}}>Unlock and remove saved copy</Button></>
+          :<><Button size="sm" variant="outline" disabled={!filingDestinationReady||saving||uploadDocumentsMutation.isPending||zeroByteFiles.length>0} onClick={saveQueue}>{saving?'Encrypting files…':'Save queue for reload'}</Button>
+          <span>On trusted devices, save up to 256 MiB encrypted for 12 hours in this tab. Otherwise keep this page open.</span></>}
+        </div>}
+
         {uploadDocumentsMutation.isPending && <div className="flex flex-wrap items-center gap-3">
           <progress className="min-w-24 flex-1" aria-label="Files confirmed" value={filingCount} max={selectedFiles.length||1}/>
           <span>{filingCount} of {selectedFiles.length} confirmed</span>
@@ -1545,7 +1624,7 @@ function ScopedDocumentsWorkspace() {
         </div>}
         {!uploadDocumentsMutation.isPending && Object.values(pendingDocumentUploads).some(record=>record.digest) && <p role="status">Some files reached storage and need confirmation. Retry with the same filing details to finish without sending those files again.</p>}
         {uploadProgress && <div className="notice-band" role="status">{uploadProgress}</div>}
-        <div className="heading-actions">{!uploadDocumentsMutation.isPending && (role === 'owner' || role === 'solicitor') && <Link className="text-link" to="/drafting">Drafting</Link>}<Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : (Object.keys(pendingDocumentUploads).length ? "Resume filing " : "Upload ") + selectedFiles.length + (selectedFiles.length === 1 ? " document" : " documents")}</Button></div>
+        <div className="heading-actions">{!uploadDocumentsMutation.isPending && (role === 'owner' || role === 'solicitor') && <Link className="text-link" to="/drafting">Drafting</Link>}<Button variant="outline" disabled={saving||uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || saving || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : (saved || Object.keys(pendingDocumentUploads).length ? "Resume filing " : "Upload ") + selectedFiles.length + (selectedFiles.length === 1 ? " document" : " documents")}</Button></div>
       </div>
     </div>}
     {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setPreviewedDocument(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setPreviewedDocument(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Description<textarea className="field document-description" value={editDocumentDescription} maxLength={2000} onChange={event => setEditDocumentDescription(event.target.value)} placeholder="Describe this document and its purpose"/></label><label className="field-label">Tags (comma separated)<input className="field" value={editDocumentTags} maxLength={900} onChange={event => setEditDocumentTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label><label className="field-label">Folder<select className="select-field" value={editDocumentFolderId} onChange={event => setEditDocumentFolderId(event.target.value)}><option value="">No folder</option>{documentFolders.filter(item => (item.scope === 'firm' && !editDocumentClient && !editDocumentMatter) || (item.scope === 'client' && item.client_id === editDocumentClient && !editDocumentMatter) || (item.scope === 'matter' && item.matter_id === editDocumentMatter)).map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Client association<select className="select-field" value={editDocumentClient} onChange={event => { setEditDocumentClient(event.target.value); setEditDocumentFolderId(''); if (editDocumentMatter && matters.find(matter => matter.id === editDocumentMatter)?.client_id !== event.target.value) setEditDocumentMatter(''); }}><option value="">No client linked</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => { setEditDocumentMatter(event.target.value); setEditDocumentFolderId(''); }} disabled={!editDocumentClient}><option value="">No matter linked</option>{matters.filter(matter => matter.client_id === editDocumentClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><div className="heading-actions file-tools">
