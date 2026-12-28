@@ -6,6 +6,7 @@ import { calculateDocumentSha256 } from './document-checksum';
 const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
 const CHUNK_SIZE = 6 * 1024 * 1024;
 const RETRY_DELAYS = [0, 3000, 5000, 10000, 20000];
+const RESUMABLE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 type UploadProgress = (uploaded: number, total: number) => void;
 
@@ -39,16 +40,82 @@ function resumableHeaders(accessToken: string): HeadersInit {
   };
 }
 
-function readSavedUpload(key: string): string | null {
-  try { return window.localStorage.getItem(key); } catch { return null; }
+export function isExpiredSavedResumableUpload(savedAt: number, now = Date.now()): boolean {
+  return !Number.isFinite(savedAt) || !Number.isFinite(now) ||
+    savedAt < 0 || savedAt > now + 60_000 ||
+    now - savedAt > RESUMABLE_SESSION_TTL_MS;
+}
+
+/** Never send the caller's bearer token to a URL outside this project's TUS endpoint. */
+export function isTrustedResumableUploadUrl(candidateUrl: string, endpoint: string): boolean {
+  try {
+    const expected = new URL(endpoint);
+    const candidate = new URL(candidateUrl, endpoint);
+    const basePath = expected.pathname.replace(/\\/+$/, '');
+    const pathPrefix = basePath + '/';
+    const pathMatches = candidate.pathname === basePath || candidate.pathname.startsWith(pathPrefix);
+    return expected.protocol === 'https:' &&
+      candidate.protocol === expected.protocol &&
+      candidate.origin === expected.origin &&
+      !candidate.username &&
+      !candidate.password &&
+      !candidate.hash &&
+      pathMatches &&
+      !/%(?:2e|2f|5c)/i.test(candidate.pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function parseSavedResumableUpload(raw: string | null, endpoint: string, now = Date.now()): string | null {
+  if (!raw) return null;
+  try {
+    const saved: unknown = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object') return null;
+    const record = saved as { url?: unknown; savedAt?: unknown };
+    if (
+      typeof record.url !== 'string' ||
+      typeof record.savedAt !== 'number' ||
+      isExpiredSavedResumableUpload(record.savedAt, now) ||
+      !isTrustedResumableUploadUrl(record.url, endpoint)
+    ) return null;
+    return new URL(record.url, endpoint).toString();
+  } catch {
+    return null;
+  }
+}
+
+function readSavedUpload(key: string, endpoint: string): string | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const saved = parseSavedResumableUpload(raw, endpoint);
+    if (raw && !saved) window.localStorage.removeItem(key);
+    return saved;
+  } catch {
+    return null;
+  }
 }
 
 function saveUpload(key: string, url: string): void {
-  try { window.localStorage.setItem(key, url); } catch { /* upload still works for this session */ }
+  try {
+    window.localStorage.setItem(key, JSON.stringify({ url, savedAt: Date.now() }));
+  } catch { /* upload still works for this session */ }
 }
 
 function clearSavedUpload(key: string): void {
   try { window.localStorage.removeItem(key); } catch { /* no persistent entry to clear */ }
+}
+
+/** Remove legacy v2 sessions, whose keys were not bound to a signed-in user. */
+function clearLegacyResumableUploadSessions(): void {
+  try {
+    const legacyKeys: string[] = [];
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key?.startsWith('legalos:tus:v2:')) legacyKeys.push(key);
+    }
+    for (const key of legacyKeys) window.localStorage.removeItem(key);
+  } catch { /* local persistence is optional */ }
 }
 
 async function createUploadUrl(
@@ -79,7 +146,11 @@ async function createUploadUrl(
   }
   const location = response.headers.get('Location');
   if (!location) throw new Error('Secure storage did not return a resumable upload address.');
-  return new URL(location, endpoint).toString();
+  const uploadUrl = new URL(location, endpoint).toString();
+  if (!isTrustedResumableUploadUrl(uploadUrl, endpoint)) {
+    throw new PermanentUploadError('Secure storage returned an unexpected upload address.');
+  }
+  return uploadUrl;
 }
 
 async function getUploadOffset(url: string, accessToken: string): Promise<number | null> {
@@ -109,8 +180,8 @@ function wait(milliseconds: number): Promise<void> {
  * TUS stores its short-lived upload URL locally so a reselected file can
  * continue from the last confirmed chunk after a temporary connection loss.
  */
-export function buildResumableUploadFingerprint(storagePath: string, file: Pick<File, 'name' | 'size' | 'lastModified'>, contentSha256: string): string {
-  return 'legalos:tus:v2:' + storagePath + ':' + file.size + ':' + file.lastModified + ':' + file.name + ':' + contentSha256;
+export function buildResumableUploadFingerprint(userId: string, storagePath: string, file: Pick<File, 'name' | 'size' | 'lastModified'>, contentSha256: string): string {
+  return 'legalos:tus:v3:' + userId + ':' + storagePath + ':' + file.size + ':' + file.lastModified + ':' + file.name + ':' + contentSha256;
 }
 
 export async function uploadLegalDocument(
@@ -136,12 +207,15 @@ export async function uploadLegalDocument(
 
   const sessionResult = await supabase.auth.getSession();
   if (sessionResult.error) throw new Error(sessionResult.error.message);
-  const accessToken = sessionResult.data.session?.access_token;
-  if (!accessToken) throw new Error('Your secure session has expired. Sign in again before uploading.');
+  const session = sessionResult.data.session;
+  const accessToken = session?.access_token;
+  const userId = session?.user.id;
+  if (!accessToken || !userId) throw new Error('Your secure session has expired. Sign in again before uploading.');
 
   const endpoint = storageResumableEndpoint();
-  const fingerprint = buildResumableUploadFingerprint(storagePath, file, contentSha256);
-  let uploadUrl = readSavedUpload(fingerprint);
+  clearLegacyResumableUploadSessions();
+  const fingerprint = buildResumableUploadFingerprint(userId, storagePath, file, contentSha256);
+  let uploadUrl = readSavedUpload(fingerprint, endpoint);
   let offset = 0;
   let expiredSessionRecreated = false;
 
@@ -189,6 +263,7 @@ export async function uploadLegalDocument(
             throw new Error('Secure storage returned an invalid upload position.');
           }
           offset = nextOffset;
+          saveUpload(fingerprint, uploadUrl);
           onProgress?.(offset, file.size);
           confirmed = true;
           break;
