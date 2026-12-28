@@ -1,0 +1,20 @@
+[Unit]
+Description=Check ClamAV definitions and scan quarantined LegalOS items
+After=network-online.target clamav-daemon.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=legalos-scan
+SupplementaryGroups=clamav
+EnvironmentFile=/etc/legalos/scanner.env
+Environment=TZ=UTC LC_ALL=C
+WorkingDirectory=/opt/legalos
+ExecStart=/usr/bin/python3 -B scripts/intake/managed.py scan --project ${PROJECT_REF} --socket /run/clamav/clamd.ctl --limit 100
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+TimeoutStartSec=30min

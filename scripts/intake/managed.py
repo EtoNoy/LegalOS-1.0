@@ -12,6 +12,7 @@ import sqlite3
 import stat
 import struct
 import sys
+import time
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
@@ -66,6 +67,10 @@ def object_path(path):
     return "/storage/v1/object/legal-documents/" + quote(path, safe="/")
 
 
+def download_path(path):
+    return object_path(path).replace("/object/", "/object/authenticated/", 1)
+
+
 def verdict(job, data, scanner):
     if len(data) != job["size"] or hashlib.sha256(data).hexdigest() != job["digest"]:
         return "mismatch"
@@ -111,7 +116,7 @@ def scan_one(api, endpoint):
         return None
     outcome = "error"
     try:
-        data = api.request("GET", object_path(job["path"]).replace("/object/", "/object/authenticated/", 1))
+        data = api.request("GET", download_path(job["path"]))
         outcome = verdict(job, data, lambda b: clam(b, endpoint))
     except (OSError, ValueError, http.client.HTTPException):
         pass
@@ -204,34 +209,96 @@ def review(con):
         yield dict(path=path, state=state, item=item, version=version)
 
 
+def scanner_ready(endpoint):
+    # VERSION dates use the daemon's local timezone. Keep both processes on UTC.
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(5)
+        sock.connect(endpoint)
+        sock.sendall(b"zVERSION\0")
+        reply = b""
+        while len(reply) < 512 and not reply.endswith(b"\0"):
+            block = sock.recv(512)
+            require(block)
+            reply += block
+    require(reply.endswith(b"\0"))
+    engine, revision, stamp = reply[:-1].decode("ascii").split("/")
+    require(engine.startswith("ClamAV ") and int(revision) > 0)
+    updated = time.mktime(time.strptime(stamp, "%a %b %d %H:%M:%S %Y"))
+    require(0 <= time.time() - updated <= 48 * 3600)
+
+
+def verify(db, expected, factory=API):
+    # No prepare RPC. A readback should never create or alter a filing.
+    with sqlite3.connect(db) as con:
+        _, project, firm, matter = con.execute("select * from scope").fetchone()
+        firm, matter = str(UUID(firm)), str(UUID(matter))
+        count, filed, distinct = con.execute(
+            "select count(*),sum(state='filed'),count(distinct version) from files").fetchone()
+        require(count == filed == distinct == expected)
+        api = factory(project)
+        total = 0
+        for version, size, digest in con.execute("select version,size,digest from files"):
+            version = str(UUID(version))
+            query = ("/rest/v1/document_versions?select=storage_path,file_size,content_sha256,document_id"
+                     f"&firm_id=eq.{firm}&id=eq.{version}&status=eq.available&storage_cleaned_at=is.null")
+            result = json.loads(api.request("GET", query))
+            require(len(result) == 1)
+            row = result[0]
+            doc = str(UUID(row["document_id"]))
+            path = row["storage_path"]
+            require(path.startswith(f"{firm}/{doc}/") and row["content_sha256"] == digest
+                    and row["file_size"] == size and 0 < size <= LIMIT)
+            current = (f"/rest/v1/documents?select=id&firm_id=eq.{firm}&matter_id=eq.{matter}"
+                       f"&id=eq.{doc}&current_version_id=eq.{version}&status=neq.archived")
+            require(json.loads(api.request("GET", current)) == [{"id": doc}])
+            data = api.request("GET", download_path(path))
+            require(len(data) == size and hashlib.sha256(data).hexdigest() == digest)
+            require(json.loads(api.request("GET", current)) == [{"id": doc}])
+            total += size
+        return {"verified": count, "bytes": total}
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["plan","run","status","scan","review"])
+    parser.add_argument("action", choices=["plan","run","status","scan","review","verify"])
     parser.add_argument("--db", type=Path)
     parser.add_argument("--root", type=Path)
     for arg in ["firm","matter","project","socket"]:
         parser.add_argument("--"+arg)
     parser.add_argument("--limit",type=int,default=100)
+    parser.add_argument("--expected", type=int)
     args = parser.parse_args()
     require(1 <= args.limit <= 15000)
     if args.action == "scan":
         require(args.socket and os.path.isabs(args.socket))
         api = API(args.project, True)
+        checked = None
+        alerts = False
         for _ in range(args.limit):
+            if checked is None or time.monotonic() - checked >= 60:
+                scanner_ready(args.socket)
+                checked = time.monotonic()
             outcome = scan_one(api, args.socket)
             if not outcome:
                 break
             print(outcome)
+            alerts |= outcome != "clean"
+        if alerts:
+            sys.exit(4)
         return
     db = args.db
     require(db and not db.is_symlink())
     if args.action == "plan":
         plan(db,args.root.resolve(strict=True),args.project,args.firm,args.matter)
     require(db.is_file() and db.stat().st_uid == os.getuid() and not db.stat().st_mode & 0o077)
-    if args.action == "run":
+    if args.action in ("run","verify"):
         with db.open("rb") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if args.action == "verify":
+                require(args.expected and 1 <= args.expected <= 15000)
+                print(json.dumps(verify(db,args.expected)))
+                return
             run(db,args.limit)
     with sqlite3.connect(db) as con:
         if args.action == "review":

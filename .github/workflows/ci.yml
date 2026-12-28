@@ -62,10 +62,16 @@ jobs:
       - name: Check offline restore verifier with synthetic files
         run: python3 -B -m unittest discover -s scripts/recovery
       - run: python3 -B -m unittest discover -s scripts/intake
+      - name: Exercise managed intake with isolated ClamAV and synthetic Storage
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libclamav12 rclone
+          mkdir "$RUNNER_TEMP/av"
+          (cd "$RUNNER_TEMP/av" && apt-get download clamav-daemon && dpkg-deb -x clamav-daemon*.deb .)
+          PATH="$RUNNER_TEMP/av/usr/sbin:$PATH" python3 -B scripts/intake/daemon_drill.py --count 100
       - run: npm ci --prefix tests/database --ignore-scripts
       - name: Replay migrations and exercise real RLS in an isolated cluster
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           LEGALOS_SCALE_TEST=1 bash tests/database/run.sh
-          if ! command -v rclone >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y rclone; fi
           bash tests/database/restore-drill.sh

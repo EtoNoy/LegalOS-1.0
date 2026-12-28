@@ -1,0 +1,16 @@
+[Unit]
+Description=Verify latest encrypted LegalOS replica
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=legalos-backup
+EnvironmentFile=/etc/legalos/backup.env
+WorkingDirectory=/opt/legalos
+ExecStart=/bin/bash scripts/recovery/check-replica.sh ${SPOOL} ${DESTINATION} ${MAX_AGE_HOURS}
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+UMask=0077
+TimeoutStartSec=6h

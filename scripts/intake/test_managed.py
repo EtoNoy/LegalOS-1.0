@@ -98,3 +98,57 @@ class Intake(unittest.TestCase):
         self.assertEqual(self.states()['proof.txt'], 'blocked')
         api.rpc.assert_called_once()
         api.request.assert_not_called()
+
+    @patch('managed.socket.socket')
+    def test_signature_age(self, socket):
+        connection = socket.return_value.__enter__.return_value
+        now = m.time.time()
+        for age in (10, 49*3600, -600):
+            stamp = m.time.strftime('%a %b %d %H:%M:%S %Y', m.time.localtime(now-age))
+            connection.recv.return_value = f'ClamAV 1.4.6/123/{stamp}\0'.encode()
+            if age == 10:
+                m.scanner_ready('/socket')
+            else:
+                with self.assertRaises(ValueError):
+                    m.scanner_ready('/socket')
+        connection.recv.return_value = b'ClamAV 1.4.6\0'
+        with self.assertRaises(ValueError):
+            m.scanner_ready('/socket')
+
+    def test_reconcile(self):
+        self.plan()
+        version = str(uuid4())
+        doc = str(uuid4())
+        with sqlite3.connect(self.db) as con:
+            firm, = con.execute('select firm from scope').fetchone()
+            con.execute("update files set state='filed',version=?", (version,))
+        api = Mock()
+        current = m.json.dumps([dict(id=doc)])
+        meta = m.json.dumps([dict(document_id=doc, storage_path=f'{firm}/{doc}/{uuid4()}/proof.txt',
+                                  file_size=5, content_sha256=self.job['digest'])])
+        with self.assertRaises(ValueError):
+            m.verify(self.db, 2, lambda _: api)
+        api.request.assert_not_called()
+        for data, after in [(b'other',current),(b'proof','[]')]:
+            api.request.side_effect = [meta, current, data, after]
+            with self.assertRaises(ValueError):
+                m.verify(self.db, 1, lambda _: api)
+        api.request.side_effect = [meta, current, b'proof', current]
+        self.assertEqual(m.verify(self.db, 1, lambda _: api), {'verified':1, 'bytes':5})
+        self.assertTrue(all(c.args[0]=='GET' for c in api.request.call_args_list))
+
+    @patch('managed.API')
+    @patch('managed.scanner_ready')
+    @patch('managed.scan_one')
+    def test_scan_stops_before_claim_and_reports_alerts(self, claim, ready, api):
+        with patch('sys.argv',['managed.py','scan','--socket','/socket','--project','a'*20]), \
+                patch('managed.os.umask'), patch('builtins.print'):
+            ready.side_effect = ValueError()
+            with self.assertRaises(ValueError):
+                m.main()
+            claim.assert_not_called()
+            ready.side_effect = None
+            claim.side_effect = ['infected','clean',None]
+            with self.assertRaises(SystemExit) as result:
+                m.main()
+            self.assertEqual(result.exception.code, 4)

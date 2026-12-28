@@ -60,3 +60,8 @@ test -s "$root/spool/"*.verified
 cmp "$root/spool/"*.gpg "$root/replica/backup/"*.gpg
 bash "$archive" open "$root/key" "$root/replica/backup/"*.gpg "$root/remote.tar"
 tar -xOf "$root/remote.tar" ./inventory.jsonl | cmp - "$root/inventory.jsonl"
+check_remote() { bash ../../scripts/recovery/check-replica.sh "$root/spool" "$1" 24; }
+check_remote drill:backup
+if check_remote drill:other; then exit 1; fi
+printf 'corrupt' >>"$root/replica/backup/"*.gpg
+if check_remote drill:backup; then exit 1; fi
