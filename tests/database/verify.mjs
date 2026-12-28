@@ -1,5 +1,6 @@
 import { verifyRequirements } from "./requirements.mjs";
 import { verifyRequirementTemplates } from "./requirements-templates.mjs";
+import { verifyAiRateLimit } from "./ai-rate-limit.mjs";
 import { verifyCosts } from "./cost-revisions.mjs";
 import { verifyTimeBilling } from "./time-billing.mjs";
 import { verifyProfilePages } from "./profile-pages.mjs";
@@ -210,6 +211,7 @@ try {
     await verifyCosts(db, second, login, restrict, grant, revokeDuring);
     await verifyRequirements(db, second, login, restrict, grant, revokeDuring);
     await verifyRequirementTemplates(db, second, login, restrict, grant, revokeDuring);
+    await verifyAiRateLimit(db, second, login);
   } finally {
     await second.end();
   }

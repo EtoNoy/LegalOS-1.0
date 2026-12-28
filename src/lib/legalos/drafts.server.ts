@@ -18,6 +18,10 @@ type Api = Database & {
         Args: Scope & { _draft: string; _expected: number; _title: string; _body: Json };
         Returns: number;
       };
+      consume_matter_ai_generation_slot: {
+        Args: Scope;
+        Returns: boolean;
+      };
     };
   };
 };
@@ -89,6 +93,15 @@ export async function assist(client: Client, actor: string, q: Assist, signal: A
     if (error || !data) throw Error("Unavailable");
   };
   takeGenerationSlot(actor);
+  if (process.env.LEGALOS_AI_DISTRIBUTED_LIMITS === "1") {
+    const { data: allowed, error: limitError } = await api(client)
+      .rpc("consume_matter_ai_generation_slot", {
+        _firm: q.firmId,
+        _matter: q.matterId,
+      })
+      .abortSignal(signal);
+    if (limitError || allowed !== true) throw new Error("Unavailable");
+  }
   const facts = await review();
   await check(facts.length ? "gateway" : "read");
   const { instruction, selection, before, after } = q;

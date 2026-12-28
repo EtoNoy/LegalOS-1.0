@@ -13,6 +13,7 @@
     "can_access_matter(uuid)",
     "can_write_document_storage_object(text)",
     "complete_failed_document_version_cleanup(uuid, uuid)",
+    "consume_matter_ai_generation_slot(uuid, uuid)",
     "convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text)",
     "create_calendar_feed_token(uuid)",
     "create_document_version(uuid, uuid, text, text, bigint, text)",
