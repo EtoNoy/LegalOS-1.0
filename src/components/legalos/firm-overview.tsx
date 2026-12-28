@@ -71,7 +71,7 @@ export function FirmOverview() {
     { label: 'New enquiries', value: counts?.newEnquiries ?? '—', note: countLabel(counts?.staleEnquiries, 'enquiry waiting 48+ hours', 'enquiries waiting 48+ hours'), icon: FileText, to: '/clients' as const, warning: !!counts?.staleEnquiries },
   ];
 
-  return <>
+  return <div className="today-page">
     <PageHeading eyebrow="TODAY" title={greeting} subtitle={firm.name + ' · ' + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
       <Button size="sm" variant="outline" asChild><Link to="/court-list"><Printer size={14}/> Court list</Link></Button>
     </PageHeading>
@@ -189,5 +189,5 @@ export function FirmOverview() {
       </div>
     </>}
     {role === 'owner' && <LiveRecords kind="audit_events" title="Audit events" />}
-  </>;
+  </div>;
 }

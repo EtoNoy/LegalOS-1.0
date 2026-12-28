@@ -189,7 +189,7 @@ export function Workspace({ children }: { children: ReactNode }) {
     <aside className="firm-sidebar" id="firm-navigation" ref={sidebar} inert={narrow && !mobileOpen}
       onClick={event => { if ((event.target as Element).closest('a')) setMobileOpen(false); }} aria-label="Main navigation">
       {mobileOpen && <Button variant="ghost" size="icon" className="nav-dismiss" aria-label="Close navigation" onClick={closeNavigation}><X/></Button>}
-      <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
+      <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div><div className="brand-subtitle">PRACTICE MANAGEMENT</div></div></Link>
       <SidebarFirm />
       <div className="nav-caption">WORKSPACE</div>
       <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main' && (item.path !== '/drafting' || role === 'owner' || role === 'solicitor')).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
