@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -28,6 +29,32 @@ class Intake(unittest.TestCase):
     def states(self):
         with sqlite3.connect(self.db) as con:
             return dict(con.execute('select path,state from files'))
+
+
+    def test_secret_file_is_opened_without_following_symlinks(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        secret.chmod(0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            self.assertEqual(m.secret('INTAKE_TEST_SECRET'), 'token-value')
+
+        link = self.root / 'secret-link'
+        link.symlink_to(secret)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(link)}):
+            with self.assertRaises(OSError):
+                m.secret('INTAKE_TEST_SECRET')
+
+    def test_secret_file_rejects_permissive_or_oversized_files(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            secret.chmod(0o644)
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
+            secret.chmod(0o600)
+            secret.write_text('x' * 4097)
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
 
     def test_resume(self):
         self.plan()
