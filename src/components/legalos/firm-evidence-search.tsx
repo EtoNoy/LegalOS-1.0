@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
+import { evidenceCue, matchClues } from "@/lib/legalos/ai/firm-evidence";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { searchFirmEvidence } from "@/lib/legalos/ai/search.functions";
@@ -18,6 +18,7 @@ export function FirmEvidenceSearch({
   open: (request: GlobalSearchRequest) => void;
 }) {
   const search = useServerFn(searchFirmEvidence);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [matter, setMatter] = useState("");
   const { data, isPending, isError, mutate, reset } = useMutation({
     mutationFn: () => search({ data: { firmId, question } }),
@@ -29,6 +30,7 @@ export function FirmEvidenceSearch({
     const clear = () => {
       reset();
       setMatter("");
+      setReviewOnly(false);
     };
     const hide = () => {
       if (document.hidden) clear();
@@ -43,7 +45,17 @@ export function FirmEvidenceSearch({
     };
   }, [data, isPending, reset]);
   const matters = new Map(data?.map((hit) => [hit.matter_id, hit.matter]));
-  const shown = data?.filter((hit) => !matter || hit.matter_id === matter) ?? [];
+  const matches = (data ?? [])
+    .filter((hit) => !matter || hit.matter_id === matter)
+    .map((hit) => ({
+      ...hit,
+      clues: matchClues(question, hit.body),
+      cue: evidenceCue(question, hit.body),
+    }));
+  const review = matches.filter(
+    (hit) => hit.is_ocr || /Reversed|Both directions|negation/.test(hit.cue),
+  );
+  const shown = reviewOnly ? review : matches;
   return (
     <section className="mt-2 mb-3 rounded-lg border p-3" aria-label="Evidence search">
       <Button
@@ -52,6 +64,7 @@ export function FirmEvidenceSearch({
         disabled={isPending || question.length > 500}
         onClick={() => {
           setMatter("");
+          setReviewOnly(false);
           runRecords?.();
           mutate();
         }}
@@ -81,7 +94,10 @@ export function FirmEvidenceSearch({
                   className="select-field min-w-0 max-w-full"
                   aria-label="Filter excerpts by matter"
                   value={matter}
-                  onChange={(e) => setMatter(e.target.value)}
+                  onChange={(e) => {
+                    setMatter(e.target.value);
+                    setReviewOnly(false);
+                  }}
                 >
                   <option value="">All matching matters ({matters.size})</option>
                   {[...matters].map(([id, name]) => (
@@ -90,6 +106,19 @@ export function FirmEvidenceSearch({
                     </option>
                   ))}
                 </select>
+              )}
+              {review.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={reviewOnly}
+                  onClick={() => setReviewOnly(!reviewOnly)}
+                >
+                  {reviewOnly
+                    ? "Show all excerpts"
+                    : "Review OCR or disputed wording (" + review.length + ")"}
+                </Button>
               )}
               <small>
                 {new Set(shown.map((hit) => hit.id)).size} documents · {shown.length} excerpts shown
@@ -100,6 +129,7 @@ export function FirmEvidenceSearch({
                 onClick={() => {
                   reset();
                   setMatter("");
+                  setReviewOnly(false);
                 }}
               >
                 Clear excerpts
@@ -123,9 +153,18 @@ export function FirmEvidenceSearch({
                 {hit.page_number ? "Page " + hit.page_number : "Excerpt " + hit.ordinal}
                 {hit.is_ocr ? " · OCR — verify original" : ""}
               </small>
-              {evidenceCue(question, hit.body) && (
+              {hit.clues.length > 0 && (
+                <small className="flex flex-wrap gap-1" aria-label="Matching clues">
+                  {hit.clues.map((clue) => (
+                    <span key={clue} className="rounded border px-1.5 py-0.5">
+                      {clue}
+                    </span>
+                  ))}
+                </small>
+              )}
+              {hit.cue && (
                 <small className="font-medium text-amber-800 dark:text-amber-300">
-                  {evidenceCue(question, hit.body)} · Verify in context
+                  {hit.cue} · Verify in context
                 </small>
               )}
               <div className="my-1 text-sm">“{hit.body}”</div>

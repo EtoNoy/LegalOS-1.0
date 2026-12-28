@@ -78,3 +78,60 @@ it("filters by matter ID and removes excerpts on page hide", async () => {
   fireEvent(window, new Event("pagehide"));
   expect(screen.queryByText(/passage/)).toBeNull();
 });
+
+it("isolates OCR and disputed wording and resets that filter on matter change", async () => {
+  lookup.mockResolvedValue([
+    {
+      id: "a",
+      name: "Initial statement",
+      matter_id: "x",
+      matter: "First",
+      body: "Girlfriend hit her boyfriend.",
+      version: "a",
+      ordinal: 1,
+    },
+    {
+      id: "b",
+      name: "Interview",
+      matter_id: "x",
+      matter: "First",
+      body: "Girlfriend did not hit her boyfriend.",
+      version: "b",
+      ordinal: 1,
+    },
+    {
+      id: "c",
+      name: "Scanned record",
+      matter_id: "z",
+      matter: "Second",
+      body: "Account",
+      is_ocr: true,
+      version: "c",
+      ordinal: 1,
+    },
+    {
+      id: "d",
+      name: "Other record",
+      matter_id: "z",
+      matter: "Second",
+      body: "Account",
+      version: "d",
+      ordinal: 1,
+    },
+  ]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FirmEvidenceSearch open={vi.fn()} firmId="firm" question="gf hitting her bf" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Review OCR or disputed wording \(2\)/ }),
+  );
+  expect(screen.queryByText(/Initial statement/)).toBeNull();
+  expect(screen.getByText(/Possible denial/)).toBeTruthy();
+  expect(screen.getByText("Relationship")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "z" } });
+  expect(screen.getByText(/Other record/)).toBeTruthy();
+  expect(screen.queryByText(/Interview/)).toBeNull();
+});

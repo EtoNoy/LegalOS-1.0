@@ -18,10 +18,86 @@ export const evidenceRows = z
   .max(12);
 
 const concepts = [
-  [/\b(?:gf|girlfriend|bf|boyfriend|partner)\b/i, "girlfriend boyfriend partner relationship"],
-  [/\b(?:hit|hits|hitting|slapped|struck|punched)\b/i, "hit slapped struck punched assault"],
-  [/\b(?:child|children|daughter|son|kids?)\b/i, "child daughter son children parenting handover"],
+  [
+    /\b(?:gf|girlfriend|bf|boyfriend|partner|spouse|husband|wife)\b/i,
+    "girlfriend boyfriend partner relationship spouse",
+    "Relationship",
+  ],
+  [
+    /\b(?:hit|hits|hitting|slap(?:ped|ping)?|strike|striking|struck|punch(?:ed|ing)?|assault(?:ed)?)\b/i,
+    "hit slapped struck punched assault",
+    "Physical contact",
+  ],
+  [
+    /\b(?:child|children|daughter|son|kids?|parenting)\b/i,
+    "child daughter son children parenting",
+    "Children",
+  ],
+  [
+    /\b(?:hand[ -]?over|change[ -]?over|pick[ -]?up|drop[ -]?off|collect(?:ed|ing)?)\b/i,
+    "handover changeover collected pickup",
+    "Handover",
+  ],
+  [/\b(?:invoices?|bills?|billed|fees?|billing)\b/i, "invoice bill fees billing", "Billing"],
+  [
+    /\b(?:paid|pay(?:ment|ing)?s?|remittances?|receipts?|unpaid|settled)\b/i,
+    "payment paid remittance receipt unpaid",
+    "Payment",
+  ],
+  [
+    /\b(?:lease|rental|tenant|landlord|tenancy|lessor|lessee|rent)\b/i,
+    "lease tenancy landlord tenant rent",
+    "Tenancy",
+  ],
+  [
+    /\b(?:notice|notified|service of|served|notification)\b/i,
+    "notice notified served notification",
+    "Notice",
+  ],
+  [
+    /\b(?:hearings?|court dates?|mentions?|listing|adjourn(?:ed|ment)?)\b/i,
+    "hearing adjourned listing mention",
+    "Court dates",
+  ],
+  [
+    /\b(?:due date|deadlines?|time limit|expiry|expires?|expiration)\b/i,
+    "deadline expiry due expires",
+    "Deadline",
+  ],
+  [
+    /\b(?:variations?|amend(?:ed|ments?)?|addend(?:um|a)|supersed(?:ed|es)|revised)\b/i,
+    "variation amendment addendum superseded revised",
+    "Amendments",
+  ],
+  [
+    /\b(?:terminat(?:ed|ion|e)|cancel(?:led|lation)?|end(?:ing|ed)? the contract)\b/i,
+    "termination terminated cancellation cancelled",
+    "Termination",
+  ],
 ] as const;
+
+function normalized(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/[–—‑]/g, "-").replace(/\s+/g, " ").trim();
+}
+
+function anchors(question: string) {
+  const clean = normalized(question);
+  const phrases = Array.from(clean.matchAll(/["“]([^"”]{3,100})["”]/g), (m) => m[1]!);
+  const references = clean.match(/\b[a-z]{1,10}[-/]\d{2,}(?:[-/]\d+)*\b/g) ?? [];
+  return { phrases: [...new Set(phrases)], references: [...new Set(references)] };
+}
+
+export function matchClues(question: string, body: string) {
+  const text = normalized(body);
+  const { phrases, references } = anchors(question);
+  const labels: string[] = [];
+  if (phrases.some((phrase) => text.includes(phrase))) labels.push("Quoted wording");
+  const bodyRefs = new Set(anchors(body).references);
+  if (references.some((ref) => bodyRefs.has(ref))) labels.push("Reference");
+  for (const [pattern, , label] of concepts)
+    if (pattern.test(question) && pattern.test(body)) labels.push(label);
+  return labels;
+}
 
 export function evidenceTerms(question: string) {
   const matches = concepts.filter(([pattern]) => pattern.test(question));
@@ -32,21 +108,23 @@ export function evidenceTerms(question: string) {
     .trim();
   return {
     prompt: clean.slice(0, 500),
-    terms: [...matches.map(([, words]) => words), terms || clean].join(" ").slice(0, 500),
+    terms: [terms || clean, ...matches.map(([, words]) => words)].join(" ").slice(0, 500),
   };
 }
 
 // Prioritise coverage of the remembered clues. Never infer a party's identity from pronouns.
 export function rankEvidence<T extends { body: string }>(question: string, rows: T[]) {
-  const requested = concepts
-    .filter(([pattern]) => pattern.test(question))
-    .map(([, words]) => new RegExp("\\b(" + words.split(" ").join("|") + ")\\b", "i"));
   const wanted = directions(question);
   return rows
     .map((row) => {
       const seen = wanted.size === 1 ? directions(row.body) : new Set<string>();
       const bonus = seen.size === 1 ? (seen.has([...wanted][0] ?? "") ? 1 : -1) : 0;
-      return { row, score: requested.filter((re) => re.test(row.body)).length * 3 + bonus };
+      const clues = matchClues(question, row.body);
+      const score = clues.reduce(
+        (n, label) => n + (label === "Reference" || label === "Quoted wording" ? 15 : 3),
+        bonus,
+      );
+      return { row, score };
     })
     .sort((a, b) => b.score - a.score)
     .map(({ row }) => row);

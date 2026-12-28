@@ -1,5 +1,11 @@
 import { it, expect } from "vitest";
-import { currentEvidence, evidenceCue, evidenceTerms, rankEvidence } from "./firm-evidence";
+import {
+  matchClues,
+  currentEvidence,
+  evidenceCue,
+  evidenceTerms,
+  rankEvidence,
+} from "./firm-evidence";
 it("expands informal clues without inventing an incident", () => {
   const request =
     "I need a file that says a gf hitting her bf my client and it was about their child";
@@ -35,4 +41,27 @@ it("discards revoked, moved and superseded excerpts after lookup", () => {
   expect(currentEvidence(rows, [{ id: "doc", current_version_id: "v2", matter_id: "m" }])).toEqual([
     hit,
   ]);
+});
+
+it("prioritises precise references and quoted wording over related concepts", () => {
+  const q = 'Was invoice INV-72 paid for the "urgent conference"?';
+  const exact = { body: "Remittance INV–72 for urgent   conference." };
+  const other = { body: "Invoice INV-720 was paid." };
+  expect(rankEvidence(q, [other, exact])).toEqual([exact, other]);
+  expect(matchClues(q, other.body)).not.toContain("Reference");
+  expect(matchClues(q, exact.body)).toEqual(["Quoted wording", "Reference", "Payment"]);
+});
+
+it("explains retrieval across related legal wording without claiming facts", () => {
+  const q = "Find the lease variation about the termination deadline";
+  expect(matchClues(q, "Tenancy addendum on cancellation expiry.")).toEqual([
+    "Tenancy",
+    "Deadline",
+    "Amendments",
+    "Termination",
+  ]);
+  expect(
+    matchClues("Where was the child picked up at handover?", "The daughter was collected."),
+  ).toEqual(["Children", "Handover"]);
+  expect(evidenceTerms(q).terms).toContain("amendment");
 });
