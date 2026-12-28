@@ -41,7 +41,11 @@ export function validateSupabaseTarget({ url, key, local = false }: SupabaseTarg
     throw new Error("Build and preview targets must use a clean HTTPS Supabase URL.");
   }
 
-  if (key.startsWith("sb_publishable_") && key.length > "sb_publishable_".length) {
+  if (
+    key.startsWith("sb_publishable_") &&
+    key.length > "sb_publishable_".length &&
+    /^[A-Za-z0-9_-]+$/.test(key)
+  ) {
     return;
   }
 
