@@ -85,11 +85,12 @@ class Intake(unittest.TestCase):
         api = Mock()
         version = str(uuid4())
         record = dict(self.job, status='uploading', version=version, present=False,
-                      recorded=False, scan='pending', attempts=0)
+                      recorded=None, scan='pending', attempts=0)
         api.rpc.side_effect = [record, OSError(), dict(record, present=True), None,
+                               dict(record, present=True, recorded=True, scan='scanning'),
                                dict(record, present=True, recorded=True, scan='clean'),
                                {'id': version, 'status': 'available'}]
-        for expected in ['retry', 'waiting', 'filed']:
+        for expected in ['retry', 'waiting', 'waiting', 'filed']:
             m.run(self.db, 1, lambda _: api)
             self.assertEqual(self.states()['proof.txt'], expected)
         api.request.assert_called_once()

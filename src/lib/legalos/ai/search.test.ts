@@ -43,6 +43,7 @@ it("ranks matching terms and preserves locators on long lines", () => {
   expect(rank([{ file, lines }], "hearing adjourned", 1)[0]?.source.heading).toContain("800");
 });
 function fixture(deny = "", content = "abc", citation = "S1") {
+  const actor = crypto.randomUUID();
   vi.stubEnv("LEGALOS_LOCAL_AI_TOKEN", undefined);
   vi.stubEnv("LEGALOS_AI_PROVIDER", "lovable");
   vi.stubEnv("LEGALOS_HOSTED_INDEX", undefined);
@@ -53,6 +54,11 @@ function fixture(deny = "", content = "abc", citation = "S1") {
   let version = "v";
   const request = vi.fn<typeof fetch>(async (url, options) => {
     const path = new URL(String(url)).pathname;
+    if (path.endsWith("/consume_matter_ai_generation_slot")) {
+      expect(JSON.parse(String(options?.body))).toEqual({ _firm: firmId, _matter: matterId });
+      if (deny === "error") return Response.json({ message: "internal" }, { status: 403 });
+      return Response.json(deny !== "limit");
+    }
     if (path.endsWith("/matters")) return Response.json({ id: matterId });
     if (path.endsWith("/documents"))
       return Response.json([{ id: "d", name: "Private", current_version_id: version }]);
@@ -99,7 +105,7 @@ function fixture(deny = "", content = "abc", citation = "S1") {
   ) =>
     search(
       client,
-      "actor",
+      actor,
       { firmId, matterId, prompt, generate, reviewed, previousQuestions, assessment },
       new AbortController().signal,
     );
@@ -418,4 +424,15 @@ it("requires all requested pages in a reviewed answer and refuses missing pages"
     matches.mockRestore();
     coverage.mockRestore();
   }
+});
+
+it.each(["limit", "error"])("withholds conversations on distributed limiter %s", async (reason) => {
+  const f = fixture(reason);
+  await expect(f.run()).rejects.toThrow();
+  expect(f.provider).not.toHaveBeenCalled();
+  expect(
+    f.request.mock.calls.filter(([url]) =>
+      String(url).includes("consume_matter_ai_generation_slot"),
+    ),
+  ).toHaveLength(1);
 });

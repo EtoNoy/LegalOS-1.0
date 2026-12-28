@@ -192,9 +192,11 @@ def step(api, root, firm, matter, row):
         and isinstance(record.get("version"), str)
         and str(UUID(record["version"])) == record["version"]
         and isinstance(record.get("status"), str)
-        and record.get("scan") in ("pending", "clean", "infected", "mismatch", "error")
+        and record.get("scan") in ("pending", "scanning", "clean", "infected", "mismatch", "error")
         and type(record.get("present")) is bool
-        and type(record.get("recorded")) is bool
+        and (type(record.get("recorded")) is bool or
+             ("recorded" in record and record["recorded"] is None
+              and record["scan"] == "pending" and record["status"] == "uploading"))
         and type(record.get("attempts")) is int
         and record["attempts"] >= 0
         and isinstance(record.get("path"), str)
@@ -219,6 +221,9 @@ def step(api, root, firm, matter, row):
         return "filed", version
     if record["status"] != "uploading" or record["scan"] in ("mismatch", "infected"):
         return "blocked", version
+    if record["scan"] == "scanning":
+        require(record["present"] and record["recorded"])
+        return "waiting", version
     if not record["present"]:
         api.request("POST", object_path(record["path"]), data, record["mime"])
     if not record["recorded"]:

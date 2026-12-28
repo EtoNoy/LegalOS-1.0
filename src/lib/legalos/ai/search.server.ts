@@ -11,7 +11,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { extract, fileLimit, rank, type SourceFile } from "./extraction";
 import { conversationalQuery } from "./conversation";
-import { configuredGateway, takeGenerationSlot } from "./gateway.server";
+import { reserveGeneration } from "./generation-limit.server";
+import { configuredGateway } from "./gateway.server";
 import { createMatterAiService } from "./matter-ai";
 import type { MatterAiResult } from "./contracts";
 
@@ -294,7 +295,7 @@ export async function search(client: Client, userId: string, input: Request, sig
             await check(local ? "read" : "gateway", [
               ...new Set(passages.map((p) => p.source.documentVersionId!)),
             ]);
-            takeGenerationSlot(userId);
+            await reserveGeneration(client, userId, firmId, matterId, signal);
             return provider.generate(request);
           },
         },

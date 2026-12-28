@@ -28,7 +28,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
-function prepare(changeAt = 0) {
+function prepare(changeAt = 0, allowed = true) {
   const firmId = crypto.randomUUID();
   vi.stubEnv("LEGALOS_AI_TEST_FIRM", firmId);
   vi.stubEnv("LEGALOS_HOSTED_INDEX", "1");
@@ -39,9 +39,11 @@ function prepare(changeAt = 0) {
   const rpc = vi.fn((name: string) => ({
     abortSignal: async () => ({
       data:
-        name === "ai_graph"
-          ? { canReview: false, edges: ++count === changeAt ? [] : [edge] }
-          : "ok",
+        name === "consume_matter_ai_generation_slot"
+          ? allowed
+          : name === "ai_graph"
+            ? { canReview: false, edges: ++count === changeAt ? [] : [edge] }
+            : "ok",
     }),
   }));
   const send = vi.fn(async () =>
@@ -76,7 +78,7 @@ it.each(["", "Name"])(
   async (selection) => {
     const { run, send, rpc } = prepare();
     expect(await run(selection)).toBe("Kelly Jones");
-    expect(rpc).toHaveBeenCalledTimes(4);
+    expect(rpc).toHaveBeenCalledTimes(5);
     const sent = JSON.stringify(send.mock.calls);
     expect(sent).toContain("Kelly Jones");
     for (const value of ["Wrong", edge.name, edge.id, edge.version_id])
@@ -115,7 +117,7 @@ it.each(["The witness", "Forged quote"])(
     if (quote === "Forged quote") await expect(result).rejects.toThrow();
     else {
       expect(JSON.parse(await result)).toEqual(payload);
-      expect(rpc).toHaveBeenCalledTimes(4);
+      expect(rpc).toHaveBeenCalledTimes(5);
     }
     const body = JSON.stringify(send.mock.calls);
     expect(body).toContain("Kelly Jones");
@@ -133,4 +135,10 @@ it("preserves distinct review revisions, deduplicates links and fails closed on 
   const result = await checkSources(list, load);
   expect(result.map((v) => v.current?.fact ?? null)).toEqual(["Witness · Kelly Jones", null, null]);
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+it("does not send a draft when the distributed quota is exhausted", async () => {
+  const { run, send } = prepare(0, false);
+  await expect(run()).rejects.toThrow("Rate limited");
+  expect(send).not.toHaveBeenCalled();
 });
