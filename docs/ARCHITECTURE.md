@@ -58,6 +58,8 @@ Verify versions in `package.json` and the live service before relying on this in
 
 A source-code change does not prove a live service change has happened. A migration commit is not proof it has been applied. A successful migration is not proof the application workflow works. Record all three states separately.
 
+**Environment-separation warning:** the current generated browser client at `src/integrations/supabase/client.ts` contains a literal Supabase project URL and publishable key. The root `.env` file was removed from Git and ignored, but that alone does not switch the application between projects. A separate staging/production build requires an explicit, tested configuration mechanism for the generated client (or a supported regeneration step), plus checks that the built bundle targets the intended project. Do not assume changing `.env` or `.env.example` currently changes the browser client's backend. The publishable key is public by design; service-role keys and provider secrets must remain server-side.
+
 ## 3. Supabase architecture
 
 Supabase is the current backend platform. The application uses its PostgreSQL database, Auth and private Storage. PostgreSQL is the source of truth for firm records and access policy.
