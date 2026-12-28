@@ -55,14 +55,14 @@ select public.record_document_version_checksum(
   current_setting('legalos.intake_race.version')::uuid,
   repeat('b',64)
 );
-do $
+do $$
 begin
   update storage.objects
   set metadata = jsonb_build_object('race','pending-update')
   where bucket_id='legal-documents'
     and name=current_setting('legalos.intake_race.path');
   if not found then raise exception 'Pending managed upload unexpectedly blocked'; end if;
-end $;
+end $$;
 reset role;
 
 select set_config(
@@ -70,22 +70,22 @@ select set_config(
   (public.intake_claim()->>'lease'),
   true
 );
-do $
+do $$
 begin
   if current_setting('legalos.intake_race.stale_lease',true) is null then
     raise exception 'Managed object was not claimed';
   end if;
-end $;
+end $$;
 
 set local role authenticated;
-do $
+do $$
 begin
   update storage.objects
   set metadata = jsonb_build_object('race','replacement-during-scan')
   where bucket_id='legal-documents'
     and name=current_setting('legalos.intake_race.path');
   if found then raise exception 'Managed object remained writable during scan'; end if;
-end $;
+end $$;
 reset role;
 
 -- An expired worker lease can be reclaimed, but the stale worker is fenced out.
@@ -97,7 +97,7 @@ select set_config(
   (public.intake_claim()->>'lease'),
   true
 );
-do $
+do $$
 begin
   if current_setting('legalos.intake_race.current_lease',true) is null
     or current_setting('legalos.intake_race.current_lease') =
@@ -110,29 +110,29 @@ begin
   if not public.intake_finish(current_setting('legalos.intake_race.current_lease')::uuid,'clean') then
     raise exception 'Current scanner lease could not finish';
   end if;
-end $;
+end $$;
 
 set local role authenticated;
-do $
+do $$
 begin
   update storage.objects
   set metadata = jsonb_build_object('race','replacement-after-clean')
   where bucket_id='legal-documents'
     and name=current_setting('legalos.intake_race.path');
   if found then raise exception 'Clean managed object remained writable'; end if;
-end $;
+end $$;
 reset role;
 
 select public.finalize_document_version(
   md5('firm')::uuid,
   current_setting('legalos.intake_race.version')::uuid
 );
-do $
+do $$
 begin
   if not exists (
     select from public.documents
     where current_version_id=current_setting('legalos.intake_race.version')::uuid
   ) then raise exception 'Clean managed object was not released'; end if;
-end $;
+end $$;
 
 rollback;
