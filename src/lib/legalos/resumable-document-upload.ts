@@ -160,7 +160,7 @@ export function parseResumableUploadOffset(header: string | null, fileSize: numb
     !Number.isSafeInteger(fileSize) ||
     fileSize < 0 ||
     header === null ||
-    !/^(0|[1-9]\\d*)$/.test(header)
+    !/^(0|[1-9]\d*)$/.test(header)
   ) {
     throw new PermanentUploadError('Secure storage returned an invalid upload position.');
   }
