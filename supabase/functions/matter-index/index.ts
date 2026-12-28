@@ -156,7 +156,10 @@ async function work(ticket: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return reply({}, 400);
+  if (req.method !== "POST") {
+    await cancelRequestBody(req);
+    return reply({}, 400);
+  }
   const declaredLength = req.headers.get("content-length");
   if (declaredLength !== null) {
     const validLength = /^\d+$/.test(declaredLength);
