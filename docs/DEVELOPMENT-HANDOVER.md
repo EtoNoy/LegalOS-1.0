@@ -1,3 +1,5 @@
+# LegalOS Development Handover
+
 ## 28 December 2026 (Sydney) — Build-time Supabase target boundary
 
 Added a Vite pre-transform around the generated browser client rather than editing the generated file. All Vite builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; configured dev-server previews use them when supplied. Only Supabase `sb_publishable_` keys or legacy JWT keys with role `anon` are accepted. Secret/service-role keys, non-HTTPS build URLs, URL credentials/query strings and unverified generated-client source shapes fail closed. Explicit local development uses `LEGALOS_LOCAL_DEV=1` with a loopback `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. An unconfigured dev server retains the generated synthetic target, but a production build cannot silently fall back to it.
@@ -5,8 +7,6 @@ Added a Vite pre-transform around the generated browser client rather than editi
 CI builds against `https://ci-legalos.invalid` with a dummy publishable key, then scans `.output` to confirm the configured URL/key are present and the previous hardcoded synthetic URL/key are absent. The helper has unit tests for URL/key validation and generated-source replacement. GitHub Actions run **1977** completed successfully: application tests, lint, production build, bundle-target assertion, TypeScript, Deno Edge Function check, migration history, isolated PostgreSQL/RLS replay, synthetic scanner rehearsal and restore checks all passed.
 
 This is a build-time target guard, not a complete staging/production deployment setup. No production Supabase project, Australian region, hosting environment, live migration, provider key or deployment was selected. Real Lovable/hosted builds must now be supplied the two `VITE_*` values; a local production build without them intentionally fails. The current generated client still contains the synthetic fallback for unconfigured development only. The repository now contains 130 migration files through `20261228190000`; the hosted synthetic ledger remains at 127 applied migrations through `20261228013551`. The three latest repository migrations are not applied to the hosted project.
-
-# LegalOS Development Handover
 
 ## 28 December 2026 (Sydney) — Signed upload capability restriction
 
