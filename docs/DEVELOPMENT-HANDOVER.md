@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Hosted intake and AI safeguards
+
+Code through ca37e6d integrates #96, cancels rejected request streams and requires both chat and drafting to reserve a shared generation slot. Deploy the web build separately. Keep #91 as a separate design experiment.
+
+Rehearsed with rollback, then applied and matched the synthetic project's migration ledger to 20261228170000, 20261228180000, 20261228190000, 20261228200000 and 20261228210000. These lock objects during scanning, restrict upload operations and signed uploads, enforce AI quotas and require checksums before finalisation. Rolled-back probes confirmed owner upload access before scanning, locks during scanning, anonymous restrictions and rejection of request eleven. JWT verification is enabled on matter-index v33. An unsigned empty request returned 401 and the scheduler credential reached payload validation (400).
+
+Local checks included the database restore drill, 15,000-row fixture, 16 intake tests, 18 worker tests, focused AI tests, type checking, lint and production build. Confirm release checks on the pushed SHA. Still verify signed-in workflows, real scanner operation, hosted bulk transfer and model dispatch with synthetic data.
+
 ## 28 December 2026 (Sydney) — Browser recovery and practice record discovery
 
 Application commit `92623f9f1d63496753b87bdb58bce92aa6913f10`. See [browser recovery](operations/MANAGED-INTAKE.md#reload-protection-in-the-document-centre) and [discovery](MATTER-AI-HOSTED.md#practice-record-discovery). Changes include filing-recovery, DocumentsWorkspace, sign-out cleanup, global search, record and evidence components, search.functions, database and Chromium tests and CI. Check Actions on the following documentation commit.

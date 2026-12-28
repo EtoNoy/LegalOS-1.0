@@ -1,6 +1,8 @@
 # LegalOS Development Roadmap
 
 **Last reviewed:** 28 December 2026
+
+The synthetic database now enforces managed upload and checksum controls through 20261228210000. The worker requires JWT verification. Deploy the shared chat and drafting limits with the web release, then test authenticated traffic across instances. Remaining priorities include live scanning, browser quarantine, hosted bulk transfer and independent recovery.
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 

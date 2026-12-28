@@ -1,5 +1,7 @@
 # Managed intake rehearsal
 
+The synthetic project has migrations through 20261228210000. Use the updated client, which accepts a null recorded checksum for a pending upload and waits during scanning. Never overwrite a scanning object.
+
 Use only synthetic files on a private Linux host. This pilot covers one firm, one matter and one signed-in owner or solicitor per ledger. It does not change Document Centre uploads. The original folder structure is recorded locally only. Different paths become different documents even if the contents match. Keep the ledger encrypted at rest with the operator. Losing it or creating another plan can duplicate filings.
 
 ## Operator
