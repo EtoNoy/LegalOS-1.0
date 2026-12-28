@@ -73,6 +73,26 @@ it("rechecks current documents and privileged membership after the index returns
     supabase.rpc.mock.invocationCallOrder[0]!,
   );
 });
+it("returns only excerpts whose document version and matter link remain current", async () => {
+  const { invoke, query } = setup();
+  const superseded = { ...hit, id: crypto.randomUUID(), version: crypto.randomUUID() };
+  const moved = { ...hit, id: crypto.randomUUID(), matter_id: crypto.randomUUID() };
+  query.in.mockResolvedValueOnce({
+    data: [
+      { id: hit.id, current_version_id: hit.version, matter_id: hit.matter_id },
+      {
+        id: superseded.id,
+        current_version_id: crypto.randomUUID(),
+        matter_id: superseded.matter_id,
+      },
+      { id: moved.id, current_version_id: moved.version, matter_id: crypto.randomUUID() },
+    ],
+  });
+  const supabase = (await setup()).supabase;
+  supabase.functions.invoke.mockResolvedValueOnce({ data: [hit, superseded, moved] });
+  expect(await invoke()).toEqual([hit]);
+});
+
 it("fails closed on a role downgrade or read error and omits revoked results", async () => {
   const { invoke, query, supabase } = setup();
   supabase.rpc.mockResolvedValueOnce({ data: false });
