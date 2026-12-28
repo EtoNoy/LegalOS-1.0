@@ -55,7 +55,7 @@ jobs:
       - name: Type-check Matter AI Edge Function
         run: deno check --config supabase/functions/matter-index/deno.json supabase/functions/matter-index/index.ts
       - name: Test bounded Matter AI document extraction
-        run: deno test --config supabase/functions/matter-index/deno.json supabase/functions/matter-index/extract.test.ts supabase/functions/matter-index/assets.test.ts supabase/functions/matter-index/pdf.test.ts
+        run: deno test --config supabase/functions/matter-index/deno.json supabase/functions/matter-index/extract.test.ts supabase/functions/matter-index/assets.test.ts supabase/functions/matter-index/pdf.test.ts supabase/functions/matter-index/body.test.ts
 
   database:
     name: PostgreSQL migration and access tests
