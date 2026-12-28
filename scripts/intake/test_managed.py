@@ -44,6 +44,19 @@ class Intake(unittest.TestCase):
             with self.assertRaises(OSError):
                 m.secret('INTAKE_TEST_SECRET')
 
+    def test_secret_file_fails_closed_without_no_follow_support(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        secret.chmod(0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            no_follow = os.O_NOFOLLOW
+            del os.O_NOFOLLOW
+            try:
+                with self.assertRaises(ValueError):
+                    m.secret('INTAKE_TEST_SECRET')
+            finally:
+                os.O_NOFOLLOW = no_follow
+
     def test_secret_file_rejects_permissive_or_oversized_files(self):
         secret = self.root / 'service-token'
         secret.write_text('token-value')
