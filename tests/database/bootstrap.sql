@@ -17,11 +17,11 @@ create table storage.objects(id uuid primary key default gen_random_uuid(),
 alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to authenticated;
 create function storage.foldername(text) returns text[] language sql immutable as
-$ select (string_to_array($1,'/'))[1:-1 + cardinality(string_to_array($1,'/'))] $;
+$$ select (string_to_array($1,'/'))[1:-1 + cardinality(string_to_array($1,'/'))] $$;
 create function storage.operation() returns text language sql stable as
-$ select nullif(current_setting('storage.operation',true),'') $;
+$$ select nullif(current_setting('storage.operation',true),'') $$;
 create function storage.allow_any_operation(expected_operations text[])
-returns boolean language sql stable as $
+returns boolean language sql stable as $$
   with current_operation as (
     select storage.operation() as raw_operation
   ),
@@ -43,5 +43,5 @@ returns boolean language sql stable as $
         else e.operation
       end
   );
-$;
+$$;
 set search_path = public, extensions;
