@@ -211,6 +211,14 @@ export function isExpiredResumableUploadStatus(status: number): boolean {
   return status === 404 || status === 410;
 }
 
+export function isResumableUploadComplete(offset: number, fileSize: number): boolean {
+  return Number.isSafeInteger(offset) &&
+    Number.isSafeInteger(fileSize) &&
+    offset >= 0 &&
+    fileSize >= 0 &&
+    offset === fileSize;
+}
+
 function wait(milliseconds: number): Promise<void> {
   return new Promise(resolve => window.setTimeout(resolve, milliseconds));
 }
@@ -336,6 +344,12 @@ export async function uploadLegalDocument(
           }
           offset = currentOffset;
           onProgress?.(offset, file.size);
+          // A prior PATCH may have committed even though this retry received a
+          // conflict. A HEAD at fileSize proves completion; do not send an empty PATCH.
+          if (isResumableUploadComplete(offset, file.size)) {
+            confirmed = true;
+            break;
+          }
           lastError = new Error('Temporary storage response (HTTP ' + response.status + ').');
           continue;
         }
@@ -354,6 +368,11 @@ export async function uploadLegalDocument(
           }
           offset = resumedOffset;
           onProgress?.(offset, file.size);
+          // The original PATCH may have completed before its response was lost.
+          if (isResumableUploadComplete(offset, file.size)) {
+            confirmed = true;
+            break;
+          }
         } catch (resumeError) {
           lastError = resumeError;
         }
