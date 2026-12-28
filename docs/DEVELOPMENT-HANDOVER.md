@@ -1,3 +1,13 @@
+## 28 December 2026 (Sydney) — Resumable upload acknowledgement and intake credential hardening
+
+Tightened the TUS upload protocol handling in `src/lib/legalos/resumable-document-upload.ts`. Upload offsets now require a present, canonical decimal header and must be safe integers within the file size. A successful PATCH must acknowledge exactly the end of the chunk LegalOS sent; a partial, unchanged or unexpectedly advanced acknowledgement is rejected instead of being treated as confirmed progress. Authenticated create, HEAD and PATCH requests reject redirects, and returned/resumed upload URLs remain restricted to the configured HTTPS Storage origin and TUS path. Legacy v2 sessions are cleared, while v3 session identity is bound to the signed-in user, storage path and content digest.
+
+The managed intake scanner now fails closed if the platform lacks `O_NOFOLLOW` rather than silently opening a secret file with weaker symlink protections. Secret files are opened by descriptor and checked for regular-file type, current-user ownership, a single hard link, private permissions and a 1–4096 byte size before reading. Tests cover the private-file case, symlinks, permissive modes, oversized files and missing no-follow support.
+
+GitHub Actions run **1994** passed both jobs on the corrected preceding upload commit. The follow-up exact-chunk and no-follow regression changes are in commits `a5d5387`, `4b4f51d`, `d148724` and `703a568`; their own CI run is pending at the time of this handover update. Do not treat these newest changes as CI-verified until that run completes.
+
+These changes harden the existing authenticated upload and scanner-pilot paths. They do not make ordinary Document Centre uploads pass through mandatory hosted malware scanning, and the client-computed SHA-256 value is still not a server-verified digest. The managed intake scanner remains a separate synthetic pilot; no production scanner, real client data, hosted migration or deployment was enabled.
+
 # LegalOS Development Handover
 
 ## 28 December 2026 (Sydney) — Distributed Matter AI request limits
