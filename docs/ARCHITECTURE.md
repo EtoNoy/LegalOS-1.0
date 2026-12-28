@@ -62,19 +62,25 @@ A source-code change does not prove a live service change has happened. A migrat
 
 Supabase is the current backend platform. The application uses its PostgreSQL database, Auth and private Storage. PostgreSQL is the source of truth for firm records and access policy.
 
-### Live project snapshot (20 December 2026)
+### Live project snapshot
 
+The following is a historical, dated snapshot rather than a continuously refreshed status feed.
+
+**20 December 2026 verification**
 - Project ref: `lxrairlqtdyfdoasuytw`.
 - Status: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
-- Applied migrations: 97 (latest recorded live ledger version `20261220001543`).
+- Applied migrations: 97 (latest recorded ledger version `20261220001543`).
 - Repository migrations: 97.
-- Live and repository migration version lists were checked and matched exactly in the 20 December handover verification.
+- Live and repository migration version lists were checked and matched on that date.
 
-**Data-residency warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change generally requires a deliberate migration/redeployment plan; it is not a simple settings toggle.
+**28 December 2026 handover**
+- The development handover records 127 repository migrations and a hosted synthetic-project ledger through `20261228013551`.
+- The latest recorded project inspection still identified `ap-northeast-1`; no Australian-region migration has been performed.
+- The connected organisation was last verified on the Supabase Free plan. Recheck the current plan, region, migration ledger and provider configuration before relying on this snapshot.
 
-The organisation is currently on the Supabase Free plan. Plan-dependent controls and production capabilities must be rechecked before launch. Leaked-password protection is not enabled and is unavailable on the current plan according to the current project review.
+**Data-residency and production warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change requires a deliberate migration/redeployment plan; it is not a simple settings toggle. The handover also records that independent backup destination/key custody, provider recovery, hosted malware scanning and real-firm browser verification remain incomplete. Treat the connected project as synthetic development infrastructure, not production hosting.
 
 ### Data and authorisation model
 
@@ -98,7 +104,7 @@ The organisation is currently on the Supabase Free plan. Plan-dependent controls
 - Upload finalisation and failed-upload cleanup must be verified against the underlying object state.
 - The current application upload limit is 50 MiB; this is an application limit, not a statement of total platform capacity.
 
-Known remaining work includes malware scanning/quarantine, OCR and content extraction, content indexing/full-text search, server-verified integrity checks, retention/legal-hold workflows, firm quotas and independent object backup/restore. Database backups alone do not prove that document objects can be restored.
+**Current implementation and remaining controls (28 December 2026):** the repository now contains a hosted matter-index pipeline, OCR/text extraction and hybrid text/vector retrieval for opted-in synthetic testing; these are distinct from the ordinary Document Centre upload path and do not establish complete firm-wide document ingestion. The managed-intake operator workflow has a durable ledger and hosted scan gate, with local ClamAV rehearsal and synthetic scale tests. Ordinary browser uploads still lack a persistent cross-reload queue and a verified hosted malware-scanning/quarantine gate. Independent off-site Storage backup, independent key custody, provider-level restore, retention/legal-hold workflows, production quotas and Australian-region deployment remain open. Database backups alone do not prove that document objects can be restored. See the dated handover and operational runbooks for exact test boundaries.
 
 See [ADR-001 — Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md) and the existing `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md`.
 
