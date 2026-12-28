@@ -5,7 +5,7 @@ export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 
   }
   const declared = response.headers.get("content-length");
   if (declared !== null) {
-    if (!/^(0|[1-9][0-9]*)$/.test(declared) || Number(declared) > maxBytes) {
+    if (!/^[0-9]+$/.test(declared) || Number(declared) > maxBytes) {
       throw new Error("OCR asset exceeds size limit");
     }
   }
