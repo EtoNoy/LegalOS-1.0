@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Browser recovery and practice record discovery
+
+Application commit `92623f9f1d63496753b87bdb58bce92aa6913f10`. See [browser recovery](operations/MANAGED-INTAKE.md#reload-protection-in-the-document-centre) and [discovery](MATTER-AI-HOSTED.md#practice-record-discovery). Changes include filing-recovery, DocumentsWorkspace, sign-out cleanup, global search, record and evidence components, search.functions, database and Chromium tests and CI. Check Actions on the following documentation commit.
+
+Applied `20261228070620_workspace_discovery.sql` to synthetic lxrairlqtdyfdoasuytw after local replay and hosted transaction rehearsal. No separate hosted staging available. Verified ledger, authenticated owner eight matches and anonymous denial after application. No Edge deployment or web publication. Local 1,116 tests, lint, typecheck, build, 128 migrations, 73 definer checks, staff finance and draft isolation, restricted matter and cross-firm rejection, restore drill and Chromium reload checks passed. The local 15,000-document fixture returned Batch 15000.pdf first in 2,059 ms for record discovery. This was a database fixture, not a hosted transfer.
+
+Next verify the signed-in web flow through interrupted Storage calls. Chromium exercised the recovery module with synthetic files, not a live filing. Interrupted creation requires review. Saved queues use a 12-hour tab key and 256 MiB limit. Search across business records is lexical with query expansion. Semantic search remains document-specific. Independent off-site backups, hosted scanner, browser quarantine and hosted 15,000-file verification remain outstanding.
+
 ## 28 December 2026 (Sydney) — Filing recovery and evidence access
 
 Application commit `ef603d93dbce73cd8b415415e456628067b756e4`. Changed DocumentsWorkspace, filing-queue, FirmEvidenceSearch, firm-evidence, search.functions and tests. Same-tab initial filing retries keep the version and digest after acknowledged transfer. If finalisation fails, only a matching available version counts as confirmed. Queue state resets on user or firm change. Navigation warnings do not persist files across reloads. Creation or byte transfer responses lost before acknowledgement and separate replacement-version uploads still need recovery work.

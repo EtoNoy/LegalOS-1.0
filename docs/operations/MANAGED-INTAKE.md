@@ -39,3 +39,15 @@ python3 -B scripts/intake/managed.py verify --db "$LEDGER" --expected 15000
 Use the actual planned count for smaller batches. Verification requires distinct published versions, checks the current matter and document before and after downloading each object, and compares length and SHA-256. Budget four GETs per item and full download egress. Verification stops on the first failure and restarts from the beginning. These are individual checks over time, not a simultaneous snapshot. Verify indexing separately.
 
 For a local rehearsal with clamd on PATH, run python3 -B scripts/intake/daemon_drill.py --count 15000. This creates a temporary daemon with only a harmless marker signature and bypasses the production freshness check. Storage and database requests are simulated. Never use the drill daemon to clear live files.
+
+## Reload protection in the Document Centre
+
+The browser filing queue is separate from managed intake. On a trusted device, select files and a filing destination, then choose **Save queue for reload** before uploading. Wait for the saved confirmation. This freezes the filing details and stores an encrypted copy of each file in IndexedDB. Select **Restore filing queue** in Documents after a reload, review the destination and choose **Resume filing**. No files are submitted during restoration. To change the destination, unlock the queue first. Pending versions remain bound to their original filing details.
+
+- One saved queue per signed-in account and firm in the tab. Maximum 256 MiB of source data, subject to available browser storage. Use smaller batches on memory-constrained devices. For large supervised jobs use the operator ledger.
+- Requires a secure browser context with Web Crypto, Web Locks, session storage and IndexedDB. Each packet uses AES-GCM with a random nonce and authenticated scope, queue, expiry and packet name. The tab's session storage holds the key. This does not protect against malicious same-origin scripts or another person using the open session. Browser session restoration or tab duplication can copy session storage.
+- The key is removed on sign-out, discard or successful completion. Access expires after 12 hours. Expired packets are swept when Documents opens. Storage eviction or closing the tab can prevent recovery. Keep originals until filing is confirmed.
+- Confirmed entries are skipped. Acknowledged uploads retain their version and digest, so confirmation can be retried. A partial transfer may restart. If creation or a Storage response was interrupted, check the register and upload status before removing protection or filing again. An uncertain creation is blocked from automatic replay.
+- This feature does not run in the background with the tab closed or add managed malware scanning to ordinary uploads.
+
+CI runs tests/browser/filing-reload.cjs using a locally served synthetic module in Chromium with all requests intercepted. It exercises storage and recovery without a hosted account.
