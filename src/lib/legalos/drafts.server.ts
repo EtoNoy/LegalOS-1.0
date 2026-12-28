@@ -93,7 +93,7 @@ export async function assist(client: Client, actor: string, q: Assist, signal: A
     if (error || !data) throw Error("Unavailable");
   };
   takeGenerationSlot(actor);
-  if (process.env.LEGALOS_AI_DISTRIBUTED_LIMITS === "1") {
+  if (process.env["LEGALOS_AI_DISTRIBUTED_LIMITS"] === "1") {
     const { data: allowed, error: limitError } = await api(client)
       .rpc("consume_matter_ai_generation_slot", {
         _firm: q.firmId,
