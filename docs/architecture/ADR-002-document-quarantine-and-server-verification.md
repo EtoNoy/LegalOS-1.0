@@ -1,6 +1,6 @@
 # Architecture decision: document upload quarantine and server-side verification
 
-**Status:** Proposed implementation contract — not yet implemented  
+**Status:** Partial implementation for [managed intake](../operations/MANAGED-INTAKE.md) only. Browser enforcement and live scanner verification remain open.
 **Date:** 18 December 2026  
 **Scope:** Legal document ingestion, malware scanning, integrity verification and availability
 

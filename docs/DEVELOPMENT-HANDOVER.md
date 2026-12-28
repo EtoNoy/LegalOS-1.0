@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Managed import pilot and recovery replicas
+
+Application commit `7e4d976cf52a9ca6146af35070680308344ec8c2`. See [managed intake](operations/MANAGED-INTAKE.md), [replica transport](operations/BACKUP-AND-RESTORE.md#verified-replica-transport) and the roadmap. Applied `20261228013551_managed_intake.sql` to synthetic lxrairlqtdyfdoasuytw after a rollback rehearsal. Rechecked ledger, owner preparation, retry identity and authenticated verdict denial after application. Both hosted fixtures rolled back. No separate staging, Edge changes, web publication or provider configuration.
+
+Passed local 127-migration replay, 72 definer checks, managed release and revocation checks, 7 operator and scanner tests with mocked transport, 11 recovery tests and a cold restore with local rclone readback. Planned 15,000 tiny synthetic files locally. Separate local 15,000-document fixture took 26.98 seconds including setup, 443 ms publication and 1,021 ms for two searches. Check Actions on this documentation commit for final application results.
+
+Next run the pilot with real Storage transport, isolated ClamAV, harmless synthetic test signatures and verified limits. Measure scan backlog against cleanup deadlines. Confirm independent backup destination, custody, retention, schedule and full recovery. Ordinary uploads still use browser checks. Search cues use explicit English wording on returned excerpts only. Denials remain visible and role order breaks coverage ties. No identity resolution, whole-record search or signed-in browser verification in this pass.
+
 ## 28 December 2026 (Sydney) — Encrypted recovery, bulk filing and firm evidence search
 
 Application commit `862a0bd53b63bed0193f504cfd9e3309d6977d06`. Check GitHub Actions on the following documentation commit. Changed the archive utility and restore drill, Document Centre and filing queue, global workspace search, AI server functions, matter-index, database tests and CI. See [recovery](operations/BACKUP-AND-RESTORE.md) and [firm evidence search](MATTER-AI-HOSTED.md#firm-evidence-search).

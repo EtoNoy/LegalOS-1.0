@@ -214,3 +214,13 @@ Seal requires the strict verifier to pass first. Open publishes a new plaintext 
 Run `bash tests/database/restore-drill.sh` with the database suite prerequisites. CI replays migrations, freezes a synthetic cluster and two document revisions and seals a combined archive. It tests unexpected bytes, links, overwrite attempts, a wrong key and truncation before restarting the recovered cluster. It checks owner visibility, denial for a restricted solicitor, another firm's owner and a suspended member, plus wrong bytes, wrong version and a stale current pointer.
 
 Before any live rollout, agree the approved region, independently protected backup destination, backup schedule, immutable retention period, key recovery process, alert contacts and recovery objectives. Rehearse provider loss and measure actual data loss and restoration time. No automated off-site backup is enabled by this drill.
+
+## Verified replica transport
+
+After each successful frozen export, run the following under a dedicated backup identity with rclone configured for an approved independent destination. Use a private 0700 spool and the archive key format above.
+
+```sh
+bash scripts/recovery/replicate.sh "$KEY_FILE" "$FROZEN_EXPORT" "$SPOOL" vault:legalos/recovery
+```
+
+The job serialises on the spool, seals locally, uploads to a unique object and reads the entire ciphertext back before writing a local .verified receipt. Alert on failure, overdue receipts or low spool space. Budget for readback costs. Preserve unsuccessful attempts for investigation. Enforce independent retention and object locking at the destination. The client immutable flag alone cannot prevent deletion by other credentials. Test recovery with independently held keys. CI exercises a disposable local rclone alias. No schedule, provider destination or retention policy is active from this code alone.
