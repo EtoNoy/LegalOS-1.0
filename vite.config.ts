@@ -8,43 +8,57 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
+import {
+  replaceGeneratedSupabaseConfig,
+  validateSupabaseTarget,
+} from "./scripts/supabase-target";
+
+let resolvedCommand: "serve" | "build" = "serve";
+let resolvedEnv: Record<string, string | undefined> = {};
 
 export default defineConfig({
   vite: {
     plugins: [
       {
-        name: "legalos-isolated-supabase",
-        apply: "serve",
+        name: "legalos-supabase-target",
         enforce: "pre",
+        config(_config, env) {
+          resolvedCommand = env.command;
+          resolvedEnv = {
+            ...loadEnv(env.mode, process.cwd(), ""),
+            ...process.env,
+          };
+        },
         transform(code, id) {
-          if (
-            !id.endsWith("/src/integrations/supabase/client.ts") ||
-            process.env["LEGALOS_LOCAL_DEV"] !== "1"
-          )
-            return;
-          if (
-            !code.includes('export const SUPABASE_URL = "') ||
-            !code.includes('export const SUPABASE_PUBLISHABLE_KEY = "')
-          )
-            throw Error("Generated Supabase configuration changed. Refusing hosted fallback.");
-          const url = process.env["SUPABASE_URL"] ?? "";
-          const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "";
-          if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !key || key.startsWith("sb_secret_"))
-            throw Error("Specify the local Supabase URL and anon key");
-          if (
-            !key.startsWith("sb_publishable_") &&
-            JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString()).role !== "anon"
-          )
-            throw Error("Only publishable keys are allowed");
-          return code
-            .replace(
-              /export const SUPABASE_URL = "[^"]+";/,
-              "export const SUPABASE_URL = " + JSON.stringify(url) + ";",
-            )
-            .replace(
-              /export const SUPABASE_PUBLISHABLE_KEY = "[^"]+";/,
-              "export const SUPABASE_PUBLISHABLE_KEY = " + JSON.stringify(key) + ";",
+          if (!id.endsWith("/src/integrations/supabase/client.ts")) return;
+
+          const localDev =
+            resolvedCommand === "serve" && resolvedEnv["LEGALOS_LOCAL_DEV"] === "1";
+          const hasPreviewTarget = Boolean(
+            resolvedEnv["VITE_SUPABASE_URL"] ||
+              resolvedEnv["VITE_SUPABASE_PUBLISHABLE_KEY"],
+          );
+
+          // An unconfigured dev server remains on the generated synthetic target.
+          // Every build, and every explicitly configured preview, must provide a target.
+          if (resolvedCommand === "serve" && !localDev && !hasPreviewTarget) return;
+
+          const url = localDev
+            ? resolvedEnv["SUPABASE_URL"]
+            : resolvedEnv["VITE_SUPABASE_URL"];
+          const key = localDev
+            ? resolvedEnv["SUPABASE_PUBLISHABLE_KEY"]
+            : resolvedEnv["VITE_SUPABASE_PUBLISHABLE_KEY"];
+
+          if (!url || !key) {
+            throw new Error(
+              "Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for builds/previews, or loopback SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY with LEGALOS_LOCAL_DEV=1.",
             );
+          }
+
+          validateSupabaseTarget({ url, key, local: localDev });
+          return replaceGeneratedSupabaseConfig(code, url, key);
         },
       },
     ],

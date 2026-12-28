@@ -35,7 +35,16 @@ jobs:
         run: bun run lint
 
       - name: Build production application
+        env:
+          VITE_SUPABASE_URL: https://ci-legalos.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
         run: bun run build
+
+      - name: Verify production bundle uses configured Supabase target
+        env:
+          VITE_SUPABASE_URL: https://ci-legalos.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
+        run: node scripts/assert-supabase-build-target.mjs
 
       - name: Type-check TypeScript
         run: bun x tsc --noEmit
