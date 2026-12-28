@@ -61,6 +61,16 @@ it("recovers lost confirmation only for the matching published digest", async ()
   await expect(
     confirmFiling("a", commit, async () => ({ status: "uploading", content_sha256: null })),
   ).rejects.toThrow("connection lost");
+  await expect(
+    confirmFiling("a", commit, async () => {
+      throw Error("sensitive database detail");
+    }),
+  ).rejects.toThrow("Could not confirm this version");
+  await expect(
+    confirmFiling("a", commit, async () => {
+      throw Error("sensitive database detail");
+    }),
+  ).rejects.not.toThrow("sensitive database detail");
   await confirmFiling(
     "a",
     async () => {},
