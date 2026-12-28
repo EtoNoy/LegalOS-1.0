@@ -75,7 +75,8 @@ class Intake(unittest.TestCase):
         record = dict(self.job, status='uploading', version='one', present=False,
                       recorded=False, scan='pending', attempts=0)
         api.rpc.side_effect = [record, OSError(), dict(record, present=True), None,
-                               dict(record, present=True, recorded=True, scan='clean'), None]
+                               dict(record, present=True, recorded=True, scan='clean'),
+                               {'id': 'one', 'status': 'available'}]
         for expected in ['retry', 'waiting', 'filed']:
             m.run(self.db, 1, lambda _: api)
             self.assertEqual(self.states()['proof.txt'], expected)
@@ -84,6 +85,21 @@ class Intake(unittest.TestCase):
         self.assertEqual(calls[0], calls[2])
         self.assertEqual(calls[0], calls[4])
         self.assertEqual(calls[-1].args, ('finalize_document_version',))
+
+    def test_finalisation_must_confirm_the_expected_available_version(self):
+        self.plan()
+        api = Mock()
+        record = dict(self.job, status='uploading', version='one', present=True,
+                      recorded=True, scan='clean', attempts=1)
+        api.rpc.return_value = record
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+        self.assertEqual(api.rpc.call_args.args, ('finalize_document_version',))
+
+        # A lost response can be reconciled safely on the next prepare call.
+        api.rpc.return_value = dict(record, status='available')
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'filed')
 
     def test_change(self):
         (self.root/'bad.txt').symlink_to(self.path)
