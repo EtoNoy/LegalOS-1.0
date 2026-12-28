@@ -105,3 +105,40 @@ Deno.test("rejects non-success OCR responses and releases their bodies", async (
   }
   assert(cancelled, "Unsuccessful response body must be cancelled");
 });
+
+
+Deno.test("shares concurrent OCR runtime asset loads within an isolate", async () => {
+  let calls = 0;
+  const asset = new Uint8Array([1, 2, 3]);
+  const load = createCachedAssetLoader(async () => {
+    calls += 1;
+    await Promise.resolve();
+    return asset;
+  });
+  const [first, second] = await Promise.all([load(), load()]);
+  assert(calls === 1, "Concurrent callers should share one underlying load");
+  assert(first === asset && second === asset, "Callers should receive the cached asset value");
+  assert(await load() === asset, "Later callers should reuse the successful result");
+  assert(calls === 1, "A successful asset should only load once per isolate");
+});
+
+Deno.test("retries OCR runtime asset loading after a failed attempt", async () => {
+  let calls = 0;
+  const load = createCachedAssetLoader(async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("synthetic CDN failure");
+    return new Uint8Array([9]);
+  });
+  let rejected = false;
+  try {
+    await load();
+  } catch (error) {
+    rejected = error instanceof Error && error.message === "synthetic CDN failure";
+  }
+  assert(rejected, "The initial asset-loading failure should propagate");
+  const recovered = await load();
+  assert(recovered[0] === 9, "A later call should be able to recover");
+  assert(calls === 2, "A failed promise must not poison the cache");
+  await load();
+  assert(calls === 2, "The recovered asset should then be cached");
+});
