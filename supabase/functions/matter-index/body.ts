@@ -26,3 +26,13 @@ export async function readJsonBody(request: Request, maxBytes = 4096): Promise<u
   }
   return JSON.parse(new TextDecoder().decode(bytes));
 }
+
+
+/** Release an unread request stream when rejecting from headers before parsing. */
+export async function cancelRequestBody(request: Request): Promise<void> {
+  try {
+    await request.body?.cancel();
+  } catch {
+    // The runtime may already have closed or locked the stream.
+  }
+}

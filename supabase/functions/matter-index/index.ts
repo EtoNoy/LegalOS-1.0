@@ -2,7 +2,7 @@ import { textSegment, windowBatch, passages, Unsupported } from "./passages.ts";
 import { readPdf, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
-import { readJsonBody } from "./body.ts";
+import { cancelRequestBody, readJsonBody } from "./body.ts";
 
 declare const Supabase: {
   ai: {
@@ -156,9 +156,19 @@ async function work(ticket: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return reply({}, 400);
+  if (req.method !== "POST") {
+    await cancelRequestBody(req);
+    return reply({}, 400);
+  }
   const declaredLength = req.headers.get("content-length");
-  if (declaredLength && Number(declaredLength) > 4096) return reply({}, 400);
+  if (declaredLength !== null) {
+    const validLength = /^\d+$/.test(declaredLength);
+    const length = Number(declaredLength);
+    if (!validLength || !Number.isSafeInteger(length) || length > 4096) {
+      await cancelRequestBody(req);
+      return reply({}, 400);
+    }
+  }
   let parsed: unknown;
   try {
     parsed = await readJsonBody(req, 4096);
