@@ -54,7 +54,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Keep shared coding instructions in `AGENTS.md`.
 - [x] Add a Claude Code entry point that imports the same instructions.
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
-- [ ] Reconcile the four latest repository-only migrations (`20261228170000`–`20261228200000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 131.
+- [ ] Reconcile the five latest repository-only migrations (`20261228170000`–`20261228210000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 132.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
