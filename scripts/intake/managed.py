@@ -197,7 +197,14 @@ def step(api, root, firm, matter, row):
     if not record["recorded"]:
         api.rpc("record_document_version_checksum", _firm_id=firm, _version_id=version, _content_sha256=digest)
     if record["scan"] == "clean":
-        api.rpc("finalize_document_version", _firm_id=firm, _version_id=version)
+        finalized = api.rpc("finalize_document_version", _firm_id=firm, _version_id=version)
+        # PostgREST returns the finalised composite row. Never mark the local
+        # ledger as filed merely because the RPC call did not raise an error.
+        require(
+            isinstance(finalized, dict)
+            and finalized.get("id") == version
+            and finalized.get("status") == "available"
+        )
         return "filed", version
     if record["attempts"] >= 3 and record["scan"] == "error":
         return "blocked", version
