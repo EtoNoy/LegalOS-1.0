@@ -5,14 +5,14 @@ export function pageFocus(question: string) {
   const pages = new Set<number>();
   const normalized = question.replace(/(\d),(?=\d{3}\b)/g, "$1");
   for (const match of normalized.matchAll(
-    /\b(?:pages?|pp?\.)\s*#?\s*(\d+(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|to|through|vs\.?|versus)\s+|\s*[-–]\s*)\d+)*)/gi,
+    /\b(?:pages?|pp?\.)\s*#?\s*(\d+(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|to|through|vs\.?|versus)\s+|\s*[-–—]\s*)\d+)*)/gi,
   )) {
     const terms = match[1]!.split(/(\D+)/);
     let previous = 0;
     for (let i = 0; i < terms.length; i += 2) {
       const n = Number(terms[i]);
       if (n < 1 || n > 8000) return { pages: [...pages], overflow: true };
-      const range = i > 0 && /to|through|[-–]/i.test(terms[i - 1]!);
+      const range = i > 0 && /to|through|[-–—]/i.test(terms[i - 1]!);
       if (range && n < previous) return { pages: [...pages], overflow: true };
       for (let p = range ? previous + 1 : n; p <= n; p++) {
         if (pages.size === 4 && !pages.has(p)) return { pages: [...pages], overflow: true };
@@ -24,20 +24,77 @@ export function pageFocus(question: string) {
   return { pages: [...pages], overflow: false };
 }
 
+// Resolve only explicit references in the recent user questions. An unrelated
+// turn breaks the chain. Never use generated answers as a source of page IDs.
+export function resolvePageFocus(question: string, previous: string[]) {
+  let prior: number[] = [];
+  let unresolved = false;
+  const current = pageFocus(question);
+  if (current.overflow) return { ...current, unresolved: false };
+  for (const turn of [...previous.slice(-3), question]) {
+    const explicit = pageFocus(turn);
+    const same = /\b(those pages|these pages|that page|the same pages?)\b/i.exec(turn);
+    const moves = [
+      ...turn.matchAll(
+        /\b(next|previous|preceding|following)\s+(?:(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+)?(pages?)\b/gi,
+      ),
+    ];
+    // “The following pages 2 and 3” provides its own numbers.
+    if (explicit.pages.length && /\bfollowing pages?\s*#?\s*\d/i.test(turn) && moves.length === 1)
+      moves.length = 0;
+    unresolved = !!same || !!moves.length;
+    if (explicit.overflow) {
+      prior = [];
+      continue;
+    }
+    if (!same && !moves.length) {
+      prior = explicit.pages;
+      continue;
+    }
+    const move = moves[0];
+    if (
+      !prior.length ||
+      moves.length > 1 ||
+      (same && /page$/i.test(same[0]) && prior.length !== 1) ||
+      (move && explicit.pages.length)
+    ) {
+      prior = [];
+      continue;
+    }
+    const pages = new Set(same ? prior : []);
+    for (const page of explicit.pages) pages.add(page);
+    if (move) {
+      const count = move[2]?.toLowerCase();
+      const words = ["", "one", "two", "three", "four"];
+      const size = count
+        ? words.includes(count)
+          ? words.indexOf(count)
+          : Number(count)
+        : move[3]?.toLowerCase() === "page"
+          ? 1
+          : 0;
+      if (!Number.isInteger(size) || size < 1 || size > 4) {
+        prior = [];
+        continue;
+      }
+      const start = /next|following/i.test(move[1]!)
+        ? Math.max(...prior) + 1
+        : Math.min(...prior) - size;
+      for (let i = 0; i < size; i++) pages.add(start + i);
+    }
+    prior = pages.size <= 4 && [...pages].every((n) => n >= 1 && n <= 8000) ? [...pages] : [];
+  }
+  return { pages: prior, overflow: false, unresolved: unresolved && !prior.length };
+}
+
 export async function caseSearch(
   question: string,
   retrieval: string,
   previous: string[],
   lookup: (term: string) => Promise<Passage[]>,
 ) {
-  const current = pageFocus(question);
-  const focus =
-    !current.pages.length &&
-    !current.overflow &&
-    /\b(those pages|these pages|that page|the same pages?)\b/i.test(question)
-      ? pageFocus(previous.at(-1) ?? "")
-      : current;
-  const targeted = focus.pages.length > 0 || focus.overflow;
+  const focus = resolvePageFocus(question, previous);
+  const targeted = focus.pages.length > 0 || focus.overflow || focus.unresolved;
   const anchors = Array.from(
     question.matchAll(/["“]([^"”]{3,90})["”]|\b([a-z]{1,10}[-/]?\d{2,}(?:[-/]\d+)*)\b/gi),
     (m) => m[1] ?? m[2]!,
@@ -99,6 +156,7 @@ export async function caseSearch(
   return {
     passages: [...selected.values()],
     focus: focus.pages,
+    unresolved: focus.unresolved,
     overflow: focus.overflow,
     missing,
     passes: terms.length,

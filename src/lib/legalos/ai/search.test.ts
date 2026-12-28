@@ -417,6 +417,12 @@ it("requires all requested pages in a reviewed answer and refuses missing pages"
     expect((await f.query(question, true, preview.evidenceId)).cited).toEqual(["S1", "S2"]);
     const follow = await f.query("How do those pages differ?", false, undefined, [question]);
     expect(follow.searchPlan?.pages).toEqual([1, 8000]);
+    const next = await f.query("Check the next two pages", false, undefined, ["Read page 3997"]);
+    expect(next.searchPlan?.pages).toEqual([3998, 3999]);
+    const unclear = await f.query("Review that page", false, undefined, [question]);
+    expect(unclear.searchPlan).toMatchObject({ unresolved: true, passes: 0 });
+    expect(unclear.enabled).toBe(false);
+    expect(unclear.passages).toEqual([]);
     const gap = await f.query("Compare pages 1, 4000 and 8000", false);
     expect(gap.searchPlan?.missing).toEqual([4000]);
     expect(gap.enabled).toBe(false);

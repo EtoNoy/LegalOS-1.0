@@ -71,3 +71,49 @@ it("searches case briefings for chronology, disputes and obligations within the 
   expect(sent).toHaveLength(4);
   expect(sent.join(" ")).toMatch(/chronology.*disputed.*obligations/);
 });
+
+it.each([
+  ["Read page 50", "What about the next two pages?", [51, 52]],
+  ["See pages 50—51", "Read the previous 3 pages", [47, 48, 49]],
+  ["See page 1", "Compare that page with page 8,000", [1, 8000]],
+  ["See page 1", "Compare that page with the next page", [1, 2]],
+  ["See page 200", "Read the following pages 17 and 19", [17, 19]],
+] as const)("resolves %s followed by %s", async (prior, question, pages) => {
+  const lookedUp: string[] = [];
+  const plan = await caseSearch(question, question, [prior], async (term) => {
+    lookedUp.push(term);
+    return [];
+  });
+  expect(plan.focus).toEqual(pages);
+  expect(plan.missing).toEqual(pages);
+  expect(lookedUp).toEqual(pages.map((n) => "page " + n));
+});
+
+it("continues a bounded page conversation across three prior user turns", async () => {
+  const plan = await caseSearch(
+    "And the next page?",
+    "",
+    ["See page 7997", "Read the next page", "What does that page say?"],
+    async () => [],
+  );
+  expect(plan.focus).toEqual([7999]);
+});
+
+it.each([
+  ["Next page", ["Page 8000"]],
+  ["The previous page", ["Page 1"]],
+  ["That page", ["Pages 1 and 3"]],
+  ["Check the same page", ["Page 17", "Who attended court?"]],
+  ["Read the next 5 pages", ["Page 2"]],
+  ["The next pages", ["Page 2"]],
+  ["Compare those pages with page 7", ["Pages 1–4"]],
+  ["Read the next page", []],
+] as [string, string[]][])(
+  "does not silently broaden an ambiguous question %s",
+  async (question, prior) => {
+    const plan = await caseSearch(question, question, prior, async () => {
+      throw Error("Unexpected lookup");
+    });
+    expect(plan).toMatchObject({ targeted: true, unresolved: true, passes: 0, passages: [] });
+  },
+);

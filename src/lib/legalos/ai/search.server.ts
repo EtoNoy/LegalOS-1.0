@@ -106,7 +106,7 @@ export async function search(client: Client, userId: string, input: Request, sig
       : null;
     const indexed = review?.passages ?? [];
     const useIndex = indexed.length > 0 || !!review?.targeted;
-    const missingPages = !!review?.missing.length || !!review?.overflow;
+    const missingPages = !!review?.missing.length || !!review?.overflow || !!review?.unresolved;
     const docs = await client
       .from("documents")
       .select("id,name,current_version_id")
@@ -387,6 +387,7 @@ export async function search(client: Client, userId: string, input: Request, sig
           ? {
               pages: review.focus,
               missing: review.missing,
+              unresolved: review.unresolved,
               overflow: review.overflow,
               passes: review.passes,
             }

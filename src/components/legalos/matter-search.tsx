@@ -445,6 +445,12 @@ function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: s
                   original before drawing conclusions.
                 </p>
               )}
+              {result.searchPlan.unresolved && (
+                <p role="alert">
+                  I couldn’t identify the pages from this conversation. Include the physical PDF
+                  numbers, for example “Compare pages 42 and 43”.
+                </p>
+              )}
               {result.searchPlan.overflow && (
                 <p role="alert">
                   Ask for up to four pages between 1 and 8,000. This request could only be reviewed
