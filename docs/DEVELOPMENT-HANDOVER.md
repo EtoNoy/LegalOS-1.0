@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Encrypted recovery, bulk filing and firm evidence search
+
+Application commit `862a0bd53b63bed0193f504cfd9e3309d6977d06`. Check GitHub Actions on the following documentation commit. Changed the archive utility and restore drill, Document Centre and filing queue, global workspace search, AI server functions, matter-index, database tests and CI. See [recovery](operations/BACKUP-AND-RESTORE.md) and [firm evidence search](MATTER-AI-HOSTED.md#firm-evidence-search).
+
+Applied `20261228003930_firm_evidence_search.sql` on synthetic lxrairlqtdyfdoasuytw after local replay and a rolled-back hosted rehearsal. No separate hosted staging used. Verified timestamp, anonymous denial, authenticated grant, owner result, receipt and non-member rejection. Deployed JWT-verified v15 and compared all six files. No production backup, real client data or web publishing. Signed-in browser and live semantic ranking for the vague incident example remain unverified.
+
+Passed 1,107 application tests, 11 offline verifier tests, lint, TypeScript, Deno, build, 126 migrations, 69 definer checks and encrypted cold restore with wrong-key, truncation, mismatched inventory, symlink, role and revision controls. An early parallel run exhausted local scratch space. Stopped the superseded fixture and repeated the checks separately. Local 15,000-document fixture took 27.3 seconds including setup, with 407 ms for publication and 978 ms for two searches together. One synthetic excerpt per file, no Storage calls. A separate test processed 15,000 mock file entries. Browser queue state still requires the tab to remain open.
+
+Next agree region, backup destination, independent key custody and restore objectives. Add quarantine, persistent import manifests, real transfer benchmarks and labelled evidence retrieval tests including role reversal, denials, OCR and unavailable files. Keep synthetic-only until release controls pass.
+
 ## 27 December 2026 (Sydney) — Segmented processing and conversational case search
 
 Application commit `ab18ecaae865d608ca54e9391ea9ec362526825f`. Check Actions on the following documentation commit. Updated matter-index extraction, batching and query handling, case-search, indexed search, grounding, search service, Matter AI interface, test fixtures and database regression suite. See [operations](MATTER-AI-HOSTED.md#conversational-case-search).

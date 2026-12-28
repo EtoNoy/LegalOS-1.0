@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 14), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 15), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 
@@ -18,6 +18,15 @@ The hosted database has these forward migrations.
 | 20261227124005 | Durable PDF progress, gap list, adaptive retries and independent text retrieval |
 | 20261227124213 | Exact cosine ranking within accessible documents |
 | 20261227125211 | Job-scoped PDF segments, bounded immediate dispatch and physical page retrieval |
+| 20261228003930 | Firm evidence search and document-specific graph publication |
+
+## Firm evidence search
+
+In a configured synthetic firm, an owner or solicitor can use the global search field and choose **Search inside documents**. Requires LEGALOS_HOSTED_INDEX=1 and LEGALOS_AI_TEST_FIRM on the web server plus an opted-in firm. Ordinary record searches now use POST. The explicit search sends the question to the authenticated worker for embedding. Results combine full-text candidates and vector similarity across current, ready, accessible matter documents. The database checks the final versions again and records per-matter access receipts. Restricted, pending, failed and unfiled files can be absent.
+
+The menu displays up to 12 excerpts, with original document references, version, page or ordinal, and OCR warnings. The browser opens a document by ID. Check its version before relying on the quote. Informal relationship, contact and child-related terms can be expanded and reordered by clue overlap. These matches do not identify the client or establish who struck whom. Compare the actual accounts. No external generation or cross-matter chat is involved.
+
+Run `LEGALOS_SCALE_TEST=1 bash tests/database/run.sh` locally. Fixture setup creates 15,000 documents with one synthetic revision and one excerpt each. It checks a distinctive passage in the final document and absence for unrelated terms. Separate tests check suspension, ethical walls and current versions. This does not measure real uploads, rich documents, model recall or simultaneous users.
 
 ## How it works
 

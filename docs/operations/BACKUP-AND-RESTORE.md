@@ -1,6 +1,6 @@
 # LegalOS Backup and Restore Runbook
 
-**Status:** operational checklist with a local object verifier. No automated backup job or successful restore drill has been configured or verified.
+**Status:** Encrypted local synthetic drill verified. Independent hosted backup, key custody, retention, provider restoration and recovery objectives remain open.
 
 ## 1. Why this is a release requirement
 
@@ -198,8 +198,19 @@ python3 -B scripts/recovery/verify_restore.py "$MANIFEST" "$RESTORED_LEGAL_DOCUM
 
 The strict check rejects missing pointers, conflicting entries, references outside the document’s available versions and an unexpected earlier revision. A mismatch is counted per affected object row. Older manifests without pointers still work without the flag but cannot verify intended revision selection. Documents without objects require a separate document-level inventory.
 
-### Rehearse with synthetic records
+### Encrypted offline export and recovery rehearsal
 
-Run `bash tests/database/restore-drill.sh` with the same prerequisites as the database suite. It creates a private Unix-socket cluster, replays migrations and writes two synthetic version files. After a clean shutdown it copies database and bucket separately, starts the restored cluster in a new directory, checks the current revision and invokes the strict verifier. The drill changes a restored file without changing its size, substitutes an unrelated version ID in the catalog, then points the catalog at the earlier valid revision. Each negative control must fail before a final clean check passes.
+Use Linux, Bash, GNU coreutils, tar, GnuPG with gpg-agent, Python 3.11+ and OpenSSL. Work in a private, isolated environment on encrypted storage. Only use a frozen, trusted export from a single recovery point. This tool does not connect to the provider, obtain credentials or snapshot a running database.
 
-This rehearsal uses local filesystem copies and synthetic Supabase contracts. It does not establish provider recovery, independent manifest authenticity, encryption, point-in-time recovery, regional residency or recovery time objectives.
+Prepare a directory with database/ containing a non-empty, consistent database backup, bucket/ containing the exact object tree, inventory.jsonl containing independently authenticated expected hashes and current pointers, and catalog.jsonl exported with restored_catalog.sql. Confirm origin and recovery timestamp separately. Reject links, unexpected files and unverifiable transfers. Use a separate high-entropy key from a secret manager, owned by the operator with mode 0400 or 0600 and formatted as 64 lowercase hexadecimal characters followed by a newline. Never commit it or store it alongside the backup. The drill generates an ephemeral test key.
+
+```sh
+bash scripts/recovery/archive.sh seal "$KEY_FILE" "$FROZEN_EXPORT" "$NEW_BACKUP"
+bash scripts/recovery/archive.sh open "$KEY_FILE" "$NEW_BACKUP" "$NEW_PRIVATE_TAR"
+```
+
+Seal requires the strict verifier to pass first. Open publishes a new plaintext tar only after successful decryption, integrity verification and tar listing. Neither command overwrites its output. Only unpack trusted archives inside an isolated recovery environment with outbound integrations disabled. Restore the database separately, regenerate the catalog and rerun the strict verifier against an independently held manifest. Treat failed or interrupted runs as sensitive and inspect private temporary storage before reuse. Encryption alone cannot establish freshness, authenticity of the original inventory or that a database actually restores.
+
+Run `bash tests/database/restore-drill.sh` with the database suite prerequisites. CI replays migrations, freezes a synthetic cluster and two document revisions and seals a combined archive. It tests unexpected bytes, links, overwrite attempts, a wrong key and truncation before restarting the recovered cluster. It checks owner visibility, denial for a restricted solicitor, another firm's owner and a suspended member, plus wrong bytes, wrong version and a stale current pointer.
+
+Before any live rollout, agree the approved region, independently protected backup destination, backup schedule, immutable retention period, key recovery process, alert contacts and recovery objectives. Rehearse provider loss and measure actual data loss and restoration time. No automated off-site backup is enabled by this drill.

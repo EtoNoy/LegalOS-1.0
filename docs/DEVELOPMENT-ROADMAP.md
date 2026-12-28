@@ -1,10 +1,16 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 27 December 2026
+**Last reviewed:** 28 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
 > This roadmap is a prioritised delivery plan, not a promise of dates. Check the code and live environment before marking any item complete. Do not repeat work that is already implemented.
+
+## Production work in progress
+
+1. **Infrastructure and security.** [Encrypted synthetic recovery](operations/BACKUP-AND-RESTORE.md#encrypted-offline-export-and-recovery-rehearsal) now checks database, files, pointers and restricted access. Next agree residency and independent key custody, schedule protected off-site copies, test actual provider recovery and add quarantine before document release.
+2. **Bulk processing.** The filing queue pages 25 rows, retains distinct same-metadata files and waits for active uploads before pausing. CI exercises 15,000 synthetic records and separately tests the queue. Next implement durable import sessions, folder mapping, exception review, overnight processing and reconciliation of a 15,000-file Storage transfer.
+3. **[Firm evidence search](MATTER-AI-HOSTED.md#firm-evidence-search).** Explicit global document content search combines semantic and text candidates. Next benchmark vague witness descriptions with reversed roles and denials, resolve client relationships against verified parties and test permission changes during searches. Extend to other authorised record types with separate tools and audit controls.
 
 ## Matter AI delivery order
 
