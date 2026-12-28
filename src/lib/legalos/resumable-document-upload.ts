@@ -153,18 +153,32 @@ async function createUploadUrl(
   return uploadUrl;
 }
 
-async function getUploadOffset(url: string, accessToken: string): Promise<number | null> {
+export function parseResumableUploadOffset(header: string | null, fileSize: number): number {
+  // TUS Upload-Offset is a required non-negative decimal integer. Number(null)
+  // and Number('') both return zero, so validate the wire representation first.
+  if (
+    !Number.isSafeInteger(fileSize) ||
+    fileSize < 0 ||
+    header === null ||
+    !/^(0|[1-9]\\d*)$/.test(header)
+  ) {
+    throw new PermanentUploadError('Secure storage returned an invalid upload position.');
+  }
+  const offset = Number(header);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > fileSize) {
+    throw new PermanentUploadError('Secure storage returned an invalid upload position.');
+  }
+  return offset;
+}
+
+async function getUploadOffset(url: string, accessToken: string, fileSize: number): Promise<number | null> {
   const response = await fetch(url, {
     method: 'HEAD',
     headers: resumableHeaders(accessToken),
   });
   if (response.status === 404 || response.status === 410) return null;
   if (!response.ok) throw new Error('The saved upload could not be resumed (HTTP ' + response.status + ').');
-  const offset = Number(response.headers.get('Upload-Offset'));
-  if (!Number.isSafeInteger(offset) || offset < 0) {
-    throw new PermanentUploadError('Secure storage returned an invalid upload position.');
-  }
-  return offset;
+  return parseResumableUploadOffset(response.headers.get('Upload-Offset'), fileSize);
 }
 
 export function isExpiredResumableUploadStatus(status: number): boolean {
@@ -220,7 +234,7 @@ export async function uploadLegalDocument(
   let expiredSessionRecreated = false;
 
   if (uploadUrl) {
-    const savedOffset = await getUploadOffset(uploadUrl, accessToken);
+    const savedOffset = await getUploadOffset(uploadUrl, accessToken, file.size);
     if (savedOffset === null) {
       clearSavedUpload(fingerprint);
       uploadUrl = null;
@@ -258,9 +272,9 @@ export async function uploadLegalDocument(
         });
 
         if (response.status === 204) {
-          const nextOffset = Number(response.headers.get('Upload-Offset'));
-          if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > file.size) {
-            throw new Error('Secure storage returned an invalid upload position.');
+          const nextOffset = parseResumableUploadOffset(response.headers.get('Upload-Offset'), file.size);
+          if (nextOffset <= offset) {
+            throw new PermanentUploadError('Secure storage returned an invalid upload position.');
           }
           offset = nextOffset;
           saveUpload(fingerprint, uploadUrl);
@@ -286,7 +300,7 @@ export async function uploadLegalDocument(
         }
 
         if (response.status === 409 || response.status >= 500 || response.status === 429) {
-          const currentOffset = await getUploadOffset(uploadUrl, accessToken);
+          const currentOffset = await getUploadOffset(uploadUrl, accessToken, file.size);
           if (currentOffset === null) {
             clearSavedUpload(fingerprint);
             throw new Error('The resumable upload expired. Start the upload again.');
@@ -304,7 +318,7 @@ export async function uploadLegalDocument(
         if (uploadError instanceof PermanentUploadError) throw uploadError;
         if (attempt === RETRY_DELAYS.length - 1) break;
         try {
-          const resumedOffset = await getUploadOffset(uploadUrl, accessToken);
+          const resumedOffset = await getUploadOffset(uploadUrl, accessToken, file.size);
           if (resumedOffset === null) {
             clearSavedUpload(fingerprint);
             throw new Error('The resumable upload expired. Start the upload again.');
