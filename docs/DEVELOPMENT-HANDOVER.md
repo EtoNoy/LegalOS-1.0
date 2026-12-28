@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Filing recovery and evidence access
+
+Application commit `ef603d93dbce73cd8b415415e456628067b756e4`. Changed DocumentsWorkspace, filing-queue, FirmEvidenceSearch, firm-evidence, search.functions and tests. Same-tab initial filing retries keep the version and digest after acknowledged transfer. If finalisation fails, only a matching available version counts as confirmed. Queue state resets on user or firm change. Navigation warnings do not persist files across reloads. Creation or byte transfer responses lost before acknowledgement and separate replacement-version uploads still need recovery work.
+
+Search now rechecks caller-visible document IDs, current versions, matter links and firm role after retrieval. Tests simulate permission changes. Local 1,113 tests, lint, TypeScript and production build passed. Check GitHub Actions on the documentation commit. Synthetic hosted lxrairlqtdyfdoasuytw still at 20261228013551, zero pending uploads and managed records on inspection. Authenticated owner SQL rehearsal using a fixed vector matched all 12 results to current records and rolled back. No migrations, web publication, hosted transfer or signed-in browser test.
+
+Next verify browser interruption and role change with two synthetic sessions. Keep independent backup provisioning, real scanner operation, hosted transfer and durable browser intake open. See [roadmap](DEVELOPMENT-ROADMAP.md) and [search](MATTER-AI-HOSTED.md#firm-evidence-search).
+
 ## 28 December 2026 (Sydney) — Replica monitoring and scanner rehearsal
 
 Application commit `deb09d51ed811c227ee5585789ba560da0d13923`. See scripts/operations, scripts/intake, scripts/recovery, the database restore drill, CI and the updated [intake](operations/MANAGED-INTAKE.md) and [backup](operations/BACKUP-AND-RESTORE.md) runbooks. Initial Actions run failed on the missing Ubuntu ClamAV 1.5 certificate directory. CI now installs clamav-base and ensures the directory exists. Check Actions on the follow-up commit.
