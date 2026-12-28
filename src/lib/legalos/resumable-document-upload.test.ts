@@ -6,6 +6,7 @@ import {
   isTrustedResumableUploadUrl,
   parseSavedResumableUpload,
   parseResumableUploadOffset,
+  parseResumableUploadChunkOffset,
 } from './resumable-document-upload';
 
 describe('isExpiredResumableUploadStatus', () => {
@@ -61,6 +62,16 @@ describe('TUS upload offset validation', () => {
     }
     expect(() => parseResumableUploadOffset('101', 100)).toThrow();
     expect(() => parseResumableUploadOffset('0', Number.NaN)).toThrow();
+  });
+
+  it('requires a successful PATCH to acknowledge exactly the submitted chunk', () => {
+    expect(parseResumableUploadChunkOffset('60', 0, 60, 100)).toBe(60);
+    expect(parseResumableUploadChunkOffset('100', 60, 100, 100)).toBe(100);
+    for (const acknowledged of ['0', '59', '61', '100']) {
+      expect(() => parseResumableUploadChunkOffset(acknowledged, 0, 60, 100)).toThrow();
+    }
+    expect(() => parseResumableUploadChunkOffset('60', 60, 60, 100)).toThrow();
+    expect(() => parseResumableUploadChunkOffset('101', 60, 101, 100)).toThrow();
   });
 });
 
