@@ -13,7 +13,12 @@ it("requires the explicitly configured provider and never silently falls back", 
   vi.stubEnv("OPENAI_API_KEY", "");
   expect(configuredGateway()).toBeNull();
 
+  vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
+  vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "");
+  expect(configuredGateway()).toBeNull();
+
   vi.stubEnv("LEGALOS_AI_PROVIDER", "anthropic");
+  vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "reviewed-model");
   expect(configuredGateway()).toBeNull();
 });
 
