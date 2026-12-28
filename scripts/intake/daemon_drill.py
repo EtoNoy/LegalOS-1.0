@@ -15,6 +15,7 @@ class LocalStorage:
     """In-memory API substitute for the drill only. No network credentials."""
     def __init__(self):
         self.rows = {}
+        self.versions = {}
         self.objects = {}
         self.pending = deque()
         self.docs = {}
@@ -25,7 +26,9 @@ class LocalStorage:
             if item not in self.rows:
                 doc = str(uuid4())
                 path = '/'.join([args['_firm'], doc, item, args['_filename']])
-                self.rows[item] = dict(path=path, version=item, mime='text/plain', status='uploading',
+                version = str(uuid4())
+                self.versions[version] = item
+                self.rows[item] = dict(path=path, version=version, mime='text/plain', status='uploading',
                                        digest=args['_digest'], size=args['_size'], present=False,
                                        recorded=False, scan='pending', attempts=0, lease=item)
                 self.docs[item] = doc
@@ -33,7 +36,7 @@ class LocalStorage:
             row['present'] = managed.download_path(row['path']) in self.objects
             return row
         if method == 'record_document_version_checksum':
-            row = self.rows[args['_version_id']]
+            row = self.rows[self.versions[args['_version_id']]]
             managed.require(row['digest'] == args['_content_sha256'] and not row['recorded'])
             row['recorded'] = True
             self.pending.append(row)
@@ -56,13 +59,15 @@ class LocalStorage:
             self.objects[key] = body
         elif url.startswith('/rest/v1/document_versions?'):
             version = url.split('&id=eq.')[1].split('&')[0]
-            row = self.rows[version]
+            item = self.versions[version]
+            row = self.rows[item]
             managed.require(row['status'] == 'available')
-            return json.dumps([dict(document_id=self.docs[version], storage_path=row['path'],
+            return json.dumps([dict(document_id=self.docs[item], storage_path=row['path'],
                                     file_size=row['size'], content_sha256=row['digest'])])
         elif url.startswith('/rest/v1/documents?'):
             version = url.split('&current_version_id=eq.')[1].split('&')[0]
-            return json.dumps([{'id': self.docs[version]}])
+            item = self.versions[version]
+            return json.dumps([{'id': self.docs[item]}])
         else:
             return self.objects[url]
 
