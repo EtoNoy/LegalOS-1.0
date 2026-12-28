@@ -31,7 +31,8 @@ export default defineConfig({
           };
         },
         transform(code, id) {
-          if (!id.endsWith("/src/integrations/supabase/client.ts")) return;
+          const sourceId = id.split("?")[0].replace(/\\\\/g, "/");
+          if (!sourceId.endsWith("/src/integrations/supabase/client.ts")) return;
 
           const localDev =
             resolvedCommand === "serve" && resolvedEnv["LEGALOS_LOCAL_DEV"] === "1";

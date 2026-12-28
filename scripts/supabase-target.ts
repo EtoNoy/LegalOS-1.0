@@ -67,10 +67,10 @@ export function replaceGeneratedSupabaseConfig(code: string, url: string, key: s
   }
 
   const transformed = code
-    .replace(urlDeclaration, "export const SUPABASE_URL = " + JSON.stringify(url) + ";")
+    .replace(urlDeclaration, () => "export const SUPABASE_URL = " + JSON.stringify(url) + ";")
     .replace(
       keyDeclaration,
-      "export const SUPABASE_PUBLISHABLE_KEY = " + JSON.stringify(key) + ";",
+      () => "export const SUPABASE_PUBLISHABLE_KEY = " + JSON.stringify(key) + ";",
     );
 
   if (!transformed.includes(JSON.stringify(url)) || !transformed.includes(JSON.stringify(key))) {
