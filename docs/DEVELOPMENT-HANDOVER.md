@@ -1,5 +1,16 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Confirmation error handling and retrieval regression coverage
+
+Application change `8f06e0e0cb24cc8c2737df71c76f3c8a8f476380` hardens uncertain document-filing confirmation: if the follow-up database read also fails, the client receives a safe generic message rather than raw database/provider details. An upload still marked `uploading` retains its original retry error, and a matching `available` version with the expected digest is still accepted. Added regression coverage in `6ead2a2ee8366275159f0e2873168076eb81d57e` and `c401e6404c6677dd6e4f7a0ab6f63fdcae8a48e0`.
+
+Added a firm-evidence access regression case in `5e5c76faf209a623db6d63770669d32b10d0c4b0` and corrected its shared test fixture in `538b402208a16664534a77f420929127bac4969c`. It checks that excerpts returned by the index are dropped when the document version or matter association has changed before the caller-visible recheck. Existing server-side filtering is unchanged.
+
+GitHub Actions run 1935 was pending when this handover was written; do not treat these changes as verified until its test, lint, build, TypeScript and database jobs finish successfully. No migrations, hosted writes, provider changes or user-interface changes were made. The architecture snapshot was reconciled separately in commit `b1f6865a86d31150d69cc11ca4e5c3b50149199e`.
+
+Next: verify CI, then design a threat-modelled durable browser filing queue before implementing persistence. Do not persist legal document bytes in browser storage without an explicit retention, encryption, device-sharing and cleanup model. Continue the synthetic two-session permission-revocation rehearsal when an authorised browser session is available.
+
+
 ## 28 December 2026 (Sydney) — Filing recovery and evidence access
 
 Application commit `ef603d93dbce73cd8b415415e456628067b756e4`. Changed DocumentsWorkspace, filing-queue, FirmEvidenceSearch, firm-evidence, search.functions and tests. Same-tab initial filing retries keep the version and digest after acknowledged transfer. If finalisation fails, only a matching available version counts as confirmed. Queue state resets on user or firm change. Navigation warnings do not persist files across reloads. Creation or byte transfer responses lost before acknowledgement and separate replacement-version uploads still need recovery work.
