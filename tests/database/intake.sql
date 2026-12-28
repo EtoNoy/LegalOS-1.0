@@ -79,8 +79,9 @@ select public.record_document_version_checksum(
   current_setting('legalos.intake_race.version')::uuid,
   repeat('b',64)
 );
-do $$
+do $
 begin
+  perform set_config('storage.operation','storage.object.upload_update',true);
   update storage.objects
   set metadata = jsonb_build_object('race','pending-update')
   where bucket_id='legal-documents'

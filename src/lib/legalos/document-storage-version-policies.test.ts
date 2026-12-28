@@ -15,6 +15,10 @@ const intakeFenceMigration = readFileSync(
   'utf8',
 );
 const signedUploadMigration = readFileSync(
+  resolve(process.cwd(), 'supabase/migrations/20261228180000_block_signed_uploads_for_managed_documents.sql'),
+  'utf8',
+);
+const updateOperationMigration = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20261228190000_limit_managed_upload_operations.sql'),
   'utf8',
 );
@@ -62,6 +66,14 @@ describe('Version-aware private document storage policies', () => {
     expect(signedUploadMigration).toContain("'storage.tus.upload.part'");
     expect(signedUploadMigration).not.toContain("'storage.object.sign_upload_url'");
     expect(signedUploadMigration).toContain("raise exception 'Supabase Storage operation-aware RLS helpers are required'");
+  });
+
+  it('limits pending-version replacement to explicit upload operations', () => {
+    expect(updateOperationMigration).toContain("storage.allow_any_operation(array[");
+    expect(updateOperationMigration).toContain("'storage.object.upload'");
+    expect(updateOperationMigration).toContain("'storage.object.upload_update'");
+    expect(updateOperationMigration).not.toContain("'storage.object.move'");
+    expect(updateOperationMigration).not.toContain("'storage.object.copy'");
   });
 
   it('serializes Storage writes against managed scanner claims and blocks post-claim replacement', () => {
