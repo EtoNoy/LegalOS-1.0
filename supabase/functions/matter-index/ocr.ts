@@ -17,9 +17,6 @@ async function asset(path: string, expected: string) {
   if (digest !== expected) throw Error("OCR asset integrity");
   return bytes;
 }
-export async function recognise(bytes: Uint8Array, indices: number[]) {
-  if (!indices.length) return [];
-  if (indices.length > 3) throw new Unsupported("too_large");
 const loadRuntimeAssets = createCachedAssetLoader(async () => {
   const [renderer, core, model] = await Promise.all([
     asset(
