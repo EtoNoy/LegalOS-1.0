@@ -37,6 +37,22 @@ Deno.test("rejects DOCX stories that expand beyond the decompressed limit", () =
   assert(rejected, "Expanded DOCX story must be rejected at the explicit output limit");
 });
 
+Deno.test("rejects DOCX archives with excessive entry counts", () => {
+  const files: Record<string, Uint8Array> = {
+    "word/document.xml": strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Safe</w:t></w:r></w:p></w:body></w:document>'),
+  };
+  for (let index = 0; index < 4096; index++) files[`ignored/${index}`] = new Uint8Array();
+  const archive = zipSync(files);
+  assert(archive.length <= fileLimit, "Test archive should fit the compressed upload limit");
+  let rejected = false;
+  try {
+    extract(archive, "many-entries.docx");
+  } catch (error) {
+    rejected = error instanceof Error && error.message.includes("too many entries");
+  }
+  assert(rejected, "DOCX archive entry count must be bounded");
+});
+
 Deno.test("rejects DTD-bearing DOCX XML", () => {
   const xml = `<!DOCTYPE w:document [<!ENTITY x "unsafe">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>&x;</w:t></w:r></w:p></w:body></w:document>`;
   let rejected = false;
