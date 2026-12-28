@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { fileQueueKey, queuePage, fileBatches } from "./filing-queue";
+import { confirmFiling, fileQueueKey, queuePage, fileBatches } from "./filing-queue";
 const files = Array.from(
   { length: 15000 },
   () => ({ name: "brief.pdf", size: 200, lastModified: 1 }) as File,
@@ -43,4 +43,29 @@ it("settles siblings, retains failed items and leaves remaining work untouched",
     () => paused,
   );
   expect([...stopped.completed]).toEqual([large]);
+});
+it("recovers lost confirmation only for the matching published digest", async () => {
+  const commit = async () => {
+    throw Error("connection lost");
+  };
+  await expect(
+    confirmFiling("a", commit, async () => ({ status: "available", content_sha256: "a" })),
+  ).resolves.toBeUndefined();
+  for (const version of [
+    null,
+    { status: "failed", content_sha256: "a" },
+    { status: "available", content_sha256: "b" },
+  ]) {
+    await expect(confirmFiling("a", commit, async () => version)).rejects.toThrow("access");
+  }
+  await expect(
+    confirmFiling("a", commit, async () => ({ status: "uploading", content_sha256: null })),
+  ).rejects.toThrow("connection lost");
+  await confirmFiling(
+    "a",
+    async () => {},
+    async () => {
+      throw Error("unexpected read");
+    },
+  );
 });

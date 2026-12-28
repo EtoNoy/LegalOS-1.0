@@ -54,3 +54,27 @@ it("keeps internal errors out of the search menu", async () => {
   fireEvent.click(screen.getByRole("button"));
   expect((await screen.findByRole("alert")).textContent).not.toContain("sensitive details");
 });
+it("filters by matter ID and removes excerpts on page hide", async () => {
+  lookup.mockResolvedValue(
+    ["Alpha", "Beta"].map((name) => ({
+      name,
+      id: name,
+      version: name,
+      matter_id: name,
+      matter: name,
+      ordinal: 1,
+      body: "passage",
+    })),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FirmEvidenceSearch open={vi.fn()} firmId="firm" question="handover" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button"));
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "Beta" } });
+  expect(screen.queryByRole("button", { name: /Alpha/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Beta/ })).toBeTruthy();
+  fireEvent(window, new Event("pagehide"));
+  expect(screen.queryByText(/passage/)).toBeNull();
+});

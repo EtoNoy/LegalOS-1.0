@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
@@ -15,18 +16,42 @@ export function FirmEvidenceSearch({
   open: (request: GlobalSearchRequest) => void;
 }) {
   const search = useServerFn(searchFirmEvidence);
-  const { data, isPending, isError, mutate } = useMutation({
+  const [matter, setMatter] = useState("");
+  const { data, isPending, isError, mutate, reset } = useMutation({
     mutationFn: () => search({ data: { firmId, question } }),
     gcTime: 0,
     retry: false,
   });
+  useEffect(() => {
+    if (!data && !isPending) return;
+    const clear = () => {
+      reset();
+      setMatter("");
+    };
+    const hide = () => {
+      if (document.hidden) clear();
+    };
+    const timeout = window.setTimeout(clear, 120000);
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", clear);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", clear);
+    };
+  }, [data, isPending, reset]);
+  const matters = new Map(data?.map((hit) => [hit.matter_id, hit.matter]));
+  const shown = data?.filter((hit) => !matter || hit.matter_id === matter) ?? [];
   return (
     <section className="mt-2 mb-3 rounded-lg border p-3" aria-label="Evidence search">
       <Button
         size="sm"
         type="button"
         disabled={isPending || question.length > 500}
-        onClick={() => mutate()}
+        onClick={() => {
+          setMatter("");
+          mutate();
+        }}
       >
         {isPending ? "Searching evidence…" : "Search inside documents"}
       </Button>
@@ -42,7 +67,39 @@ export function FirmEvidenceSearch({
             indexed files in accessible matters only. Check who did what and whether the account is
             disputed.
           </p>
-          {data.map((hit) => (
+          {data.length > 0 && (
+            <div className="my-2 flex flex-wrap items-center gap-2">
+              {matters.size > 1 && (
+                <select
+                  className="select-field min-w-0 max-w-full"
+                  aria-label="Filter excerpts by matter"
+                  value={matter}
+                  onChange={(e) => setMatter(e.target.value)}
+                >
+                  <option value="">All matching matters ({matters.size})</option>
+                  {[...matters].map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <small>
+                {new Set(shown.map((hit) => hit.id)).size} documents · {shown.length} excerpts shown
+              </small>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  reset();
+                  setMatter("");
+                }}
+              >
+                Clear excerpts
+              </Button>
+            </div>
+          )}
+          {shown.map((hit) => (
             <button
               key={hit.version + "/" + hit.ordinal}
               type="button"

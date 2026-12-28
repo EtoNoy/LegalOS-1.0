@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { evidenceCue, evidenceTerms, rankEvidence } from "./firm-evidence";
+import { currentEvidence, evidenceCue, evidenceTerms, rankEvidence } from "./firm-evidence";
 it("expands informal clues without inventing an incident", () => {
   const request =
     "I need a file that says a gf hitting her bf my client and it was about their child";
@@ -22,4 +22,17 @@ it("retains denials and reversed accounts without guessing identities", () => {
   expect(evidenceCue(q, direct.body + reversed.body)).toContain("Both");
   expect(evidenceCue(q, "His partner slapped him.")).toBe("");
   expect(evidenceCue("Find an invoice", direct.body)).toBe("");
+});
+it("discards revoked, moved and superseded excerpts after lookup", () => {
+  const hit = { id: "doc", version: "v2", matter_id: "m" };
+  const rows = [
+    hit,
+    { ...hit, id: "hidden" },
+    { ...hit, version: "v1" },
+    { ...hit, matter_id: "old" },
+  ];
+  expect(currentEvidence(rows, [])).toEqual([]);
+  expect(currentEvidence(rows, [{ id: "doc", current_version_id: "v2", matter_id: "m" }])).toEqual([
+    hit,
+  ]);
 });

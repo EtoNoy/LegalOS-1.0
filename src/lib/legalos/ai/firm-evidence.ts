@@ -98,3 +98,16 @@ export function evidenceCue(question: string, body: string) {
     /\b(?:den(?:y|ies|ied|ial|ying)|never|not|no|false|disput(?:e|es|ed)|\w+n['’]t)\b/i.test(body);
   return [cue, denial ? "Possible denial or negation" : ""].filter(Boolean).join(" · ");
 }
+
+// The index call may take seconds. Reconcile its candidates against records
+// still visible through the caller's RLS session immediately before returning.
+export function currentEvidence<T extends { id: string; version: string; matter_id: string }>(
+  hits: T[],
+  visible: { id: string; current_version_id: string | null; matter_id: string | null }[],
+) {
+  const current = new Map(visible.map((row) => [row.id, row]));
+  return hits.filter((hit) => {
+    const row = current.get(hit.id);
+    return row?.current_version_id === hit.version && row.matter_id === hit.matter_id;
+  });
+}

@@ -48,3 +48,22 @@ export async function fileBatches(
   }
   return { completed, failures };
 }
+
+// A lost response can mean that the transaction committed. Never abandon the
+// uploaded version or send its bytes again while resolving that uncertainty.
+export async function confirmFiling(
+  digest: string,
+  commit: () => Promise<void>,
+  read: () => Promise<{ status: string; content_sha256: string | null } | null>,
+) {
+  try {
+    await commit();
+  } catch (error) {
+    const version = await read();
+    if (version?.status === "available" && version.content_sha256 === digest) return;
+    if (version?.status === "uploading") throw error;
+    throw Error(
+      "Could not confirm this version. Check the document and your access before trying again.",
+    );
+  }
+}

@@ -1,5 +1,5 @@
-import {fileBatches,fileQueueKey,queuePage} from '@/lib/legalos/filing-queue';
-import { Link } from "@tanstack/react-router";
+import {confirmFiling,fileBatches,fileQueueKey,queuePage} from '@/lib/legalos/filing-queue';
+import { Link, useBlocker } from "@tanstack/react-router";
 import { bulkDestination, initialBulk } from '@/lib/legalos/bulk-filing';
 import { validateNewUpload } from '@/lib/legalos/document-file-signature';
 import { DocumentExport } from './document-export';
@@ -53,6 +53,11 @@ type SavedDocumentView = { id: string; name: string; filters: SavedDocumentViewF
 const getSavedDocumentViewStorageKey = (firmId: string) => `legalos:document-saved-views:v1:${firmId}`;
 
 export function DocumentsWorkspace() {
+  const { firm, userId } = useFirm();
+  return <ScopedDocumentsWorkspace key={JSON.stringify([firm?.id,userId])}/>;
+}
+
+function ScopedDocumentsWorkspace() {
   const { firm, role } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const firmId = firm?.id ?? '';
@@ -178,7 +183,7 @@ export function DocumentsWorkspace() {
   const filingPage=queuePage(selectedFiles,queueIndex);
   const pauseQueue=useRef(false);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { destination:string; id: string; storage_path: string; mime_type: string; version_id: string }>>({});
+  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { digest?:string; destination:string; id: string; storage_path: string; mime_type: string; version_id: string }>>({});
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const previewRequest = useRef<AbortController | null>(null);
   const closePreview = useCallback(() => {
@@ -340,10 +345,14 @@ export function DocumentsWorkspace() {
     },
     onError: error => toast.error(error.message),
   });
+  const [filingCount,setFilingCount]=useState(0);
+  const [pausing,setPausing]=useState(false);
+  // On account changes let already submitted requests settle, but send no new batch.
+  useEffect(()=>()=>{pauseQueue.current=true;},[]);
   const uploadDocumentsMutation = useMutation({
     mutationFn: async () => {
       let uploaded=0;
-      pauseQueue.current=false;
+      pauseQueue.current=false; setPausing(false); setFilingCount(0);
       const total = selectedFiles.length;
       const {completed,failures}=await fileBatches(selectedFiles,async file=>{
           setUploadProgress('Preparing ' + file.name);
@@ -375,7 +384,8 @@ export function DocumentsWorkspace() {
           if (!pendingDocumentUploads[queueKey]) {
             setPendingDocumentUploads(current => ({ ...current, [queueKey]: {...validatedRecord,destination} }));
           }
-          let contentSha256 = '';
+          let contentSha256 = pendingDocumentUploads[queueKey]?.digest ?? '';
+          if(!contentSha256){
           try {
             contentSha256 = await uploadLegalDocument(file, validatedRecord.storage_path, validatedRecord.mime_type, (uploadedBytes, totalBytes) => {
               const percent = totalBytes > 0 ? Math.floor((uploadedBytes / totalBytes) * 100) : 0;
@@ -389,16 +399,20 @@ export function DocumentsWorkspace() {
             }
             throw uploadError;
           }
-          try {
+          setPendingDocumentUploads(current=>({...current,[queueKey]:{...validatedRecord,destination,digest:contentSha256}}));
+          }
+          await confirmFiling(contentSha256,async()=>{
             await recordFirmDocumentVersionChecksum({ data: { firmId, versionId: validatedRecord.version_id, contentSha256 } });
             await checkForContentDuplicates(contentSha256, validatedRecord.id);
-          await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
-          } catch (finalizeError) {
-            try { await failDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } }); } catch { /* retain original upload error */ }
-            setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
-            throw finalizeError;
-          }
+            await finalizeDocumentVersion({ data: { firmId, versionId: validatedRecord.version_id } });
+          },async()=>{
+            const {data,error}=await supabase.from('document_versions').select('status,content_sha256')
+              .eq('firm_id',firmId).eq('document_id',validatedRecord.id).eq('id',validatedRecord.version_id).maybeSingle();
+            if(error) return null;
+            return data;
+          });
           setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
+          setFilingCount(uploaded+1);
           setUploadProgress(++uploaded + ' of ' + total + ' uploaded');
       },()=>pauseQueue.current);
       setSelectedFiles(current=>current.filter(f=>!completed.has(f)));
@@ -1163,6 +1177,17 @@ export function DocumentsWorkspace() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showUpload, selectedDoc, uploadDocumentsMutation.isPending]);
+  useBlocker({
+    enableBeforeUnload: selectedFiles.length > 0,
+    shouldBlockFn: () => {
+      if (!selectedFiles.length) return false;
+      if (uploadDocumentsMutation.isPending) {
+        toast.info("Pause filing and wait for active files to finish before leaving.");
+        return true;
+      }
+      return !window.confirm("Leave Documents and discard this tab’s remaining filing queue? Files already uploaded will stay in the library.");
+    },
+  });
   if (!firm) return <FirmOnboarding />;
   return <div className={`documents-centre ${documentDensity === 'compact' ? 'document-density-compact' : ''}`}>
     <PageHeading eyebrow="DOCUMENT MANAGEMENT" title="Document centre">
@@ -1482,7 +1507,7 @@ export function DocumentsWorkspace() {
               <label>Description<textarea className="field document-description" value={fileDescriptions[fileQueueKey(file)] ?? uploadDescription} maxLength={2000} onChange={event => setFileDescriptions(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))} placeholder="Description for this file…"/></label>
               <label>Tags<input className="field" value={fileTags[fileQueueKey(file)] ?? uploadTags} maxLength={900} onChange={event => setFileTags(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))} placeholder="e.g. urgent, subpoena, disclosure"/></label>
             </div>
-            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); setFileDescriptions(current => { const next = { ...current }; delete next[key]; return next; }); setFileTags(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
+            <Button size="sm" variant="outline" onClick={() => { const key = fileQueueKey(file); setPendingDocumentUploads(current=>{const next={...current}; delete next[key]; return next;}); setSelectedFiles(current => current.filter(item => item !== file)); setFileCategories(current => { const next = { ...current }; delete next[key]; return next; }); setFileStatuses(current => { const next = { ...current }; delete next[key]; return next; }); setFileDescriptions(current => { const next = { ...current }; delete next[key]; return next; }); setFileTags(current => { const next = { ...current }; delete next[key]; return next; }); }}><X size={13}/> Remove</Button>
           </div>)}
         </div>}
         {duplicateFiles.length > 0 && <div className="notice-band document-duplicate-notice" role="status">
@@ -1513,9 +1538,14 @@ export function DocumentsWorkspace() {
         <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access requires active firm membership and, for restricted matters, owner status or an explicit matter grant. Apply the private-storage, immutable-version and ethical-wall migrations before uploading real client files.</div>
         </div>
         {selectedFiles.length>0 && <p className="text-xs text-muted-foreground">Keep this workspace open until filing finishes. Unsent files stay in this tab only. Clear the queue to discard the selection.</p>}
-        {uploadDocumentsMutation.isPending && <Button variant="outline" onClick={()=>{pauseQueue.current=true;}}>Pause after active files</Button>}
+        {uploadDocumentsMutation.isPending && <div className="flex flex-wrap items-center gap-3">
+          <progress className="min-w-24 flex-1" aria-label="Files confirmed" value={filingCount} max={selectedFiles.length||1}/>
+          <span>{filingCount} of {selectedFiles.length} confirmed</span>
+          <Button disabled={pausing} variant="outline" onClick={()=>{pauseQueue.current=true;setPausing(true);}}>{pausing?'Finishing active files…':'Pause after active files'}</Button>
+        </div>}
+        {!uploadDocumentsMutation.isPending && Object.values(pendingDocumentUploads).some(record=>record.digest) && <p role="status">Some files reached storage and need confirmation. Retry with the same filing details to finish without sending those files again.</p>}
         {uploadProgress && <div className="notice-band" role="status">{uploadProgress}</div>}
-        <div className="heading-actions">{(role === 'owner' || role === 'solicitor') && <Link className="text-link" to="/drafting">Drafting</Link>}<Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : "Upload " + selectedFiles.length + (selectedFiles.length === 1 ? " document" : " documents")}</Button></div>
+        <div className="heading-actions">{!uploadDocumentsMutation.isPending && (role === 'owner' || role === 'solicitor') && <Link className="text-link" to="/drafting">Drafting</Link>}<Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : (Object.keys(pendingDocumentUploads).length ? "Resume filing " : "Upload ") + selectedFiles.length + (selectedFiles.length === 1 ? " document" : " documents")}</Button></div>
       </div>
     </div>}
     {selectedDoc && <div className="overlay document-detail-overlay" onClick={() => { setSelectedDoc(null); setPreviewedDocument(null); setEditingDocument(false); }}><div className="dialog-panel dialog-wide document-detail-dialog" role="dialog" aria-modal="true" aria-label="Document details" onClick={event => event.stopPropagation()}><div className="dialog-header"><div className="document-detail-title"><div className="document-card-icon"><FileText size={22}/></div><div><h2>{selectedDoc.name}</h2></div></div><Button size="icon" variant="ghost" onClick={() => { setSelectedDoc(null); setPreviewedDocument(null); setEditingDocument(false); }} aria-label="Close"><X/></Button></div>{editingDocument ? <div className="document-edit-form"><div className="form-grid"><label className="field-label">Document name<input className="field" value={editDocumentName} maxLength={255} onChange={event => setEditDocumentName(event.target.value)}/></label><label className="field-label">Filing category<input className="field" value={editDocumentCategory} maxLength={100} onChange={event => setEditDocumentCategory(event.target.value)} placeholder="e.g. Agreements, Evidence"/></label><label className="field-label">Description<textarea className="field document-description" value={editDocumentDescription} maxLength={2000} onChange={event => setEditDocumentDescription(event.target.value)} placeholder="Describe this document and its purpose"/></label><label className="field-label">Tags (comma separated)<input className="field" value={editDocumentTags} maxLength={900} onChange={event => setEditDocumentTags(event.target.value)} placeholder="e.g. signed, urgent, court filing"/></label><label className="field-label">Folder<select className="select-field" value={editDocumentFolderId} onChange={event => setEditDocumentFolderId(event.target.value)}><option value="">No folder</option>{documentFolders.filter(item => (item.scope === 'firm' && !editDocumentClient && !editDocumentMatter) || (item.scope === 'client' && item.client_id === editDocumentClient && !editDocumentMatter) || (item.scope === 'matter' && item.matter_id === editDocumentMatter)).map(item => <option key={item.id} value={item.id}>{getFolderPath(item.id)}</option>)}</select></label><label className="field-label">Status<select className="select-field" value={editDocumentStatus} onChange={event => setEditDocumentStatus(event.target.value)}>{[...new Set([...statuses, selectedDoc.status])].map(status => <option key={status} value={status}>{pretty(status)}</option>)}</select></label><label className="field-label">Client association<select className="select-field" value={editDocumentClient} onChange={event => { setEditDocumentClient(event.target.value); setEditDocumentFolderId(''); if (editDocumentMatter && matters.find(matter => matter.id === editDocumentMatter)?.client_id !== event.target.value) setEditDocumentMatter(''); }}><option value="">No client linked</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label className="field-label">Matter association<select className="select-field" value={editDocumentMatter} onChange={event => { setEditDocumentMatter(event.target.value); setEditDocumentFolderId(''); }} disabled={!editDocumentClient}><option value="">No matter linked</option>{matters.filter(matter => matter.client_id === editDocumentClient).map(matter => <option key={matter.id} value={matter.id}>{matter.reference ? matter.reference + ' · ' : ''}{matter.title}</option>)}</select></label></div>{updateDocumentMutation.error && <div className="notice-band" role="alert">{updateDocumentMutation.error.message}</div>}<div className="heading-actions"><Button variant="outline" onClick={() => { setEditingDocument(false); updateDocumentMutation.reset(); }}>Cancel</Button><Button disabled={!editDocumentName.trim() || updateDocumentMutation.isPending} onClick={() => updateDocumentMutation.mutate()}>{updateDocumentMutation.isPending ? 'Saving…' : 'Save filing details'}</Button></div></div> : <><div className="document-detail-path" aria-label="Document relationships"><span>Firm library</span><span aria-hidden="true">›</span><span>{selectedClient?.name ?? (selectedMatter ? 'Client record unavailable' : 'General firm filing')}</span>{selectedMatter && <><span aria-hidden="true">›</span><strong>{selectedMatter.reference ? selectedMatter.reference + ' · ' : ''}{selectedMatter.title}</strong></>}</div><div className="heading-actions file-tools">

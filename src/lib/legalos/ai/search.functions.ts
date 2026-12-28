@@ -156,11 +156,26 @@ export const searchFirmEvidence = createServerFn({ method: "POST" })
       process.env["LEGALOS_AI_TEST_FIRM"] !== data.firmId
     )
       throw Error("Index unavailable");
-    const { evidenceTerms, evidenceRows, rankEvidence } = await import("./firm-evidence");
+    const { evidenceTerms, evidenceRows, rankEvidence, currentEvidence } =
+      await import("./firm-evidence");
     const { data: rows, error } = await context.supabase.functions.invoke("matter-index", {
       body: { firmId: data.firmId, scope: "firm", ...evidenceTerms(data.question) },
       signal: AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
     });
     if (error) throw Error("Index unavailable");
-    return rankEvidence(data.question, evidenceRows.parse(rows));
+    const hits = evidenceRows.parse(rows);
+    if (!hits.length) return [];
+    const { data: visible, error: accessError } = await context.supabase
+      .from("documents")
+      .select("id,current_version_id,matter_id")
+      .eq("firm_id", data.firmId)
+      .neq("status", "archived")
+      .in("id", [...new Set(hits.map((hit) => hit.id))]);
+    if (accessError || !visible) throw Error("Index unavailable");
+    const role = await context.supabase.rpc("has_firm_role", {
+      _firm: data.firmId,
+      _roles: ["owner", "solicitor"],
+    });
+    if (role.error || role.data !== true) throw Error("Index unavailable");
+    return rankEvidence(data.question, currentEvidence(hits, visible));
   });
