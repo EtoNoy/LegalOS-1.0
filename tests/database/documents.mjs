@@ -13,11 +13,24 @@ export async function verifyDocuments(owner, solicitor, restrict, grant, revokeD
     rows: [{ result: doc }],
   } = await solicitor.query(initial, ["letter.final.pdf"]);
   const finalize = `select status from finalize_document_version(${firm},$1)`;
-  const upload = "insert into storage.objects(bucket_id,name) values ('legal-documents',$1)";
+  async function insertObject(client, storagePath) {
+    await client.query("begin");
+    try {
+      await client.query("select set_config('storage.operation','storage.object.upload',true)");
+      await client.query(
+        "insert into storage.objects(bucket_id,name) values ('legal-documents',$1)",
+        [storagePath],
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  }
   const visible = "select name from storage.objects where name=$1";
   await assert.rejects(solicitor.query(finalize, [doc.version_id]), /not present/);
-  await assert.rejects(owner.query(upload, [doc.storage_path]), { code: "42501" });
-  await solicitor.query(upload, [doc.storage_path]);
+  await assert.rejects(insertObject(owner, doc.storage_path), { code: "42501" });
+  await insertObject(solicitor, doc.storage_path);
   assert.equal((await solicitor.query(visible, [doc.storage_path])).rowCount, 0);
   const checksum = `select record_document_version_checksum(${firm},$1,repeat('a',64))`;
   await revokeDuring(checksum, [doc.version_id], /restricted/);
@@ -70,7 +83,7 @@ export async function verifyDocuments(owner, solicitor, restrict, grant, revokeD
   );
   await revokeDuring(append, [doc.id], /do not have access/);
   const pending = (await solicitor.query(append, [doc.id])).rows[0];
-  await solicitor.query(upload, [pending.storage_path]);
+  await insertObject(solicitor, pending.storage_path);
   await revokeDuring(
     `select fail_document_version(${firm},$1)`,
     [pending.id],
