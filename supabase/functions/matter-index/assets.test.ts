@@ -1,4 +1,4 @@
-import { readBoundedAsset } from "./assets.ts";
+import { createCachedAssetLoader, readBoundedAsset } from "./assets.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
