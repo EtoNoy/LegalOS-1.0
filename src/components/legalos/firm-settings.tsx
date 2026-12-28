@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { addMember, changeMember, createFirm, getFirmSettings, getMembers, getMembershipHistory, getUserPreferences, saveUserPreferences, saveFirm, updateProfile } from '@/lib/legalos/firm.functions';
 import { useFirm } from './firm-context';
 import { IntakeSettings } from './intake-settings';
+import { FirmRequirementTemplates } from './firm-requirement-templates';
 import { FirmConfigurationSettings, FirmSettingsHistory } from './firm-configuration-settings';
 import { PageHeading, SectionHeading } from './primitives';
 
@@ -45,7 +46,7 @@ const subtitles: Record<SettingKey, string> = {
 };
 function Card({ item, onClick }: { item: SettingItem; onClick: () => void }) {
   const Icon = item.icon;
-  return <button type="button" onClick={onClick} className="flex min-h-32 flex-col rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Icon size={17}/></span><ChevronRight size={15} className="text-muted-foreground"/></div><strong className="mt-4 text-sm">{item.title}</strong><span className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</span></button>;
+  return <button type="button" onClick={onClick} className="flex flex-col rounded-lg border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-center justify-between"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Icon size={17}/></span><ChevronRight size={15} className="text-muted-foreground"/></div><strong className="mt-2 text-sm">{item.title}</strong><span className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</span></button>;
 }
 export function FirmOnboarding() {
   const client = useQueryClient(); const create = useServerFn(createFirm);
@@ -73,7 +74,7 @@ export function FirmSettings() {
   const allowed = active==='overview'||active==='personal'||owner;
   return <div className="space-y-6">
     <PageHeading eyebrow="FIRM CONFIGURATION" title="Settings" subtitle={`${firm.name} · Manage your firm and workspace preferences`}/>
-    <div className="grid items-start gap-6 xl:grid-cols-[250px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[225px_minmax(0,1fr)]">
       <aside className="rounded-xl border border-border bg-card p-3" aria-label="Settings navigation">
         <button type="button" onClick={()=>setActive('overview')} aria-current={active==='overview'?'page':undefined} className={`mb-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${active==='overview'?'bg-primary/10 font-medium text-primary':'text-muted-foreground hover:bg-muted'}`}><Settings2 size={16}/>Settings overview</button>
         <label className="mb-3 flex items-center gap-2 rounded-lg border border-border px-3"><Search size={14} className="text-muted-foreground"/><input className="h-9 min-w-0 w-full bg-transparent text-sm outline-none" aria-label="Search settings" placeholder="Find a setting…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
@@ -84,7 +85,7 @@ export function FirmSettings() {
         {active==='overview'?<div className="space-y-5"><div className="rounded-xl border border-border bg-gradient-to-br from-muted/50 to-card p-5"><p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Current firm</p><h2 className="mt-2 text-xl font-semibold">{firm.name}</h2><p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">Configure your firm's identity, people, legal workflows, client experience and information safeguards from one place.</p></div><div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">{all.filter(item=>owner||item.key==='personal').map(item=><Card key={item.key} item={item} onClick={()=>setActive(item.key)}/>)}</div>{owner&&<div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Firm configuration</p><p className="mt-1 text-2xl font-semibold tabular-nums">{settingsSummary.isPending?'—':`${configuredCount} / 7`}</p><p className="mt-1 text-xs text-muted-foreground">Configuration sections with saved firm values</p>{settingsSummary.error&&<p className="mt-2 text-xs text-destructive">Could not load configuration status.</p>}</div><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Active team members</p><p className="mt-1 text-2xl font-semibold tabular-nums">{memberSummary.isPending?'—':activeMemberCount}</p><p className="mt-1 text-xs text-muted-foreground">Current active firm memberships</p>{memberSummary.error&&<p className="mt-2 text-xs text-destructive">Could not load membership status.</p>}</div></div>}<div className="rounded-xl border border-border p-4 text-xs leading-5 text-muted-foreground">Firm-wide configuration is saved centrally with an owner-only change history. Team membership and personal preferences have separate controls. External service connections, authentication policy enforcement and automatic workflow execution remain clearly marked until their provider and server integrations are implemented.</div></div>:!allowed?<div className="rounded-xl border border-border p-6"><LockKeyhole className="mb-3 text-muted-foreground"/><h2 className="font-semibold">Owner access required</h2><p className="mt-1 text-sm text-muted-foreground">Only active firm owners can change firm administrative settings.</p></div>:<><div className="border-b border-border pb-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><button type="button" onClick={()=>setActive('overview')}>Settings</button><ChevronRight size={13}/>{selected?.title??'My preferences'}</div><h2 className="mt-3 text-xl font-semibold">{selected?.title??'My preferences'}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitles[active]}</p></div>
           {active==='profile'&&<FirmProfile/>}{active==='team'&&<TeamAccess/>}{active==='experience'&&<ClientExperience/>}{active==='personal'&&<PersonalSettings/>}{active==='integrations'&&<><div className="rounded-xl border border-border p-5"><h3 className="font-medium">Connected services</h3><p className="mt-1 text-sm text-muted-foreground">Manage external services and authorisations in the integrations directory.</p><Link to="/integrations" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">Open integrations <ArrowRight size={14}/></Link></div><div className="rounded-xl border border-border p-5"><h3 className="font-medium">Connection health & sync history</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">No external services are currently connected. The integrations directory identifies planned providers; OAuth consent, per-firm scopes, sync logs, error recovery and disconnect controls must be implemented before any connection can be treated as active.</p></div></>}
           {active==='practice'&&<FirmConfigurationSettings section="practice"/>}
-          {active==='workflows'&&<FirmConfigurationSettings section="workflows"/>}
+          {active==='workflows'&&<><FirmConfigurationSettings section="workflows"/><FirmRequirementTemplates firmId={firm.id}/></>}
           {active==='billing'&&<><div className="rounded-xl border border-border bg-card p-5"><h3 className="font-medium">Payments workspace</h3><p className="mt-1 text-sm text-muted-foreground">Review issued invoices, recorded payments and outstanding balances.</p><Link to="/payments" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">Open payments <ArrowRight size={14}/></Link></div><FirmConfigurationSettings section="billing"/></>}
           {active==='security'&&<FirmConfigurationSettings section="security"/>}
           {active==='documents'&&<><div className="rounded-xl border border-border bg-card p-5"><h3 className="font-medium">Document Centre</h3><p className="mt-1 text-sm text-muted-foreground">Manage the firm’s filed documents, versions, folders and activity.</p><Link to="/documents" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">Open Documents <ArrowRight size={14}/></Link></div><FirmConfigurationSettings section="documents"/></>}
@@ -125,7 +126,11 @@ function ClientExperience() {
 
 type PersonalPreferenceState = {
   theme: 'system' | 'light' | 'dark';
-  accent: 'terracotta' | 'slate' | 'forest' | 'ocean';
+  accent: 'terracotta' | 'slate' | 'forest' | 'ocean' | 'custom';
+  paletteMode: 'colour' | 'monochrome';
+  accentIntensity: number;
+  customThemes: { id: string; name: string; color: string }[];
+  customThemeId: string | null;
   density: 'comfortable' | 'compact';
   timezone: string;
   weekStart: 'monday' | 'sunday';
@@ -136,7 +141,7 @@ type PersonalPreferenceState = {
   highContrast: boolean;
 };
 const defaultPersonalPreferences: PersonalPreferenceState = {
-  theme: 'system', accent: 'forest', density: 'comfortable', timezone: 'Australia/Sydney',
+  theme: 'system', accent: 'forest', paletteMode: 'colour', accentIntensity: 55, customThemes: [], customThemeId: null, density: 'comfortable', timezone: 'Australia/Sydney',
   weekStart: 'monday', calendarView: 'week', dateFormat: 'dd/mm/yyyy',
   notifications: { tasks: true, court: true, enquiries: true, billing: true, documents: true },
   reducedMotion: false,
@@ -192,7 +197,11 @@ export function PersonalSettings() {
           next = {
             ...defaultPersonalPreferences, ...parsed,
             theme: storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'system',
-            accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' ? parsed.accent : 'terracotta',
+            accent: parsed.accent === 'slate' || parsed.accent === 'forest' || parsed.accent === 'ocean' || parsed.accent === 'custom' ? parsed.accent : 'terracotta',
+            paletteMode: parsed.paletteMode === 'monochrome' ? 'monochrome' : 'colour',
+            accentIntensity: typeof parsed.accentIntensity === 'number' && Number.isFinite(parsed.accentIntensity) ? Math.min(100, Math.max(0, parsed.accentIntensity)) : 55,
+            customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes.filter((theme): theme is { id: string; name: string; color: string } => !!theme && typeof theme.id === 'string' && typeof theme.name === 'string' && typeof theme.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.color)) : [],
+            customThemeId: typeof parsed.customThemeId === 'string' ? parsed.customThemeId : null,
             density: parsed.density === 'compact' ? 'compact' : 'comfortable',
             weekStart: parsed.weekStart === 'sunday' ? 'sunday' : 'monday',
             calendarView: parsed.calendarView === 'day' || parsed.calendarView === 'month' || parsed.calendarView === 'agenda' ? parsed.calendarView : 'week',
@@ -259,15 +268,33 @@ export function PersonalSettings() {
   useEffect(() => {
     if (!loaded) return;
     document.documentElement.dataset['accent'] = preferences.accent;
+    document.documentElement.dataset['paletteMode'] = preferences.paletteMode;
+    document.documentElement.style.setProperty('--palette-intensity', `${preferences.accentIntensity}%`);
+    const selectedCustomTheme = preferences.customThemes.find(theme => theme.id === preferences.customThemeId);
+    if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
+    else document.documentElement.style.removeProperty('--custom-theme-color');
     document.documentElement.dataset['density'] = preferences.density;
     document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
     document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
-  }, [loaded, preferences.accent, preferences.density, preferences.reducedMotion, preferences.highContrast]);
+  }, [loaded, preferences.accent, preferences.paletteMode, preferences.accentIntensity, preferences.customThemes, preferences.customThemeId, preferences.density, preferences.reducedMotion, preferences.highContrast]);
   const update = <K extends keyof PersonalPreferenceState>(key: K, value: PersonalPreferenceState[K]) => {
     setPreferences(current => ({ ...current, [key]: value }));
     setSaved(false);
     setSaveError(false);
   };
+  const [customThemeName, setCustomThemeName] = useState('');
+  const [customThemeColor, setCustomThemeColor] = useState('#47765e');
+  const [editingCustomThemeId, setEditingCustomThemeId] = useState<string | null>(null);
+  const saveCustomTheme = () => {
+    const name = customThemeName.trim();
+    if (!name || !/^#[0-9a-fA-F]{6}$/.test(customThemeColor)) return;
+    const id = editingCustomThemeId ?? crypto.randomUUID();
+    const theme = { id, name, color: customThemeColor.toLowerCase() };
+    setPreferences(current => ({ ...current, accent: 'custom', customThemeId: id, customThemes: editingCustomThemeId ? current.customThemes.map(item => item.id === id ? theme : item) : [...current.customThemes, theme] }));
+    setCustomThemeName(''); setEditingCustomThemeId(null); setSaved(false); setSaveError(false);
+  };
+  const editCustomTheme = (theme: PersonalPreferenceState['customThemes'][number]) => { setEditingCustomThemeId(theme.id); setCustomThemeName(theme.name); setCustomThemeColor(theme.color); };
+  const deleteCustomTheme = (id: string) => setPreferences(current => { const customThemes = current.customThemes.filter(theme => theme.id !== id); return { ...current, customThemes, ...(current.customThemeId === id ? { accent: 'forest' as const, customThemeId: null } : {}) }; });
   const toggleNotification = (key: keyof PersonalPreferenceState['notifications'], checked: boolean) => {
     setPreferences(current => ({ ...current, notifications: { ...current.notifications, [key]: checked } }));
     setSaved(false);
@@ -294,7 +321,10 @@ export function PersonalSettings() {
     <section className="rounded-xl border border-border p-5">
       <SectionHeading title="Appearance & personalisation" subtitle="These preferences follow your account across browsers and devices. They do not change other members' workspaces."/>
       <div className="settings-preference-row"><div><h3>Colour theme</h3><p>Follow your device setting or choose a fixed theme.</p></div><div className="flex flex-wrap gap-2">{(['system','light','dark'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.theme===value?'default':'outline'} onClick={()=>update('theme',value)}>{value==='system'?'System':value==='light'?<><Sun size={14}/>Light</>:<><Moon size={14}/>Dark</>}</Button>)}</div></div>
-      <div className="settings-preference-row"><div><h3>Accent colour</h3><p>Change the highlight colour used across the workspace.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>update('accent',option.key)} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}</div></div>
+      <div className="settings-preference-row"><div><h3>Colour palette</h3><p>Choose a complete workspace colour family. Background tints, accents, gradients, chart fills and atmospheric highlights follow your selection.</p></div><div className="flex flex-wrap gap-2">{([{key:'terracotta',label:'Terracotta',color:'#a65e3c'},{key:'slate',label:'Slate',color:'#64748b'},{key:'forest',label:'Forest',color:'#47765e'},{key:'ocean',label:'Ocean',color:'#397c9a'}] as const).map(option=><button key={option.key} type="button" aria-pressed={preferences.accent===option.key} aria-label={option.label} title={option.label} onClick={()=>{update('accent',option.key);update('customThemeId',null);}} className="settings-accent-choice" data-selected={preferences.accent===option.key}><span style={{backgroundColor:option.color}}/><small>{option.label}</small></button>)}<button type="button" aria-pressed={preferences.accent==='custom'} onClick={()=>update('accent','custom')} className="settings-accent-choice" data-selected={preferences.accent==='custom'}><span className="grid place-items-center text-sm" style={{background:'conic-gradient(from 20deg,#d97757,#d9b44a,#68a77a,#5797c2,#9b78c8,#d97757)'}}>✦</span><small>Custom</small></button></div></div>
+      <div className="settings-preference-row"><div><h3>Palette style</h3><p>Use your selected colour family, or switch to a clean black-and-white interface.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={preferences.paletteMode==='colour'?'default':'outline'} aria-pressed={preferences.paletteMode==='colour'} onClick={()=>update('paletteMode','colour')}>Colour</Button><Button type="button" size="sm" variant={preferences.paletteMode==='monochrome'?'default':'outline'} aria-pressed={preferences.paletteMode==='monochrome'} onClick={()=>update('paletteMode','monochrome')}>Monochrome</Button></div></div>
+      <div className="settings-preference-row"><div><h3>Colour intensity</h3><p>Adjust how strongly the selected palette influences surfaces, borders and highlights. Lower values create a softer, more neutral look.</p></div><div className="w-full max-w-sm space-y-2"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>Subtle</span><strong className="text-foreground tabular-nums">{preferences.accentIntensity}%</strong><span>Strong</span></div><input aria-label="Palette colour intensity" type="range" min="0" max="100" step="5" value={preferences.accentIntensity} onChange={event=>update('accentIntensity',Number(event.target.value))} className="w-full accent-primary" disabled={preferences.paletteMode==='monochrome'}/><p className="text-[11px] text-muted-foreground">{preferences.paletteMode==='monochrome'?'Intensity is paused while monochrome is active.':'Adjusts the colour influence without changing your saved palette.'}</p></div></div>
+      <div className="mt-4 rounded-lg border border-border bg-muted/20 p-4 space-y-3"><div><h3 className="text-sm font-medium">Create your own palette</h3><p className="mt-1 text-xs text-muted-foreground">Choose a base colour and give this palette a name. LegalOS builds coordinated light and dark shades around it.</p></div><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_110px_auto] sm:items-end"><label className="form-stack text-sm">Palette name<input className="field w-full" maxLength={40} placeholder="e.g. Midnight teal" value={customThemeName} onChange={event=>setCustomThemeName(event.target.value)}/></label><label className="form-stack text-sm">Base colour<input aria-label="Custom palette colour" type="color" className="field h-10 w-full p-1" value={customThemeColor} onChange={event=>setCustomThemeColor(event.target.value)}/></label><Button type="button" size="sm" disabled={!customThemeName.trim()} onClick={saveCustomTheme}>{editingCustomThemeId?'Update palette':'Save palette'}</Button></div>{editingCustomThemeId&&<Button type="button" size="sm" variant="ghost" onClick={()=>{setEditingCustomThemeId(null);setCustomThemeName('');}}>Cancel editing</Button>}{preferences.customThemes.length>0&&<div className="border-t border-border pt-3"><p className="mb-2 text-xs font-medium text-muted-foreground">Your saved palettes</p><div className="flex flex-wrap gap-2">{preferences.customThemes.map(theme=><div key={theme.id} className="flex items-center gap-1 rounded-lg border border-border p-1" data-selected={preferences.customThemeId===theme.id}><button type="button" onClick={()=>{setPreferences(current=>({...current,accent:'custom',customThemeId:theme.id}));setSaved(false);}} aria-pressed={preferences.accent==='custom'&&preferences.customThemeId===theme.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs"><span className="size-4 rounded-full border border-border" style={{backgroundColor:theme.color}}/><span>{theme.name}</span></button><Button type="button" size="icon" variant="ghost" title={`Edit ${theme.name}`} aria-label={`Edit ${theme.name}`} onClick={()=>editCustomTheme(theme)}><Settings2 size={13}/></Button><Button type="button" size="icon" variant="ghost" title={`Delete ${theme.name}`} aria-label={`Delete ${theme.name}`} onClick={()=>deleteCustomTheme(theme.id)}><span aria-hidden="true">×</span></Button></div>)}</div></div>}</div>
       <div className="settings-preference-row"><div><h3>Interface density</h3><p>Choose more breathing room or fit more information on screen.</p></div><div className="flex gap-2">{(['comfortable','compact'] as const).map(value=><Button key={value} type="button" size="sm" variant={preferences.density===value?'default':'outline'} onClick={()=>update('density',value)}>{value==='comfortable'?'Comfortable':'Compact'}</Button>)}</div></div>
       <div className="settings-preference-row"><div><h3>Reduce motion</h3><p>Limit interface animations and transitions to reduce visual movement.</p></div><Button type="button" size="sm" variant={preferences.reducedMotion?'default':'outline'} aria-pressed={preferences.reducedMotion} onClick={()=>update('reducedMotion',!preferences.reducedMotion)}>{preferences.reducedMotion?'On':'Off'}</Button></div>
       <div className="settings-preference-row"><div><h3>Higher contrast</h3><p>Strengthen text, borders and keyboard focus visibility throughout LegalOS.</p></div><Button type="button" size="sm" variant={preferences.highContrast?'default':'outline'} aria-pressed={preferences.highContrast} onClick={()=>update('highContrast',!preferences.highContrast)}>{preferences.highContrast?'On':'Off'}</Button></div>

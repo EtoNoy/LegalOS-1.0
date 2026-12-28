@@ -1,15 +1,16 @@
+import { getAccessibleTask } from '@/lib/legalos/crm.functions';
 import { PracticeReview } from './practice-review';
 import { useScheduleZone } from './schedule-zone';
 import { dateKeyAt, deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useTaskClock } from '@/hooks/use-task-clock';
 import { TaskChangeNotice } from './task-change-notice';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Circle, ListTodo, Plus, Download, Pencil, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { createFirmTask, createFirmTasksBatch, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
+import { createFirmDocumentVersionDownloadUrl, createFirmTask, createFirmTasksBatch, getFirmTaskWorkspace, updateFirmTask } from '@/lib/legalos/firm.functions';
 import { setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { PageHeading, SectionHeading, Status } from './primitives';
 import { useFirm } from './firm-context';
@@ -20,6 +21,7 @@ import { buildCrmCsv } from '@/lib/legalos/crm-utils';
 import { getTaskTemplateDueDate, taskWorkflowTemplates } from '@/lib/legalos/task-templates';
 
 type TaskRow = {
+  evidence?: { version: string; number: number; page: number | null; ordinal: number; current: boolean } | null;
   id: string; matter_id: string | null; enquiry_id: string | null; enquiry_name?: string | null; title: string; due_at: string | null;
   assignee_id: string | null; completed: boolean; completed_at: string | null; created_at: string; updated_at: string;
 };
@@ -39,6 +41,8 @@ export function TaskWorkspace() {
   const { firm, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const client = useQueryClient();
+  const downloadEvidence = useServerFn(createFirmDocumentVersionDownloadUrl);
+  const getTask = useServerFn(getAccessibleTask);
   const getTasks = useServerFn(getFirmTaskWorkspace);
   const setCompleted = useServerFn(setClientFollowUpCompleted);
   const [filter, setFilter] = useState<'open' | 'all' | 'completed'>('open');
@@ -234,29 +238,19 @@ export function TaskWorkspace() {
   const matters = useMemo(() => (query.data?.pages[0]?.matters ?? []) as MatterRow[], [query.data]);
   const selectedTemplate = taskWorkflowTemplates.find(template => template.id === templateId);
   const members = useMemo(() => (query.data?.pages[0]?.members ?? []) as MemberRow[], [query.data]);
+  const requestedId = searchRequest?.destination === 'tasks' ? searchRequest.id : null;
+  const requested = useQuery({
+    queryKey: ['firm', firmId, 'tasks-by-id', requestedId],
+    queryFn: () => getTask({ data: { firmId, id: requestedId! } }),
+    enabled: !!firmId && !!requestedId,
+    gcTime: 0,
+  });
   useEffect(() => {
-    if (!searchRequest || searchRequest.destination !== 'tasks' || query.isPending) return;
-    if (query.isError) {
-      clearSearchRequest();
-      toast.error('Search could not open the record. Refresh the list and try again.');
-      return;
-    }
-    const match = tasks.find(task => task.id === searchRequest.id);
-    if (match) {
-      setFilter('all');
-      setAssignmentFilter('everyone');
-      setDueFilter('all');
-      setSearch('');
-      openTaskEditor(match);
-      clearSearchRequest();
-      return;
-    }
-    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
-    else if (!query.hasNextPage) {
-      setSearch(searchRequest.title);
-      clearSearchRequest();
-    }
-  }, [searchRequest, clearSearchRequest, query, tasks, openTaskEditor]);
+    if (!requestedId || requested.isPending || requested.isFetching) return;
+    if (requested.isError || !requested.data) toast.error('Unable to open this record.');
+    else openTaskEditor(requested.data);
+    clearSearchRequest();
+  }, [requestedId, requested.isPending, requested.isFetching, requested.isError, requested.data, clearSearchRequest, openTaskEditor]);
   const memberById = useMemo(() => new Map(members.map(member => [member.user_id, member])), [members]);
   const matterById = useMemo(() => new Map(matters.map(matter => [matter.id, matter])), [matters]);
   const now = clockTime;
@@ -393,6 +387,13 @@ export function TaskWorkspace() {
             </Button>
             <div className="min-w-0 flex-1">
               <h3>{task.title}</h3>
+              {task.evidence && <button className="text-link" onClick={async () => {
+                try {
+                  const { signedUrl } = await downloadEvidence({ data: { firmId, versionId: task.evidence!.version } });
+                  const a = document.createElement('a');
+                  a.href = signedUrl; a.rel = 'noreferrer'; a.click();
+                } catch { toast.error('Source unavailable. Check document access.'); }
+              }}>Open evidence · v{task.evidence.number} · {task.evidence.page ? 'Page ' + task.evidence.page : 'Excerpt ' + task.evidence.ordinal}{!task.evidence.current && ' · Check for updates'}</button>}
               <p>{matter ? `${matter.reference ? matter.reference + ' · ' : ''}${matter.title}` : 'General firm task'}{task.enquiry_name ? ` · Enquiry: ${task.enquiry_name}` : ''} · {task.assignee_id === userId ? 'Assigned to you' : task.assignee_id ? 'Assigned to ' + (memberById.get(task.assignee_id)?.full_name || memberById.get(task.assignee_id)?.email || 'a firm member') : 'Unassigned'}</p>
               <small className={overdue ? 'text-destructive font-medium' : 'muted-copy'}>{task.completed ? (task.completed_at ? 'Completed ' + dueLabel(task.completed_at, zone) : 'Completed · date not recorded') : overdue ? 'Overdue · ' + dueLabel(task.due_at, zone) : dueLabel(task.due_at, zone)}</small>
             </div>

@@ -195,10 +195,15 @@ export function filterClientMatters<T extends ClientMatterRecord>(
 }
 
 /** Build a PostgREST `or` filter matching any column against a free-text term. Characters that would alter filter syntax are removed. */
-export function buildSearchOrFilter(columns: string[], term: string): string | null {
+export function searchPattern(term: string): string | null {
   const safe = term.replace(/[,()"'\\%*_:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
-  if (safe.length < 2) return null;
-  return columns.map(column => `${column}.ilike.*${safe}*`).join(',');
+  return safe.length < 2 ? null : `*${safe}*`;
+}
+
+export function buildSearchOrFilter(columns: string[], term: string): string | null {
+  const pattern = searchPattern(term);
+  if (!pattern) return null;
+  return columns.map(column => `${column}.ilike.${pattern}`).join(',');
 }
 
 /** Next sequential matter reference for a year, e.g. 2026-007, from existing references. */

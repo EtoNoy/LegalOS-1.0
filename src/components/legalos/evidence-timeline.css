@@ -1,0 +1,166 @@
+.ev-desk {
+  --accent-ev: #176052;
+  --light-ev: #e6f3ef;
+  --warn-ev: #934519;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  min-width: 0;
+}
+.dark .ev-desk {
+  --accent-ev: #a4e2d1;
+  --light-ev: #143d36;
+  --warn-ev: #ffbf89;
+}
+.ev-desk summary,
+.ev-desk button,
+.ev-desk a {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-ev);
+}
+.ev-desk > summary,
+.ev-bar,
+.ev-tabs,
+.ev-desk button,
+.ev-bar strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ev-desk > summary {
+  font-size: 16px;
+  padding: 16px;
+}
+.ev-desk > summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.ev-desk[open] > summary:after {
+  content: "−";
+}
+.ev-desk > summary span,
+.ev-bar span {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ev-inner {
+  padding: 0 16px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.ev-tabs button,
+.ev-bar button,
+.ev-inner > button {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.ev-desk button[aria-pressed="true"],
+.ev-desk button:hover {
+  background: var(--light-ev);
+  border-color: var(--accent-ev);
+}
+.ev-desk button:disabled {
+  opacity: 0.5;
+}
+.ev-controls,
+.ev-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 10px;
+}
+.ev-controls label {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.ev-controls :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px;
+  background: var(--card);
+  font-weight: 400;
+  font-size: 14px;
+}
+.ev-bar > :first-child {
+  margin-right: auto;
+}
+.ev-pair {
+  background: var(--light-ev);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ev-columns > div {
+  background: var(--card);
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+}
+.ev-desk ol {
+  padding: 0 0 0 9px;
+  list-style: none;
+}
+.ev-desk li {
+  position: relative;
+  border-left: 2px solid var(--border);
+  padding: 0 0 22px 18px;
+}
+.ev-desk li:before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-ev);
+}
+.ev-desk li.ev-flag:before {
+  background: var(--warn-ev);
+}
+.ev-desk time,
+.ev-desk h4 {
+  font-weight: 600;
+}
+.ev-desk time {
+  color: var(--accent-ev);
+}
+.ev-desk .ev-flag strong,
+.ev-desk .ev-flag time {
+  color: var(--warn-ev);
+}
+.ev-desk li > .ev-bar {
+  margin-bottom: 8px;
+}
+.ev-desk li > b {
+  display: block;
+  font:
+    22px Georgia,
+    serif;
+  margin: 4px 0 8px;
+}
+.ev-quotes > div {
+  margin: 10px 0;
+  border-left: 3px solid var(--border);
+  padding-left: 10px;
+}
+.ev-quotes :is(button, a) {
+  text-decoration: underline;
+  text-align: left;
+  font-size: 13px;
+  display: block;
+  max-width: 100%;
+}

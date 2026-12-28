@@ -218,32 +218,66 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
 
 export const getMatterCreationClients = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => firmIdSchema.parse(input))
+  .validator(input => firmIdSchema.extend({ offset: z.number().int().min(0), search: z.string().max(200) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
-    const [clientsResult, mattersResult] = await Promise.all([
-      context.supabase.from('clients').select('id,name,email').eq('firm_id', data.firmId).order('name').limit(5000),
-      context.supabase.from('matters').select('id,client_id,title,reference,status,created_at')
-        .eq('firm_id', data.firmId).not('client_id', 'is', null)
-        .order('created_at', { ascending: false }).limit(5000),
-    ]);
-    fail(clientsResult.error);
-    fail(mattersResult.error);
-    const byClient = new Map<string, Array<{id:string;title:string;reference:string|null;status:string}>>();
-    for (const matter of mattersResult.data ?? []) {
-      if (!matter.client_id) continue;
-      const rows = byClient.get(matter.client_id) ?? [];
-      rows.push({ id: matter.id, title: matter.title, reference: matter.reference, status: matter.status });
-      byClient.set(matter.client_id, rows);
-    }
-    return (clientsResult.data ?? []).map(client => ({
-      ...client,
-      existingMatters: byClient.get(client.id) ?? [],
-    }));
+    let clients = context.supabase.from('clients').select('id,name,email').eq('firm_id', data.firmId);
+    const filter = buildSearchOrFilter(['name', 'email', 'phone'], data.search);
+    if (filter) clients = clients.or(filter);
+    const result = await clients.order('name').order('id').range(data.offset, data.offset + 49);
+    fail(result.error);
+    return result.data ?? [];
   });
 
+export const getExistingClientMatters = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ clientId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('matters').select('id,title,reference,status')
+      .eq('firm_id', data.firmId).eq('client_id', data.clientId)
+      .order('created_at', { ascending: false }).order('id').limit(50);
+    fail(result.error);
+    return result.data ?? [];
+  });
 
+export const getAccessibleMatter = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ id: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('matters').select('id,client_id')
+      .eq('firm_id', data.firmId).eq('id', data.id).maybeSingle();
+    fail(result.error);
+    return result.data;
+  });
+
+export const getAccessibleEnquiry = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ id: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at')
+      .eq('firm_id', data.firmId).eq('id', data.id).maybeSingle();
+    fail(result.error);
+    return result.data;
+  });
+
+export const getAccessibleTask = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ id: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('tasks').select('id,matter_id,enquiry_id,title,due_at,assignee_id,completed,completed_at,created_at,updated_at')
+      .eq('firm_id', data.firmId).eq('id', data.id).maybeSingle();
+    fail(result.error);
+    return result.data;
+  });
 
 const clientActivityPageInput = firmIdSchema.extend({
   clientId: z.uuid(),
@@ -590,8 +624,7 @@ export const createClientMatter = createServerFn({ method: 'POST' })
     fail(client.error);
     if (!client.data) throw new Error('Client not found in this firm.');
     const existingMatters = await context.supabase.from('matters')
-      .select('id,title,reference,status').eq('firm_id', data.firmId).eq('client_id', data.clientId)
-      .order('created_at', { ascending: false }).limit(50);
+      .select('id').eq('firm_id', data.firmId).eq('client_id', data.clientId).limit(1);
     fail(existingMatters.error);
     if ((existingMatters.data?.length ?? 0) > 0 && !data.confirmExistingMatter) {
       throw new Error('This client already has a matter. Review the existing matter list and explicitly confirm that this is a separate matter before continuing.');

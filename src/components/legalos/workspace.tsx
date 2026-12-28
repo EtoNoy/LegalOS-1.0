@@ -1,6 +1,7 @@
+import {RecordDiscovery} from "./record-discovery";
 import { ScheduleZoneContext } from './schedule-zone';
 import { scheduleZone } from '@/lib/legalos/scheduling';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useRouterState, useNavigate } from '@tanstack/react-router';
@@ -11,6 +12,7 @@ import { clients, matters, navigation } from '@/lib/legalos/data';
 import { Modal } from './primitives';
 import { QuickAdd } from './quick-add';
 import { useFirm } from './firm-context';
+import { SidebarFirm } from './sidebar-firm';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { getFirmDashboard, getUserPreferences, saveUserPreferences, searchFirmWorkspace } from '@/lib/legalos/firm.functions';
@@ -20,6 +22,10 @@ type WorkspacePreferences = NonNullable<Awaited<ReturnType<typeof getUserPrefere
 const defaultWorkspacePreferences: WorkspacePreferences = {
   theme: 'system',
   accent: 'forest',
+  paletteMode: 'colour',
+  accentIntensity: 55,
+  customThemes: [],
+  customThemeId: null,
   density: 'comfortable',
   timezone: 'Australia/Sydney',
   weekStart: 'monday',
@@ -31,17 +37,56 @@ const defaultWorkspacePreferences: WorkspacePreferences = {
 };
 
 export function Workspace({ children }: { children: ReactNode }) {
-  const { firm, firms, profile, userId, switchFirm } = useFirm();
+  const { firm, profile, userId, role } = useFirm();
   const navigate = useNavigate(); const queryClient = useQueryClient();
   const signOut = async () => { await queryClient.cancelQueries(); queryClient.clear(); const result = await supabase.auth.signOut(); if (result.error) return; await navigate({ to: '/auth', replace: true }); };
   const pathname = useRouterState({ select: state => state.location.pathname });
   const showSamplePages = pathname === '/sample' || navigation.some(item => item.group === 'preview' && item.path === pathname);
   const current = navigation.find(item => item.path === pathname)?.title ?? 'Today';
-  const [collapsed, setCollapsed] = useState(false);
+  const [regularSidebar, setRegularSidebar] = useState(false);
+  const [draftSidebar, setDraftSidebar] = useState(true);
+  const collapsed = pathname === '/drafting' ? draftSidebar : regularSidebar;
+  const setCollapsed = pathname === '/drafting' ? setDraftSidebar : setRegularSidebar;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 700px)');
+    const sync = () => { setNarrow(media.matches); setMobileOpen(false); };
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  const navToggle = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const returnFocus = useRef(false);
+  const closeNavigation = () => { returnFocus.current = true; setMobileOpen(false); };
+  useEffect(() => {
+    if (!mobileOpen) {
+      if (returnFocus.current) navToggle.current?.focus();
+      returnFocus.current = false;
+      return;
+    }
+    sidebar.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeNavigation();
+    }
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [mobileOpen]);
   const [dark, setDark] = useState(false);
   const [searchRequest, setSearchRequest] = useState<GlobalSearchRequest | null>(null);
   const clearSearchRequest = useCallback(() => setSearchRequest(null), []);
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
+          document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      searchInput.current?.select();
+    }
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [notifications, setNotifications] = useState(false);
@@ -60,7 +105,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   useEffect(() => { setMobileOpen(false); setSearch(''); setNotifications(false); }, [pathname]);
   useEffect(() => { const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250); return () => window.clearTimeout(timeout); }, [search]);
   const toggleTheme = () => { const theme = dark ? 'light' : 'dark'; const value = theme === 'dark'; setDark(value); localStorage.setItem('legalos-theme', theme); window.dispatchEvent(new CustomEvent('legalos-theme-change', { detail: { dark: value, source: 'workspace' } })); savePersonalPreferencesMutation.mutate({ ...(personalPreferencesQuery.data ?? defaultWorkspacePreferences), theme }); };
-  const toggleSidebar = () => { if (window.innerWidth < 701) setMobileOpen(value => !value); else setCollapsed(value => !value); };
+  const toggleSidebar = () => { if (narrow) setMobileOpen(value => !value); else setCollapsed(value => !value); };
   const query = search.trim().toLowerCase();
   const settledQuery = debouncedSearch.toLowerCase();
   const getPersonalPreferences = useServerFn(getUserPreferences);
@@ -89,6 +134,11 @@ export function Workspace({ children }: { children: ReactNode }) {
     const darkMode = preferences.theme === 'dark' || (preferences.theme === 'system' && media.matches);
     setDark(darkMode);
     document.documentElement.dataset['accent'] = preferences.accent;
+    document.documentElement.dataset['paletteMode'] = preferences.paletteMode ?? 'colour';
+    document.documentElement.style.setProperty('--palette-intensity', `${preferences.accentIntensity ?? 55}%`);
+    const selectedCustomTheme = preferences.customThemes?.find(theme => theme.id === preferences.customThemeId);
+    if (preferences.accent === 'custom' && selectedCustomTheme) document.documentElement.style.setProperty('--custom-theme-color', selectedCustomTheme.color);
+    else document.documentElement.style.removeProperty('--custom-theme-color');
     document.documentElement.dataset['density'] = preferences.density;
     document.documentElement.classList.toggle('reduce-motion', preferences.reducedMotion);
     document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
@@ -96,16 +146,24 @@ export function Workspace({ children }: { children: ReactNode }) {
   const getSearchResults = useServerFn(searchFirmWorkspace);
   const getDashboard = useServerFn(getFirmDashboard);
   const liveSearch = useQuery({
-    queryKey: ['firm', firm?.id, 'global-search', settledQuery],
+    queryKey: ['firm', firm?.id, 'global-search',userId,role, settledQuery],
     queryFn: () => getSearchResults({ data: { firmId: firm?.id ?? '', query: debouncedSearch } }),
-    enabled: pathname !== '/sample' && !!firm?.id && settledQuery.length >= 2,
-    staleTime: 15_000,
+    enabled: pathname !== '/sample' && !!firm?.id && settledQuery.length >= 2 && settledQuery.length<=100,
+    staleTime: 0, gcTime: 0,
   });
   const results = pathname === "/sample" ? [...clients.map(row => ({ name: row.name, id: row.id, path: '/clients' as const })), ...matters.map(row => ({ name: row.name, id: row.id, path: '/matters' as const }))].filter(row => `${row.name} ${row.id}`.toLowerCase().includes(query)).slice(0, 5) : [];
+  const zone = useMemo(() => {
+    if (personalPreferencesQuery.data) return scheduleZone(personalPreferencesQuery.data.timezone);
+    try {
+      return scheduleZone(JSON.parse(localStorage.getItem(`legalos-preferences:${userId}`) ?? '{}').timezone);
+    } catch {
+      return scheduleZone(null);
+    }
+  }, [personalPreferencesQuery.data, userId]);
   const dashboardQuery = useQuery({
-    queryKey: ['firm', firm?.id, 'dashboard'],
-    queryFn: () => getDashboard({ data: { firmId: firm?.id ?? '' } }),
-    enabled: pathname !== '/sample' && !!firm?.id,
+    queryKey: ['firm', firm?.id, 'dashboard', zone],
+    queryFn: () => getDashboard({ data: { firmId: firm?.id ?? '', zone } }),
+    enabled: pathname !== '/sample' && !!firm?.id && !personalPreferencesQuery.isLoading,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
@@ -116,6 +174,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const notificationCount = (dashboard?.counts.overdueTasks ?? 0) + (dashboard?.counts.overdueInvoices ?? 0) + (dashboard?.counts.newEnquiries ?? newEnquiryNotifications.length) + (dashboard?.counts.unresolvedCourtDates ?? 0);
 
   const openSearchDestination = (result: { id: string; kind: string; title: string; destination: SearchDestination }) => {
+    if(result.destination==='drafting'){ setSearch(''); void navigate({to:'/drafting',search:{matter:result.id}});return; }
     setSearchRequest(result);
     setSearch('');
     if (result.destination === 'clients') void navigate({ to: '/clients' });
@@ -124,33 +183,28 @@ export function Workspace({ children }: { children: ReactNode }) {
     else if (result.destination === 'tasks') void navigate({ to: '/tasks' });
     else void navigate({ to: '/communications' });
   };
-  const zone = useMemo(() => {
-    if (personalPreferencesQuery.data) return scheduleZone(personalPreferencesQuery.data.timezone);
-    try {
-      return scheduleZone(JSON.parse(localStorage.getItem(`legalos-preferences:${userId}`) ?? '{}').timezone);
-    } catch {
-      return scheduleZone(null);
-    }
-  }, [personalPreferencesQuery.data, userId]);
   if (userId && personalPreferencesQuery.isLoading) return <p role="status">Loading workspace preferences…</p>;
-  return <ScheduleZoneContext.Provider value={zone}><div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
-    {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true"/>}
-    <aside className="firm-sidebar" aria-label="Main navigation">
+  return <ScheduleZoneContext.Provider value={zone}><div className={`workspace ${collapsed && !narrow ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+    {mobileOpen && <div className="mobile-backdrop" onClick={closeNavigation} aria-hidden="true"/>}
+    <aside className="firm-sidebar" id="firm-navigation" ref={sidebar} inert={narrow && !mobileOpen}
+      onClick={event => { if ((event.target as Element).closest('a')) setMobileOpen(false); }} aria-label="Main navigation">
+      {mobileOpen && <Button variant="ghost" size="icon" className="nav-dismiss" aria-label="Close navigation" onClick={closeNavigation}><X/></Button>}
       <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div><div className="brand-subtitle">PRACTICE MANAGEMENT</div></div></Link>
-      <div className="firm-switch"><select className="select-field" aria-label="Current firm" value={firm?.id ?? ""} onChange={e => switchFirm(e.target.value)}>{!firms.length && <option value="">No firm selected</option>}{firms.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+      <SidebarFirm />
       <div className="nav-caption">WORKSPACE</div>
-      <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
+      <nav className="sidebar-nav">{navigation.filter(item => item.group === 'main' && (item.path !== '/drafting' || role === 'owner' || role === 'solicitor')).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'management').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       {showSamplePages && <><div className="nav-caption mt-6">SAMPLE DATA ONLY</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'preview').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav></>}
       <div className="sidebar-bottom"><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
-    <div className="main-workspace"><header className="utility-header"><Button variant="ghost" size="icon" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label="Toggle navigation" onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input aria-label="Search LegalOS" placeholder="Search anything…" value={search} onChange={event => setSearch(event.target.value)}/>{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
+    <div className="main-workspace" inert={mobileOpen}><header className="utility-header"><Button variant="ghost" size="icon" title={narrow ? 'Open navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} ref={navToggle} aria-label="Toggle navigation" aria-controls="firm-navigation" aria-expanded={narrow ? mobileOpen : !collapsed} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input ref={searchInput} aria-keyshortcuts="Control+k Meta+k" onKeyDown={event => { if (event.key === "Escape") { setSearch(""); event.currentTarget.blur(); } }} aria-label="Search LegalOS" placeholder="Search LegalOS…" value={search} onChange={event => setSearch(event.target.value)}/>{!search && <kbd>Ctrl / ⌘ K</kbd>}{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
         <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
+        {firm && pathname!=="/sample" && query.length>=2 && <RecordDiscovery includeEvidence={role==='owner'||role==='solicitor'} key={JSON.stringify([firm.id,userId,role,search])} firmId={firm.id} question={search.trim()} open={openSearchDestination}/>}
         {pathname === '/sample' ? <>
           {results.map(row => <Link key={row.id} to={row.path}>{row.name}<div className="table-subtext mono">{row.id}</div></Link>)}
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
-        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
+        </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query.length>100 ? <p>Use up to 100 characters for quick matches or 500 for expanded search.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
       <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest, openRecord: openSearchDestination }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS"}</span></footer></main>
     </div>

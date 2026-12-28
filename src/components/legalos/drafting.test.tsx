@@ -1,0 +1,388 @@
+vi.mock("@/lib/legalos/ai/search.functions", () => ({ loadGraph: vi.fn() }));
+import { afterEach, it, expect, vi } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { WritingDesk } from "./drafting";
+const { save, load, propose } = vi.hoisted(() => ({
+  save: vi.fn(),
+  load: vi.fn(),
+  propose: vi.fn(),
+}));
+vi.mock("@tanstack/react-router", () => ({ useBlocker: vi.fn(), Link: "a" }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/legalos/firm.functions", () => ({ getFirmMatterDirectory: vi.fn() }));
+vi.mock("@/lib/legalos/drafts.functions", () => ({
+  saveWorkingDraft: save,
+  readWorkingDraft: load,
+  proposeDraft: propose,
+}));
+const scope = { firmId: crypto.randomUUID(), matterId: crypto.randomUUID() };
+const initial = {
+  id: crypto.randomUUID(),
+  title: "Advice",
+  revision: 2,
+  body: {
+    type: "doc" as const,
+    content: [
+      { type: "paragraph" as const, content: [{ type: "text" as const, text: "Original letter" }] },
+    ],
+  },
+};
+async function desk() {
+  render(<WritingDesk scope={scope} initial={initial} destination="test" close={() => {}} />);
+  await screen.findByText("Original letter");
+}
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+it("previews generation as text and only changes the editor on acceptance", async () => {
+  await desk();
+  propose.mockResolvedValue("<img src=x>\nA letter");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Generate a letter" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  await screen.findByText("Replace entire draft");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+  expect(propose.mock.calls[0]![0].data.selection).toBe("");
+  fireEvent.click(screen.getByText("Replace entire draft"));
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("<img src=x>");
+  expect(document.querySelector("img")).toBeNull();
+});
+it("only sends the bounded selection and applies a contextual replacement", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.setTextSelection({ from: 1, to: 9 });
+  propose.mockResolvedValue("Updated");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Simplify" },
+  });
+  fireEvent.click(screen.getByText("Rewrite selection"));
+  fireEvent.click(await screen.findByText("Replace selection"));
+  expect(propose.mock.calls[0]![0].data).toMatchObject({
+    selection: "Original",
+    before: "",
+    after: " letter",
+  });
+  expect(el).toHaveTextContent("Updated letter");
+});
+it("retains edits and offers a separate copy after a conflict", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ conflict: true }).mockResolvedValueOnce({ revision: 1 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "Changed" } });
+  fireEvent.click(screen.getByText("Save"));
+  fireEvent.click(await screen.findByText("Save as copy"));
+  await screen.findByText("Saved · v1");
+  expect(save.mock.calls[0]![0].data.expected).toBe(2);
+  expect(save.mock.calls[1]![0].data.draft).not.toBe(initial.id);
+});
+it("autosaves rich text against the revision that was opened", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "New title" } });
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 5000 });
+  expect(save.mock.calls[0]![0].data).toMatchObject({
+    ...scope,
+    title: "New title",
+    expected: 2,
+    body: initial.body,
+  });
+});
+it("rejects an outdated proposal after intervening edits", async () => {
+  await desk();
+  propose.mockResolvedValue("Outdated");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Generate" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  const apply = await screen.findByText("Replace entire draft");
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.insertContent("Recent ");
+  fireEvent.click(apply);
+  expect(screen.getByRole("alert")).toHaveTextContent("draft changed");
+  expect(el).toHaveTextContent("Recent");
+});
+
+it("persists real formatting and lists, then updates outline and word count", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.selectAll();
+  fireEvent.change(screen.getByLabelText("Font family"), { target: { value: "Georgia" } });
+  fireEvent.change(screen.getByLabelText("Font size"), { target: { value: "14pt" } });
+  fireEvent.click(screen.getByLabelText("Align center"));
+  fireEvent.click(screen.getByLabelText("Numbered list"));
+  expect(el.querySelector("ol")).toBeTruthy();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Save"));
+  await screen.findByText("Saved · v3");
+  const body = JSON.stringify(save.mock.calls[0]![0].data.body);
+  for (const part of ["orderedList", "center", "Georgia", "14pt"]) expect(body).toContain(part);
+  fireEvent.click(screen.getByLabelText("Numbered list"));
+  fireEvent.change(screen.getByLabelText("Paragraph style"), { target: { value: "1" } });
+  fireEvent.click(screen.getByText("Outline"));
+  expect(await screen.findByRole("button", { name: "Original letter" })).toBeVisible();
+  expect(screen.getByText("2 words")).toBeVisible();
+});
+
+it("saves with the platform shortcut and toggles the side panel", async () => {
+  await desk();
+  fireEvent.click(screen.getByLabelText("Toggle side panel"));
+  expect(screen.getByText("Assistant")).not.toBeVisible();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.change(screen.getByLabelText("Draft title"), { target: { value: "Revised" } });
+  fireEvent.keyDown(window, { key: "s", metaKey: true });
+  await screen.findByText("Saved · v3");
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+it("rejects an AI proposal when its approved source disappears before acceptance", async () => {
+  const { loadGraph } = await import("@/lib/legalos/ai/search.functions");
+  const id = crypto.randomUUID(),
+    version = crypto.randomUUID();
+  vi.mocked(loadGraph)
+    .mockResolvedValueOnce({
+      canReview: true,
+      edges: [
+        {
+          id,
+          version_id: version,
+          version_number: 1,
+          ordinal: 1,
+          page: 2,
+          name: "Statement",
+          live: true,
+          retired: null,
+          captured: "now",
+          claim: { subject: null, predicate: "Witness", object: "Kelly", quote: "Witness: Kelly" },
+          decisions: [
+            {
+              verdict: "approved",
+              correction: null,
+              reviewer: crypto.randomUUID(),
+              revision: 1,
+              decided: "now",
+            },
+          ],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ canReview: true, edges: [] });
+  await desk();
+  fireEvent.click(screen.getByText("Sources"));
+  fireEvent.click(screen.getByText("Load sources"));
+  fireEvent.click(await screen.findByLabelText("Use in assistant"));
+  fireEvent.click(screen.getByText("Assistant"));
+  propose.mockResolvedValue("The witness is Kelly.");
+  fireEvent.change(screen.getByLabelText("Drafting instructions"), {
+    target: { value: "Identify the witness" },
+  });
+  fireEvent.click(screen.getByText("Generate draft"));
+  fireEvent.click(await screen.findByText("Replace entire draft"));
+  expect(propose.mock.calls[0]![0].data.evidence).toEqual([
+    { id, version, revision: 1, offset: 0 },
+  ]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Evidence changed");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+});
+it("applies spacing and finds and replaces exact text", async () => {
+  await desk();
+  fireEvent.click(screen.getByText("Layout"));
+  fireEvent.click(screen.getByText("1.5"));
+  const el = screen.getByLabelText("Draft content");
+  expect(el.querySelector("p")?.style.lineHeight).toBe("1.5");
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "Original" } });
+  fireEvent.change(screen.getByLabelText("Replace with"), { target: { value: "Updated" } });
+  fireEvent.click(screen.getByText("Find next"));
+  fireEvent.click(screen.getByText("Replace"));
+  expect(el).toHaveTextContent("Updated letter");
+});
+
+it("saves layout-only edits in the current draft revision", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Layout"));
+  fireEvent.change(screen.getByLabelText("Header"), { target: { value: "Private" } });
+  fireEvent.change(screen.getByLabelText("Margins"), { target: { value: "72" } });
+  fireEvent.click(screen.getByLabelText("Page numbers"));
+  fireEvent.keyDown(window, { key: "s", metaKey: true });
+  await screen.findByText("Saved · v3");
+  expect(save.mock.calls[0]![0].data.body.attrs.layout).toEqual({
+    header: "Private",
+    footer: "",
+    numbers: true,
+    margin: 72,
+  });
+});
+
+vi.mock("./firm-context", () => ({
+  useFirm: () => ({ firm: { id: scope.firmId }, role: "solicitor", userId: "tester" }),
+}));
+it("previews an outline before choosing a matter and resets to browsing", async () => {
+  const { Drafting } = await import("./drafting");
+  render(<Drafting matter={undefined} start={undefined} />);
+  fireEvent.click(screen.getByLabelText("Preview Letter of advice"));
+  expect(screen.getByText("Our advice")).toBeVisible();
+  fireEvent.click(screen.getByText("Use template"));
+  expect(screen.getByLabelText("Find a matter")).toHaveFocus();
+  expect(screen.getByText("Choose a matter for Letter of advice")).toBeVisible();
+  fireEvent.click(screen.getByText("Find drafts"));
+  expect(screen.getByText("Find drafts by matter")).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+});
+it("sorts and filters the open matter's drafts without fetching document bodies", async () => {
+  const { Drafting } = await import("./drafting");
+  load.mockResolvedValueOnce({
+    matter: "Example",
+    heads: ["Witness note", "Advice"].map((title) => ({
+      title,
+      draft: title,
+      revision: 1,
+      saved: "2026-10-01",
+    })),
+  });
+  render(<Drafting matter={scope.matterId} start={undefined} />);
+  await screen.findByText("Witness note");
+  fireEvent.change(screen.getByLabelText("Sort drafts"), { target: { value: "title" } });
+  expect(document.querySelector(".draft-row strong")).toHaveTextContent("Advice");
+  fireEvent.change(screen.getByLabelText("Search drafts"), { target: { value: "NOTE" } });
+  expect(document.querySelector(".draft-row strong")).toHaveTextContent("Witness note");
+  expect(document.querySelectorAll(".draft-row")).toHaveLength(1);
+  expect(load).toHaveBeenCalledTimes(1);
+});
+it("requires review preview and sends just the chosen text without editing", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.setTextSelection({ from: 1, to: 9 });
+  fireEvent.click(screen.getByText("Review draft or selection"));
+  expect(propose).not.toHaveBeenCalled();
+  propose.mockResolvedValueOnce(
+    JSON.stringify({
+      findings: [
+        {
+          kind: "Ambiguity",
+          quote: "Original",
+          concern: "Check the meaning.",
+          check: "Confirm with client.",
+        },
+      ],
+    }),
+  );
+  fireEvent.click(screen.getByText("Run AI review"));
+  expect(await screen.findByText("Check the meaning.")).toBeVisible();
+  fireEvent.click(screen.getByText("Show in draft"));
+  expect(el.editor.state.selection.from).toBe(1);
+  expect(el.editor.state.selection.to).toBe(9);
+  expect(propose.mock.calls[0]![0].data).toMatchObject({
+    review: true,
+    selection: "Original",
+    before: "",
+    after: "",
+    evidence: [],
+  });
+  expect(screen.queryByText("Replace selection")).toBeNull();
+  expect(el).toHaveTextContent("Original letter");
+  expect(save).not.toHaveBeenCalled();
+});
+it("appends proposed paragraphs without replacing earlier text", async () => {
+  await desk();
+  propose.mockResolvedValueOnce("New paragraph");
+  fireEvent.click(screen.getByText("Client update"));
+  fireEvent.click(screen.getByText("Generate draft"));
+  fireEvent.click(await screen.findByText("Append to draft"));
+  const el = screen.getByLabelText("Draft content");
+  expect(el.querySelectorAll("p")).toHaveLength(2);
+  expect(el).toHaveTextContent("Original letterNew paragraph");
+});
+it("selects a placeholder across formatting boundaries", async () => {
+  await desk();
+  const el = screen.getByLabelText("Draft content") as HTMLElement & {
+    editor: import("@tiptap/core").Editor;
+  };
+  el.editor.commands.setContent("<p>Dear [<strong>client</strong>],</p>");
+  fireEvent.click(screen.getByText("Checks"));
+  fireEvent.click(await screen.findByText("[client]"));
+  const { doc, selection } = el.editor.state;
+  expect(doc.textBetween(selection.from, selection.to)).toBe("[client]");
+});
+it("saves evidence links independently of proposal selections and prompts a recheck", async () => {
+  const { loadGraph } = await import("@/lib/legalos/ai/search.functions");
+  const id = crypto.randomUUID(),
+    version = crypto.randomUUID();
+  vi.mocked(loadGraph)
+    .mockResolvedValueOnce({
+      canReview: true,
+      edges: [
+        {
+          id,
+          version_id: version,
+          version_number: 1,
+          ordinal: 1,
+          page: 1,
+          name: "Private exhibit",
+          live: true,
+          retired: null,
+          captured: "now",
+          claim: { subject: null, predicate: "Witness", object: "Kelly", quote: "Witness Kelly" },
+          decisions: [
+            {
+              verdict: "approved",
+              revision: 1,
+              reviewer: crypto.randomUUID(),
+              decided: "now",
+              correction: null,
+            },
+          ],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ canReview: true, edges: [] });
+  await desk();
+  fireEvent.click(screen.getByText("Sources"));
+  fireEvent.click(screen.getByText("Load sources"));
+  fireEvent.click(await screen.findByText("Link to draft"));
+  expect(screen.getByLabelText("Use in assistant")).not.toBeChecked();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Save"));
+  await screen.findByText("Saved · v3");
+  const body = save.mock.calls[0]![0].data.body;
+  expect(body.attrs.sources).toEqual([{ id, version, revision: 1, offset: 0 }]);
+  expect(JSON.stringify(body)).not.toContain("Kelly");
+  fireEvent.click(screen.getByText("Checks"));
+  expect(await screen.findByText(/Needs review/)).toBeVisible();
+});
+it("compares figures and restores the historical links and layout with the text", async () => {
+  await desk();
+  const sources = [
+    { id: crypto.randomUUID(), version: crypto.randomUUID(), offset: 0, revision: 2 },
+  ];
+  const layout = { header: "Earlier", footer: "", margin: 72, numbers: true };
+  load.mockResolvedValueOnce({
+    record: {
+      title: "Earlier",
+      revision: 1,
+      body: {
+        type: "doc",
+        attrs: { sources, layout },
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Payment $1,200" }] }],
+      },
+    },
+  });
+  fireEvent.click(screen.getByText("History"));
+  expect(await screen.findByText("Removed · $1,200")).toBeVisible();
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+  fireEvent.click(screen.getByText("Restore as new version"));
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Payment $1,200");
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Save"));
+  await screen.findByText("Saved · v3");
+  expect(save.mock.calls[0]![0].data.body.attrs).toEqual({ sources, layout });
+});

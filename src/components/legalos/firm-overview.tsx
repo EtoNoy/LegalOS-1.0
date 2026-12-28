@@ -3,8 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, CalendarClock, CircleAlert, Clock3, FileText, FolderKanban, ListTodo, Printer, Scale, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, CalendarClock, CircleAlert, Clock3, FileText, FolderKanban, ListTodo, Printer, Scale, UserRoundPlus, ClipboardCheck } from 'lucide-react';
 import { getFirmDashboard } from '@/lib/legalos/firm.functions';
+import { getFirmAwareness } from '@/lib/legalos/requirements.functions';
 import { getFirmEvents, getMattersWithoutFutureDate, getOverdueFirmEvents } from '@/lib/legalos/events.functions';
 import { getUrgentEnquiries } from '@/lib/legalos/intake.functions';
 import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, upcomingEvents, type EventKind } from '@/lib/legalos/event-utils';
@@ -32,7 +33,9 @@ export function FirmOverview() {
   const { openRecord } = useGlobalSearchRequest();
   const loadDashboard = useServerFn(getFirmDashboard);
   const firmId = firm?.id ?? '';
-  const dashboard = useQuery({ queryKey: ['firm', firmId, 'dashboard', zone], queryFn: () => loadDashboard({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
+  const dashboard = useQuery({ queryKey: ['firm', firmId, 'dashboard', zone], queryFn: () => loadDashboard({ data: { firmId, zone } }), enabled: !!firmId, staleTime: 30_000 });
+  const loadAwareness = useServerFn(getFirmAwareness);
+  const awareness = useQuery({ queryKey: ['firm', firmId, 'awareness', zone], queryFn: () => loadAwareness({ data: { firmId, zone } }), enabled: !!firmId, refetchInterval: 60_000 });
   const loadEvents = useServerFn(getFirmEvents);
   const loadNoDate = useServerFn(getMattersWithoutFutureDate);
   const loadOverdueEvents = useServerFn(getOverdueFirmEvents);
@@ -61,6 +64,7 @@ export function FirmOverview() {
   const billingSummary = dashboard.data?.billingSummary;
   const metrics = [
     { label: 'Overdue tasks', value: counts?.overdueTasks ?? '—', note: countLabel(counts?.openTasks, 'open task'), icon: CircleAlert, to: '/tasks' as const, warning: !!counts?.overdueTasks },
+    { label: 'Requirement alerts', value: awareness.isPending || awareness.isError ? '—' : awareness.data?.attentionCount ?? 0, note: 'Due, follow-up or review', icon: ClipboardCheck, to: '/matters' as const, warning: awareness.isError || !!awareness.data?.attentionCount },
     { label: 'Upcoming dates · 21 days', value: events.isPending || events.isError ? '—' : events.data?.total ?? 0, note: 'Hearings and deadlines', icon: CalendarClock, to: '/calendar' as const, warning: events.isError || soon.some(event => eventUrgency(event.starts_at, now) === 'urgent') },
     { label: 'Urgent enquiries', value: urgent.isPending || urgent.isError ? '—' : urgent.data?.total ?? 0, note: 'Require prompt attention', icon: UserRoundPlus, to: '/clients' as const, warning: urgent.isError || !!urgent.data?.total },
     { label: 'Matters without a next task', value: counts?.mattersWithoutNextAction ?? '—', note: 'No open task is linked', icon: FolderKanban, to: '/matters' as const, warning: !!counts?.mattersWithoutNextAction },
@@ -68,7 +72,7 @@ export function FirmOverview() {
   ];
 
   return <div className="today-page">
-    <PageHeading eyebrow="PRACTICE OVERVIEW" title={greeting} subtitle={firm.name + " · " + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
+    <PageHeading eyebrow="TODAY" title={greeting} subtitle={firm.name + ' · ' + now.toLocaleDateString('en-AU', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' })}>
       <Button size="sm" variant="outline" asChild><Link to="/court-list"><Printer size={14}/> Court list</Link></Button>
     </PageHeading>
     {dashboard.isPending ? <div className="today-loading" role="status">Preparing your firm's day…</div> : dashboard.error ? <div className="notice-band" role="alert">{dashboard.error.message}</div> : <>
@@ -77,12 +81,15 @@ export function FirmOverview() {
           <span className="today-metric-label">{label}<Icon size={17}/></span><strong>{value}</strong><small>{note}</small>
         </Link>)}
       </section>
+      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError || awareness.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
 
-      {(urgent.isError || events.isError || overdueQuery.isError || noDate.isError) && <div className="today-data-warning" role="alert"><CircleAlert size={16}/><span>Some live information could not be refreshed. Check the relevant workspace before relying on this overview.</span></div>}
-
+      <nav className="register-browse today-jumps" aria-label="Jump to daily work">
+        <a href="#day-dates">Schedule</a><a href="#day-requirements">Requirements</a>
+        <a href="#day-tasks">Tasks</a><a href="#day-intake">Intake</a><a href="#day-matters">Matter review</a>
+      </nav>
       <div className="today-content-grid">
         <div className="today-main-column">
-          <section className="today-panel">
+          <section id="day-dates" className="today-panel">
             <div className="today-panel-heading"><div><span className="eyebrow">Your schedule</span><h2>Upcoming court dates & deadlines</h2><p>Next 21 days, in chronological order.</p></div><Link to="/calendar" className="today-panel-link">Open calendar <ArrowRight size={14}/></Link></div>
             {events.isPending ? <p className="today-empty" role="status">Loading the firm's schedule…</p> : events.error ? <p className="today-inline-error" role="alert">{events.error.message}</p> : soon.length ? <div className="today-agenda">
               {soon.map(event => {
@@ -96,7 +103,35 @@ export function FirmOverview() {
             </div> : <div className="today-empty-state"><CalendarClock size={22}/><strong>No upcoming dates recorded</strong><span>New court dates and deadlines linked to matters will appear here.</span></div>}
           </section>
 
-          <section className="today-panel">
+      <section id="day-requirements" className="today-panel" aria-label="Matter requirements needing attention">
+        <div className="today-panel-heading"><div><span className="eyebrow">Matter awareness</span><h2>Requirements needing attention</h2><p>Explicit deadlines, follow-ups and review points across accessible matters.</p></div><Link to="/matters" className="today-panel-link">Open matters <ArrowRight size={14}/></Link></div>
+        {awareness.isPending ? <p className="today-empty" role="status">Checking tracked matter requirements…</p> : awareness.error ? <p className="today-inline-error" role="alert">{awareness.error.message}</p> : awareness.data?.items.length ? <div className="today-task-list">
+          {awareness.data.items.map(item => {
+            const status = item.state === 'overdue' ? 'Overdue' : item.state === 'follow_up' ? 'Follow-up due' : item.state === 'review_due' ? 'Review due' : item.state === 'timing_needs_review' ? 'Timing needs review' : 'Upcoming';
+            const relevant = item.state === 'overdue'
+              ? { value: item.dueAt, label: 'Due' }
+              : item.state === 'follow_up'
+                ? { value: item.followUpAt, label: 'Follow-up' }
+                : item.state === 'review_due'
+                  ? { value: item.reviewAt, label: 'Review' }
+                  : { value: item.nextRelevantAt, label: item.nextRelevantLabel || 'Next' };
+            const when = relevant.value ? `${relevant.label} ${dueLabel(relevant.value, item.timeZone || zone)}` : 'Check recorded timing';
+            return <article className="today-task-item" key={item.id}>
+              <span className={'today-task-marker' + (item.attentionRequired ? ' is-overdue' : '')}><ClipboardCheck size={16}/></span>
+              <div className="today-task-detail">
+                <strong>{item.title}</strong>
+                <span>{[item.matterReference, item.matterTitle, item.waitingOn ? 'Waiting on ' + item.waitingOn : null].filter(Boolean).join(' · ')}</span>
+                <small className={item.attentionRequired ? 'is-overdue' : ''}>{status} · {when}{item.sourceLabels?.length ? ' · Source: ' + item.sourceLabels[0] : ''}</small>
+              </div>
+              <Status value={status}/>
+              <Link to="/matters" className="today-item-open" aria-label={`Open matter: ${item.matterTitle}`} onClick={() => openRecord({ id: item.matterId, kind: 'Matter', title: item.matterTitle, destination: 'matters', tab: 'preparation' })}>Open</Link>
+            </article>;
+          })}
+        </div> : <div className="today-empty-state"><ClipboardCheck size={22}/><strong>No tracked requirements need attention</strong><span>Unassessed or inactive requirements stay quiet. Expected response dates alone do not become overdue.</span></div>}
+        {awareness.data?.truncated && <p className="muted-copy text-xs mt-2">Showing the first 20 surfaced requirements from the current evaluation window.</p>}
+      </section>
+
+          <section id="day-tasks" className="today-panel">
             <div className="today-panel-heading"><div><span className="eyebrow">Work queue</span><h2>Tasks to move forward</h2><p>Open tasks, with the nearest due dates first.</p></div><Link to="/tasks" className="today-panel-link">Open tasks <ArrowRight size={14}/></Link></div>
             {tasks.length ? <div className="today-task-list">{tasks.map(task => {
               const overdue = !!task.due_at && new Date(task.due_at).getTime() < Date.now();
@@ -104,13 +139,20 @@ export function FirmOverview() {
             })}</div> : <div className="today-empty-state"><ListTodo size={22}/><strong>No open tasks recorded</strong><span>Tasks assigned to the firm will appear here.</span></div>}
           </section>
 
-          <section className="today-panel">
+          <section id="day-intake" className="today-panel">
             <div className="today-panel-heading"><div><span className="eyebrow">Client intake</span><h2>Enquiries to follow up</h2><p>Recent enquiries that have not been converted or declined.</p></div><Link to="/clients" className="today-panel-link">Open CRM <ArrowRight size={14}/></Link></div>
             {enquiries.length ? <div className="today-enquiry-list">{enquiries.map(enquiry => <Link to="/clients" className="today-enquiry-item" key={enquiry.id} aria-label={`Open enquiry from ${enquiry.name}`} onClick={() => openRecord({ id: enquiry.id, kind: 'Enquiry', title: enquiry.name, destination: 'clients' })}><span className="today-enquiry-avatar">{enquiry.name.trim().split(' ').slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || 'E'}</span><div className="today-enquiry-detail"><strong>{enquiry.name}</strong><span>{enquiry.practice_area || 'Practice area not specified'} · Received {new Date(enquiry.created_at).toLocaleDateString('en-AU', { timeZone: zone, day: 'numeric', month: 'short' })}</span><small>{[enquiry.email, enquiry.phone].filter(Boolean).join(' · ') || 'No contact details recorded'}</small></div><Status value={enquiry.status.replaceAll('_', ' ')}/><ArrowRight size={15}/></Link>)}</div> : <div className="today-empty-state"><UserRoundPlus size={22}/><strong>No enquiries awaiting follow-up</strong><span>New client enquiries will be surfaced here.</span></div>}
           </section>
         </div>
 
-        <aside className="today-side-column" aria-label="Matter attention">
+        <aside id="day-matters" className="today-side-column" aria-label="Matter attention">
+          {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">
+            <div className="today-side-heading"><div><span className="eyebrow">Schedule review</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
+            <p className="today-side-description">Record an outcome, adjournment or other resolution.</p>
+            {missed.slice(0, 3).map(event => <Link to="/matters" className="today-side-record" key={event.id} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}><strong>{event.matter_reference || event.title}</strong><span>{event.matter_title || event.client_name || 'Matter'} · {formatEventWhen(event.starts_at, now, zone)}</span><small>Outcome not recorded</small></Link>)}
+            <Link to="/court-list" className="today-side-link">Review court list <ArrowRight size={13}/></Link>
+          </section>}
+
           <section className="today-side-panel">
             <div className="today-side-heading"><div><span className="eyebrow">Matter health</span><h2>Needs a next step</h2></div><span className="today-side-count">{counts?.mattersWithoutNextAction ?? '—'}</span></div>
             <p className="today-side-description">Open matters with no outstanding task linked.</p>
@@ -143,12 +185,6 @@ export function FirmOverview() {
             </>}
           </section>
 
-          {overdueTotal > 0 && <section className="today-side-panel today-side-panel-alert">
-            <div className="today-side-heading"><div><span className="eyebrow">Schedule review</span><h2>Past dates unresolved</h2></div><span className="today-side-count is-warning">{overdueTotal}</span></div>
-            <p className="today-side-description">Record an outcome, adjournment or other resolution.</p>
-            {missed.slice(0, 3).map(event => <Link to="/matters" className="today-side-record" key={event.id} onClick={() => openRecord({ id: event.matter_id, kind: 'Matter', title: event.matter_title ?? event.title, destination: 'matters', tab: 'dates' })}><strong>{event.matter_reference || event.title}</strong><span>{event.matter_title || event.client_name || 'Matter'} · {formatEventWhen(event.starts_at, now, zone)}</span><small>Outcome not recorded</small></Link>)}
-            <Link to="/court-list" className="today-side-link">Review court list <ArrowRight size={13}/></Link>
-          </section>}
         </aside>
       </div>
     </>}

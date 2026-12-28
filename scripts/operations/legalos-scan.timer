@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic LegalOS scan
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target

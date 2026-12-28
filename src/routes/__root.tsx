@@ -1,3 +1,4 @@
+import { forgetAllRecovery } from "@/lib/legalos/filing-recovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -10,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import appCss from "../styles.css?url";
+import appCss from "../app.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -129,7 +130,7 @@ function RootComponent() {
     const { data } = supabase.auth.onAuthStateChange(event => {
       if (event === 'PASSWORD_RECOVERY') { sessionStorage.setItem('legalos-recovery', 'true'); return; }
       if (!['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) return;
-      if (event === 'SIGNED_OUT') queryClient.clear();
+      if (event === 'SIGNED_OUT') { forgetAllRecovery(); queryClient.clear(); }
       void router.invalidate();
       if (event !== 'SIGNED_OUT') void queryClient.invalidateQueries();
     });

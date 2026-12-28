@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, BriefcaseBusiness, ListTodo, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
+import { LayoutDashboard, PenLine, Users, BriefcaseBusiness, ListTodo, CalendarDays, MessagesSquare, Files, CreditCard, Star, PanelsTopLeft, ChartNoAxesCombined, Plug, Settings } from 'lucide-react';
 
 export const navigation = [
   { title: 'Today', path: '/', icon: LayoutDashboard, group: 'main' },
@@ -8,6 +8,7 @@ export const navigation = [
   { title: 'Calendar', path: '/calendar', icon: CalendarDays, group: 'main' },
   { title: 'Communications', path: '/communications', icon: MessagesSquare, group: 'main' },
   { title: 'Documents', path: '/documents', icon: Files, group: 'main' },
+  { title: "Drafting", path: "/drafting", icon: PenLine, group: "main" },
   { title: 'Billing', path: '/payments', icon: CreditCard, group: 'main' },
   { title: 'Court list', path: '/court-list', icon: CalendarDays, group: 'hidden' },
   { title: 'Settings', path: '/settings', icon: Settings, group: 'management' },

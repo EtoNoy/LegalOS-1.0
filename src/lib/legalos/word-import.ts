@@ -1,0 +1,267 @@
+import { Unzip, UnzipInflate } from "fflate";
+import { draftBody, fonts, sizes, type DraftBody } from "./drafts";
+
+const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+export const maxWordBytes = 12 * 1024 * 1024;
+function stories(bytes: Uint8Array) {
+  if (bytes.length > maxWordBytes || bytes[0] !== 80 || bytes[1] !== 75)
+    throw Error("Invalid Word file");
+  const xml = new Map<string, Element>();
+  const media = new Map<string, string>();
+  let count = 0,
+    expanded = 0;
+  const seen = new Set<string>();
+  const zip = new Unzip((file) => {
+    const name = file.name;
+    if (++count > 2000 || seen.has(name) || /vbaProject|activeX|embeddings\//i.test(name))
+      throw Error("Unsupported package");
+    seen.add(name);
+    const photo = /^word\/media\/[\w.-]+\.jpe?g$/i.test(name);
+    const rels = name === "word/_rels/document.xml.rels";
+    if (!photo && !rels && !/^word\/(document|numbering|header1|footer1)\.xml$/.test(name)) return;
+    let text = "";
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    file.ondata = (err, data, final) => {
+      if (err) throw err;
+      expanded += data.length;
+      if (expanded > 4000000) throw Error("Document too large");
+      if (photo) {
+        if (text.length <= 150000)
+          for (let i = 0; i < data.length; i += 8192)
+            text += String.fromCharCode(...data.subarray(i, i + 8192));
+        if (final && text.length <= 149980 && text.startsWith("\xff\xd8\xff"))
+          media.set(name, "data:image/jpeg;base64," + btoa(text));
+        return;
+      }
+      text += decoder.decode(data, { stream: !final });
+      if (!final) return;
+      if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw Error("Unsafe XML");
+      const doc = new DOMParser().parseFromString(text, "application/xml");
+      if (
+        doc.querySelector("parsererror") ||
+        doc.documentElement.namespaceURI !==
+          (rels ? "http://schemas.openxmlformats.org/package/2006/relationships" : ns)
+      )
+        throw Error("Invalid XML");
+      xml.set(name, doc.documentElement);
+    };
+    file.start();
+  });
+  zip.register(UnzipInflate);
+  for (let i = 0; i < bytes.length; i += 1024)
+    zip.push(bytes.subarray(i, i + 1024), i + 1024 >= bytes.length);
+  return { xml, media };
+}
+function children(el: Element | undefined, tag: string) {
+  return Array.from(el?.children ?? []).filter((n) => n.namespaceURI === ns && n.localName === tag);
+}
+const child = (el: Element | undefined, tag: string) => children(el, tag)[0];
+const value = (el: Element | undefined, tag: string) => child(el, tag)?.getAttributeNS(ns, "val");
+function paragraph(p: Element) {
+  const props = child(p, "pPr");
+  const heading = /^heading\s*([12])$/i.exec(value(props, "pStyle") ?? "");
+  const jc = value(props, "jc");
+  const spacing = Number(child(props, "spacing")?.getAttributeNS(ns, "line")) / 240;
+  const inset = Number(child(props, "ind")?.getAttributeNS(ns, "left")) / 720;
+  const attrs = {
+    spacing: [1, 1.15, 1.5, 2].includes(spacing) ? spacing : null,
+    inset: [1, 2, 3].includes(inset) ? inset : null,
+    textAlign: jc === "both" ? "justify" : jc === "center" || jc === "right" ? jc : "left",
+  };
+  const content: unknown[] = [];
+  for (const r of Array.from(p.getElementsByTagNameNS(ns, "r"))) {
+    const pr = child(r, "rPr");
+    if (child(pr, "vanish")) continue;
+    const marks: unknown[] = [];
+    for (const [tag, type] of [
+      ["b", "bold"],
+      ["i", "italic"],
+      ["u", "underline"],
+      ["strike", "strike"],
+    ] as const)
+      if (child(pr, tag) && !["false", "0", "none", "off"].includes(value(pr, tag) ?? ""))
+        marks.push({ type });
+    const script = value(pr, "vertAlign");
+    if (script === "superscript" || script === "subscript") marks.push({ type: script });
+    if (value(pr, "highlight") === "yellow") marks.push({ type: "highlight" });
+    const ink = value(pr, "color") ?? "";
+    const color = /^[0-9a-f]{6}$/i.test(ink) ? "#" + ink : null;
+    const fontFamily = fonts.find((f) => f === child(pr, "rFonts")?.getAttributeNS(ns, "ascii"));
+    const fontSize = sizes.find((s) => parseInt(s) * 2 === Number(value(pr, "sz")));
+    if (color || fontFamily || fontSize)
+      marks.push({
+        type: "textStyle",
+        attrs: { color, fontFamily: fontFamily ?? null, fontSize: fontSize ?? null },
+      });
+    for (const t of Array.from(r.children)) {
+      if (t.namespaceURI !== ns) continue;
+      if (["br", "cr"].includes(t.localName)) content.push({ type: "hardBreak" });
+      const text = t.localName === "t" ? t.textContent : t.localName === "tab" ? "\t" : "";
+      if (text) content.push({ type: "text", text, ...(marks.length ? { marks } : {}) });
+    }
+  }
+  return heading
+    ? { type: "heading", attrs: { ...attrs, level: Number(heading[1]) }, content }
+    : { type: "paragraph", attrs, content };
+}
+export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: string[] } {
+  const { xml, media } = stories(bytes);
+  const relNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const targets = new Map(
+    Array.from(xml.get("word/_rels/document.xml.rels")?.children ?? [])
+      .filter((r) => !r.hasAttribute("TargetMode") || r.getAttribute("TargetMode") === "Internal")
+      .map((r) => [r.getAttribute("Id"), "word/" + r.getAttribute("Target")]),
+  );
+  const target = (el: Element | undefined, key = "id") =>
+    targets.get(el?.getAttributeNS(relNs, key) ?? "") ?? "";
+  const root = xml.get("word/document.xml");
+  const body = child(root, "body");
+  if (!body || root?.localName !== "document") throw Error("Missing Word document");
+  if (
+    ["del", "ins", "moveFrom", "moveTo", "delText", "pPrChange", "rPrChange"].some(
+      (t) => body.getElementsByTagNameNS(ns, t).length,
+    )
+  )
+    throw Error("Resolve tracked changes in Word before importing.");
+  if (
+    ["altChunk", "txbxContent", "fldSimple", "fldChar", "instrText", "object"].some(
+      (t) => body.getElementsByTagNameNS(ns, t).length,
+    )
+  )
+    throw Error("Convert fields and embedded content to ordinary text in Word first.");
+  const numbering = xml.get("word/numbering.xml");
+  const definitions = new Map(
+    children(numbering, "abstractNum").map((n) => [n.getAttributeNS(ns, "abstractNumId"), n]),
+  );
+  const lists = new Map(
+    children(numbering, "num").map((n) => [
+      n.getAttributeNS(ns, "numId"),
+      definitions.get(value(n, "abstractNumId") ?? ""),
+    ]),
+  );
+  const warnings = new Set<string>();
+  const blocks: unknown[] = [];
+  let last = "",
+    items: unknown[] = [];
+  for (const el of Array.from(body.children)) {
+    if (el.localName === "sectPr") continue;
+    if (el.localName === "tbl") {
+      const rows = children(el, "tr");
+      if (
+        rows.length &&
+        children(rows[0], "tc").length <= 32 &&
+        rows.every(
+          (r) =>
+            children(r, "tc").length === children(rows[0], "tc").length &&
+            children(r, "tc").every((c) => children(c, "p").length),
+        ) &&
+        !["gridSpan", "vMerge", "tbl"].some((t) => el.getElementsByTagNameNS(ns, t).length)
+      ) {
+        blocks.push({
+          type: "table",
+          content: rows.map((row) => ({
+            type: "tableRow",
+            content: children(row, "tc").map((cell) => ({
+              type: child(child(row, "trPr"), "tblHeader") ? "tableHeader" : "tableCell",
+              content: children(cell, "p").map(paragraph),
+            })),
+          })),
+        });
+        last = "";
+        continue;
+      }
+      warnings.add("Tables converted to paragraphs in reading order.");
+      for (const p of Array.from(el.getElementsByTagNameNS(ns, "p"))) blocks.push(paragraph(p));
+      last = "";
+      continue;
+    }
+    if (el.localName !== "p") throw Error("Unsupported Word layout. Save a simpler copy first.");
+    const standalone = !el.getElementsByTagNameNS(ns, "t").length;
+    if (
+      Array.from(el.getElementsByTagNameNS(ns, "br")).some(
+        (b) => b.getAttributeNS(ns, "type") === "page",
+      )
+    ) {
+      if (standalone) {
+        blocks.push({ type: "pageBreak" });
+        last = "";
+        continue;
+      }
+      warnings.add("Check inline page breaks against the original.");
+    }
+    const pictures = el.getElementsByTagNameNS("*", "blip");
+    if (pictures.length) {
+      const src = media.get(target(pictures[0], "embed"));
+      const size = el.getElementsByTagNameNS("*", "extent")[0];
+      const w = Number(size?.getAttribute("cx")) / 9525,
+        h = Number(size?.getAttribute("cy")) / 9525;
+      if (standalone && pictures.length === 1 && src && w > 0 && h > 0) {
+        const scale = Math.min(1, 480 / w, 560 / h);
+        blocks.push({
+          type: "image",
+          attrs: {
+            src,
+            width: Math.max(1, Math.round(w * scale)),
+            height: Math.max(1, Math.round(h * scale)),
+            alt: "Imported picture",
+            title: null,
+          },
+        });
+        last = "";
+        continue;
+      }
+      warnings.add("Some pictures were omitted.");
+    }
+    const node = paragraph(el);
+    const list = child(child(el, "pPr"), "numPr");
+    const id = value(list, "numId");
+    if (!id || id === "0") {
+      blocks.push(node);
+      last = "";
+      continue;
+    }
+    const level = value(list, "ilvl") ?? "0";
+    const def = children(lists.get(id), "lvl").find((n) => n.getAttributeNS(ns, "ilvl") === level);
+    const bullet = value(def, "numFmt") === "bullet";
+    warnings.add("Check list numbering and nesting against the original.");
+    if (last !== id + "/" + level) {
+      last = id + "/" + level;
+      items = [];
+      blocks.push({
+        type: bullet ? "bulletList" : "orderedList",
+        ...(bullet ? {} : { attrs: { start: Number(value(def, "start") ?? 1) } }),
+        content: items,
+      });
+    }
+    items.push({
+      type: "listItem",
+      content: [{ ...node, type: "paragraph", attrs: { textAlign: node.attrs.textAlign } }],
+    });
+  }
+  if (!body.getElementsByTagNameNS(ns, "t").length) throw Error("No editable text found.");
+  const section = child(body, "sectPr");
+  const margin = Number(child(section, "pgMar")?.getAttributeNS(ns, "top")) / 15;
+  const head = xml.get(target(child(section, "headerReference")));
+  const foot = xml.get(target(child(section, "footerReference")));
+  const numbers = Array.from(foot?.getElementsByTagNameNS(ns, "instrText") ?? []).some(
+    (t) => t.textContent?.trim() === "PAGE",
+  );
+  function label(part?: Element) {
+    let text = "";
+    for (const run of Array.from(part?.getElementsByTagNameNS(ns, "r") ?? [])) {
+      if (child(run, "fldChar")) break;
+      if (!child(child(run, "rPr"), "vanish")) text += child(run, "t")?.textContent ?? "";
+    }
+    return text.trim().slice(0, 60);
+  }
+  const layout = {
+    header: label(head),
+    footer: label(foot),
+    numbers,
+    margin: [48, 72, 96].includes(margin) ? margin : 96,
+  };
+  return {
+    body: draftBody.parse({ type: "doc", attrs: { layout }, content: blocks }),
+    warnings: [...warnings],
+  };
+}

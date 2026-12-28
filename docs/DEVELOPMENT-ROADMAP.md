@@ -1,10 +1,30 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 20 December 2026
+**Last reviewed:** 28 December 2026
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  
 **Strategic reference:** [Master Vision](vision/LEGALOS-MASTER-VISION.md).
 
 > This roadmap is a prioritised delivery plan, not a promise of dates. Check the code and live environment before marking any item complete. Do not repeat work that is already implemented.
+
+## Production work in progress
+
+1. **Infrastructure and security.** [Encrypted synthetic recovery](operations/BACKUP-AND-RESTORE.md#encrypted-offline-export-and-recovery-rehearsal) now checks database, files, pointers and restricted access. Replica monitoring checks transfer age and remote integrity. A local ClamAV drill detected both test markers. Scanner claims require current definitions. Next agree residency and independent key custody, schedule protected off-site copies, test actual provider recovery and add quarantine before document release.
+2. **Bulk processing.** The filing queue pages 25 rows, retains distinct same-metadata files and waits for active uploads before pausing. Same-tab retries reuse a confirmed Storage upload while resolving uncertain finalisation. Queue state is scoped to the user and firm. CI exercises 15,000 synthetic records and separately tests the queue. A [durable operator ledger](operations/MANAGED-INTAKE.md) and hosted scan gate cover managed imports. Local simulated intake passed 15,000 readbacks. Optional encrypted reload protection now restores a 256 MiB queue in the same tab for up to 12 hours. Next verify signed-in interruptions, implement idempotent creation for ambiguous requests, and test scanner operation, folder mapping and 15,000-file hosted reconciliation.
+3. **[Firm evidence search](MATTER-AI-HOSTED.md#firm-evidence-search).** Explicit global document content search combines semantic and text candidates. Explicit partner role patterns now break ranking ties and flag possible denials. The server rechecks current document versions and privileged roles after retrieval. Users can filter returned excerpts by matter. Next benchmark vague witness descriptions, resolve client relationships against verified parties and exercise revocation in two live sessions. Combined search now covers 20 authorised record types alongside semantic document retrieval. Next benchmark cross-record recall, add structured date and amount filters, evaluate semantic indexing outside documents and review audit requirements.
+
+## Matter AI delivery order
+
+Private threads, record summaries, issue assessments and briefing downloads are available for synthetic testing. The first engine upgrade adds strict provider findings with checked quotations and a filterable review of current indexed files. [Deployment and limits](MATTER-AI-HOSTED.md).
+
+1. **Engine reliability, now.** Strict findings now check numeric tokens and reject quotations clipped through numbers. Benchmark false conflicts, omissions, citation support and abstention with solicitor-labelled Australian matters. Verify an approved external model on synthetic data and enforce shared cost limits before expanding usage.
+2. **Matter intelligence, in progress.** The evidence graph stores directed claims by source revision. Solicitors can approve, reject and correct values. Evidence replacement retires prior links and preserves review history. Next add side-by-side version differences, explicit identity resolution and evidence-aware use of approved facts in briefs. Expand snapshot coverage beyond 12 files and 1,024 excerpts. Keep OCR separate until verified.
+3. **Intelligence workspace, in progress.** [Interactive evidence timeline and clause comparison](MATTER-AI-HOSTED.md#evidence-timeline-and-clause-comparison) now connect disputed values and order checks to original versions and page labels. Compare accounts across filters, inspect missing context and prepare follow-up questions. Next verify signed-in restricted matters, deep-link into original pages, test assigned tasks through the signed-in UI and benchmark source coverage.
+   - **Contract review, first pass.** Nine topic rules, side-by-side source selection, text and figure differences, verification prompts and briefing leads. [Amendment chains, defined terms and linked solicitor tasks](MATTER-AI-HOSTED.md#contract-review-and-evidence-tasks) now support explicit references. Next recover full clause boundaries, verify precedence and compare firm-approved precedents. Validate on solicitor-labelled contracts before any risk scoring.
+   - **Large case files, in progress.** Hosted PDF jobs cache digital segments and chain up to eight leases. The local 8,000-page fixture used 70 reads. Next benchmark a full hosted run including dense pages, monitor CPU and cost and reduce repeated scan downloads.
+   - **[Conversational case search](MATTER-AI-HOSTED.md#conversational-case-search).** Up to four searches, 12 reviewed excerpts, exact page comparisons, follow-ups and required page citations. Next verify signed-in model answers on labelled cases, add document-specific focus, then produce coverage-tracked section summaries and reconcile evidence across the full file before offering exhaustive reports.
+4. **Australian legal research.** Secure source rights and verify jurisdiction, currency, treatment and paragraph references before offering authorities.
+5. **Drafting workspace, in progress.** [Word capability review and integration choices](DRAFTING-EDITOR.md#word-integration-and-capability-review--26-december-2026). Template previews, matter-specific title search and sorting, six ribbon tabs, editable DOCX body import, Word export, live A4 pagination, table editing, local pictures, repeating headers and footers, page numbers, manual breaks, margin presets, A4 printing and opt-in reviewed facts for generation and rewriting are implemented. Draft checks now link reviewed evidence to revisions, compare version text and figures and support a read-only AI review. Next benchmark the quality of concerns and missed contradictions on solicitor-labelled samples, verify signed-in review with changing access, add stable claim lookup and paragraph-specific citations, verify native Word round trips, then test long tables and alternate print engines, add section layout, first-page variants, footnotes, tracked revisions and a Word task pane prototype. Confirm Microsoft partner eligibility before planning embedded Word.
+
 
 ## How to use the roadmap
 
@@ -34,14 +54,21 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Keep shared coding instructions in `AGENTS.md`.
 - [x] Add a Claude Code entry point that imports the same instructions.
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
-- [x] Verify repository and live Supabase migration histories are aligned.
+- [ ] Reconcile the five latest repository-only migrations (`20261228170000`–`20261228210000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 132.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
+- [x] Add a build-time Supabase target guard: explicit VITE URL/publishable key for builds, secret/service-role rejection, generated-client drift failure and CI bundle-target assertion. This does not create separate staging/production projects or settle data residency.
 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
 
 ## Phase 1 — Complete and validate the core practice-management product
+
+- [x] Require clear conflict status for new enquiry conversions. Preserve existing records and atomic retries.
+- [x] Include overdue partial invoices in both queues and require complete payment totals before invoice export.
+- [x] Open search results directly by ID, page client choices and check existing matters for the chosen client.
+- [x] Verify responsive Quick Add, signed-in matter and billing checks, and a hosted 200-page mixed PDF through cited download.
+- [ ] Repeat at large firm scale, benchmark the normal dispatch cadence and check real phone keyboards.
 
 **Objective:** Make existing core workflows dependable for the initial Australian law-firm use case.
 
@@ -50,13 +77,18 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Matter workspaces with overview, tasks, documents, activity and billing sections.
 - [x] Matter dates/events, defence details and related people/parties foundations.
 - [x] CRM enquiry pipeline, follow-up and conversion foundations.
-- [ ] Verify the complete enquiry-to-client-to-matter journey in a connected test environment.
+- [x] Verify the complete enquiry-to-client-to-matter journey in a connected test environment. Mobile Chrome layout and hosted synthetic records verified on 24 December 2026 (Sydney).
 - [ ] Improve matter correspondence and activity context without duplicating the communications register.
 - [ ] Complete firm onboarding, firm switching and membership lifecycle.
 - [ ] Complete professional profiles, signatures, invitation lifecycle and granular permission presets.
 - [ ] Verify account time zones in hosted browsers and audit remaining device-local reporting, billing and document displays.
 
 ### 1B. Document Centre — highest-priority product subsystem
+
+- [x] Give the register the full workspace by default, group filing context, and expose current version preview, download and refiling in the details header on the development branch.
+- [x] Verify hosted OCR and authenticated retrieval above the former 1 MiB and three-scan limits using synthetic data. This validates the opted-in Matter AI indexing path only; it does not make the ordinary Document Centre upload path a mandatory scanned/quarantined ingestion pipeline.
+- [x] Verify responsive layouts at 320, 390 and 410 CSS pixels and run separate 200-page extraction and database tests.
+- [ ] Exercise large multi-client libraries, physical phones, keyboard-only filing and a full 200-page hosted synthetic upload with practitioners before wider release.
 - [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.
 - [x] Immutable document versions and upload finalisation workflow.
 - [x] Resumable upload support and upload recovery foundations.
@@ -67,7 +99,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Complete end-to-end adversarial testing for cross-firm, restricted-matter, pending, failed, deleted and historical versions.
 - [ ] Move the on-demand server byte comparison into a trusted ingestion worker with immutable evidence and release controls. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
 - [ ] Implement malware scanning and quarantine before files become available, following ADR-002; vendor, region and processing terms must be approved before integration.
-- [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
+- [x] Implement a separate synthetic-firm Matter AI OCR/text extraction, page-aware indexing, hybrid full-text/vector search and permission-aware retrieval pipeline. See [hosted Matter AI operations](MATTER-AI-HOSTED.md). This is not complete firm-wide production ingestion: ordinary browser uploads still lack a verified mandatory hosted scan/quarantine gate, persistent cross-reload queue and approved production deployment.
 - [ ] Verify filtered views and bounded complete exports on staging, then extend interactive sorting beyond loaded pages.
 - [ ] Implement retention schedules, legal holds, defensible deletion and restoration workflows.
 - [ ] Implement independent object backup/replication and prove restoration of both object bytes and Postgres metadata.
@@ -107,7 +139,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 97 repository migrations match the connected project’s 97 applied migration versions (verified 20 December 2026).
+- [x] The 20 December 2026 baseline had 97 repository migrations matching 97 applied versions. The 28 December hosted snapshot recorded 127 applied migrations through `20261228013551`; the repository now has 131 migrations through `20261228200000`, with the latest four not applied to the hosted project. Do not treat the repository and hosted ledgers as currently aligned.
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
@@ -159,22 +191,57 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 **Phase 1 exit criteria:** The initial firm can complete real-world workflows in a controlled test environment; tenant and ethical-wall controls have adversarial evidence; document backup/recovery is tested; data-residency and vendor requirements are resolved; outstanding security limitations are explicitly accepted or fixed.
 
+## Phase 1.5 — Awareness and temporal foundations (deterministic, pre-AI)
+
+**Objective:** Establish a reusable, explainable requirement lifecycle and timing model before adding AI-driven practice awareness. This work must extend existing matter, task, event, disclosure and document workflows rather than create parallel checklists. It does not remove the Phase 1 Document Centre, security, residency or recovery release gates.
+
+### Product and domain foundations
+- [x] Define the Awareness Engine's purpose, requirement states, provenance, timing semantics, event triggers and court-preparation application in [Intelligent Awareness Engine](INTELLIGENT-AWARENESS-ENGINE.md).
+- [x] Add a deterministic temporal evaluator that distinguishes unassessed, not applicable, not triggered, in progress, waiting, upcoming, follow-up, review due and overdue states.
+- [x] Ensure an expected response date passing does not itself become an overdue alert; an explicit follow-up date is required.
+- [x] Remove the fixed matter-opening readiness score that treated unrecorded fields as failed checks; show matter context neutrally instead.
+- [x] Design and implement the first persistent requirement schema, typed source provenance, lifecycle history and firm/matter access model in migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql`, `20261221150000_enforce_requirement_origin_provenance.sql`, `20261221160000_allow_lawyer_timing_provenance_updates.sql` and `20261221170000_audit_requirement_resolution_notes.sql`.
+- [x] Add database-enforced creation, applicability, activation, progress, waiting-party, resolution timestamp and audit/history persistence; new requirements default to quiet, unassessed states.
+- [x] Add validated links to existing matters, clients, court events, tasks, documents, communications, disclosure and evidence records without copying their contents or creating duplicate work records; incorrect links can be soft-detached with history.
+- [x] Restrict authenticated requirement creation to lawyer-origin records; reserve non-lawyer origin and template identity for trusted generators while allowing lawyers to record the timing source they relied on.
+- [x] Add authenticated server functions and strict input contracts for matter-scoped requirement reads, creation, updates, source linking and source detachment.
+- [x] Build the first Matter Preparation UI for requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal/reopening, timing edits, source navigation/detachment and history.
+- [x] Add a firm-wide Today awareness queue for explicitly timed active requirements, with matter navigation and no alerts for unassessed/inactive records.
+- [x] Build firm-owned, versioned appearance templates with idempotent additive application and non-destructive change/removal comparison.
+- [x] Restrict template matching to the selected court-event kind in the UI and database.
+- [ ] Add typed per-item applicability, activation, dependency and event-relative timing rules, including rescheduling behaviour and matter-age/inactivity semantics.
+- [x] Add explicit lawyer reconciliation decisions for changed/removed items, with durable review history and a reviewed-version marker.
+- [ ] Add automated event-driven reassessment for court-date/order changes, document receipt, communications and task completion.
+- [ ] Add event-triggered reassessment for court-date changes, orders, communications, document receipt, task completion and matter-stage changes.
+- [ ] Introduce explicit follow-up and review scheduling with timezone-aware business-day rules where required.
+- [ ] Replace static court-preparation completeness checks with appearance-specific, source-grounded requirements and lawyer confirmation.
+- [ ] Surface only appropriately timed, deduplicated issues in Today and matter workspaces; keep monitoring and upcoming items distinct from attention-required items.
+- [ ] Add synthetic end-to-end scenarios for newly opened, long-running, waiting, changed-date, completed and no-longer-applicable matters.
+
+**Design constraints:** An empty field is not automatically missing; an expected date is not a legal deadline; AI suggestions are not authoritative procedural requirements; receiving a document is not the same as reviewing it; and a workflow progress indicator is not a legal-readiness score.
+
+**Exit criteria:** Requirements can be represented and evaluated without premature alerts, every surfaced issue has a reason and source, changes trigger reliable reassessment, and lawyers can confirm, correct, dismiss or mark requirements not applicable. The full workflow must pass access-control, audit, time-boundary and realistic synthetic-data tests before being used in a live practice.
+
 ## Phase 2 — AI foundation
+
+**Development branch update, 23 December 2026** — Hosted background indexing and automatic re-indexing are verified on the synthetic firm. Search supports GTE-small embeddings and pgvector, with cited comparisons of event times, invoice totals and due dates. The development branch runs in an owner-only Cloud preview. A cited chronology of dated statements is available on the branch. Worker v10 resumes mixed PDF indexing by page with limits of 8 MiB, 200 pages and 512 excerpts. Opening classifications, references, page citations and OCR provenance are live in the synthetic project. The branch displays quoted metadata and flags conflicting claims within a document. The branch checks for evidence changes before generation and clears search state on matter changes. Verified signed-in hosted search and cited download. The chronology links supporting sources and flags reversed dates and times. Next verify a large scan through normal upload, benchmark throughput and expand classification evaluation. See [hosted operations](MATTER-AI-HOSTED.md).
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
-- [ ] Define a server-only AI orchestration service and typed task interface.
-- [ ] Define provider adapters (initial candidates: OpenAI and Anthropic) without exposing provider secrets to the browser.
+- [x] Implement server-only AI orchestration foundations, typed task contracts, matter-scoped retrieval and a gated drafting/generation gateway path. Provider behaviour and retrieval tests remain partly mocked; production provider approval, shared quotas and real-firm validation remain open.
+- [ ] Complete and verify production provider adapters behind the server-side gateway. Keep provider choice flexible; do not mark this complete based only on a mocked adapter or project-managed test gateway.
 - [ ] Define firm-level provider configuration and model/task routing.
-- [ ] Define a permission-aware context assembly service for clients, matters, documents and firm records.
-- [ ] Enforce firm membership, role permissions and ethical walls before retrieval and before any provider request.
-- [ ] Define document ingestion pipeline: malware scan → type validation → extraction/OCR → indexing → permission-aware retrieval.
+- [x] Implement matter-scoped and synthetic-firm permission-aware retrieval/context assembly, with current-version and caller-visible access rechecks. Firm-wide production knowledge scope, broader source types and continuous revocation remain open.
+- [x] Enforce firm membership, role permissions and matter ethical-wall checks in the current matter/evidence retrieval paths, including post-retrieval rechecks. Complete adversarial signed-in multi-user and provider-dispatch revocation tests before production.
+- [ ] Complete one mandatory production ingestion pipeline joining hosted malware scan/quarantine, type validation, extraction/OCR, indexing and permission-aware retrieval. The AI index and managed-intake scanner exist as separate synthetic/tested paths; ordinary browser uploads are not yet gated by a verified hosted scanner.
 - [ ] Add a vector/semantic search strategy only alongside source-level access checks and exact-record retrieval.
 - [ ] Define structured citations/provenance for every retrieved source and distinguish source evidence from model-generated analysis.
 - [ ] Add provider retention/training/location policy checks, configurable data minimisation and sensitive-data controls.
 - [ ] Add AI audit events, usage metering, cost limits, quotas, latency/error metrics and safe retries.
 - [ ] Create evaluation datasets and regression tests using synthetic or approved redacted legal material.
 - [ ] Add user controls for provider/model selection where appropriate; do not expose unsafe technical complexity.
+
+**Initial implementation:** `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` records the provider-flexible, firm-wide target and matter-first vertical slice. The initial branch adds provider-neutral contracts and a testable matter orchestration core. It does not yet connect a provider, document index, database, UI or audit store.
 
 **Exit criteria:** A user can make a controlled test request and receive a source-grounded result from authorised context; unauthorised and ethical-wall-restricted material is never included; costs, errors and provenance are observable.
 
@@ -184,7 +251,8 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 Suggested order:
 1. [ ] Matter Q&A and matter summaries, with source links and explicit uncertainty.
-2. [ ] Legal Drafting Studio: editable drafts saved as document versions, firm templates, letterheads and drafting preferences.
+2. [x] Launch the Drafting workspace with editable matter drafts, independent version history and AI rewriting.
+   - [ ] Add filing as document versions, firm templates, letterheads and drafting preferences.
 3. [ ] Correspondence and email drafting, with review before sending.
 4. [ ] Document summaries, extraction and comparison.
 5. [ ] Chronologies, issue lists, missing-information checks and next-action suggestions.

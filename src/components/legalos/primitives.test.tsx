@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { cleanup, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -98,19 +99,17 @@ it('keeps global search results readable and contained on narrow screens', () =>
   expect(styles).toContain('.search-results { top: 57px; right: 12px;');
 });
 
-it('gives Today a distinct daily-briefing hierarchy without hiding empty schedule states', () => {
-  expect(styles).toContain('.today-welcome-copy h2 {');
-  expect(styles).toContain('border-left: 3px solid var(--primary);');
-  expect(styles).toContain('.today-priority-card {');
-  expect(styles).toContain('min-height: 72px;');
-  expect(styles).toContain('.today-metric-card::before {');
-  expect(styles).toContain('.today-metric-card.is-warning::before');
-  expect(styles).toContain('.today-main-column > .today-panel:first-child .today-empty-state');
-  expect(styles).toContain('@media (max-width: 820px)');
-  expect(styles).toContain('.today-content-grid { grid-template-columns: minmax(0, 1fr); }');
-  expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
+it('keeps Today focused on a dynamic greeting and the standard workspace navigation', () => {
+  const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
+  expect(overview).toContain('title={greeting}');
+  expect(overview).toContain('getDailyGreeting(now, zone)');
+  expect(overview).not.toContain('PRIORITY CHECK');
+  expect(overview).not.toContain('today-priority-card');
+  expect(overview).not.toContain('today-briefing');
+  expect(overview).toContain('className="today-metrics"');
+  expect(styles).toContain('.today-metrics');
+  expect(styles).toContain('.today-content-grid');
 });
-
 it('applies the LegalOS 2027 visual system in light and dark themes', () => {
   expect(styles).toContain('/* LegalOS 2027 visual system — quiet, precise, and built for daily legal work. */');
   expect(styles).toContain('--background:#f5f6f3;');
@@ -130,10 +129,10 @@ it('uses one contemporary sans-serif hierarchy for application headings', () => 
 });
 
 it('keeps shared action buttons restrained and consistent', () => {
-  const buttonSource = readFileSync(resolve(process.cwd(), 'src/components/ui/button.tsx'), 'utf8');
-  expect(buttonSource).toContain('rounded-md text-[13px]');
-  expect(buttonSource).toContain('duration-150');
-  expect(buttonSource).not.toContain('shadow-sm');
+  const { getByRole } = render(<Button>Save</Button>);
+  const button = getByRole('button', { name: 'Save' });
+  expect(button).toHaveClass('rounded-md', 'text-[13px]', 'duration-150');
+  expect(button).not.toHaveClass('shadow-sm');
 });
 
 it('uses flat, readable shared form controls', () => {
@@ -147,19 +146,16 @@ it('uses flat, readable shared form controls', () => {
   expect(textarea).not.toContain('shadow-sm');
 });
 
-it('keeps Today focused on a dynamic greeting and the standard workspace navigation', () => {
+it('keeps Today focused on the greeting and the core metric rail', () => {
   const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
   expect(overview).toContain('title={greeting}');
-  expect(overview).toContain('getDailyGreeting(now, zone)');
-  expect(overview).not.toContain('PRIORITY CHECK');
-  expect(overview).not.toContain('today-priority-card');
   expect(overview).not.toContain('today-briefing');
+  expect(overview).not.toContain('PRIORITY CHECK');
   expect(overview).toContain('className="today-metrics"');
-  expect(styles).toContain('.today-page>.page-heading{');
   expect(styles).toContain('.today-metrics{');
   expect(styles).toContain('border-right:1px solid var(--border)');
+  expect(styles).toContain('@media(max-width:900px)');
 });
-
 it('scopes the editorial page heading treatment to Today only', () => {
   const overview = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-overview.tsx'), 'utf8');
   expect(overview).toContain('className="today-page"');
@@ -167,7 +163,6 @@ it('scopes the editorial page heading treatment to Today only', () => {
   expect(styles).toContain('.today-page>.page-heading{');
   expect(styles).toContain('.today-page .today-side-panel-quiet{background:transparent}');
 });
-
 it('keeps the experimental editorial typography expressive but readable', () => {
   expect(styles).toContain('font-family:Georgia,"Times New Roman",serif;');
   expect(styles).toContain('.today-page .today-metric-label{font-size:11px;line-height:1.4}');

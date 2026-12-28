@@ -1,6 +1,422 @@
 # LegalOS Development Handover
 
-**Last updated:** 20 December 2026 (see section 34 for the latest product and verification update)
+## 28 December 2026 (Sydney) — Browser recovery and practice record discovery
+
+Application commit `92623f9f1d63496753b87bdb58bce92aa6913f10`. See [browser recovery](operations/MANAGED-INTAKE.md#reload-protection-in-the-document-centre) and [discovery](MATTER-AI-HOSTED.md#practice-record-discovery). Changes include filing-recovery, DocumentsWorkspace, sign-out cleanup, global search, record and evidence components, search.functions, database and Chromium tests and CI. Check Actions on the following documentation commit.
+
+Applied `20261228070620_workspace_discovery.sql` to synthetic lxrairlqtdyfdoasuytw after local replay and hosted transaction rehearsal. No separate hosted staging available. Verified ledger, authenticated owner eight matches and anonymous denial after application. No Edge deployment or web publication. Local 1,116 tests, lint, typecheck, build, 128 migrations, 73 definer checks, staff finance and draft isolation, restricted matter and cross-firm rejection, restore drill and Chromium reload checks passed. The local 15,000-document fixture returned Batch 15000.pdf first in 2,059 ms for record discovery. This was a database fixture, not a hosted transfer.
+
+Next verify the signed-in web flow through interrupted Storage calls. Chromium exercised the recovery module with synthetic files, not a live filing. Interrupted creation requires review. Saved queues use a 12-hour tab key and 256 MiB limit. Search across business records is lexical with query expansion. Semantic search remains document-specific. Independent off-site backups, hosted scanner, browser quarantine and hosted 15,000-file verification remain outstanding.
+
+### Combined verification
+
+Merged 119 concurrent main commits through cf362991311695ef6a69d4c51c84066292a7745c in `267deceba65481d7940f47b25756bf73b09f6814`. The synthetic ledger ends at 20261228070620. The five later repository migrations from 20261228170000 through 20261228210000 still await their own rollout. The migration history test admits only the exact concurrent discovery path and Git blob between these recorded versions. Preserved all 132 files previously on main.
+
+Combined local results were 1,139 application tests, 15 Deno tests, 27 Python tests, Chromium reload, TypeScript, lint, CI-target build and bundle check, 133 migrations, 75 definer checks and cold restore. Discovery took 3,676 ms on the 15,000-document fixture alongside application tests. The earlier 2,059 ms run used the pre-merge tree with no concurrent application suite. Neither is a hosted performance guarantee. Check Actions on this documentation commit.
+
+## 28 December 2026 (Sydney) — Checksum metadata required for finalisation
+
+Added repository migration `20261228210000_require_document_version_checksum_before_finalization.sql`. A pending document version can no longer transition to `available` unless its SHA-256 metadata has first been recorded. Added a PostgreSQL regression assertion that an uploaded object without recorded checksum metadata remains `uploading` and cannot be finalised. This is a completeness guard only: the browser still computes the digest, so it is not a server-side verification of the stored bytes. Managed intake independently compares the downloaded bytes with its planned digest before issuing a clean verdict.
+
+This is the fifth repository-only migration after the last verified hosted synthetic ledger at `20261228013551`; the repository now contains 132 migration files through `20261228210000`. Do not apply it to the hosted project without an intentional migration rollout. GitHub Actions run **2006** passed both jobs, including the migration replay/RLS regression and application tests, lint, production build, bundle-target check, TypeScript, Deno and scanner checks.
+
+## 28 December 2026 (Sydney) — Resumable upload acknowledgement and intake credential hardening
+
+Tightened the TUS upload protocol handling in `src/lib/legalos/resumable-document-upload.ts`. Upload offsets now require a present, canonical decimal header and must be safe integers within the file size. A successful PATCH must acknowledge exactly the end of the chunk LegalOS sent; a partial, unchanged or unexpectedly advanced acknowledgement is rejected instead of being treated as confirmed progress. Authenticated create, HEAD and PATCH requests reject redirects, and returned/resumed upload URLs remain restricted to the configured HTTPS Storage origin and TUS path. Legacy v2 sessions are cleared, while v3 session identity is bound to the signed-in user, storage path and content digest. A further recovery fix now stops retries when a follow-up HEAD confirms that a previously submitted final chunk actually completed, rather than issuing a zero-byte PATCH. Tests cover exact chunk acknowledgement and completion-offset recognition.
+
+The managed intake scanner now fails closed if the platform lacks `O_NOFOLLOW` rather than silently opening a secret file with weaker symlink protections. Secret files are opened by descriptor and checked for regular-file type, current-user ownership, a single hard link, private permissions and a 1–4096 byte size before reading. Tests cover the private-file case, symlinks, permissive modes, oversized files and missing no-follow support.
+
+GitHub Actions run **1994** passed both jobs on the corrected preceding upload commit. The follow-up exact-chunk, no-follow and recovered-completion changes are in commits `a5d5387`, `4b4f51d`, `d148724`, `703a568`, `2b1500d` and `3c00f4d`. GitHub Actions run **2010** passed both jobs for the latest code and documentation state, including application tests, lint, production build, Supabase bundle-target verification, TypeScript, Deno, Python intake tests, isolated ClamAV rehearsal, migration replay and PostgreSQL/RLS tests.
+
+These changes harden the existing authenticated upload and scanner-pilot paths. They do not make ordinary Document Centre uploads pass through mandatory hosted malware scanning, and the client-computed SHA-256 value is still not a server-verified digest. The managed intake scanner remains a separate synthetic pilot; no production scanner, real client data, hosted migration or deployment was enabled.
+
+## 28 December 2026 (Sydney) — Distributed Matter AI request limits
+
+Added migration `20261228200000_matter_ai_distributed_rate_limits.sql`. It creates private atomic counters for ten generation requests per actor per firm and 25 per firm per 60-second window. The RPC derives the actor from `auth.uid()`, checks active firm membership, owner/solicitor role and matter access before counting, and returns a generic denied result when a limit is reached. A denied actor request does not consume the shared firm allowance. Counters store only firm/user IDs and counts; no prompt or token content is retained.
+
+The server-side drafting/assist path keeps the existing in-process guard and calls the database RPC only when `LEGALOS_AI_DISTRIBUTED_LIMITS=1`. If enabled, a missing RPC or database error fails closed. The flag is deliberately unset by default: the hosted synthetic project remains at 127 applied migrations through `20261228013551`, while the repository now has 131 migrations through `20261228200000`. Apply and verify the migration on the intended target before enabling the flag. No hosted migration was applied. Provider-wide quotas and token/spend budgets remain outstanding.
+
+The isolated PostgreSQL suite tests two concurrent sessions for the same actor (exactly ten allowed), actor isolation, the shared firm ceiling, window expiry, cross-firm denial and suspended-member denial. GitHub Actions run **1982** passed both jobs, including the full 131-migration replay/RLS suite, application tests, lint, production build, Supabase bundle-target assertion, TypeScript and Deno checks.
+
+## 28 December 2026 (Sydney) — Build-time Supabase target boundary
+
+Added a Vite pre-transform around the generated browser client rather than editing the generated file. All Vite builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; configured dev-server previews use them when supplied. Only Supabase `sb_publishable_` keys or legacy JWT keys with role `anon` are accepted. Secret/service-role keys, non-HTTPS build URLs, URL credentials/query strings and unverified generated-client source shapes fail closed. Explicit local development uses `LEGALOS_LOCAL_DEV=1` with a loopback `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. An unconfigured dev server retains the generated synthetic target, but a production build cannot silently fall back to it.
+
+CI builds against `https://ci-legalos.invalid` with a dummy publishable key, then scans `.output` to confirm the configured URL/key are present and the previous hardcoded synthetic URL/key are absent. The helper has unit tests for URL/key validation and generated-source replacement. GitHub Actions run **1977** completed successfully: application tests, lint, production build, bundle-target assertion, TypeScript, Deno Edge Function check, migration history, isolated PostgreSQL/RLS replay, synthetic scanner rehearsal and restore checks all passed.
+
+This is a build-time target guard, not a complete staging/production deployment setup. No production Supabase project, Australian region, hosting environment, live migration, provider key or deployment was selected. Real Lovable/hosted builds must now be supplied the two `VITE_*` values; a local production build without them intentionally fails. The current generated client still contains the synthetic fallback for unconfigured development only. The repository now contains 131 migration files through `20261228200000`; the hosted synthetic ledger remains at 127 applied migrations through `20261228013551`. The four latest repository migrations are not applied to the hosted project.
+
+## 28 December 2026 (Sydney) — Signed upload capability restriction
+
+Added migration `20261228180000_block_signed_uploads_for_managed_documents.sql` after checking the current Supabase Storage operation model. A signed upload URL is authorised at creation and its later upload bypasses RLS, so the legal-documents bucket INSERT policy permits only standard SDK uploads and authenticated TUS create/part operations; it rejects `storage.object.sign_upload_url`. Follow-up migration `20261228190000_limit_managed_upload_operations.sql` restricts object replacement to standard upload/upsert and explicit object-update operations, excluding move/copy. The test bootstrap models Supabase's operation-aware helper; database tests exercise signed-upload denial, supported TUS operation names and replacement restrictions. Added the new SECURITY DEFINER helper to the expected grant/search-path inventory.
+
+The first full database run on the preceding commit replayed migrations but failed the SECURITY DEFINER inventory because the new helper was not yet included in `tests/database/definers.json`. That allowlist was added. Subsequent CI runs exposed two test assumptions, both corrected: uploading versions are intentionally hidden by SELECT RLS, so the regression test now checks the new write-state helper rather than expecting an authenticated UPDATE to succeed; and existing document-upload integration tests now set the Storage operation context inside their upload transaction. GitHub Actions run **1977** subsequently passed the full application and database jobs, including migration replay, RLS tests and the Deno check. No hosted migration or Storage configuration was applied.
+
+## 28 December 2026 (Sydney) — Managed-intake scan/write race hardening
+
+Found a lifecycle gap in managed intake: scanner claims did not move the intake row out of `pending`, so there was no explicit state fence for RLS-checked writes. Existing SELECT RLS already hides uploading versions from ordinary authenticated reads and updates; the more important bypass was signed upload URL creation, whose later bearer upload bypasses RLS. Added migration `20261228170000_lock_managed_intake_objects_during_scan.sql` to introduce a `scanning` state and serialize RLS-checked Storage writes against the intake row. Migrations `20261228180000` and `20261228190000` then block signed upload URL creation and restrict replacement operations. The app's standard small-file and authenticated TUS upload paths remain allowed. This does not add malware scanning to ordinary Document Centre uploads.
+
+Expired scanning leases can be reclaimed after their five-minute deadline. The new lease fences out a stale worker, and finalisation also requires a clean verdict with no active lease. Added database coverage for pending/scanning/clean write-state decisions, signed-upload URL denial, accepted standard/TUS operation names, lease replacement, stale-worker rejection and clean release, plus source-level policy regression checks.
+
+The first Deno CI check exposed a configuration issue rather than a worker type error: the nested `supabase/functions/matter-index/deno.json` enables `nodeModulesDir: auto`, but Deno was invoked from the repository root without an explicit `--config`, so it did not load that file. The workflow now passes the nested config path. GitHub Actions run **1977** completed successfully, including the Deno worker type-check, application tests, lint, production build, TypeScript and PostgreSQL/RLS jobs. No hosted migration, Storage policy, scanner configuration or deployment was applied.
+
+No scanner provider, Australian hosting region, or production data approval is implied. The managed scanner remains a synthetic pilot, and ordinary browser uploads still lack the mandatory server-side verification/quarantine gate. Before deploying the signed-URL restriction, allow any previously issued signed upload URLs to expire; the policy prevents new issuance but cannot revoke an already-issued bearer URL individually. Confirm the target Supabase Storage version exposes the operation-aware helper and uses the documented operation names; the migration fails closed if the helper is absent.
+
+
+## 28 December 2026 (Sydney) — AI gateway guard regression tests and environment separation review
+
+Added `src/lib/legalos/ai/gateway.server.test.ts` to cover explicit provider selection/no silent fallback, the ten-per-minute per-actor generation window, expiry cleanup and the 1,000-actor in-process bucket cap. These tests exercise the existing guard; they do not convert it into a distributed or firm-wide quota. Shared limits across serverless instances remain a production requirement.
+
+The generated Supabase client still contains literal synthetic defaults, but the Vite transform described in the build-time target section now replaces them for configured preview/build targets and fails closed on generated-source drift. The compiled bundle is checked in CI. This does not create separate staging/production Supabase projects or resolve the Australian hosting decision. Distributed actor/firm AI usage limits remain a separate production-readiness task.
+
+
+## 28 December 2026 (Sydney) — AI architecture, backup and repository hygiene reconciliation
+
+Verified GitHub Actions run **1936** for the previous filing/evidence hardening handover: both application and PostgreSQL/access jobs completed successfully. This confirms the tested commit through `4a8752951e09f98d9ab26b255606385567036109`; it does not automatically validate later documentation/repository-hygiene commits.
+
+Updated `docs/ARCHITECTURE.md` to describe the actual synthetic hosted matter-index, OCR/page coverage, hybrid retrieval, firm evidence rechecks and drafting/generation boundaries instead of labelling all AI architecture as unimplemented. Marked `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` as a historical design record so its original limits are not mistaken for current deployment state. Updated roadmap checkboxes and notes to distinguish implemented synthetic indexing from the still-incomplete mandatory ordinary-upload scanner/quarantine pipeline. Updated the backup runbook's migration and project snapshot so the old 89-migration/zero-object snapshot is clearly historical and the later 127-applied-migration/four-object hosted synthetic inspection is recorded separately from the current 131-migration repository.
+
+Repository hygiene: the tracked root `.env` contained only the Supabase project reference, URL and publishable client key (no service-role key, database password or provider secret in that file). Removed it, added ignore rules for local environment files and added a placeholder `.env.example`. The publishable key is designed for client exposure and is not a service credential; this change does not establish that the full Git history has been independently secret-scanned. Do not place service-role keys or provider/scanner credentials in the repository or any `VITE_*` variable.
+
+No application code, migrations, hosted configuration, Supabase data or deployments were changed in this documentation/repository-hygiene pass. The earlier run 1939 associated with a roadmap commit was cancelled during the rapid sequence of subsequent commits; the later commits did not return a confirmed CI run when checked. A fresh successful CI run is still required for the latest default-branch state.
+
+Next: confirm CI on the current head, review the actual hosted project against the updated runbooks, then prioritise the missing trusted browser upload gate and independent backup destination. Keep real client data excluded until those release controls are complete.
+
+
+## 28 December 2026 (Sydney) — Confirmation error handling and retrieval regression coverage
+
+Application change `8f06e0e0cb24cc8c2737df71c76f3c8a8f476380` hardens uncertain document-filing confirmation: if the follow-up database read also fails, the client receives a safe generic message rather than raw database/provider details. An upload still marked `uploading` retains its original retry error, and a matching `available` version with the expected digest is still accepted. Added regression coverage in `6ead2a2ee8366275159f0e2873168076eb81d57e` and `c401e6404c6677dd6e4f7a0ab6f63fdcae8a48e0`.
+
+Added a firm-evidence access regression case in `5e5c76faf209a623db6d63770669d32b10d0c4b0` and corrected its shared test fixture in `538b402208a16664534a77f420929127bac4969c`. It checks that excerpts returned by the index are dropped when the document version or matter association has changed before the caller-visible recheck. Existing server-side filtering is unchanged.
+
+GitHub Actions run 1935 was pending when this handover was written; do not treat these changes as verified until its test, lint, build, TypeScript and database jobs finish successfully. No migrations, hosted writes, provider changes or user-interface changes were made. The architecture snapshot was reconciled separately in commit `b1f6865a86d31150d69cc11ca4e5c3b50149199e`.
+
+Next: verify CI, then design a threat-modelled durable browser filing queue before implementing persistence. Do not persist legal document bytes in browser storage without an explicit retention, encryption, device-sharing and cleanup model. Continue the synthetic two-session permission-revocation rehearsal when an authorised browser session is available.
+
+
+## 28 December 2026 (Sydney) — Filing recovery and evidence access
+
+Application commit `ef603d93dbce73cd8b415415e456628067b756e4`. Changed DocumentsWorkspace, filing-queue, FirmEvidenceSearch, firm-evidence, search.functions and tests. Same-tab initial filing retries keep the version and digest after acknowledged transfer. If finalisation fails, only a matching available version counts as confirmed. Queue state resets on user or firm change. Navigation warnings do not persist files across reloads. Creation or byte transfer responses lost before acknowledgement and separate replacement-version uploads still need recovery work.
+
+Search now rechecks caller-visible document IDs, current versions, matter links and firm role after retrieval. Tests simulate permission changes. Local 1,113 tests, lint, TypeScript and production build passed. Check GitHub Actions on the documentation commit. Synthetic hosted lxrairlqtdyfdoasuytw still at 20261228013551, zero pending uploads and managed records on inspection. Authenticated owner SQL rehearsal using a fixed vector matched all 12 results to current records and rolled back. No migrations, web publication, hosted transfer or signed-in browser test.
+
+Next verify browser interruption and role change with two synthetic sessions. Keep independent backup provisioning, real scanner operation, hosted transfer and durable browser intake open. See [roadmap](DEVELOPMENT-ROADMAP.md) and [search](MATTER-AI-HOSTED.md#firm-evidence-search).
+
+## 28 December 2026 (Sydney) — Replica monitoring and scanner rehearsal
+
+Application commit `deb09d51ed811c227ee5585789ba560da0d13923`. See scripts/operations, scripts/intake, scripts/recovery, the database restore drill, CI and the updated [intake](operations/MANAGED-INTAKE.md) and [backup](operations/BACKUP-AND-RESTORE.md) runbooks. Initial Actions run failed on the missing Ubuntu ClamAV 1.5 certificate directory. CI now installs clamav-base and ensures the directory exists. Check Actions on the follow-up commit.
+
+Hosted synthetic lxrairlqtdyfdoasuytw inspection found four legal document objects and zero managed intake records. Latest migration 20261228013551 unchanged. No hosted writes, new migrations, web deployments or timers enabled. No configured independent remote, scanner credentials or uploader session available. GitHub integration cannot list Actions secrets. Next provision an approved destination, export trigger, independent key custody, supervised scanner and authorised pilot account. Verify an isolated hosted canary before scaling up. Browser uploads remain outside managed intake.
+
+Passed 1,108 app tests, lint, build, TypeScript, 10 intake and 11 recovery tests, systemd user-mode syntax verification, 127-migration replay, 72 definer checks, 15,000-document SQL fixture and cold restore including deliberate replica corruption. A real temporary ClamAV daemon detected both custom markers. The local ledger drill with simulated API and Storage verified 15,000 tiny files (453,890 bytes) in 48.21 seconds. No official signature database or hosted throughput tested.
+
+## 28 December 2026 (Sydney) — Managed import pilot and recovery replicas
+
+Application commit `7e4d976cf52a9ca6146af35070680308344ec8c2`. See [managed intake](operations/MANAGED-INTAKE.md), [replica transport](operations/BACKUP-AND-RESTORE.md#verified-replica-transport) and the roadmap. Applied `20261228013551_managed_intake.sql` to synthetic lxrairlqtdyfdoasuytw after a rollback rehearsal. Rechecked ledger, owner preparation, retry identity and authenticated verdict denial after application. Both hosted fixtures rolled back. No separate staging, Edge changes, web publication or provider configuration.
+
+Passed local 127-migration replay, 72 definer checks, managed release and revocation checks, 7 operator and scanner tests with mocked transport, 11 recovery tests and a cold restore with local rclone readback. Planned 15,000 tiny synthetic files locally. Separate local 15,000-document fixture took 26.98 seconds including setup, 443 ms publication and 1,021 ms for two searches. Check Actions on this documentation commit for final application results.
+
+Next run the pilot with real Storage transport, isolated ClamAV, harmless synthetic test signatures and verified limits. Measure scan backlog against cleanup deadlines. Confirm independent backup destination, custody, retention, schedule and full recovery. Ordinary uploads still use browser checks. Search cues use explicit English wording on returned excerpts only. Denials remain visible and role order breaks coverage ties. No identity resolution, whole-record search or signed-in browser verification in this pass.
+
+## 28 December 2026 (Sydney) — Encrypted recovery, bulk filing and firm evidence search
+
+Application commit `862a0bd53b63bed0193f504cfd9e3309d6977d06`. Check GitHub Actions on the following documentation commit. Changed the archive utility and restore drill, Document Centre and filing queue, global workspace search, AI server functions, matter-index, database tests and CI. See [recovery](operations/BACKUP-AND-RESTORE.md) and [firm evidence search](MATTER-AI-HOSTED.md#firm-evidence-search).
+
+Applied `20261228003930_firm_evidence_search.sql` on synthetic lxrairlqtdyfdoasuytw after local replay and a rolled-back hosted rehearsal. No separate hosted staging used. Verified timestamp, anonymous denial, authenticated grant, owner result, receipt and non-member rejection. Deployed JWT-verified v15 and compared all six files. No production backup, real client data or web publishing. Signed-in browser and live semantic ranking for the vague incident example remain unverified.
+
+Passed 1,107 application tests, 11 offline verifier tests, lint, TypeScript, Deno, build, 126 migrations, 69 definer checks and encrypted cold restore with wrong-key, truncation, mismatched inventory, symlink, role and revision controls. An early parallel run exhausted local scratch space. Stopped the superseded fixture and repeated the checks separately. Local 15,000-document fixture took 27.3 seconds including setup, with 407 ms for publication and 978 ms for two searches together. One synthetic excerpt per file, no Storage calls. A separate test processed 15,000 mock file entries. Browser queue state still requires the tab to remain open.
+
+Next agree region, backup destination, independent key custody and restore objectives. Add quarantine, persistent import manifests, real transfer benchmarks and labelled evidence retrieval tests including role reversal, denials, OCR and unavailable files. Keep synthetic-only until release controls pass.
+
+## 27 December 2026 (Sydney) — Segmented processing and conversational case search
+
+Application commit `ab18ecaae865d608ca54e9391ea9ec362526825f`. Check Actions on the following documentation commit. Updated matter-index extraction, batching and query handling, case-search, indexed search, grounding, search service, Matter AI interface, test fixtures and database regression suite. See [operations](MATTER-AI-HOSTED.md#conversational-case-search).
+
+Applied `20261227125211_segmented_cases.sql` to synthetic lxrairlqtdyfdoasuytw after local replay. No separate staging used. Verified ledger, worker-only claims and private job restrictions. JWT-verified worker v14 matched all six files. Reindexed the synthetic 200-page Storage PDF. Worker v13 exhausted CPU on a 16-excerpt batch. After confirming the 503 we reset the failed lease and resumed at page 5 with v14 using four excerpts. Invoked the normal dispatcher between bursts without changing cron. Verified 200 ordered pages, 200 vectors, scans at 4, 22, 51 and 200, zero gaps and cleared segment. A separate hosted rollback test recovered physical pages 1, 4,000 and 8,000 plus vector and text hits from synthetic rows.
+
+Passed 1,102 tests, TypeScript, Deno checks, lint, production build, PostgreSQL replay of 125 migrations and 68 definer checks. Local 8,000-page mixed PDF used 70 verified-file reads in 2,005 simulated leases. Provider responses in chat tests were mocked. No signed-in browser or full hosted 8,000-page Storage benchmark. Verify latency, provider citations and quota usage before expanding. Search is limited to 12 reviewed excerpts and physical page focus applies across accessible documents. Next add document selection, scan segmentation and coverage-tracked case reports. Keep hosted data synthetic pending residency approval.
+
+## 27 December 2026 (Sydney) — Hosted case indexing and hybrid search
+
+Application commit `e469d83b52be8baac4004f92f0252be13cbd380c`. Verify Actions on the documentation commit. Updated matter-index worker, PDF parser and batching, indexed search, source validation, coverage UI, SQL regression suite and large-fixture scripts. See [operations and scale checks](MATTER-AI-HOSTED.md).
+
+Applied and verified migrations `20261227124005` and `20261227124213` on synthetic lxrairlqtdyfdoasuytw. No separate staging project used. JWT-verified worker v12 matches all six local files. Reindexed the synthetic five-page file with four scans via the hosted scheduler function. Ready with zero gaps. Local replay passed 124 migrations and 68 definer checks. Passed 1,097 tests, typecheck, lint, production build and Deno checks. Local Deno extracted 8,000 physical pages including four real scans. Hosted transaction rolled back after 8,000 synthetic rows verified cursor, coverage and final-page text and vector retrieval. The first approximate search missed the vector. The second migration fixed it and the hosted retest passed.
+
+Still unverified end to end on an 8,000-page hosted upload, signed-in frontend and conversational synthesis. Current caps are 24 MiB, 64,000 excerpts and eight hits. Intelligence snapshots still read 12 files and 1,024 excerpts. Next reduce repeated Storage reads with segmented processing, measure CPU and quota use, verify signed-in coverage and build multi-pass cited answers. Keep real client data out pending residency approval.
+
+## 27 December 2026 (Sydney) — Contract reasoning, evidence tasks and large PDF review
+
+Application commit `20b00c9e809bfd7de291e80512e6c2ab60b1183b`. Check Actions on the following docs commit. [Workflow and constraints](MATTER-AI-HOSTED.md#contract-review-and-evidence-tasks). Added contract-map, evidence-task and bundle-reader components, worker, analysis and search modules. Updated intelligence, firm and search services, timeline, clauses, matter and task workspaces, database fixtures and regression tests.
+
+Applied `20261227121719_evidence_tasks.sql` on lxrairlqtdyfdoasuytw after local replay. No separate staging available. Verified ledger, private table restrictions, anonymous denial and synthetic owner create/link read in a rolled-back hosted transaction. No persistent test task. Keep hosted data synthetic. Signed-in frontend deployment and provider calls unverified.
+
+Passed 1,097 tests, lint, TypeScript, production build, database suite and scripts/matter-ai/check-bundle.mjs. Isolated Chromium review at 390px and production worker with synthetic PDF found blank page 2,777, matched pages 1, 4,000 and 8,000, and flagged receipt before dispatch. This tests local lexical search and rule-based chronology only. Hosted PDF indexing still caps at 8 MiB, 200 pages or 512 excerpts and intelligence reviews up to 12 files and 1,024 excerpts.
+
+Next test signed-in restricted tasks after access changes and source replacement. Benchmark contract grouping and missed amendments with solicitor labels. Prioritise resumable hosted ingestion, gap accounting, per-page provenance, citation-checked retrieval and abstention for long case files.
+
+## 27 December 2026 (Sydney) — Interactive evidence reconciliation and contract comparisons
+
+Application commit `b29e41d8a861afcb97f1e435aafab276acda5b3b`. Verify Actions on the following documentation commit. See [workflow and limits](MATTER-AI-HOSTED.md#evidence-timeline-and-clause-comparison). Updated comparison, assessment, intelligence and search services, Matter AI components and tests. Added evidence-timeline and clause-review modules and shared the Drafting text comparison component. No migrations, Supabase changes or external provider calls. Existing hosted indexing, synthetic firm and access checks remain required.
+
+1,089 tests passed in 179 files. TypeScript, lint and production build passed. Synthetic Chromium fixtures at 1280, 390 and 320 px checked account pairing, original-version actions, date inversion, filtering, payment clause redlines and question preparation. Version actions used fixture callbacks. No live signed-in, hosted download or model run. Verify restricted matters and refreshed access before wider use.
+
+Next test against solicitor-labelled accounts, ambiguous object identifiers, repeated notices and prepayments. Extend the snapshot and link originals to exact pages and assigned verification tasks. Clause candidates use keyword rules on excerpt lines. Review the full agreement before relying on a comparison. Add defined terms and amendment chains before risk scoring. The indexed snapshot and retrieved search excerpts have different coverage. Neither represents every file in a matter.
+
+## 27 December 2026 (Sydney) — Evidence-linked drafting and solicitor review
+
+Application commit `cef1e101ea762a8236987f837476fd9a1806e568`. Check Actions on the following documentation commit. See [the review workflow](DRAFTING-EDITOR.md#review-a-working-copy). Changes cover drafting, draft-review, ribbon, tools, page layout, draft schema and server, evidence validation, gateway, diff dependency and tests. No SQL, Supabase or provider configuration changes. Deploy client and server together. Previous clients may reject the new optional source references in revision bodies.
+
+Local suite passed 1,069 tests in 178 files. The focused 25 tests also included the later history restoration regression. Final TypeScript, lint and production build passed. Chromium component fixtures at 1350, 390 and 320 px checked previews, exact quote navigation and unchanged text. Simulated provider tests covered rejecting invented excerpts. No signed-in hosted or live model verification. No production clearance.
+
+Next benchmark findings against solicitor-labelled matters and measure omissions. Verify access changes during review, stable claim lookup after graph pagination changes, paragraph-level attribution and confidentiality of Word exports. Current links apply to a whole draft and can be manually edited. Do not treat them as a tamper-proof audit trail. Reviews use a snapshot up to 5,000 characters. They can omit important risks. A quote match does not prove an AI conclusion.
+
+## 27 December 2026 (Sydney) — Drafting home
+
+Application commit `27d93c6780eb3c6319073a308cca9c4db6e6768a`. Check Actions on the following documentation commit. drafting.tsx, draft-starters.tsx and drafting.css now separate blank creation from returning to a matter, preview editable outlines and filter/sort the selected matter’s returned draft titles locally. drafting.test.tsx covers preview, matter selection and title search. No database, migration or hosted Supabase changes.
+
+Local checks passed for 1,062 tests across 178 files, lint, TypeScript and production build. Rechecked 12 editor tests and Chromium component fixtures after focus refinements. Desktop and narrow layouts used synthetic data at 1350, 390 and 320 px. Next verify keyboard and touch navigation with a signed-in solicitor and a populated matter. Search covers the loaded matter list of draft titles only.
+
+## 26 December 2026 (Sydney) — Editable A4 pages and Word interoperability
+
+Application commit `180ba28d3e3fbf9b3a6540563805cca216637324`. Verify Actions for the documentation commit directly after it. No migration, Supabase configuration change or hosted application deployment this session. Existing draft revisions store page settings, tables, embedded JPEGs and manual breaks. Deploy client and server together. Older clients may reject these drafts.
+
+See draft-pages.tsx, page-layout.ts, draft-ribbon.tsx, draft-tools.tsx, drafting.tsx and drafting.css for horizontal browser column flow, page controls, print and revision restore. drafts.ts validates the document. word-import.ts, word-export.ts and import-word.tsx handle limited DOCX conversion. See [editor limits](DRAFTING-EDITOR.md) and package locks for TipTap table and image extensions.
+
+Local suite passed 1,059 tests in 178 files. After adding a layout-only save regression and refining cursor handling the focused editor suite passed all 10 tests. TypeScript, lint, default and Node builds passed. Synthetic Chromium component fixtures covered desktop and narrow screens, DOCX export and reopen with table, picture, manual break and running text. A 90-paragraph fixture matched print boundaries on four A4 pages. No signed-in or native Word verification. Next check real Word, long rows, mobile keyboard navigation, revision restore and browser-specific pagination. Preserve originals, check first-page and section-specific formatting manually and keep images small.
+
+## 26 December 2026 (Sydney) — DOCX import, Word controls and verified drafting context
+
+Application commit `2f375a47e7c0719fc855881f400e7374983f18ce`. Check Actions on the following documentation commit. Updated draft-ribbon, drafting, draft-tools, styles, schema, Word import/export, draft-evidence, drafts.server, gateway.server and local smoke script. See [Word integration research and feature coverage](DRAFTING-EDITOR.md). No schema changes, paid calls or public deployment. Private preview refreshed. Existing authenticated AI graph and version access checks remain in use.
+
+Select a matter then Import Word. DOCX body conversion is lossy. Inspect omissions and numbering. Sources allows up to five live approved or corrected claims. Only references come from the browser. The server reloads authorised graph pages and checks the latest decisions before and after inference. A page shift may conservatively require reselecting facts. The editor checks again before applying. The preview shows evidence context, not verified support for every sentence.
+
+Local checks passed for 1,058 tests in 178 files, TypeScript, lint and both builds. Chromium fixtures checked layout at 1350, 390 and 320 px, A4 print, DOCX export and reimport and all tabs at 1350 and 390. Separate simulated graph tests covered revocation and claim changes. Local Qwen passed synthetic letter, rewrite and supplied witness checks. Neither a hosted solicitor session nor native Microsoft Word was exercised. No Microsoft integration is installed. Next test signed-in with real synthetic reviewed claims, persist supporting source references, evaluate document fidelity with legal fixtures and prototype a Word task pane in a development tenant.
+
+## 26 December 2026 (Sydney) — Drafting redesign and Word export
+
+Application commit `4bf2e5175c5aeb67ac2a7c51be9d82cfef1959e1`. Check the following documentation commit in Actions. No database changes or paid services. The Drafting route, workspace and starter gallery now support template-first and matter-first workflows. DraftCanvas provides a formatting ribbon, zoom, heading navigation, read-only evidence review and the existing assistant. Extended the saved document schema and added lazy DOCX export. See [editor decision](DRAFTING-EDITOR.md).
+
+Local checks passed for 1,043 tests, TypeScript, production and Node builds. After splitting the starter definitions to clear two lint warnings, 17 focused tests passed and lint was clean. Chromium component fixtures at 1350, 390 and 320 px covered template selection, distinct matter rows and editor layout. A downloaded letter reopened in python-docx. Print produced one A4 page without app controls. Fixtures used synthetic records and mocked navigation. No signed-in browser run, commercial provider call or Microsoft Word fidelity test. Private preview refreshed. No public release.
+
+Next test real authenticated transitions and multi-page print, benchmark Word import and round-trip fidelity, then add opt-in verified sources with version checks to drafting prompts. The current Sources tab displays evidence but never automatically submits it. Avoid inferring court compliance from starter text.
+
+## 26 December 2026 (Sydney) — Drafting workspace and contextual editing
+
+Application commit `e338f2e81a1752fa9a76d8e82d7b4c296dbc362c`. See Actions for the following documentation commit. The authenticated /drafting route is linked from the sidebar, matter workspace and Document Centre. TipTap supports headings, inline formatting and undo/redo. drafts.functions, drafts.server, schema validators and the AI gateway support shared working copies, autosave, revision restore, conflicting-save recovery and reviewable generation or single-paragraph rewrites. See [configuration and limits](MATTER-AI-HOSTED.md#drafting-workspace).
+
+Applied `supabase/migrations/20261226083331_drafting.sql` to synthetic Tokyo after local replay. Verified exact ledger, RLS, anonymous denial, no direct member reads and a rolled-back authenticated owner flow saving and reading two versions. No hosted staging project. Local checks passed for 1,038 tests across 175 files, TypeScript, lint, production build, 121 migrations and 66 security definer signatures. Database tests include restricted matters, cross-firm access, retries and competing versions.
+
+Updated the private chat worker and added check-drafting.ts. The initial local Qwen result invented a purchase and changed a request into an acknowledgement. Revised instructions and checks passed twice on the synthetic receipt letter and deadline-preserving rewrite. The existing conversation smoke check passed too. These fixtures cannot establish legal accuracy. No commercial calls, signed-in browser test or public deployment. Next verify signed-in desktop and mobile, add explicit verified-fact selection, DOCX export and controlled filing to Documents. Working copies are not filed evidence.
+
+## 26 December 2026 (Sydney) — Evidence graph and solicitor review
+
+Application commit `6aa289e57b46e6c94b328e53bcc54e30cc26112e`. Check Actions on the following documentation commit. MatterSearch now mounts EvidenceGraph. The graph schemas, server functions and authenticated RPCs support paginated source-specific links, explicit review confirmation, correction history and superseded evidence. The solicitor role alone can decide. Owner access is read-only. Replaced evidence needs a fresh decision. See [scope and retention](MATTER-AI-HOSTED.md#evidence-graph-and-solicitor-review).
+
+Applied `supabase/migrations/20261226080545_evidence_graph.sql` in synthetic Tokyo after isolated replay. Verified matching ledger, no anonymous RPC access and no direct member decision insert. No hosted staging project. A rolled-back publication returned two links under authenticated owner claims with review disabled. Verified no fixture rows remained. Existing hosted files contain no eligible links and the firm has only an owner. No hosted solicitor write or signed-in browser pass. No public release.
+
+Local checks passed including 1,026 tests across 173 files, TypeScript, lint, production build, replay of 120 migrations and 64 public security definer checks. ai-index.sql covers role denial, solicitor decisions, blank corrections, stale revisions, ethical walls, source replacement and retained history. EvidenceGraph tests cover permissions, filtering, version downloads, pagination, correction and failed saves.
+
+Next verify signed-in desktop and mobile with synthetic solicitor access and labelled evidence. Add version comparisons and explicit identity linking. Decisions do not yet govern automatic answers or briefs. The roadmap proposes a dedicated matter Drafting tab.
+
+## 26 December 2026 (Sydney) — Stored evidence claims and numeric citation checks
+
+Application commit `72f301f05c861343cdc73484368ca4e4190f85c9`. Check Actions on the following documentation commit. The gateway and grounding validator now require numeric tokens in strict findings to appear in the cited quote and reject numbers clipped at quote boundaries. The intelligence server checks source lines, relationship direction and mixed index generations. MatterIntelligence lists relationships using the existing source download and filter controls.
+
+Applied `supabase/migrations/20261226073113_persistent_intelligence.sql` to the synthetic Tokyo project after local replay. No separate hosted staging project. Verified matching ledger version, generated claims arrays on 248 existing excerpts, zero OCR claims, no authenticated direct read and no anonymous snapshot access. A rolled-back authenticated owner snapshot returned 246 excerpts and one inserted test relationship. Verified no test row remained. See [extraction limits](MATTER-AI-HOSTED.md#persistent-evidence-claims).
+
+Checks passed for 119 migrations including replacement, OCR, version changes and access control in ai-index.sql, 1,022 tests including 149 focused AI and UI tests, lint, TypeScript and production build. Offline benchmark returned 10/10 top-three retrieval, 8/8 valid quotes and 24/24 invalid examples rejected. No paid calls, new signed-in browser test or public deployment.
+
+Next implement reviewer decisions with revision history independent of replaceable excerpts. Present claims are unverified, limited to supported labelled fields and explicit relationships. Refresh open snapshots after re-indexing. Continue with solicitor-labelled reliability tests and expanded review coverage.
+
+## 26 December 2026 (Sydney) — AI engine and indexed matter review
+
+Application commit `0e2e8e8b05205b2865373d7d154093202be28e70`. Check Actions on the following documentation commit. Synthetic only. No public deployment or paid processing.
+
+Applied `supabase/migrations/20261226071053_matter_intelligence.sql` to Tokyo and verified ledger version 20261226071053. A rolled-back authenticated owner check returned four files, 246 excerpts including eight OCR excerpts, no vectors and no anonymous execute grant. Local database replay and access tests covered document versions, ethical walls and a 200-page fixture.
+
+MatterSearch now mounts MatterIntelligence. The snapshot RPC and intelligence.server read current authorised evidence on demand. Review timelines, matching and disputed accounts, people, labelled facts and checks. Refresh after changes. There is no durable fact approval history yet. See [provider settings and limits](MATTER-AI-HOSTED.md#indexed-matter-review-and-structured-findings). The gateway and grounding validator check source IDs and literal quotes in strict mode. Commercial paths were mocked. No signed-in browser pass for this new panel.
+
+Local checks passed including 1,013 tests, lint, type checking after correcting two test index accesses, production build and database suite. The offline evaluate script found the expected document in the top three for 10/10 questions and accepted 8 valid quotes while rejecting 24 invalid examples. These are fixture checks only. Local Qwen with fixture transport got the interview location and follow-up date right but initially inferred a false conflict from a custody log. After revising assessmentPrompt the rerun reported agreement and the 125 AI tests and build passed again. Preserve this as a reasoning regression case and expand with solicitor-reviewed examples. Next follow the [roadmap](DEVELOPMENT-ROADMAP.md#matter-ai-delivery-order).
+
+## 24 December 2026 (Sydney) — Signed-in sidebar, invoice corrections and identity review
+
+Application commit `a9118f0d693939b467d4af7c70f69f8a5dc41aa5`. See the following documentation commit for CI. Verified the existing signed-in single-firm workspace in Chrome on the sidebar build at 1197px and in a 390px mobile frame. Firm label visible with no dropdown or horizontal sidebar overflow. Opened and closed the mobile drawer. No physical handset or signed-in multi-firm account tested. Private release15 serves the sidebar build without a chat worker.
+
+Updated comparison, assessment, search.server, MatterSearch and tests. Explicit corrections with repeated references retain competing amounts and dates. Partial names and compatible initials at the same event and date trigger linked identity review. The unresolved short form stays out of comparisons and chronology. Both unresolved identity and competing values block generation. See MATTER-AI-HOSTED.md for limits.
+
+Passed 1,000 tests across 171 files, lint, TypeScript, Node production build and isolated PostgreSQL replay of 117 migrations. Read-only hosted ledger unchanged at 20261223225840. No hosted migration or public deployment. Next test incomplete corrections, same-name individuals, signed-in evidence export and approved model grounding.
+
+## 24 December 2026 (Sydney) — Sidebar firm identity
+
+Application commit `bc6d8baa8c816f96b61de18cf9dfc775a1b2af18`. Workspace uses SidebarFirm and styles.css to show the sole firm name as text, a static empty state for no memberships and the existing switcher for multiple firms. Expanded tablet navigation retains the firm area. FirmProvider, roles, settings and database access remain unchanged.
+
+Local checks passed 985 tests including eight firm context tests, TypeScript, lint, production build and isolated replay of 117 migrations. Headless Chromium checked rendered component fixtures with production CSS at nine widths from 320 to 1280 pixels, all three membership counts and collapsed visibility. No signed-in browser session or public deployment. See the following documentation commit for CI. Next verify in the full signed-in navigation and continue the evidence review tasks below.
+
+## 24 December 2026 (Sydney) — Nearby qualifications in attendance and invoice records
+
+Application commit `55295f54189ef69f673b4d6245a966f92383cb57`. See the following documentation commit for final CI. Extended the existing checks in comparison.ts and added 19 cases in assessment.test.ts. Common qualifying words no longer become part of a person's name. Immediate uncertainty markers and subject-specific follow-up statements can exclude matching attendance, totals or dates from derived claims while keeping raw evidence visible.
+
+Local verification passed 112 focused checks, 980 full-suite tests, lint, TypeScript, Node production build and isolated PostgreSQL replay of 117 migrations. Read-only hosted ledger check confirmed 20261223225840. No deployment or schema change. This is a rule-based filter for retrieved excerpts. Pronoun references, uncommon wording and split context still need human review.
+
+Next evaluate explicit invoice corrections, ambiguous identities and authenticated browser exports. See MATTER-AI-HOSTED.md.
+
+## 24 December 2026 (Sydney) — Attendance and invoice evidence qualification
+
+Application commits `9c1d45f`, `64efcaa` and `8be3ab9` on main. Extended the shared direct-statement filter to attendance, invoice totals and invoice due/issue dates. Adjusted its boundary handling so an otherwise direct attendance statement after preceding narrative text remains eligible. Unqualified denials are preserved; questions, quoted claims and trailing qualifications are excluded from derived comparisons.
+
+Added regression coverage for attendance questions and direct denials, uncertain/trailing qualifications, exact source IDs, multi-sentence records, invoice amount language, invoice due dates and conflicting direct figures. Original source excerpts remain in the retrieved evidence; the filter only governs derived comparisons and chronology.
+
+GitHub Actions run [51568384513](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/51568384513) passed on `8be3ab9`: 961 tests across 171 files, lint, Node production build, TypeScript and isolated PostgreSQL/RLS replay (117 migrations). No Supabase schema, hosted configuration, live data or deployment changes. This is deterministic extraction, not a finding of factual truth; natural-language edge cases and browser/model evaluation remain open.
+
+Next: evaluate paraphrase, negation, ambiguous identities and groundedness against reviewed synthetic matter records; verify authenticated browser evidence export; then settle retention, audit and deletion controls before expanding saved AI use.
+
+---
+
+## 24 December 2026 (Sydney) — Uncertain interview dates and event times
+
+Application commit `15a051afc2832c2aa48bfbab14884c8ac268b0b1`. See the next documentation commit for CI. comparison.ts applies a shared standalone statement check to numbered interview dates, event times and venues. assessment.test.ts adds 16 regressions covering uncertainty, false support, apparent inversions, direct disagreements, distinct interview numbers, quote preservation and raw evidence.
+
+Local verification passed 959 tests, TypeScript, lint, the Node production build and an isolated PostgreSQL replay of 117 migrations. Hosted ledger checked read-only at 20261223225840. No schema change or deployment. The filter governs derived claims only. It may skip genuine embedded statements and cannot see qualifications outside an excerpt. Browser and model evaluation remain separate.
+
+Next test attendance questions, trailing qualifications and invoice language. Preserve direct denials and source IDs. See MATTER-AI-HOSTED.md for review limits.
+
+## 24 December 2026 (Sydney) — Venue attribution
+
+Application commit `c7affa22f1798c925a19d2e1be61d3970a3bc316`. In comparison.ts, restrict venue matching to direct declarations and exclude common uncertainty markers. In assessment.test.ts, reproduced the false conflict then verified the fix and direct attendance denial. Focused suite passed 75 tests. Full suite passed 943 tests. Lint, TypeScript and Node build passed. See the following documentation commit for exact GitHub checks.
+
+This conservative rule can miss embedded statements. Excerpt boundaries can still obscure context. Next test uncertain numbered interview dates and event times. Preserve explicit conflicting dates. No migration, hosted configuration or public deployment change.
+
+## 24 December 2026 (Sydney) — Evidence reconciliation and case assessments
+
+Application commit `43a1970f1caf20151701eee3f735df89d86afc7d`. Check the following documentation commit for final CI. Updated MatterSearch, search functions, comparison, assessment, tests and the local model smoke test. See MATTER-AI-HOSTED.md for workflow and limits.
+
+- Explicit named venues, attendance, numbered interview dates, duplicate excerpts, cited single-account checks and conflict-aware plain-text evidence briefings. Assessments require two distinct cited documents and reviewed current sources. Scope remains up to eight excerpts. Rules cannot determine independence or factual truth.
+- Local suite passed 940 tests before the additional download test. Focused suite passed 73 tests including download, then UI and types passed after a test-only override fix. Lint, Node production build and 117-migration isolated PostgreSQL replay passed. Real local Qwen with synthetic Supabase responses cited S1 and S2, added rule-based verification and blocked assessment for conflicting venues.
+- Private release14 auth route returned 200. Hosted ledger remains 20261223225840. Read-only check found one synthetic matter with multiple active versioned documents. No schema or edge changes, public deployment or live external provider calls. Next verify authenticated browser export and evaluate paraphrase, negation, ambiguous names and groundedness with reviewed synthetic matters.
+
+## 24 December 2026 (Sydney) — Saved Matter AI and briefings
+
+Application commit `fb4e0d4638898d5b527f22fc66a03d54993d4cf1`. See the following documentation commit for final CI. MatterSearch, search.functions, memory.server, brief, check-chat and SQL and UI tests now cover private turns, three-question server context, review and automatic record summaries with plain-text download. See MATTER-AI-HOSTED.md for limits.
+
+- Applied migration `20261223225840_matter_ai_turns.sql` to the synthetic Tokyo project after isolated local replay. No separate hosted staging project. Verified matching ledger and policy, then insert, update, read and delete using authenticated role and synthetic owner claims in a rolled-back SQL transaction. No real credentials or live sign-in involved.
+- 117 migrations and PostgreSQL tests passed. Local full suite passed 932 tests before adding a context disclosure test. Final focused suite passed 16 tests, lint, types and Node build passed. Real loopback Qwen with simulated Supabase transport saved and restored two correctly cited turns. Private release13 auth route returned 200. No public deployment.
+- Next verify signed-in browser reload and download, approve retention, audit and deletion controls and evaluate reviewed evidence summaries. Current report is computed on demand from records. No external provider test or production readiness claim.
+
+## 24 December 2026 (Sydney) — Conversational Matter AI
+
+Application commit `c9e18ca2fed80a8f538b71565c28f6202cd8bd7a`. Server-selected gateways, session-only follow-ups, evidence review and citation checks. See MATTER-AI-HOSTED.md for setup. Private Node release12 uses a temporary loopback worker. No hosted migration, Edge Function change or public release.
+
+- Local verification passed 926 tests, lint, TypeScript, production build and database checks with 116 migrations. Private auth route returned 200. Unauthenticated worker access returned 403.
+- Real local Qwen with synthetic retrieval fixtures answered Parramatta and 12 May 2026 with S1 across two turns. External provider tests used mocks. Next verify signed-in browser turns and approved hosted inference with synthetic data before extending retention. No real client data.
+
+## 24 December 2026 (Sydney) — Quick Add and hosted verification
+
+Application commit `f8e7e74b4dd1c5c0922585d73ab9f81ac4a168ff` on main. Check the immediately following documentation commit for the GitHub Actions result.
+
+- Quick Add now uses a Radix portal outside the blurred toolbar, a desktop action grid, a compact selector and separately scrolling fields. Updated quick-add.css, upload counts, dashboard wording and matter upload guidance. Split shared contexts, hooks and UI variants into dedicated modules. Added rendered dialog and role tests.
+- Authenticated Chrome verified all ten modes at 320, 390, 410 and 1212 CSS pixels. Checked short 360×440 and landscape 740×320 frames. Fixed the tablet toolbar going 41 pixels beyond its available width. Saved and completed one synthetic task after switching modes. Tested client search, additional matter confirmation, filters, dashboard next actions (three, matched SQL), mobile document details and overdue CSV download. The partial-payment queue had no hosted rows.
+- Synthetic Supabase verified 200 pages and vectors, four scans, final-page retrieval and a matching citation download. See MATTER-AI-HOSTED.md. No migration or worker change. Temporary faster test dispatch removed. Private Node release10 uses the existing synthetic firm and hosted index flags.
+- Local results include 917 passing tests, 116 migrations replayed in PostgreSQL, production build and TypeScript successful, zero ESLint warnings or errors. Next check physical iOS and Android keyboards, larger firm datasets and throughput at the ordinary schedule. Keep Tokyo synthetic-only.
+
+## 24 December 2026 (Sydney) — Review fixes
+
+Application commit `af731b6fd0371b1b4beab4033b5af44cfe4573c1` on main. The following documentation commit is the CI target for this push.
+
+- Billing workspace and invoice-state now gate exports on all payment pages and show overdue partial payments in both queues. CRM, client profile, task, communications and matter workspaces open search results by ID. Quick Add and matter creation use paged client lookups and per-client matter review.
+- Hosted migration `20261223110753_enquiry_conversion_clearance.sql` applied and ledger matched. New conversions and links require clear conflict status. Existing records remain untouched. Verified blocked and cleared transitions in a hosted rollback. The local conversion suite covers four uncleared statuses, rollback and concurrent retry. No separate hosted staging project was available.
+- Workspace and overview share the timezone-specific dashboard cache. Firm functions count matters without pending tasks with a filtered join and search client names without the first-50 cutoff. Document bulk edits share the filing rules in bulk-filing.ts. app.css imports the original base, register and mobile styles in order.
+- Hosted matter-index v11 active with JWT verification and matching source. Verified hosted five-page OCR re-index and 200-page local synthetic processing. See MATTER-AI-HOSTED.md for scope.
+- Local checks passed for 916 Vitest tests, 11 recovery tests, 116-migration isolated PostgreSQL replay, Deno type checking, TypeScript, Node build and lint (11 existing warnings). The built auth route and bundled register, billing and mobile CSS passed a smoke check. Verify GitHub Actions for the exact documentation head.
+- Next verify signed-in large directory search, dashboard totals, mobile layouts and CSV downloads in a browser and measure hosted paired-page throughput. Continue replacing source-string checks with interaction tests. Keep Tokyo synthetic-only pending residency review.
+
+## 24 December 2026 (Sydney) — Mobile intake and full PDF cursor range
+
+Application commit `ee0278030a0e83e61529cda545f10708feab6faf` on main follows bd27c03 (CI 51305425912 passed). Check the documentation head for this push's CI.
+
+- Workspace, QuickAdd, CRM, ClientProfile, matter directory and styles now provide a phone drawer with focus return, compact filters, conflict status at conversion, direct matter navigation and labelled mobile rows. Private Cloud port 3000 serves release7.
+- Shared Chrome frames tested at 320, 390 and 410 CSS pixels. The 320-pixel Document Centre went from 361 to 305 pixels of content in a 305-pixel usable viewport. Verified the PDF drawer, navigation, Escape, filters and linked workspace. Actual devices and screen readers still need review.
+- Hosted synthetic enquiry Synthetic Intake QA 2317 progressed through Initial review to Accepted with an active client and new matter. Checked the links in Supabase and reopened the workspace from both the board and profile. Conflict status remained not started. Conversion does not establish conflict clearance. The synthetic records remain available for regression testing.
+- Added scripts/matter-ai/large-fixture.py, check-large-pdf.ts and extended tests/database/ai-index.sql. Real local 200-page OCR/extraction and separate hosted rollback passed. See MATTER-AI-HOSTED.md for boundaries and next checks. No migrations or worker changes.
+- 907 tests passed, Node build, TypeScript, Deno check, 115-migration disposable database suite and lint passed with 11 existing warnings. Continue with real-device checks, hosted throughput and residency review before handling client data.
+
+## 23 December 2026 (Sydney) — Practice workspace and hosted scan verification
+
+Application commit `73695e64bd02295b078b88a89240c9708fa2e167` on `work/matter-document-search`. Previous head 842b094 passed run 51179339350. Check the documentation head for final CI.
+
+- Updated documents-workspace, firm-overview, crm-workspace, client-matter-workspace, matter-directory-workspace, matter-search, billing-workspace, firm-settings, workspace and styles.css. Added register-views and tests. Board counts and CSV now use the selected pipeline and visible stages. Closed matters can be selected directly.
+- Verified 907 Vitest tests across 165 files, TypeScript, Node production build and lint with 11 warnings, zero errors. Private port 3000 serves release5. Signed-in desktop checks included file search and reset, folders, PDF preview, Today jumps, pipeline presentation, direct client navigation, empty-stage recovery, billing tabs, calendar, tasks, communications and settings. No destructive workflows exercised.
+- Same hosted synthetic Supabase project and worker v10. No new migrations, membership changes or model generation. The five-page upload remains filed for regression checks. See MATTER-AI-HOSTED.md for the successful browser-to-OCR-to-citation run.
+- Follow up with phone and keyboard usability testing, multi-pipeline practitioner review, full-size OCR throughput and the existing regional and security checks before handling real data. No changes to main or other contributors’ branches.
+
+## 23 December 2026 (Sydney) — Resumable PDFs and authenticated frontend
+
+Application commit `f07c7afb631373697aeede26f9acb86fb2fe9738` on `work/matter-document-search` follows 0a40a9f (CI 51175012131 passed). See the final push for the documentation commit and CI.
+
+- Applied 20261222214621_matter_ai_pdf_resume.sql to the synthetic Tokyo project. All 115 migrations replayed locally. Verified 61 definer signatures, denied browser worker grants and denied anonymous search. The public JSON signatures are unchanged.
+- Deployed JWT-verified worker v10. All six files matched. Verified a 60-page file locally with four actual scans and hosted cursor progress separately in a rollback test. See [operations](MATTER-AI-HOSTED.md) for limits.
+- Updated the PDF reader, worker, batch logic, citation validation, comparison engine, generation checks, MatterSearch and regression tests. Reconciliation links repeated accounts and flags date or time inversions.
+- Private Node build deployed on Cloud port 3000 with restart on wake. The launcher needs the Cloud network proxy for Supabase. After correcting that setting the existing signed-in session loaded, searched and downloaded the cited revision. No public Lovable release or model generation. Local suite passed 905 tests across 164 files, Node production build, TypeScript, Deno check and lint with 11 warnings.
+- Next verify a large PDF from browser upload to final publication, reduce repeated downloads, assess chronology across wider synthetic matters and review regional processing requirements.
+
+## 23 December 2026 (Sydney) — Hosted mixed PDF processing and document classification
+
+Application commit `d19b61d8668aa3da1da1a44896093efd4016b4fb` follows 57d78f0 on `work/matter-document-search` (previous CI 51168817777 passed). Check the latest documentation commit for final CI.
+
+- Applied 20261222212400_matter_ai_ocr.sql and 20261222212845_matter_ai_classification.sql to the synthetic Tokyo project. All 114 migrations replayed locally with 61 definer signatures. Grants still deny direct authenticated chunk reads and completion, and anonymous matching. The existing JSON RPC signatures are unchanged.
+- Deployed JWT-verified worker v9. Confirmed all six files match. Temporary v8 verified private Storage, real digital extraction, scanned-page OCR and embedding. The test object was removed. Verified authenticated database retrieval separately in rollback. Four normal jobs ready with 43 excerpts. No PDF remains from the smoke test.
+- Changed matter-index, private derived columns and RPCs, server retrieval and generation checks, source contracts, evidence analysis, MatterSearch, Deno smoke and regression tests. See [hosted operations](MATTER-AI-HOSTED.md) for verification and constraints.
+- Deno checks and a real two-page local OCR smoke passed. The web interface remains on the development branch. No public release or live client use.
+- Next verify signed-in upload, retrieval and download, benchmark OCR resource limits and error rates, evaluate classification across a wider corpus and review asset hosting and Australian data processing before real client use.
+
+## 23 December 2026 (Sydney) — Hosted page citations and review checks
+
+Application commit `2f61f559f2c199d71515a94f4101daaf4ca08100` on `work/matter-document-search` follows 0088043 (CI 51166524655 passed). Check CI on the documentation commit for the final suite.
+
+- Applied 20261222205851_matter_ai_pages.sql to synthetic project lxrairlqtdyfdoasuytw. The ledger contains 112 entries. Added private.ai_chunks.page_number and updated the JSON inside ai_finish and ai_match. Public signatures and access grants are unchanged. No public types changed.
+- Deployed JWT-verified matter-index v6. All five files match source. Refreshed the synthetic attendance record and verified 43 passages across four ready records. An authenticated rollback probe retrieved page 3 and left no document. Anonymous match and authenticated completion remain denied.
+- Updated the hosted adapter, search function, MatterSearch, local E2E script and database and application tests. Generation checks the reviewed evidence digest. Changing matters clears results. See [operations](MATTER-AI-HOSTED.md).
+- Verified 112 isolated migrations, 61 definer signatures, Deno check and simulated PDF processing. The local AI stack and signed-in hosted web flow were not run in this pass.
+- Next test an uploaded digital PDF through hosted Storage, verify signed-in branch search and generation, evaluate isolated OCR and add document classification. No frontend publication or client data.
+
+## 23 December 2026 (Sydney) — Digital PDF worker and recorded chronology
+
+Application commit `660563e5e2973c79a6385ab1155d6f4b2f8524df` on `work/matter-document-search` follows 753da47 (CI 51147721594 passed). See [hosted operations](MATTER-AI-HOSTED.md) for limits and the remaining Storage check.
+
+- Shared the existing server PDF reader with supabase/functions/matter-index. Worker v5 is active with JWT verification. All five deployed files match. No schema changes. The scheduler refreshed the synthetic attendance description in one attempt and all 39 passages were ready. No current PDF was available in the hosted database.
+- Extended comparison.ts, search.server.ts and MatterSearch with a cited chronology of explicit event starts and invoice deadlines from retrieved evidence. It does not modify the matter chronology. The web branch remains unpublished.
+- Local checks passed 888 tests across 163 files before adding the final UI test, then all four MatterSearch tests. Production build, TypeScript, lint (11 warnings), Deno check and a Deno worker smoke test with simulated Storage, RPCs and embeddings passed. A mismatched digest produced no chunks.
+- Next verify a synthetic PDF through hosted Storage, test authenticated web retrieval on an approved deployment, evaluate OCR isolation and measure queue throughput. Keep real client data out.
+
+## 23 December 2026 (Sydney) — Hosted indexing and source comparison
+
+Application commit `23f197f01ba2f2f7bb3fec2d06ef24e1282b1369` on `work/matter-document-search` follows de47299 (CI 51017284331 passed). The branch head includes the [hosted operations guide](MATTER-AI-HOSTED.md). Check the push run for the exact branch head.
+
+- Deployed JWT-verified Supabase Edge Function matter-index v4, enabled pgvector, pg_net and pg_cron, and enrolled the existing synthetic firm. Migrations 20261222120100, 20261222120200 and 20261222120300 applied to lxrairlqtdyfdoasuytw with runner versions aligned to repository filenames. Verified 111 versions with zero drift. Regenerated Supabase types.
+- Files include supabase/functions/matter-index, the three forward migrations, database access tests and signature inventory, the shared extractor, hosted query adapter, comparison engine, MatterSearch UI and tests. The existing Document Centre owns originals and version downloads.
+- With permission, linked one unfiled DOCX to its same-client matter. Hosted processing verified the stored bytes and indexed 37 passages. Two synthetic descriptions in a separate verification matter are ready. A third probe was archived. Verified semantic matching, edit invalidation, re-indexing, cross-firm denial and citation version identity. Last five observed cron runs passed with zero failed jobs. Twelve embeddings per request hit a CPU limit. Two per request succeeded.
+- Local verification passed 885 tests across 162 files, lint with 11 warnings, TypeScript, production build, Deno type checking, clean PostgreSQL migration replay, 61 definer signatures and cold restore. The web branch has not been deployed. Hosted browser authentication through the query function remains unverified.
+- Next verify signed-in hosted web search and download, evaluate false matches with broader synthetic matters, add isolated hosted PDF/OCR processing, improve throughput and review Australian processing requirements. Keep real client data out.
+
+## Earlier on 22 December 2026 — Local Matter AI verification and hosted alignment
+
+Application commit `dac01976a4b467ca1501a1d24959dc9c83274001` on `work/matter-document-search` builds on 0d126f2. The original integration note below is historical. The preceding CI run 51004036416 passed. Check the latest push run for the documentation commit.
+
+- Verified the existing Document Centre and Matter AI path against real local Auth, PostgreSQL, PostgREST and Storage. Docker layer capacity required running services natively. The [local guide](MATTER-AI-LOCAL.md) records setup, coverage and operational limits.
+- Updated vite.config.ts, .gitignore, regenerated Supabase types, MatterSearch, AI extraction, local adapter, search and regression tests. Added scripts/matter-ai worker, model checksums, dependencies, setup and synthetic end-to-end test.
+- Applied ten previously pending migrations from 20261221133000 to 20261221220000 and 20261222120000 to the owner-confirmed synthetic Tokyo project. Aligned each newly assigned runner timestamp with its published repository version immediately after application. No existing migration files changed. Verified 108 versions with no drift, RLS, grants, appearance trigger and a rollback-only authorised receipt and invalid version rejection. Hosted model processing remains off.
+- Local results were 878 tests across 161 files, TypeScript and production build passed, lint zero errors and 11 warnings. The isolated acceptance script passed, including a changed answer on version replacement and access revocation. Chromium reached the local cited answer after sign-in. External fonts were blocked in the smoke test. No hosted app or external model verification.
+- Next isolate parsers and queue ingestion, add durable index lifecycle and immediate deletion, evaluate conflicting and unanswerable questions, then review hosting and provider controls before any client use.
+
+## Earlier on 22 December 2026 — Matter AI synthetic integration
+
+Implementation commit `3bd4d55` on `work/matter-document-search` extends draft #92 at f56aa54 from main a271320. Both existing drafts are untouched. See the [operating steps](LEGALOS-INTELLIGENCE-ARCHITECTURE.md#9-working-path-for-a-synthetic-test-firm). Check the LegalOS checks run for the branch head for hosted CI results.
+
+- Changed client-matter-workspace, MatterSearch and its tests, src/lib/legalos/ai orchestration, parsers, adapter, server function and tests. Added fflate, saxes and unpdf in package.json and bun.lock. Updated database verification, definer inventory, roadmap and architecture.
+- Migration 20261222120000_matter_ai_access.sql adds matter_ai_access and record_matter_ai_access. Applied only in disposable local PostgreSQL. Connected project lxrairlqtdyfdoasuytw in ap-northeast-1 reported 97 versions through 20261220001543. Ten main migrations from 20261221133000 through 20261221220000 are also absent. No live-only versions. Reconcile before rollout. Live document bucket private, RLS enabled on matters, memberships, documents and versions.
+- Local checks passed with 876 tests in 161 files, TypeScript, production build and lint (11 warnings, zero errors). PostgreSQL replay passed 108 migrations and 57 definer signatures including access tests. Cold restore drill passed. Synthetic component and HTTP fixture tests do not establish hosted authentication, model availability or lawyer usability.
+- Next verify in an isolated synthetic project, regenerate types, test authenticated downloads and gateway compatibility, evaluate extraction and retrieval on a larger corpus and complete the privacy review. Do not use client files.
+
+**Last updated:** 22 December 2026
 **Purpose:** The first document a new ChatGPT, Codex, Claude Code or developer should read before continuing LegalOS.
 
 > Treat this as the current operational snapshot, not a permanent product vision. Verify GitHub, CI and Supabase before relying on any status below. Update this file at the end of every substantial development session.
@@ -873,3 +1289,265 @@ Started from 0289b4c. Only the Tokyo project was visible. The live ledger showed
 4. Measure rendered WCAG 2.2 AA contrast for muted text, semantic warnings, focus rings and control boundaries across all accent choices.
 5. After visual acceptance, consolidate the accumulated stylesheet overrides into maintainable shared/module sections.
 6. Continue the small-firm usability test with synthetic data; keep Australian data residency, document integrity and backup/restore as release gates before real-client use.
+
+
+## 38. Awareness Engine and temporal foundation — 21 December 2026
+
+> Historical snapshot of the initial temporal foundation. The persistent requirement layer, Matter Preparation UI and Today awareness queue were added in Section 39; that section is the current status.
+
+### Repository inspection
+
+- Inspected the latest `main` branch, continuation playbook, agent rules, product blueprint, roadmap, architecture, current handover, task workflows, task templates, court events, disclosure/evidence registers and the existing Matter Preparation workspace.
+- Confirmed that LegalOS already has task deadlines, court-event records, disclosure/evidence registers, task templates and a Matter Preparation panel. These are existing foundations and were extended rather than duplicated.
+- Confirmed that the current application does not yet have a persistent, general-purpose matter requirement entity, a requirement event engine or AI-driven matter awareness.
+
+### Implemented
+
+- Added `src/lib/legalos/temporal-awareness.ts`, a deterministic, dependency-free evaluator that separates applicability, activation, progress and timing.
+- The evaluator distinguishes unassessed, not applicable, not triggered, completed, dismissed, timing-data review, overdue, follow-up, review due, upcoming, in-progress, waiting and not-due states.
+- Explicitly separated expected response dates from actual due dates. A passed expected response date alone does not become overdue; an explicit follow-up date is required to create a follow-up prompt. Invalid timing data is surfaced for correction.
+- Integrated the evaluator into the Matter Preparation snapshot so existing task deadlines are evaluated against the snapshot's `checkedAt` time, rather than the browser's current render time.
+- Removed the fixed administrative readiness score that treated every unrecorded opening field as a failed check. The panel now presents recorded matter information neutrally and explains that unrecorded details are not automatically overdue or missing.
+- Consolidated the matter-information display into one panel rather than introducing a duplicate section.
+- Added unit and component regression tests for lifecycle states, passed expected dates, explicit follow-ups, review dates, upcoming deadlines, invalid dates, snapshot-time task evaluation and neutral treatment of unrecorded matter context.
+
+### Documentation
+
+- Added `docs/INTELLIGENT-AWARENESS-ENGINE.md` covering the product principles, information states, temporal semantics, provenance, Court Preparation Intelligence, architecture, user experience, delivery sequence and acceptance criteria.
+- Added Phase 1.5 to `docs/DEVELOPMENT-ROADMAP.md` for deterministic Awareness Engine and temporal foundations, explicitly preserving Document Centre, security, data-residency and recovery release gates.
+- Added the design document to `docs/README.md`.
+- Added the Awareness Engine's current implementation boundary and planned architecture to `docs/ARCHITECTURE.md`.
+- The master vision was not changed.
+
+### Files changed
+
+- `src/lib/legalos/temporal-awareness.ts` (new)
+- `src/lib/legalos/temporal-awareness.test.ts` (new)
+- `src/components/legalos/matter-preparation.tsx`
+- `src/components/legalos/matter-preparation.test.tsx`
+- `src/lib/legalos/matter-preparation.test.ts`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md` (new)
+- `docs/README.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification
+
+- Application and architecture/documentation commit before this handover refresh: `f0bd6a48eb85e9ddd1b53df2e19fcf44ed35326c`.
+- GitHub Actions [run 50731602924](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50731602924) passed for the code commit `e976bc5e8f3ef03b4a2cf31bcfdef3ef9a9d65a2`; the subsequent commit `0a10920dfe3c95877df9bbb1057c32624263943b` changes documentation only.
+- Automated tests: **158 test files, 846 tests passed**.
+- Lint: **0 errors, 9 warnings** (React Fast Refresh warnings).
+- Production build: passed.
+- TypeScript check: passed.
+- PostgreSQL migration replay, isolated RLS/access tests and offline restore verification: passed. No database migration was added by this work.
+- An earlier CI attempt caught a stale source-level test that still asserted the removed readiness panel. The test was updated to assert the new neutral behaviour; no tests were disabled. The later full CI run passed.
+- No local authenticated browser walkthrough or lawyer usability session was performed. No live Supabase schema, Auth, Storage, project setting or data was changed or re-verified in this session.
+
+### Current implementation boundary
+
+The temporal evaluator, persistent matter requirement records, authenticated server functions, Matter Preparation requirement UI and first firm-wide Today awareness queue are implemented and covered by CI. This is a meaningful vertical slice, not a completed Awareness Engine.
+
+Not yet implemented:
+- Versioned firm-owned appearance template definitions, trusted template application and non-destructive version reconciliation.
+- Event-triggered requirement activation and reassessment when court dates/orders, tasks, documents or communications change.
+- Automatic document/email matching and extracted-information confirmation workflows.
+- Scheduled follow-up and review processing/notifications.
+- AI-based extraction, matching or completion suggestions.
+- Reopen history presentation beyond the existing append-only snapshots and richer lawyer-confirmation UX.
+
+### Next priorities
+
+1. Design the persistent requirement schema and lifecycle against the actual current database, including firm scope, matter ethical walls, restrictive RLS policies, write serialization, source links, audit history and indexes. Do not create a parallel task/document system.
+2. Implement server-side requirement creation, applicability, activation, progress, waiting, resolution and lawyer confirmation workflows using forward-only migrations.
+3. Connect requirements to existing tasks, court events, disclosure, evidence, documents and communications without duplicate records.
+4. Add event-driven reassessment for court-date/order changes, document receipt, communications, task completion and matter-stage changes.
+5. Build appearance-specific Court Preparation Intelligence with clearly distinguished court/procedural, firm workflow, lawyer-created and AI-suggested origins.
+6. Surface deduplicated, correctly timed issues in Today and the matter workspace; distinguish urgent, follow-up, review, upcoming and monitoring states.
+7. Continue Phase 1 release gates: Document Centre quarantine/integrity, adversarial ethical-wall tests, staging, Australian data residency and database-plus-object backup/restore before any real client-data use.
+
+## 39. Persistent Awareness Engine requirement layer — 21 December 2026
+
+### Repository inspection and design decisions
+
+- Re-read the continuation playbook, agent rules, current handover, roadmap, product blueprint, architecture, Awareness Engine specification and latest main.
+- Inspected existing matter/task/event/document/communication/disclosure/evidence schemas, ethical-wall policies, matter-write serialization trigger, audit trigger, disposable PostgreSQL migration harness and CI history guard.
+- Reused the existing matter, task, event, document, communication, disclosure and evidence records. No duplicate task/document/correspondence tables were introduced.
+- Chose a matter-scoped requirement record with independent origin, applicability, activation, progress and timing fields. New rows default to unassessed, not_triggered, not_started so creating a matter or a requirement does not create immediate missing-information alerts.
+- Kept expected response, actual due, explicit follow-up and review instants separate. Only an explicit due/follow-up/review time can cause the temporal evaluator to request attention.
+- Added typed source links with same-firm/same-matter validation and a short provenance label; document and communication bodies are not copied. Source identity is immutable, but an authorised user can soft-detach an incorrect link; detachment is retained in history.
+- Added append-only lifecycle/source history snapshots that include requirement context and resolution notes but never copy document or communication bodies. Source links retain per-field timing provenance, optional validated IANA timezone context, and explicit link/detach events. Existing generic audit logging remains in place.
+- Kept the requirement matter identity immutable, validated assignees against active firm membership, and reused the established matter-row locking trigger to serialize writes against ethical-wall changes.
+- Template-key uniqueness constraints are present for future per-matter/per-appearance generation. Template definitions, trusted application and reconciliation are not implemented yet.
+
+### Implemented
+
+- Added forward-only migrations `20261221133000_matter_requirement_lifecycle.sql`, `20261221140000_matter_requirement_provenance_and_source_detachment.sql`, `20261221150000_enforce_requirement_origin_provenance.sql`, `20261221160000_allow_lawyer_timing_provenance_updates.sql` and `20261221170000_audit_requirement_resolution_notes.sql`:
+  - `matter_requirements`
+  - `matter_requirement_sources`
+  - `matter_requirement_history`
+  - typed source validation and immutable provenance links
+  - lifecycle validation and resolution timestamps
+  - restricted history-writing trigger
+  - firm/matter RLS and ethical-wall enforcement
+  - matter-write serialization and query indexes
+  - per-field timing provenance and validated IANA time-zone context
+  - immutable source identity with audited soft-detachment/relinking
+  - authenticated-origin restriction: ordinary users can create lawyer-origin requirements only; court/procedural/template/AI origins and template identity are reserved for trusted generators
+  - timing-source values remain lawyer-recorded provenance labels; LegalOS does not claim to independently verify that a recorded date came from a court order or procedural rule
+- Added `tests/database/requirements.mjs` and wired it into `tests/database/verify.mjs`.
+- Added `src/lib/legalos/requirements-utils.ts` with strict Zod input contracts and `src/lib/legalos/requirements.functions.ts` with authenticated server functions for scoped reads, create/update, source linking and soft-detachment.
+- Added `src/components/legalos/matter-requirements.tsx` and embedded it in Matter Preparation. The UI supports manual requirement creation, applicability/activation, waiting/follow-up, completion, reasoned dismissal/reopening, direct court-appearance association and per-appearance filtering, expected/due/follow-up/review timing edits, source linking/detachment and per-requirement history. Dismissal reasons are included in history snapshots.
+- Added `buildFirmAwarenessSnapshot` as a pure, unit-tested aggregation layer; `getFirmAwareness` supplies RLS-filtered matter/source records and integrates a firm-wide attention panel into `FirmOverview` (Today). It surfaces overdue, follow-up, review and near-term items and links to the relevant matter Preparation tab; expected response dates alone and unassessed/inactive records do not trigger alerts.
+- Added unit tests for quiet creation defaults, timezone-qualified instants, per-field timing provenance, dismissal reasons, immutable scope/origin inputs and typed source kinds.
+- Database tests cover quiet defaults, lifecycle/history snapshots, waiting with a passed expected response but no deadline, per-field timing provenance, IANA timezone validation, trusted-origin enforcement, lawyer-supplied timing provenance, task/event source links, same-matter source validation and direct court-event binding, source soft-detachment/relinking, audited dismissal reasons and reopening, server-set resolution metadata, active-member assignment, source/history write restrictions, cross-firm/suspended-member visibility, ethical-wall denial and revocation/write contention. Template-key uniqueness constraints exist in the schema; end-to-end trusted-template generation tests are deferred until that service exists.
+- Added a typed adapter from persisted requirement rows into the pure temporal evaluator, with unit tests for quiet defaults, passed expected dates, provenance mapping and explicit due instants.
+- Updated the Awareness Engine specification, architecture and roadmap to distinguish the persistent database foundation from application/UI/event-driven work still outstanding.
+
+### Files changed
+
+- `supabase/migrations/20261221133000_matter_requirement_lifecycle.sql` (new)
+- `supabase/migrations/20261221140000_matter_requirement_provenance_and_source_detachment.sql` (new)
+- `supabase/migrations/20261221150000_enforce_requirement_origin_provenance.sql` (new)
+- `supabase/migrations/20261221160000_allow_lawyer_timing_provenance_updates.sql` (new)
+- `supabase/migrations/20261221170000_audit_requirement_resolution_notes.sql` (new)
+- `tests/database/requirements.mjs` (new)
+- `tests/database/verify.mjs`
+- `tests/database/definers.json` (includes the private appearance-match trigger)
+- `src/components/legalos/firm-requirement-templates.tsx` (appearance-kind dropdown)
+- `src/components/legalos/matter-requirements.tsx` (matching template filtering)
+- `src/lib/legalos/requirements-utils.ts` and `src/lib/legalos/requirements-utils.test.ts` (typed appearance contract)
+- `src/lib/legalos/requirements.functions.ts` (new)
+- `src/lib/legalos/requirements-utils.ts` (new)
+- `src/components/legalos/matter-requirements.tsx` (new)
+- `src/components/legalos/matter-preparation.tsx`
+- `src/components/legalos/client-matter-workspace.tsx`
+- `src/components/legalos/firm-overview.tsx`
+- `src/components/legalos/matter-preparation.test.tsx`
+- `src/lib/legalos/requirements-utils.test.ts` (new)
+- `src/lib/legalos/temporal-awareness.ts`
+- `src/lib/legalos/temporal-awareness.test.ts`
+- `src/lib/legalos/matter-preparation.test.ts`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md`
+- `docs/README.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification and deployment boundary
+
+- The migration is committed to the repository but has **not** been applied to or verified against the hosted Supabase project in this session.
+- The disposable PostgreSQL suite replays all five forward-only migrations and exercises real PostgreSQL RLS, triggers and constraints in CI. Earlier iterations caught and corrected a missing trigger-function allowlist entry, a fixture that attempted to bypass the restrictive matter-insert policy, a trusted-origin test assumption, TypeScript contract mismatches and malformed test assertions. The passing [run 1814](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50731602924) validates the requirement lifecycle, source/timing provenance, same-matter source and court-event binding, origin restrictions, dismissal/reopening and existing ethical-wall/write-contention tests. No tests were disabled.
+- Generated Supabase TypeScript database types have not been regenerated. The new server functions currently use a narrowly scoped `any` cast for the new tables until the established Supabase CLI type-generation workflow is run; regenerate types before expanding the integration.
+- No AI provider, external service, paid plan, live data, Auth setting or Storage configuration was changed.
+
+### Remaining work
+
+1. Inspect the current Supabase migration ledger and schema in an authorised environment before applying these migrations. Verify exact migration versions and object/policy state; repository commits do not mean hosted deployment.
+2. Regenerate Supabase TypeScript types through the project's established Supabase CLI workflow; remove the narrowly scoped `any` casts once generated types are available.
+3. Build firm-owned, versioned appearance templates and a trusted application service with idempotent, non-destructive reconciliation. Do not ship a universal legal checklist or silently rewrite lawyer-reviewed requirements.
+4. Add event-driven reassessment when court dates/orders, tasks, documents and communications change.
+5. Add automatic document/email matching with source provenance and lawyer confirmation; do not mark a document reviewed merely because it was received.
+6. Add scheduled follow-up/review processing and richer Today prioritisation/deduplication.
+7. Validate the workflow with synthetic matters and a criminal-defence practitioner before any real client data is considered.
+8. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates before real client data is used.
+
+## 40. Versioned preparation templates and lawyer reconciliation — 21 December 2026
+
+### Implemented
+
+- Added firm-owned template identities, appearance scope metadata, sequential draft/published versions and immutable published content:
+  - `20261221180000_firm_requirement_templates.sql`
+  - `20261221190000_update_requirement_template_drafts.sql`
+- Added owner-only template management RPCs and a matter-scoped additive apply RPC. Applying a template requires an active owner/solicitor membership, access to the matter and a court event belonging to that same matter.
+- Added `FirmRequirementTemplates` to Settings → Workflows & automation. Owners can create templates, edit unpublished drafts, create new versions from the latest published version and publish them.
+- Added template application controls to Matter Preparation. A lawyer explicitly selects the template and court appearance; the UI displays the template scope before application.
+- New template requirements begin with `applicability_state=unassessed`, `activation_state=not_triggered` and `progress_state=not_started`. Applying a template does not imply every item applies or that any information is missing.
+- Template application is idempotent. Stable namespaced item keys prevent duplicate requirements. New versions add new items but do not overwrite, delete or dismiss existing matter requirements.
+- Added lawyer reconciliation decisions and persistent review state:
+  - `20261221200000_template_reconciliation_decisions.sql`
+  - `20261221210000_tighten_template_review_state.sql`
+  - A lawyer can keep current wording, update to the template wording, retain a removed item or mark it not applicable.
+  - Original template identity/version remains immutable. A separate reviewed-version marker records the later template version considered.
+  - Wording updates preserve applicability, progress, timing and assignment. Marking not applicable changes only applicability.
+  - Decisions are recorded in append-only requirement history with actor and timestamp.
+- Added a persistent reconciliation queue built from application summaries and requirement review markers. Unresolved changes survive navigation/reload; already-reviewed removals are not repeatedly presented.
+- Standardised template appearance kinds against the existing court-event enum. The template editor uses a controlled choice list; the matter application UI filters templates to the selected event kind; a database trigger rejects mismatched applications and rolls back any generated rows. Migration: `20261221220000_validate_template_appearance_type.sql`.
+
+- Added authenticated server functions and strict Zod contracts for listing, creating, versioning, publishing, applying and reviewing firm templates.
+- Added database and unit tests for template key/item validation, owner/solicitor permissions, immutable publication, sequential versions, idempotent apply, non-destructive changes/removals, all lawyer review decisions, history snapshots, persistent queue behaviour, matching court-event kind (including legacy labels), matter-event binding and ethical-wall/revocation checks.
+- Added temporal regression coverage proving unassessed/not-triggered items remain quiet even when a stored date is years in the past; a passed expected-response date without an explicit follow-up is not overdue.
+
+### Migration correction before hosted application
+
+- Clean PostgreSQL replay caught an invalid target-table reference in the template-review backfill in migration `20261221200000`.
+- The migration was corrected in the repository before any hosted migration operation. The migration-history verifier contains a one-time, exact old/new blob-hash allowance for this specific correction; all other existing migrations remain byte-for-byte protected.
+- This does not establish hosted deployment status. The live Supabase migration ledger and objects still require independent verification before deployment.
+
+### Files changed
+
+- `supabase/migrations/20261221180000_firm_requirement_templates.sql` (new)
+- `supabase/migrations/20261221190000_update_requirement_template_drafts.sql` (new)
+- `supabase/migrations/20261221200000_template_reconciliation_decisions.sql` (new; corrected before hosted application)
+- `supabase/migrations/20261221210000_tighten_template_review_state.sql` (new)
+- `supabase/migrations/20261221220000_validate_template_appearance_type.sql` (new)
+- `tests/database/requirements-templates.mjs` (new)
+- `tests/database/verify.mjs`
+- `tests/database/definers.json`
+- `tests/database/history.mjs`
+- `src/lib/legalos/requirements-utils.ts`
+- `src/lib/legalos/requirements-utils.test.ts`
+- `src/lib/legalos/requirements.functions.ts`
+- `src/components/legalos/firm-requirement-templates.tsx` (new)
+- `src/components/legalos/firm-settings.tsx`
+- `src/components/legalos/matter-requirements.tsx`
+- `src/components/legalos/personal-settings.test.tsx`
+- `docs/INTELLIGENT-AWARENESS-ENGINE.md`
+- `docs/DEVELOPMENT-ROADMAP.md`
+- `docs/ARCHITECTURE.md`
+- This handover update.
+
+### Verification status
+
+- The initial template table migration replayed successfully in CI.
+- The first full template test run reached the migration-history check and then the disposable PostgreSQL suite. It caught the invalid lateral backfill reference; that was corrected before any hosted migration operation.
+- GitHub Actions run 1853 passed the isolated PostgreSQL migration/RLS suite and the application tests, lint, production build and TypeScript check for commit `cea8783`.
+- Run 1855 passed all checks for commit `3c202d8`, including legacy appearance-label matching in the matter template selector.
+- Run 1856 passed all checks for current code commit `0a73329`, including the shared legacy-label normalizer and regression test. The latest verified code head is green.
+- No hosted Supabase schema, Auth, Storage, project setting or client data was changed or verified.
+
+### Next priorities
+
+1. Add typed per-item applicability, activation triggers, dependencies and event-relative timing offsets. Preserve quiet defaults and keep unassessed items out of Today.
+2. Implement deterministic reassessment when court dates/orders, disclosure, documents, communications and tasks change; reschedule only firm-workflow-derived dates and preserve independent lawyer/court dates.
+3. Regenerate Supabase TypeScript database types through the established CLI workflow and verify them against the full schema.
+4. Verify the hosted migration ledger and schema before considering any migration deployment; do not apply these migrations to hosted Supabase until reviewed.
+5. Improve Today prioritisation and deduplication across requirements, tasks, court events and communications.
+6. Validate the workflow using synthetic matters and practitioner feedback; do not use real confidential client data in the current unapproved environment.
+7. Continue Document Centre integrity, adversarial ethical-wall testing, Australian data residency and independent database-plus-object backup/restore release gates.
+
+## 12. LegalOS Intelligence — initial matter AI foundation (22 December 2026)
+
+### Product decisions confirmed
+- Provider strategy: flexible/provider-independent.
+- Knowledge scope: firm-wide target, including authorised matter documents, firm-approved precedents, templates and internal knowledge.
+- First build: matter-scoped document Q&A.
+
+### Repository implementation started
+- Created draft PR [#92 — Add provider-neutral matter AI foundation](https://github.com/EtoNoy/LegalOS-1.0/pull/92) from branch `ai/matter-intelligence-foundation`. It is not merged; `main` remains unchanged.
+- Added `src/lib/legalos/ai/contracts.ts` with typed AI tasks, requests, provider adapter contracts, trusted matter context and document/version/page citation provenance.
+- Added `src/lib/legalos/ai/matter-ai.ts` with a testable matter Q&A orchestration core. It resolves authorised context before retrieval, constrains retrieved passages to the authorised firm/matter/document set, treats document text as untrusted evidence and rejects unknown citation IDs.
+- Added `src/lib/legalos/ai/matter-ai.test.ts` for access ordering, cross-matter rejection, citation validation, prompt boundaries and no-source behaviour.
+- Added `docs/LEGALOS-INTELLIGENCE-ARCHITECTURE.md` and recorded the initial implementation state in the Phase 2 roadmap.
+
+### Verification
+- CI run [50998833877](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/50998833877), commit `8bddfc172cab9d50afa447b1f1b8a80bb92f858f`: application tests, lint, production build, TypeScript check and PostgreSQL migration/access tests all passed.
+- No database migration, live Supabase change, provider account, API key, paid service or real client document was used.
+- This is an orchestration contract/foundation, not a live AI feature. There is no concrete provider adapter, extraction/OCR/indexing pipeline, authenticated server function, matter UI or persistent AI audit store yet.
+
+### Next implementation priorities
+1. Implement the server-side access/context resolver using existing firm membership, `can_access_matter` and document-level access checks; never trust browser-supplied document allow-lists.
+2. Design the derived document-text/chunk index and its RLS/ethical-wall behaviour against the existing immutable document/version model.
+3. Implement synthetic-only extraction and indexing tests, including version replacement, deletion and access revocation.
+4. Add a provider adapter only after selecting the initial provider and reviewing data-processing terms, Australian residency, retention, training and subprocessors.
+5. Add matter UI and persistent audit/usage controls after the secure retrieval path is proven.

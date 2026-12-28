@@ -1,7 +1,8 @@
+import { useInvalidateDates } from './use-invalidate-dates';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { useState, type FormEvent } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CalendarPlus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,17 +17,6 @@ import {
 
 type Draft = { kind: EventKind; title: string; startsAt: string; endsAt: string; court: string; location: string; notes: string };
 const emptyDraft = (court = ''): Draft => ({ kind: 'mention', title: '', startsAt: '', endsAt: '', court, location: '', notes: '' });
-export function useInvalidateDates(matterId?: string) {
-  const queryClient = useQueryClient();
-  const { firm } = useFirm();
-  const firmId = firm?.id ?? '';
-  return () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client'] }),
-    matterId ? queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matter-dates', matterId] }) : Promise.resolve(),
-    queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'events'] }),
-    queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'matters-without-date'] }),
-  ]);
-}
 
 export function MatterDates({ matterId }: { matterId: string }) {
   const [addOpen, setAddOpen] = useState(false);

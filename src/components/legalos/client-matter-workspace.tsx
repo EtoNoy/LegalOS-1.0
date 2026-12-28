@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { MatterSearch } from "./matter-search";
 import { CostReview } from './cost-review';
 import { MatterChronology } from './matter-chronology';
 import { BriefBuilder } from './brief-builder';
@@ -89,7 +91,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
   const [editMatterLegalAidReference, setEditMatterLegalAidReference] = useState('');
   const [matterSearch, setMatterSearch] = useState('');
   const [matterStatusFilter, setMatterStatusFilter] = useState<ClientMatterStatusFilter>('all');
-  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
+  const [activeMatterTab, setActiveMatterTab] = useState<'overview' | 'ai' | 'chronology' | 'brief' | 'preparation' | 'dates' | 'people' | 'disclosure' | 'evidence' | 'tasks' | 'documents' | 'activity' | 'billing' | 'time'>(initialTab);
   const [matterOpen, setMatterOpen] = useState(false);
   const [matterDuplicateConfirmed, setMatterDuplicateConfirmed] = useState(false);
   const [matterTitle, setMatterTitle] = useState('');
@@ -345,6 +347,10 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       <div><span>DOCUMENT RECORDS</span><strong>{profile.data.documentCount}</strong></div>
       <ClientFees clientId={clientId} matterId={activeMatterId}/>
     </div>}
+    {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
+      {canManage && <Link className="text-link px-3 py-2" to="/drafting" search={{matter:activeMatterId}}>Drafting</Link>}
+      {([{ id: 'overview', label: 'Overview' }, ...(canManage ? [{ id: 'ai' as const, label: 'Matter AI' }] : []), { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
+    </nav>}
     {activeMatterId && focusedMatter && activeMatterTab === 'overview' && <section className="profile-section matter-case-snapshot">
       <div className="section-heading"><div><h2>Case snapshot</h2><p>Core defence details at a glance. Confirm important information against filed source documents.</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -370,9 +376,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
         </article>;
       })}</div> : <div className="empty-state compact"><p>No related people have been recorded against this client’s matters yet.</p><p className="muted-copy">Open a matter and use its People section to add witnesses, family members, co-accused and other contacts.</p></div>}</>}
     </section>}
-    {activeMatterId && <nav className="section-tabs matter-workspace-tabs" aria-label="Matter workspace sections">
-      {([{ id: 'overview', label: 'Overview' }, { id: 'preparation', label: 'Preparation' }, ...(canManage ? [{ id: 'brief' as const, label: 'Brief builder' }] : []), { id: 'dates', label: 'Dates' }, { id: 'people', label: 'People' }, { id: 'disclosure', label: 'Disclosure' }, { id: 'evidence', label: 'Evidence' }, { id: 'tasks', label: 'Tasks' }, { id: 'documents', label: 'Documents' }, { id: 'chronology', label: 'Chronology' }, { id: 'activity', label: 'Activity' }, { id: 'billing', label: 'Billing' }, { id: 'time', label: 'Time' }] as const).map(tab => <Button key={tab.id} variant="ghost" className={activeMatterTab === tab.id ? 'selected' : ''} aria-pressed={activeMatterTab === tab.id} onClick={() => setActiveMatterTab(tab.id)}>{tab.label}{tab.id === 'tasks' ? ` (${focusedTasks.filter(task => !task.completed).length})` : tab.id === 'documents' ? ` (${focusedDocuments.length})` : tab.id === 'time' ? ` (${focusedTimeEntries.length})` : ''}</Button>)}
-    </nav>}
+    {canManage && activeMatterId && focusedMatter && activeMatterTab === "ai" && <MatterSearch key={[userId,firmId,activeMatterId].join('-')} firmId={firmId} matterId={activeMatterId}/>}
     {!activeMatterId && <ClientMatterFinder firmId={firmId} clientId={clientId} action="Open workspace" choose={item=>{setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);setOpenedMatterId(item.id);setActiveMatterTab("overview");}}/>}
     {!activeMatterId && <ProfilePages label="Matters" offset={matterOffset} size={100} shown={matters.length} total={profile.data.matterCount}
       change={offset => {setMatterOffset(offset);setTaskOffset(0);setDocumentOffset(0);setInvoiceOffset(0);}}/>}
@@ -487,7 +491,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
             </article>)}</div>
           </> : <div className="empty-state compact"><CheckCircle2 size={20}/><p>{focusedTimeEntries.length ? 'No time entries match these filters.' : 'No time has been recorded for this matter.'}</p>{focusedTimeEntries.length > 0 && <Button size="sm" variant="outline" onClick={() => { setTimeSearch(''); setTimeBillingFilter('all'); setTimeFromDate(''); setTimeToDate(''); }}>Clear filters</Button>}</div>}
         </section>}
-        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation matter={focusedMatter} events={profile.data.nextCourtEvent ? [profile.data.nextCourtEvent] : []}
+        {activeMatterId && activeMatterTab === 'preparation' && focusedMatter && <MatterPreparation firmId={firmId} communications={communications.filter(item => item.matter_id === activeMatterId)} matter={focusedMatter} events={matterEvents.filter(item => item.matter_id === activeMatterId)}
           checkedAt={profile.data.checkedAt} refreshing={profile.isFetching} refresh={() => void profile.refetch()}
           partial={[...profile.data.partialRegisters, ...(partialTasks ? ['tasks'] : []), ...(partialDocuments ? ['documents'] : [])]}
           tasks={focusedTasks} disclosures={disclosureItems.filter(item => item.matter_id === activeMatterId)} evidence={evidenceItems.filter(item => item.matter_id === activeMatterId)} parties={matterParties.filter(item => item.matter_id === activeMatterId)} documents={focusedDocuments} members={members} availability={preparationAvailability} onNavigate={tab => setActiveMatterTab(tab)}/>}
@@ -517,7 +521,7 @@ export function ClientMatterWorkspace({ clientId, matterId: initialMatterId, ini
       </>
     )}
     {workspaceMatters.length > 0 && (!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'tasks' || activeMatterTab === 'documents') && <div className="heading-actions matter-work-actions">{(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'tasks') && <Button size="sm" variant="outline" onClick={() => { setTaskMatter(activeMatterId || ''); setTaskAssignee(userId); setTaskOpen(true); }}><Plus size={14}/> Add task</Button>}{(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'documents') && <Button size="sm" variant="outline" onClick={() => { setDocumentMatter(activeMatterId || ''); setDocumentOpen(true); }}><FilePlus size={14}/> Add document record</Button>}</div>}
-    {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'documents') && <p className="sample-note">Document records track names and status only. Actual file upload, storage and secure sharing are not connected yet.</p>}
+    {(!activeMatterId || activeMatterTab === 'overview' || activeMatterTab === 'documents') && <p className="sample-note">Add a document record here to track its name and status. To upload a file, open the Document Centre and choose this matter.</p>}
     {canManage && (!activeMatterId || activeMatterTab === 'billing') && <section className="profile-section matter-billing-section">
       <div className="section-heading"><div><h2>{activeMatterId ? 'Matter billing' : 'Invoices & payments'}</h2><p>{activeMatterId ? 'Invoices and payments associated with this matter.' : 'Invoices for this client and their matters.'}</p></div><Button size="sm" variant="outline" disabled={!workspaceMatters.length} onClick={() => { setInvoiceMatter(activeMatterId || ''); setIssuedOn(today); setInvoiceOpen(true); }}><Receipt size={14}/> Create invoice</Button></div>
       {!activeMatterId && (profile.data?.matterCount ?? 0) > workspaceMatters.length && <p role="status">This list includes invoices for this page of matters and all client-only invoices. Client-only invoices repeat across matter pages.</p>}

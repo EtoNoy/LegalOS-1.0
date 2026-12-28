@@ -1,0 +1,53 @@
+# Managed intake rehearsal
+
+Use only synthetic files on a private Linux host. This pilot covers one firm, one matter and one signed-in owner or solicitor per ledger. It does not change Document Centre uploads. The original folder structure is recorded locally only. Different paths become different documents even if the contents match. Keep the ledger encrypted at rest with the operator. Losing it or creating another plan can duplicate filings.
+
+## Operator
+
+Use a frozen, trusted source directory and an empty private working directory outside it. Accept simple ASCII names ending in lowercase .pdf, .txt or .csv up to 50 MiB. Symlink directories abort planning. Check exclusions before uploading. Run from the repository with a supported Python 3.
+
+```sh
+umask 077
+python3 -B scripts/intake/managed.py plan --db "$LEDGER" --root "$INPUT" --project "$REF" --firm "$FIRM" --matter "$MATTER"
+python3 -B scripts/intake/managed.py review --db "$LEDGER"
+python3 -B scripts/intake/managed.py run --db "$LEDGER" --limit 100
+python3 -B scripts/intake/managed.py status --db "$LEDGER"
+```
+
+For run, set INTAKE_PUBLIC_KEY to the project's publishable key and INTAKE_USER_FILE to an operator-owned 0600 file holding the current end-user access JWT. Credential files must be regular files owned by the service user, have one hard link, have no group/other permissions and contain 1–4096 bytes; the worker opens them with no-follow semantics and fails closed if the platform cannot provide that protection. Never commit credentials or ledger data. Renew expired access as the same user. Repeat run after scanning to release clean documents. Each pass rotates attempted rows to the back. An interruption repeats at most the unfinished file under the same item ID. Individual HTTP uploads restart from byte zero. Exit 3 means outstanding items, including exclusions. Do not loop blindly. Review emits sensitive JSON lines with local paths and item IDs. Investigate retries, changed sources and blocked files privately. Check stale upload cleanup deadlines and worker capacity before increasing batch size. A filed document still needs indexing.
+
+## Isolated scanner
+
+On a separate hardened host, provision INTAKE_SERVICE_FILE with a private 0600 legacy service-role JWT for this synthetic project only. This key bypasses RLS. Never install it on the uploader. Restrict egress, secure the local ClamAV socket, refresh signatures, enable alerts on exceeded limits and encrypted contents, and validate stream, expanded archive and file limits with harmless fixtures. Stop on stale signatures. The worker checks the reported signature timestamp before claiming work and every minute thereafter. It still trusts the daemon and does not validate PDF structure.
+
+```sh
+python3 -B scripts/intake/managed.py scan --project "$REF" --socket /run/clamav/clamd.ctl --limit 100
+```
+
+Workers claim across this project's managed imports. Each lease lasts five minutes with at most three attempts. Storage writes are fenced by the scanner state: an in-flight policy check holds a shared intake-row lock, and a claim takes an update lock before changing the item to `scanning`. Expired scanning leases can be reclaimed with a new token; stale workers cannot finish. The legal-documents bucket INSERT policy permits only standard SDK uploads and authenticated TUS create/part operations. Signed upload URL creation is blocked because the later bearer upload bypasses RLS. The UPDATE policy permits only standard upload/upsert and explicit object-update operations; move and copy operations are excluded. The app's standard and TUS upload paths remain supported, but ordinary Document Centre uploads are not yet covered by mandatory malware scanning. Before deployment, allow any signed upload URLs issued under the old policy to expire; this policy cannot revoke an already-issued bearer URL individually. Verify the target Storage version exposes the operation-aware helper and documented operation names. The claim moves the item into a scanning state. Storage INSERT/UPDATE policies take a shared lock on its intake row, while the claim takes an update lock: any already-running write must finish before scanning starts, and later writes are blocked while scanning, after an error, and after a clean verdict. Ordinary Document Centre uploads have no managed-intake row and are unchanged. An expired scanning lease can be reclaimed with a new lease token; an older worker cannot finish against the replacement token. Exit 4 signals one or more non-clean verdicts. Monitor failures and individual verdicts. Network and scanner failures leave documents unavailable. Investigate expired leases and failed scans before any manual remediation. Never change a verdict to force release. Test daemon outage, scanner test signatures, cleanup and access revocation end to end before enabling scheduled operation. Browser uploads still need a separate rollout of mandatory verification. No hosted scanner has been provisioned.
+
+## Supervised pilot and readback
+
+The templates under scripts/operations assume a trusted checkout in /opt/legalos. Provision the dedicated legalos-scan user with socket access, a separately owned private working directory and a token file owned by that user. Set PROJECT_REF and INTAKE_SERVICE_FILE (path only) in /etc/legalos/scanner.env. Use UTC on both hosts and the C locale for ClamAV. Unknown, future or over 48-hour-old VERSION dates stop claims. Confirm signature refresh and alerts first. Install the service and timer under /etc/systemd/system, reload systemd and test a single service invocation before enabling legalos-scan.timer. It polls one minute after completion. Stop the timer on repeated failures.
+
+Begin with a single synthetic file in a dedicated matter. Then use separate ledgers for larger batches, checking project quota, transfer costs, worker capacity, pending uploads and cleanup intervals first. Keep the source unchanged. After run reports all filed, use the original end-user credentials for read-only verification.
+
+```sh
+python3 -B scripts/intake/managed.py verify --db "$LEDGER" --expected 15000
+```
+
+Use the actual planned count for smaller batches. Verification requires distinct published versions, checks the current matter and document before and after downloading each object, and compares length and SHA-256. Budget four GETs per item and full download egress. Verification stops on the first failure and restarts from the beginning. These are individual checks over time, not a simultaneous snapshot. Verify indexing separately.
+
+For a local rehearsal with clamd on PATH, run python3 -B scripts/intake/daemon_drill.py --count 15000. This creates a temporary daemon with only a harmless marker signature and bypasses the production freshness check. Storage and database requests are simulated. Never use the drill daemon to clear live files.
+
+## Reload protection in the Document Centre
+
+The browser filing queue is separate from managed intake. On a trusted device, select files and a filing destination, then choose **Save queue for reload** before uploading. Wait for the saved confirmation. This freezes the filing details and stores an encrypted copy of each file in IndexedDB. Select **Restore filing queue** in Documents after a reload, review the destination and choose **Resume filing**. No files are submitted during restoration. To change the destination, unlock the queue first. Pending versions remain bound to their original filing details.
+
+- One saved queue per signed-in account and firm in the tab. Maximum 256 MiB of source data, subject to available browser storage. Use smaller batches on memory-constrained devices. For large supervised jobs use the operator ledger.
+- Requires a secure browser context with Web Crypto, Web Locks, session storage and IndexedDB. Each packet uses AES-GCM with a random nonce and authenticated scope, queue, expiry and packet name. The tab's session storage holds the key. This does not protect against malicious same-origin scripts or another person using the open session. Browser session restoration or tab duplication can copy session storage.
+- The key is removed on sign-out, discard or successful completion. Access expires after 12 hours. Expired packets are swept when Documents opens. Storage eviction or closing the tab can prevent recovery. Keep originals until filing is confirmed.
+- Confirmed entries are skipped. Acknowledged uploads retain their version and digest, so confirmation can be retried. A partial transfer may restart. If creation or a Storage response was interrupted, check the register and upload status before removing protection or filing again. An uncertain creation is blocked from automatic replay.
+- This feature does not run in the background with the tab closed or add managed malware scanning to ordinary uploads.
+
+CI runs tests/browser/filing-reload.cjs using a locally served synthetic module in Chromium with all requests intercepted. It exercises storage and recovery without a hosted account.

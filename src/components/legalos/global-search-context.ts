@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
 
-export type SearchDestination = 'clients' | 'matters' | 'documents' | 'tasks' | 'communications';
+export type SearchDestination = 'drafting' | 'clients' | 'matters' | 'documents' | 'tasks' | 'communications';
 export type GlobalSearchRequest = {
   id: string;
-  tab?: 'overview' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'billing';
+  tab?: 'overview' | 'preparation' | 'dates' | 'people' | 'tasks' | 'documents' | 'activity' | 'time' | 'billing';
   kind: string;
   title: string;
   destination: SearchDestination;
