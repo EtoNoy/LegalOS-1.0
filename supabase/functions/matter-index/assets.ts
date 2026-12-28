@@ -1,13 +1,16 @@
 /** Read a remote runtime asset with an actual streamed byte ceiling. */
 export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 * 1024) {
   if (!response.ok || !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    await response.body?.cancel().catch(() => undefined);
     throw new Error("OCR asset unavailable");
   }
   const declared = response.headers.get("content-length");
   let declaredBytes: number | null = null;
   if (declared !== null) {
     declaredBytes = Number(declared);
-    if (!/^[0-9]+$/.test(declared) || declaredBytes > maxBytes) {
+    if (!/^[0-9]+$/.test(declared) || !Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes) {
+      // Release the response stream immediately when metadata already proves it is unusable.
+      await response.body?.cancel().catch(() => undefined);
       throw new Error("OCR asset exceeds size limit");
     }
   }
