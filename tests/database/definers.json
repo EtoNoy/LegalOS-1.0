@@ -11,6 +11,7 @@
     "apply_firm_requirement_template_version(uuid, uuid, uuid, uuid, integer)",
     "can_access_document(uuid, uuid)",
     "can_access_matter(uuid)",
+    "can_write_document_storage_object(text)",
     "complete_failed_document_version_cleanup(uuid, uuid)",
     "convert_enquiry_to_client(uuid, uuid, text, uuid, text, text, text, text, text, text)",
     "create_calendar_feed_token(uuid)",

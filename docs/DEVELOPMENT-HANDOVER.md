@@ -1,5 +1,11 @@
 # LegalOS Development Handover
 
+## 28 December 2026 (Sydney) — Signed upload capability restriction
+
+Added migration `20261228190000_limit_managed_upload_operations.sql` after checking the current Supabase Storage operation model. A signed upload URL is authorised at creation and its later upload bypasses RLS, so the managed-document INSERT policy now permits only the standard SDK upload and authenticated TUS create/part operations. It rejects `storage.object.sign_upload_url`. The test bootstrap models Supabase's operation-aware helper; the database test exercises denial of the signed-upload operation and acceptance of supported upload operations. Added the new SECURITY DEFINER helper to the expected grant/search-path inventory.
+
+The first full database run on the preceding commit replayed migrations but failed the SECURITY DEFINER inventory because the new helper was not yet included in `tests/database/definers.json`. The allowlist and SQL test harness are now updated; verify the next complete CI run before considering this hardening validated. No hosted migration or Storage configuration was applied.
+
 ## 28 December 2026 (Sydney) — Managed-intake scan/write race hardening
 
 Found a scan-to-finalisation race in managed intake: the scanner could record a clean verdict while the version remained in the ordinary `uploading` state, and the existing Storage UPDATE policy still allowed the uploader to replace that object before finalisation. Added migration `20261228170000_lock_managed_intake_objects_during_scan.sql` to serialize Storage INSERT/UPDATE transactions against the intake row and transition claimed jobs into `scanning`. Once claimed, managed objects cannot be replaced during scanning, after scanner errors, or after a clean verdict. Ordinary Document Centre uploads without a managed-intake row retain their existing upload/resume policy; this does not add malware scanning to those uploads.
