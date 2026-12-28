@@ -51,7 +51,7 @@ export function isTrustedResumableUploadUrl(candidateUrl: string, endpoint: stri
   try {
     const expected = new URL(endpoint);
     const candidate = new URL(candidateUrl, endpoint);
-    const basePath = expected.pathname.replace(/\/+$/, '');
+    const basePath = expected.pathname.replace(/[/]+$/, '');
     const pathPrefix = basePath + '/';
     const pathMatches = candidate.pathname === basePath || candidate.pathname.startsWith(pathPrefix);
     return expected.protocol === 'https:' &&
