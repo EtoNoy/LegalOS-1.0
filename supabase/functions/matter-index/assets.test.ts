@@ -58,3 +58,50 @@ Deno.test("accepts valid leading-zero lengths and rejects oversized or malformed
     assert(rejected, `Invalid declared length should be rejected: ${length}`);
   }
 });
+
+Deno.test("cancels an OCR asset immediately when declared length is oversized", async () => {
+  let cancelled = false;
+  const response = new Response(new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
+  }), { headers: { "content-length": "5" } });
+  let rejected = false;
+  try {
+    await readBoundedAsset(response, 4);
+  } catch (error) {
+    rejected = error instanceof Error && error.message.includes("size limit");
+  }
+  assert(rejected, "Oversized declared length must be rejected");
+  assert(cancelled, "Response body must be cancelled before reading when metadata exceeds the limit");
+});
+
+Deno.test("cancels an OCR asset with malformed declared length", async () => {
+  let cancelled = false;
+  const response = new Response(new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
+  }), { headers: { "content-length": "not-a-number" } });
+  try {
+    await readBoundedAsset(response, 4);
+  } catch {
+    // Expected: malformed metadata is rejected before the body is read.
+  }
+  assert(cancelled, "Malformed response body must be cancelled");
+});
+
+Deno.test("rejects non-success OCR responses and releases their bodies", async () => {
+  let cancelled = false;
+  const response = new Response(new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
+  }), { status: 503 });
+  try {
+    await readBoundedAsset(response, 4);
+  } catch {
+    // Expected: unsuccessful responses are not OCR assets.
+  }
+  assert(cancelled, "Unsuccessful response body must be cancelled");
+});
