@@ -46,9 +46,10 @@ class LocalStorage:
             self.rows[args['_lease']]['scan'] = args['_verdict']
             return True
         elif method == 'finalize_document_version':
-            row = self.rows[args['_version_id']]
+            row = self.rows[self.versions[args['_version_id']]]
             managed.require(row['scan'] == 'clean')
             row['status'] = 'available'
+            return {'id': row['version'], 'status': row['status']}
         else:
             raise ValueError(method)
 
