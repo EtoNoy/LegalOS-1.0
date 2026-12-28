@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
     const { firmId, matterId, prompt } = body;
     if (
       !uuid.test(firmId) ||
-      !uuid.test(matterId) ||
+      (body.scope !== "firm" && !uuid.test(matterId)) ||
       typeof prompt !== "string" ||
       !prompt.trim() ||
       prompt.length > 500
@@ -173,6 +173,21 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
       auth: { persistSession: false },
     });
+    if (body.scope === "firm") {
+      if (typeof body.terms !== "string" || body.terms.length < 2 || body.terms.length > 500)
+        return reply({}, 400);
+      const role = await client.rpc("has_firm_role", {
+        _firm: firmId,
+        _roles: ["owner", "solicitor"],
+      });
+      if (role.error || role.data !== true) return reply({}, 403);
+      const hits = await client.rpc("ai_firm_evidence", {
+        _firm: firmId,
+        _query: await embed(prompt),
+        _terms: body.terms,
+      });
+      return hits.error ? reply({}, 403) : reply(hits.data);
+    }
     const check = await client.rpc("record_matter_ai_access", {
       _firm: firmId,
       _matter: matterId,

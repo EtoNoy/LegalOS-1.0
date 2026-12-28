@@ -22,8 +22,31 @@ pg_ctl -D "$data" -m fast stop
 mkdir "$root/snapshot"
 cp -a "$data" "$root/snapshot/database"
 cp -a "$root/objects" "$root/snapshot/bucket"
+cp "$root/inventory.jsonl" "$root/snapshot/inventory.jsonl"
+cp "$root/catalog.jsonl" "$root/snapshot/catalog.jsonl"
+archive=../../scripts/recovery/archive.sh
+openssl rand -hex 32 > "$root/key"
+openssl rand -hex 32 > "$root/wrong"
+touch "$root/snapshot/bucket/unexpected"
+if bash "$archive" seal "$root/key" "$root/snapshot" "$root/bad"; then exit 1; fi
+mv "$root/snapshot/bucket/unexpected" "$root/unused"
+ln -s "$root/key" "$root/snapshot/link"
+if bash "$archive" seal "$root/key" "$root/snapshot" "$root/bad"; then exit 1; fi
+unlink "$root/snapshot/link"
+[[ ! -e "$root/bad" ]]
+bash "$archive" seal "$root/key" "$root/snapshot" "$root/copy.gpg"
+if bash "$archive" seal "$root/key" "$root/snapshot" "$root/copy.gpg"; then exit 1; fi
+head -c -32 "$root/copy.gpg" > "$root/truncated"
+if bash "$archive" open "$root/wrong" "$root/copy.gpg" "$root/bad"; then exit 1; fi
+[[ ! -e "$root/bad" ]]
+if bash "$archive" open "$root/key" "$root/truncated" "$root/bad"; then exit 1; fi
+[[ ! -e "$root/bad" ]]
+bash "$archive" open "$root/key" "$root/copy.gpg" "$root/plain.tar"
+mkdir "$root/staging"
+tar -xf "$root/plain.tar" -C "$root/staging"
+cmp "$root/inventory.jsonl" "$root/staging/inventory.jsonl"
 data="$root/restored"
-cp -a "$root/snapshot/database" "$data"
-cp -a "$root/snapshot/bucket" "$root/recovered"
+mv "$root/staging/database" "$data"
+mv "$root/staging/bucket" "$root/recovered"
 start_cluster
 node restore-drill.mjs "$root" check

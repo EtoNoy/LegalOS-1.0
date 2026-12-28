@@ -1,7 +1,7 @@
 import { verifyRequirements } from "./requirements.mjs";
 import { verifyRequirementTemplates } from "./requirements-templates.mjs";
-import {verifyCosts} from './cost-revisions.mjs'
-import {verifyTimeBilling} from './time-billing.mjs';
+import { verifyCosts } from "./cost-revisions.mjs";
+import { verifyTimeBilling } from "./time-billing.mjs";
 import { verifyProfilePages } from "./profile-pages.mjs";
 import { contend } from "./contention.mjs";
 import { verifyPublic } from "./public.mjs";
@@ -45,6 +45,18 @@ try {
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
+  if (process.env.LEGALOS_SCALE_TEST === "1") {
+    const start = Date.now();
+    const steps = await db.query(readFileSync(new URL("firm-scale.sql", import.meta.url), "utf8"));
+    const times = Object.assign({}, ...steps.flatMap((step) => step.rows));
+    console.log(
+      "Publish ms",
+      times.publication_end - times.publication_start,
+      "Two searches ms",
+      times.search_end - times.search_start,
+    );
+    console.log("Passed 15,000 document search fixture including setup (ms)", Date.now() - start);
+  }
   await db.query(readFileSync(new URL("drafting.sql", import.meta.url), "utf8"));
   const catalogSQL = readFileSync(
     new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url),
@@ -193,8 +205,8 @@ try {
     await verifyCurrencyVisibility(db, login);
     await verifyConversion(db, second);
     await verifyDocuments(db, second, restrict, grant, revokeDuring);
-    await verifyTimeBilling(db,second,login,restrict,grant,revokeDuring);
-    await verifyCosts(db,second,login,restrict,grant,revokeDuring);
+    await verifyTimeBilling(db, second, login, restrict, grant, revokeDuring);
+    await verifyCosts(db, second, login, restrict, grant, revokeDuring);
     await verifyRequirements(db, second, login, restrict, grant, revokeDuring);
     await verifyRequirementTemplates(db, second, login, restrict, grant, revokeDuring);
   } finally {

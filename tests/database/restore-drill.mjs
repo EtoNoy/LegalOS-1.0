@@ -67,13 +67,29 @@ async function seed() {
     ]);
   }
   for (const item of inventory) item.current_version_id = inventory[1].version_id;
+  await db.query("update matters set is_restricted=true");
   writeFileSync(manifest, jsonl(inventory));
+  const catalogRows = await db.query(readFileSync("../../scripts/recovery/restored_catalog.sql", "utf8"));
+  writeFileSync(catalog, jsonl(catalogRows.rows.map((row) => JSON.parse(row.entry))));
 }
 async function check() {
   const {
     rows: [location],
   } = await db.query("show data_directory");
   assert.equal(location.data_directory, join(root, "restored"));
+  await db.query("begin read only; set local role authenticated");
+  for (const actor of [1, 2, 3, 4]) {
+    await db.query("select set_config('request.jwt.claim.sub',md5($1)::uuid::text,true)", [
+      String(actor),
+    ]);
+    const {
+      rows: [counts],
+    } = await db.query(
+      "select (select count(*)::int from documents) docs,(select count(*)::int from document_versions) versions",
+    );
+    assert.deepEqual(counts, actor === 1 ? { docs: 1, versions: 2 } : { docs: 0, versions: 0 });
+  }
+  await db.query("rollback");
   await db.query("set row_security=off; set default_transaction_read_only=on");
   const { rows } = await db.query(
     readFileSync("../../scripts/recovery/restored_catalog.sql", "utf8"),

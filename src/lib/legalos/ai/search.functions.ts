@@ -143,3 +143,24 @@ export const evidenceAssignees = createServerFn({ method: "POST" })
       .filter((m) => m.status === "active" && m.role !== "staff")
       .map((m) => ({ id: m.user_id, name: m.full_name || m.email || m.role }));
   });
+
+export const searchFirmEvidence = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) =>
+    z.strictObject({ firmId: z.uuid(), question: z.string().trim().min(2).max(500) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (
+      process.env["LEGALOS_HOSTED_INDEX"] !== "1" ||
+      process.env["LEGALOS_AI_TEST_FIRM"] !== data.firmId
+    )
+      throw Error("Index unavailable");
+    const { evidenceTerms, evidenceRows, rankEvidence } = await import("./firm-evidence");
+    const { data: rows, error } = await context.supabase.functions.invoke("matter-index", {
+      body: { firmId: data.firmId, scope: "firm", ...evidenceTerms(data.question) },
+      signal: AbortSignal.any([getRequest().signal, AbortSignal.timeout(30000)]),
+    });
+    if (error) throw Error("Index unavailable");
+    return rankEvidence(data.question, evidenceRows.parse(rows));
+  });

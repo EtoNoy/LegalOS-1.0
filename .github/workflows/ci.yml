@@ -65,5 +65,5 @@ jobs:
       - name: Replay migrations and exercise real RLS in an isolated cluster
         run: |
           export PATH="$(pg_config --bindir):$PATH"
-          bash tests/database/run.sh
+          LEGALOS_SCALE_TEST=1 bash tests/database/run.sh
           bash tests/database/restore-drill.sh

@@ -126,6 +126,13 @@ begin
   or not exists(select from private.ai_jobs where document_id=md5('doc')::uuid and state='ready')
   or not exists(select from private.ai_chunks where document_id=md5('doc')::uuid and page_number=200 and is_ocr)
   then raise exception 'Full PDF did not publish'; end if;
+ payload:=public.ai_firm_evidence(f,q,'Alice');
+ if payload->0->>'page_number' is distinct from '2' or payload->0 ? 'embedding' then raise exception 'Incorrect global result';end if;
+ perform set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+ if public.ai_firm_evidence(f,q,'Alice')<>'[]'::jsonb then raise exception 'Global wall leak';end if;
+ perform set_config('request.jwt.claim.sub',md5('3')::uuid::text,true);
+ begin perform public.ai_firm_evidence(f,q,'Alice'); raise exception 'Cross firm result'; exception when others then if sqlerrm<>'Unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',md5('1')::uuid::text,true);
  payload:=public.ai_matter_snapshot(md5('firm')::uuid,md5('matter')::uuid);
  if jsonb_array_length(payload->'parts')<>200 or payload->'parts'->199->>'body' is distinct from 'Witness statement page 200'
     or payload->'parts'->199->>'is_ocr' is distinct from 'true' or payload->'parts'->0 ? 'embedding' then raise exception 'Incomplete or unsafe snapshot';end if;

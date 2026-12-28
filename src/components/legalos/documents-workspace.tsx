@@ -1,3 +1,4 @@
+import {fileBatches,fileQueueKey,queuePage} from '@/lib/legalos/filing-queue';
 import { Link } from "@tanstack/react-router";
 import { bulkDestination, initialBulk } from '@/lib/legalos/bulk-filing';
 import { validateNewUpload } from '@/lib/legalos/document-file-signature';
@@ -29,7 +30,7 @@ type Matter = { id: string; client_id: string | null; title: string; reference: 
 const folders = ['Client documents', 'Correspondence', 'Court documents', 'Drafts', 'Evidence', 'Financial', 'Identification', 'Other'];
 const getFolder = (doc: Doc) => doc.category?.trim() ? pretty(doc.category.trim()) : 'Uncategorised';
 const pretty = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-const fileQueueKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+const revisionKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
 type DocumentColumnKey = 'client' | 'matter' | 'folder' | 'category' | 'status' | 'fileSize' | 'dateAdded';
 const documentColumnOptions: { key: DocumentColumnKey; label: string }[] = [
   { key: 'client', label: 'Client' },
@@ -173,8 +174,11 @@ export function DocumentsWorkspace() {
   const [pendingVersionUploads, setPendingVersionUploads] = useState<Record<string, { documentId: string; fileName: string; fileSize: number; lastModified: number; versionId: string; storagePath: string; mimeType: string }>>({});
   const [previewingVersionId, setPreviewingVersionId] = useState('');
   const [previewedDocument, setPreviewedDocument] = useState<{ documentId: string; versionId: string; file: Blob; name: string } | null>(null);
+  const [queueIndex,setQueueIndex]=useState(0);
+  const filingPage=queuePage(selectedFiles,queueIndex);
+  const pauseQueue=useRef(false);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { id: string; storage_path: string; mime_type: string; version_id: string }>>({});
+  const [pendingDocumentUploads, setPendingDocumentUploads] = useState<Record<string, { destination:string; id: string; storage_path: string; mime_type: string; version_id: string }>>({});
   const getDocumentFolders = useServerFn(getFirmDocumentFolders);
   const previewRequest = useRef<AbortController | null>(null);
   const closePreview = useCallback(() => {
@@ -210,7 +214,7 @@ export function DocumentsWorkspace() {
   const uploadNewDocumentVersion = async (file: File) => {
     if (!selectedDoc) return;
     setVersionUploadPending(true);
-    const pendingKey = selectedDoc.id + ':' + fileQueueKey(file);
+    const pendingKey = selectedDoc.id + ':' + revisionKey(file);
     const existing = pendingVersionUploads[pendingKey];
     let versionId = existing?.versionId ?? '';
     try {
@@ -338,12 +342,14 @@ export function DocumentsWorkspace() {
   });
   const uploadDocumentsMutation = useMutation({
     mutationFn: async () => {
-      const uploaded: string[] = [];
+      let uploaded=0;
+      pauseQueue.current=false;
       const total = selectedFiles.length;
-      for (const file of selectedFiles) {
-        try {
+      const {completed,failures}=await fileBatches(selectedFiles,async file=>{
           setUploadProgress('Preparing ' + file.name);
           const queueKey = fileQueueKey(file);
+          const destination=JSON.stringify([firmId,uploadScope,uploadFolderId,uploadClient,uploadMatter,fileCategories[queueKey]??uploadFolder,fileStatuses[queueKey]??'received',fileDescriptions[queueKey]??uploadDescription,fileTags[queueKey]??uploadTags]);
+          if (pendingDocumentUploads[queueKey] && pendingDocumentUploads[queueKey].destination!==destination) throw Error('Filing details changed. Restore the original selection before resuming this file.');
           if (!pendingDocumentUploads[queueKey]) await validateNewUpload(file);
           const record = pendingDocumentUploads[queueKey] ?? await createDocumentUpload({ data: {
             firmId,
@@ -367,7 +373,7 @@ export function DocumentsWorkspace() {
             version_id: record.version_id,
           };
           if (!pendingDocumentUploads[queueKey]) {
-            setPendingDocumentUploads(current => ({ ...current, [queueKey]: validatedRecord }));
+            setPendingDocumentUploads(current => ({ ...current, [queueKey]: {...validatedRecord,destination} }));
           }
           let contentSha256 = '';
           try {
@@ -393,19 +399,21 @@ export function DocumentsWorkspace() {
             throw finalizeError;
           }
           setPendingDocumentUploads(current => { const next = { ...current }; delete next[queueKey]; return next; });
-          uploaded.push(queueKey);
-          setSelectedFiles(current => current.filter(item => !uploaded.includes(fileQueueKey(item))));
-          setUploadProgress(uploaded.length + ' of ' + total + ' uploaded');
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : 'An unexpected upload error occurred.';
-          throw new Error(formatDocumentUploadFailure(file.name, uploaded.length, total, reason));
-        }
-      }
-      return uploaded.length;
+          setUploadProgress(++uploaded + ' of ' + total + ' uploaded');
+      },()=>pauseQueue.current);
+      setSelectedFiles(current=>current.filter(f=>!completed.has(f)));
+      setQueueIndex(0);
+      const failure=failures[0];
+      if(failure)throw Error(formatDocumentUploadFailure(failure.file.name,completed.size,total,failure.error instanceof Error?failure.error.message:'Upload interrupted')+(failures.length>1?' Failed files: '+failures.length:''));
+      return {count:completed.size,paused:completed.size<total};
     },
-    onSuccess: async count => {
+    onSuccess: async ({count,paused}) => {
       setUploadProgress('');
-      setSelectedFiles([]);
+      if(paused){
+        toast.success(count+' uploaded. Remaining files are queued in this tab.');
+        await queryClient.invalidateQueries({queryKey:['firm',firmId,'documents-library']});
+        return;
+      }
       setPendingDocumentUploads({});
       setFileCategories({});
       setFileStatuses({});
@@ -864,7 +872,7 @@ export function DocumentsWorkspace() {
     : current.filter(id => !visible.some(document => document.id === id)));
   const togglePageSelection = (checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, ...pageDocumentIds])] : current.filter(id => !pageDocumentIds.includes(id)));
   const toggleDocumentSelection = (id: string, checked: boolean) => setSelectedDocumentIds(current => checked ? [...new Set([...current, id])] : current.filter(item => item !== id));
-  const duplicateFiles = selectedFiles.flatMap(file => {
+  const duplicateFiles = filingPage.files.flatMap(file => {
     if (uploadScope === 'matter' && !uploadMatter) return [];
     const matches = findPotentialDocumentDuplicates(docs, {
       name: file.name,
@@ -1016,9 +1024,11 @@ export function DocumentsWorkspace() {
     void loadAllRelationshipRecords(needsMatterRelationshipReview);
   }, [docsQuery.isError, loadAllRelationshipRecords, quickView, needsMatterRelationshipReview, relationshipReviewComplete, relationshipReviewRequestedFor, relationshipReviewLoading, relationshipReviewError, docsQuery.isPending, mattersQuery.isPending, docsQuery.isFetchingNextPage, mattersQuery.isFetchingNextPage]);
   const openUpload = () => {
+    if(selectedFiles.length){setShowUpload(true);return;}
     const destinationScope = activeFolder?.scope ?? (matterFilter !== 'all' ? 'matter' : clientFilter !== 'all' && clientFilter !== 'unassigned' ? 'client' : 'firm');
     const destinationClientId = activeFolder?.client_id ?? (destinationScope === 'client' ? clientFilter : destinationScope === 'matter' ? getMatter(matterFilter)?.client_id ?? '' : '');
     const destinationMatterId = activeFolder?.matter_id ?? (destinationScope === 'matter' ? matterFilter : '');
+    setQueueIndex(0);
     setSelectedFiles([]);
     setUploadProgress('');
     setUploadFolderId(activeFolder?.id ?? '');
@@ -1035,6 +1045,7 @@ export function DocumentsWorkspace() {
     setShowUpload(true);
   };
   const addFilesToQueue = (files: FileList | File[]) => {
+    if(uploadDocumentsMutation.isPending)return;
     const seen = new Set(selectedFiles.map(fileQueueKey));
     const additions = Array.from(files).filter(file => {
       const key = fileQueueKey(file);
@@ -1043,20 +1054,23 @@ export function DocumentsWorkspace() {
       return true;
     });
     if (!additions.length) return;
-    setSelectedFiles(current => [...current, ...additions.filter(file => !current.some(existing => fileQueueKey(existing) === fileQueueKey(file)))]);
+    setSelectedFiles(current => [...new Set([...current,...additions])]);
     setFileCategories(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? uploadFolder])) }));
     setFileStatuses(current => ({ ...current, ...Object.fromEntries(additions.map(file => [fileQueueKey(file), current[fileQueueKey(file)] ?? 'received'])) }));
   };
+  const {queueTotalBytes,queueCategorySummary,queueStatusSummary,zeroByteFiles,repeatedQueueNames}=useMemo(()=>{
   const queueTotalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
   const queueCategorySummary = countDocumentQueueValues(selectedFiles.map(file => fileCategories[fileQueueKey(file)] ?? uploadFolder));
   const queueStatusSummary = countDocumentQueueValues(selectedFiles.map(file => fileStatuses[fileQueueKey(file)] ?? 'received'));
   const zeroByteFiles = selectedFiles.filter(file => file.size === 0);
   const duplicateQueueNames = selectedFiles.reduce((groups, file) => {
     const key = file.name.trim().toLocaleLowerCase();
-    groups.set(key, [...(groups.get(key) ?? []), file]);
+    const group=groups.get(key); if(group)group.push(file);else groups.set(key,[file]);
     return groups;
   }, new Map<string, File[]>());
   const repeatedQueueNames = [...duplicateQueueNames.values()].filter(group => group.length > 1);
+  return {queueTotalBytes,queueCategorySummary,queueStatusSummary,zeroByteFiles,repeatedQueueNames};
+  },[selectedFiles,fileCategories,fileStatuses,uploadFolder]);
   const selectedMatter = selectedDoc ? getMatter(selectedDoc.matter_id) : undefined;
   const selectedClient = selectedDoc ? getClient(selectedDoc) : undefined;
   const currentFile = documentVersions.find(version => version.is_current && version.status === 'available');
@@ -1140,7 +1154,7 @@ export function DocumentsWorkspace() {
   useEffect(() => {
     if (!showUpload && !selectedDoc) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !uploadDocumentsMutation.isPending) {
         setShowUpload(false);
         setSelectedDoc(null); setPreviewedDocument(null);
         setEditingDocument(false);
@@ -1148,7 +1162,7 @@ export function DocumentsWorkspace() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showUpload, selectedDoc]);
+  }, [showUpload, selectedDoc, uploadDocumentsMutation.isPending]);
   if (!firm) return <FirmOnboarding />;
   return <div className={`documents-centre ${documentDensity === 'compact' ? 'document-density-compact' : ''}`}>
     <PageHeading eyebrow="DOCUMENT MANAGEMENT" title="Document centre">
@@ -1402,10 +1416,11 @@ export function DocumentsWorkspace() {
         )}
       </section>
     </div>
-    {showUpload && <div className="overlay" onClick={() => setShowUpload(false)}>
+    {showUpload && <div className="overlay" onClick={() => !uploadDocumentsMutation.isPending && setShowUpload(false)}>
       <div className="dialog-panel dialog-wide document-dialog" role="dialog" aria-modal="true" aria-label="Prepare filing" onClick={event => event.stopPropagation()}>
-        <div className="dialog-header"><h2>Prepare filing</h2><Button size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
+        <div className="dialog-header"><h2>Prepare filing</h2><Button disabled={uploadDocumentsMutation.isPending} size="icon" variant="ghost" onClick={() => setShowUpload(false)} aria-label="Close"><X/></Button></div>
         
+        <div inert={uploadDocumentsMutation.isPending}>
         <div className="document-filing-destination">
           <label className="field-label">Filing destination</label>
           <div className="document-scope-options" role="group" aria-label="Choose filing destination">
@@ -1453,10 +1468,11 @@ export function DocumentsWorkspace() {
           <input type="file" multiple onChange={event => { addFilesToQueue(event.currentTarget.files ?? []); event.currentTarget.value = ''; }}/>
         </label>
         {selectedFiles.length > 0 && <div className="document-selected-files">
-          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} {selectedFiles.length === 1 ? 'file' : 'files'} · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="outline" onClick={() => setFileCategories(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [fileQueueKey(file), uploadFolder])) }))}>Apply default category to all</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setFileCategories({}); setFileStatuses({}); setFileDescriptions({}); setFileTags({}); }}>Clear queue</Button></div>
+          <div className="document-selected-files-header"><strong>Filing queue</strong><span>{selectedFiles.length} {selectedFiles.length === 1 ? 'file' : 'files'} · {formatDocumentFileSize(queueTotalBytes)} total</span><Button size="sm" variant="outline" onClick={() => setFileCategories(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [fileQueueKey(file), uploadFolder])) }))}>Apply default category to all</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedFiles([]); setPendingDocumentUploads({}); setQueueIndex(0); setFileCategories({}); setFileStatuses({}); setFileDescriptions({}); setFileTags({}); }}>Clear queue</Button></div>
           {zeroByteFiles.length > 0 && <div className="notice-band" role="alert"><ShieldCheck size={15}/><span>{zeroByteFiles.length} selected file{zeroByteFiles.length === 1 ? ' has' : 's have'} a size of zero bytes. Check that {zeroByteFiles.length === 1 ? 'it is' : 'they are'} not empty before filing.</span></div>}
           {repeatedQueueNames.length > 0 && <div className="notice-band" role="status"><FileText size={15}/><span>{repeatedQueueNames.length} filename{repeatedQueueNames.length === 1 ? '' : 's'} appears more than once in this queue. Check that these are different intended versions.</span></div>}
-          {selectedFiles.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
+          {filingPage.pages>1 && <div className="heading-actions"><Button variant="outline" size="sm" disabled={!filingPage.current} onClick={()=>setQueueIndex(filingPage.current-1)}>Previous</Button><span>Page {filingPage.current+1} of {filingPage.pages} · Duplicate suggestions cover this page</span><Button size="sm" variant="outline" disabled={filingPage.current+1===filingPage.pages} onClick={()=>setQueueIndex(filingPage.current+1)}>Next</Button></div>}
+          {filingPage.files.map(file => <div className="document-selected-file" key={fileQueueKey(file)}>
             <div className="document-selected-file-info"><strong>{file.name}</strong><span>{getDocumentFileExtension(file.name)} · {formatDocumentFileSize(file.size)} · Last modified {Number.isFinite(file.lastModified) ? formatDocumentDate(new Date(file.lastModified).toISOString()) : 'Date unavailable'}</span></div>
             <div className="document-selected-file-fields">
               <label>Category<select className="select-field" value={fileCategories[fileQueueKey(file)] ?? uploadFolder} onChange={event => setFileCategories(current => ({ ...current, [fileQueueKey(file)]: event.target.value }))}>{allFolders.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
@@ -1473,7 +1489,7 @@ export function DocumentsWorkspace() {
           <ShieldCheck size={15}/>
           <div><strong>Possible duplicate files</strong><p>{duplicateFiles.length} selected file{duplicateFiles.length === 1 ? '' : 's'} match existing document metadata. Compare records before proceeding. File contents are not compared.</p>
             <div className="document-duplicate-matches">
-              {duplicateFiles.map(({ file, matches }) => <div className="document-duplicate-file" key={`${file.name}-${file.size}-${file.lastModified}`}>
+              {duplicateFiles.map(({ file, matches }) => <div className="document-duplicate-file" key={fileQueueKey(file)}>
                 <strong>{file.name}</strong>
                 {matches.map(document => <button type="button" key={document.id} onClick={() => { setPreviewedDocument(null); setSelectedDoc(document); setShowUpload(false); }}>
                   <span>{document.name}</span><small>{pretty(document.status)} · {formatDocumentDate(document.created_at)}</small><span className="document-duplicate-review">Review record</span>
@@ -1495,6 +1511,9 @@ export function DocumentsWorkspace() {
         </div>
         {!filingDestinationReady && <div className="notice-band" role="alert">Choose a valid filing destination before exporting the manifest. Matter filing requires a matter belonging to the selected client.</div>}
         <div className="notice-band"><ShieldCheck size={15}/> Files are stored in a private firm-scoped bucket. Access requires active firm membership and, for restricted matters, owner status or an explicit matter grant. Apply the private-storage, immutable-version and ethical-wall migrations before uploading real client files.</div>
+        </div>
+        {selectedFiles.length>0 && <p className="text-xs text-muted-foreground">Keep this workspace open until filing finishes. Unsent files stay in this tab only. Clear the queue to discard the selection.</p>}
+        {uploadDocumentsMutation.isPending && <Button variant="outline" onClick={()=>{pauseQueue.current=true;}}>Pause after active files</Button>}
         {uploadProgress && <div className="notice-band" role="status">{uploadProgress}</div>}
         <div className="heading-actions">{(role === 'owner' || role === 'solicitor') && <Link className="text-link" to="/drafting">Drafting</Link>}<Button variant="outline" disabled={uploadDocumentsMutation.isPending} onClick={() => setShowUpload(false)}>Cancel</Button><Button variant="outline" disabled={!selectedFiles.length || !filingDestinationReady || uploadDocumentsMutation.isPending} onClick={exportFilingManifest}>Download filing manifest</Button><Button disabled={!selectedFiles.length || !filingDestinationReady || zeroByteFiles.length > 0 || uploadDocumentsMutation.isPending} onClick={() => uploadDocumentsMutation.mutate()}>{uploadDocumentsMutation.isPending ? "Uploading…" : "Upload " + selectedFiles.length + (selectedFiles.length === 1 ? " document" : " documents")}</Button></div>
       </div>

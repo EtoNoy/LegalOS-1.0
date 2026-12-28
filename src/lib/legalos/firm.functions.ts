@@ -379,7 +379,7 @@ export const getFirmMatterDirectory = createServerFn({ method: 'GET' })
   });
 
 
-export const searchFirmWorkspace = createServerFn({ method: 'GET' })
+export const searchFirmWorkspace = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmInput.extend({ query: z.string().trim().min(2).max(100) }).parse(input))
   .handler(async ({ data, context }) => {

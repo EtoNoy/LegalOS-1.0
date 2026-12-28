@@ -1,0 +1,50 @@
+// Metadata equality does not establish content equality.
+const keys = new WeakMap<File, string>();
+let next = 0;
+export function fileQueueKey(file: File) {
+  let key = keys.get(file);
+  if (!key) {
+    key = "entry-" + ++next;
+    keys.set(file, key);
+  }
+  return key;
+}
+
+export function queuePage(files: File[], page: number) {
+  const pages = Math.max(1, Math.ceil(files.length / 25));
+  const current = Math.min(Math.max(0, page), pages - 1);
+  return { current, pages, files: files.slice(current * 25, current * 25 + 25) };
+}
+
+// Wait for all in-flight finalisations before exposing a retry. Keep large files serial.
+export async function fileBatches(
+  files: File[],
+  send: (file: File) => Promise<void>,
+  pause: () => boolean,
+) {
+  const completed = new Set<File>();
+  const failures: { file: File; error: unknown }[] = [];
+  let i = 0;
+  while (i < files.length && !pause()) {
+    const batch = [files[i++]!];
+    while (
+      batch.length < 3 &&
+      i < files.length &&
+      batch[0]!.size <= 2 ** 20 &&
+      files[i]!.size <= 2 ** 20
+    )
+      batch.push(files[i++]!);
+    await Promise.all(
+      batch.map(async (file) => {
+        try {
+          await send(file);
+          completed.add(file);
+        } catch (error) {
+          failures.push({ file, error });
+        }
+      }),
+    );
+    if (failures.length) break;
+  }
+  return { completed, failures };
+}
