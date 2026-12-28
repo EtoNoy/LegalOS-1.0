@@ -26,11 +26,31 @@ def require(ok):
 
 def secret(name):
     path = Path(os.environ[name])
-    info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077)
-    value = path.read_text().strip()
-    require(value and not re.search(r"\s", value))
-    return value
+    # Do not silently weaken the no-symlink guarantee on platforms without
+    # O_NOFOLLOW. The managed scanner is a Linux service and must fail closed.
+    require(hasattr(os, "O_NOFOLLOW"))
+    # O_NONBLOCK prevents a misconfigured FIFO/device path from hanging before fstat.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid()
+            and info.st_nlink == 1
+            and not info.st_mode & 0o077
+            and 0 < info.st_size <= 4096
+        )
+        with os.fdopen(fd, "rb", closefd=True) as handle:
+            fd = -1
+            raw = handle.read(4097)
+        require(len(raw) == info.st_size and len(raw) <= 4096)
+        value = raw.decode("utf-8").strip()
+        require(value and not re.search(r"\s", value))
+        return value
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 class API:
@@ -167,6 +187,32 @@ def step(api, root, firm, matter, row):
         return "changed", version
     record = api.rpc("intake_prepare", _firm=firm, _matter=matter, _item=item,
                      _filename=Path(path).name, _size=size, _digest=digest)
+    require(
+        isinstance(record, dict)
+        and isinstance(record.get("version"), str)
+        and str(UUID(record["version"])) == record["version"]
+        and isinstance(record.get("status"), str)
+        and record.get("scan") in ("pending", "clean", "infected", "mismatch", "error")
+        and type(record.get("present")) is bool
+        and type(record.get("recorded")) is bool
+        and type(record.get("attempts")) is int
+        and record["attempts"] >= 0
+        and isinstance(record.get("path"), str)
+    )
+    parts = record["path"].split("/")
+    expected_mime = {
+        ".pdf": "application/pdf",
+        ".txt": "text/plain",
+        ".csv": "text/csv",
+    }.get(Path(path).suffix.lower())
+    require(
+        expected_mime is not None
+        and record["mime"] == expected_mime
+        and len(parts) == 4
+        and parts[0] == firm
+        and all(str(UUID(part)) == part for part in parts[:3])
+        and parts[3] == Path(path).name
+    )
     require(not version or record["version"] == version)
     version = record["version"]
     if record["status"] == "available":
@@ -178,7 +224,14 @@ def step(api, root, firm, matter, row):
     if not record["recorded"]:
         api.rpc("record_document_version_checksum", _firm_id=firm, _version_id=version, _content_sha256=digest)
     if record["scan"] == "clean":
-        api.rpc("finalize_document_version", _firm_id=firm, _version_id=version)
+        finalized = api.rpc("finalize_document_version", _firm_id=firm, _version_id=version)
+        # PostgREST returns the finalised composite row. Never mark the local
+        # ledger as filed merely because the RPC call did not raise an error.
+        require(
+            isinstance(finalized, dict)
+            and finalized.get("id") == version
+            and finalized.get("status") == "available"
+        )
         return "filed", version
     if record["attempts"] >= 3 and record["scan"] == "error":
         return "blocked", version

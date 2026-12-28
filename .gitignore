@@ -34,3 +34,8 @@ dist-ssr
 # Local Supabase CLI state
 supabase/.temp/
 scripts/matter-ai/__pycache__/
+
+# Environment files (keep local credentials and deployment configuration out of Git)
+.env
+.env.*
+!.env.example

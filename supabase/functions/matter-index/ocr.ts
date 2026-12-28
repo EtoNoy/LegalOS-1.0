@@ -1,3 +1,4 @@
+import { createCachedAssetLoader, readBoundedAsset } from "./assets.ts";
 import { PDFiumLibrary } from "npm:@hyzyla/pdfium@3.0.1";
 import { createOCREngine } from "npm:tesseract-wasm@0.11.0";
 import { gunzipSync } from "fflate";
@@ -9,17 +10,14 @@ async function asset(path: string, expected: string) {
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw Error("OCR asset unavailable");
-  const bytes = await response.arrayBuffer();
+  const bytes = await readBoundedAsset(response);
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (x) =>
     x.toString(16).padStart(2, "0"),
   ).join("");
   if (digest !== expected) throw Error("OCR asset integrity");
-  return new Uint8Array(bytes);
+  return bytes;
 }
-export async function recognise(bytes: Uint8Array, indices: number[]) {
-  if (!indices.length) return [];
-  if (indices.length > 3) throw new Unsupported("too_large");
+const loadRuntimeAssets = createCachedAssetLoader(async () => {
   const [renderer, core, model] = await Promise.all([
     asset(
       "@hyzyla/pdfium@3.0.1/dist/pdfium.wasm",
@@ -34,6 +32,13 @@ export async function recognise(bytes: Uint8Array, indices: number[]) {
       "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
     ),
   ]);
+  return { renderer, core, model };
+});
+
+export async function recognise(bytes: Uint8Array, indices: number[]) {
+  if (!indices.length) return [];
+  if (indices.length > 3) throw new Unsupported("too_large");
+  const { renderer, core, model } = await loadRuntimeAssets();
   const pdf = await PDFiumLibrary.init({ wasmBinary: renderer });
   try {
     const doc = await pdf.loadDocument(bytes);

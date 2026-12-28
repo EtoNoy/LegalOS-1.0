@@ -54,10 +54,11 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Keep shared coding instructions in `AGENTS.md`.
 - [x] Add a Claude Code entry point that imports the same instructions.
 - [x] Add a repository-driven fresh-session continuation playbook that requires code inspection, implementation, verification and handover updates.
-- [x] Verify repository and live Supabase migration histories are aligned.
+- [ ] Reconcile the five latest repository-only migrations (`20261228170000`–`20261228210000`) with the hosted synthetic project's ledger before the next hosted deployment. The last verified hosted ledger remains at `20261228013551` (127 applied); the repository is now at 132.
 - [x] Maintain a [disposable PostgreSQL migration and RLS environment](../tests/database/README.md). Hosted staging remains open.
 - [x] Check published migration history and require new versions in the handover in CI. Live ledger comparison remains manual.
 - [x] Document [local development and end-to-end setup](../README.md#technology-and-development), including environment variable names. Hosted checks are pending.
+- [x] Add a build-time Supabase target guard: explicit VITE URL/publishable key for builds, secret/service-role rejection, generated-client drift failure and CI bundle-target assertion. This does not create separate staging/production projects or settle data residency.
 
 **Exit criteria:** A new coding session can inspect the handover, read the architecture and agent rules, run tests, understand live-vs-repository database state and continue without guessing.
 
@@ -85,7 +86,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 ### 1B. Document Centre — highest-priority product subsystem
 
 - [x] Give the register the full workspace by default, group filing context, and expose current version preview, download and refiling in the details header on the development branch.
-- [x] Verify browser upload through hosted OCR and authenticated retrieval above the former 1 MiB and three-scan limits using synthetic data.
+- [x] Verify hosted OCR and authenticated retrieval above the former 1 MiB and three-scan limits using synthetic data. This validates the opted-in Matter AI indexing path only; it does not make the ordinary Document Centre upload path a mandatory scanned/quarantined ingestion pipeline.
 - [x] Verify responsive layouts at 320, 390 and 410 CSS pixels and run separate 200-page extraction and database tests.
 - [ ] Exercise large multi-client libraries, physical phones, keyboard-only filing and a full 200-page hosted synthetic upload with practitioners before wider release.
 - [x] Private Supabase Storage bucket and firm/document/version-scoped object paths.
@@ -98,7 +99,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Complete end-to-end adversarial testing for cross-firm, restricted-matter, pending, failed, deleted and historical versions.
 - [ ] Move the on-demand server byte comparison into a trusted ingestion worker with immutable evidence and release controls. The proposed fail-closed design and acceptance criteria are recorded in [ADR-002](architecture/ADR-002-document-quarantine-and-server-verification.md).
 - [ ] Implement malware scanning and quarantine before files become available, following ADR-002; vendor, region and processing terms must be approved before integration.
-- [ ] Implement OCR, text extraction, content indexing and full-text search with permission-aware retrieval.
+- [x] Implement a separate synthetic-firm Matter AI OCR/text extraction, page-aware indexing, hybrid full-text/vector search and permission-aware retrieval pipeline. See [hosted Matter AI operations](MATTER-AI-HOSTED.md). This is not complete firm-wide production ingestion: ordinary browser uploads still lack a verified mandatory hosted scan/quarantine gate, persistent cross-reload queue and approved production deployment.
 - [ ] Verify filtered views and bounded complete exports on staging, then extend interactive sorting beyond loaded pages.
 - [ ] Implement retention schedules, legal holds, defensible deletion and restoration workflows.
 - [ ] Implement independent object backup/replication and prove restoration of both object bytes and Postgres metadata.
@@ -138,7 +139,7 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [ ] Add accounting/payment-provider integrations only after provider selection and reconciliation design.
 
 ### 1E. Security and production readiness
-- [x] 97 repository migrations match the connected project’s 97 applied migration versions (verified 20 December 2026).
+- [x] The 20 December 2026 baseline had 97 repository migrations matching 97 applied versions. The 28 December hosted snapshot recorded 127 applied migrations through `20261228013551`; the repository now has 131 migrations through `20261228200000`, with the latest four not applied to the hosted project. Do not treat the repository and hosted ledgers as currently aligned.
 - [x] Key RLS, billing, document and SECURITY DEFINER hardening migrations deployed.
 - [x] Remove permissive-policy OR bypasses from matter-scoped documents, versions, activity, folders, matters, communications, evidence, events, parties, tasks and billing; verify live policy definitions and preserve direct-write restrictions on document versions.
 - [ ] Establish a separate staging/test project in an appropriate region and make it the first destination for future major migration batches.
@@ -227,12 +228,12 @@ These changes are source-level improvements, not evidence of a completed visual 
 
 **Objective:** Create one secure, provider-independent LegalOS Intelligence foundation before building multiple AI features.
 
-- [ ] Define a server-only AI orchestration service and typed task interface. (Provider-neutral contracts and a matter-scoped orchestration foundation are now in the initial implementation branch; authenticated search and a gated gateway adapter are implemented on work/matter-document-search.)
-- [ ] Define provider adapters (initial candidates: OpenAI and Anthropic) without exposing provider secrets to the browser.
+- [x] Implement server-only AI orchestration foundations, typed task contracts, matter-scoped retrieval and a gated drafting/generation gateway path. Provider behaviour and retrieval tests remain partly mocked; production provider approval, shared quotas and real-firm validation remain open.
+- [ ] Complete and verify production provider adapters behind the server-side gateway. Keep provider choice flexible; do not mark this complete based only on a mocked adapter or project-managed test gateway.
 - [ ] Define firm-level provider configuration and model/task routing.
-- [ ] Define a permission-aware context assembly service for clients, matters, documents and firm records.
-- [ ] Enforce firm membership, role permissions and ethical walls before retrieval and before any provider request.
-- [ ] Define document ingestion pipeline: malware scan → type validation → extraction/OCR → indexing → permission-aware retrieval.
+- [x] Implement matter-scoped and synthetic-firm permission-aware retrieval/context assembly, with current-version and caller-visible access rechecks. Firm-wide production knowledge scope, broader source types and continuous revocation remain open.
+- [x] Enforce firm membership, role permissions and matter ethical-wall checks in the current matter/evidence retrieval paths, including post-retrieval rechecks. Complete adversarial signed-in multi-user and provider-dispatch revocation tests before production.
+- [ ] Complete one mandatory production ingestion pipeline joining hosted malware scan/quarantine, type validation, extraction/OCR, indexing and permission-aware retrieval. The AI index and managed-intake scanner exist as separate synthetic/tested paths; ordinary browser uploads are not yet gated by a verified hosted scanner.
 - [ ] Add a vector/semantic search strategy only alongside source-level access checks and exact-record retrieval.
 - [ ] Define structured citations/provenance for every retrieved source and distinguish source evidence from model-generated analysis.
 - [ ] Add provider retention/training/location policy checks, configurable data minimisation and sensitive-data controls.

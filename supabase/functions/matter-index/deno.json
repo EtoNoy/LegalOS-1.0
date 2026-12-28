@@ -3,5 +3,6 @@
     "unpdf": "npm:unpdf@3.1.0",
     "fflate": "npm:fflate@0.8.4",
     "saxes": "npm:saxes@6.0.0"
-  }
+  },
+  "nodeModulesDir": "auto"
 }

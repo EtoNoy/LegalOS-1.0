@@ -59,7 +59,15 @@ export async function confirmFiling(
   try {
     await commit();
   } catch (error) {
-    const version = await read();
+    let version: { status: string; content_sha256: string | null } | null;
+    try {
+      version = await read();
+    } catch {
+      // Do not leak database/provider details when the confirmation read also fails.
+      throw Error(
+        "Could not confirm this version. Check the document and your access before trying again.",
+      );
+    }
     if (version?.status === "available" && version.content_sha256 === digest) return;
     if (version?.status === "uploading") throw error;
     throw Error(

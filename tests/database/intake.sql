@@ -36,4 +36,121 @@ begin
   end if;
  end loop;
 end $$;
+-- Exercise the real authenticated Storage policies around a scanner lease.
+select set_config('request.jwt.claim.sub',md5('2')::uuid::text,true);
+set local role authenticated;
+select
+  set_config('legalos.intake_race.version', prepared.r->>'version', true),
+  set_config('legalos.intake_race.path', prepared.r->>'path', true)
+from (
+  select public.intake_prepare(
+    md5('firm')::uuid, md5('matter')::uuid, md5('managed-intake-race')::uuid,
+    'race.pdf', 128, repeat('b',64)
+  ) r
+) prepared;
+select set_config('storage.operation','storage.object.sign_upload_url',true);
+do $$
+begin
+  begin
+    insert into storage.objects(bucket_id,name)
+    values ('legal-documents',current_setting('legalos.intake_race.path'));
+    raise exception 'Signed upload URL creation was allowed';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+select set_config('storage.operation','storage.object.upload',true);
+insert into storage.objects(bucket_id,name)
+values ('legal-documents',current_setting('legalos.intake_race.path'));
+do $$
+begin
+  perform set_config('storage.operation','storage.tus.upload.create',true);
+  if not storage.allow_any_operation(array[
+    'storage.object.upload','storage.tus.upload.create','storage.tus.upload.part'
+  ]) then raise exception 'Authenticated TUS creation was blocked'; end if;
+  perform set_config('storage.operation','storage.tus.upload.part',true);
+  if not storage.allow_any_operation(array[
+    'storage.object.upload','storage.tus.upload.create','storage.tus.upload.part'
+  ]) then raise exception 'Authenticated TUS part was blocked'; end if;
+  perform set_config('storage.operation','storage.object.upload',true);
+end $$;
+select public.record_document_version_checksum(
+  md5('firm')::uuid,
+  current_setting('legalos.intake_race.version')::uuid,
+  repeat('b',64)
+);
+do $$
+begin
+  if not public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Pending managed object was not writable'; end if;
+end $$;
+reset role;
+
+select set_config(
+  'legalos.intake_race.stale_lease',
+  (public.intake_claim()->>'lease'),
+  true
+);
+do $$
+begin
+  if current_setting('legalos.intake_race.stale_lease',true) is null then
+    raise exception 'Managed object was not claimed';
+  end if;
+end $$;
+
+set local role authenticated;
+do $$
+begin
+  if public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Managed object remained writable during scan'; end if;
+end $$;
+reset role;
+
+-- An expired worker lease can be reclaimed, but the stale worker is fenced out.
+update private.intake
+set due=now()-interval '1 second'
+where version=current_setting('legalos.intake_race.version')::uuid;
+select set_config(
+  'legalos.intake_race.current_lease',
+  (public.intake_claim()->>'lease'),
+  true
+);
+do $$
+begin
+  if current_setting('legalos.intake_race.current_lease',true) is null
+    or current_setting('legalos.intake_race.current_lease') =
+       current_setting('legalos.intake_race.stale_lease') then
+    raise exception 'Expired scan lease was not safely replaced';
+  end if;
+  if public.intake_finish(current_setting('legalos.intake_race.stale_lease')::uuid,'clean') then
+    raise exception 'Stale scanner lease was accepted';
+  end if;
+  if not public.intake_finish(current_setting('legalos.intake_race.current_lease')::uuid,'clean') then
+    raise exception 'Current scanner lease could not finish';
+  end if;
+end $$;
+
+set local role authenticated;
+do $$
+begin
+  if public.can_write_document_storage_object(
+    current_setting('legalos.intake_race.path')
+  ) then raise exception 'Clean managed object remained writable'; end if;
+end $$;
+reset role;
+
+select public.finalize_document_version(
+  md5('firm')::uuid,
+  current_setting('legalos.intake_race.version')::uuid
+);
+do $$
+begin
+  if not exists (
+    select from public.documents
+    where current_version_id=current_setting('legalos.intake_race.version')::uuid
+  ) then raise exception 'Clean managed object was not released'; end if;
+end $$;
+
 rollback;

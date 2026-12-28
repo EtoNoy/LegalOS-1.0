@@ -40,10 +40,27 @@ jobs:
         run: bun run lint
 
       - name: Build production application
+        env:
+          VITE_SUPABASE_URL: https://ci-legalos.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
         run: bun run build
+
+      - name: Verify production bundle uses configured Supabase target
+        env:
+          VITE_SUPABASE_URL: https://ci-legalos.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
+        run: node scripts/assert-supabase-build-target.mjs
 
       - name: Type-check TypeScript
         run: bun x tsc --noEmit
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Matter AI Edge Function
+        run: deno check --config supabase/functions/matter-index/deno.json supabase/functions/matter-index/index.ts
+      - name: Test bounded Matter AI document extraction
+        run: deno test --config supabase/functions/matter-index/deno.json supabase/functions/matter-index/extract.test.ts supabase/functions/matter-index/assets.test.ts supabase/functions/matter-index/pdf.test.ts
 
   database:
     name: PostgreSQL migration and access tests

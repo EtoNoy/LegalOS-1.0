@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -23,19 +24,71 @@ class Intake(unittest.TestCase):
                         mime='text/plain', lease='lease')
 
     def plan(self):
-        m.plan(self.db, self.root, 'a'*20, str(uuid4()), str(uuid4()))
+        self.firm = str(uuid4())
+        self.matter = str(uuid4())
+        m.plan(self.db, self.root, 'a'*20, self.firm, self.matter)
+        self.job['path'] = f"{self.firm}/{uuid4()}/{uuid4()}/proof.txt"
 
     def states(self):
         with sqlite3.connect(self.db) as con:
             return dict(con.execute('select path,state from files'))
 
+
+    def test_secret_file_is_opened_without_following_symlinks(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        secret.chmod(0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            self.assertEqual(m.secret('INTAKE_TEST_SECRET'), 'token-value')
+
+        link = self.root / 'secret-link'
+        link.symlink_to(secret)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(link)}):
+            with self.assertRaises(OSError):
+                m.secret('INTAKE_TEST_SECRET')
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO creation is unavailable")
+    def test_secret_file_rejects_fifo_without_blocking(self):
+        fifo = self.root / 'secret-pipe'
+        os.mkfifo(fifo, 0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(fifo)}):
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
+
+    def test_secret_file_fails_closed_without_no_follow_support(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        secret.chmod(0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            no_follow = os.O_NOFOLLOW
+            del os.O_NOFOLLOW
+            try:
+                with self.assertRaises(ValueError):
+                    m.secret('INTAKE_TEST_SECRET')
+            finally:
+                os.O_NOFOLLOW = no_follow
+
+    def test_secret_file_rejects_permissive_or_oversized_files(self):
+        secret = self.root / 'service-token'
+        secret.write_text('token-value')
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(secret)}):
+            secret.chmod(0o644)
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
+            secret.chmod(0o600)
+            secret.write_text('x' * 4097)
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
+
     def test_resume(self):
         self.plan()
         api = Mock()
-        record = dict(self.job, status='uploading', version='one', present=False,
+        version = str(uuid4())
+        record = dict(self.job, status='uploading', version=version, present=False,
                       recorded=False, scan='pending', attempts=0)
         api.rpc.side_effect = [record, OSError(), dict(record, present=True), None,
-                               dict(record, present=True, recorded=True, scan='clean'), None]
+                               dict(record, present=True, recorded=True, scan='clean'),
+                               {'id': version, 'status': 'available'}]
         for expected in ['retry', 'waiting', 'filed']:
             m.run(self.db, 1, lambda _: api)
             self.assertEqual(self.states()['proof.txt'], expected)
@@ -44,6 +97,63 @@ class Intake(unittest.TestCase):
         self.assertEqual(calls[0], calls[2])
         self.assertEqual(calls[0], calls[4])
         self.assertEqual(calls[-1].args, ('finalize_document_version',))
+
+    def test_finalisation_must_confirm_the_expected_available_version(self):
+        self.plan()
+        api = Mock()
+        version = str(uuid4())
+        record = dict(self.job, status='uploading', version=version, present=True,
+                      recorded=True, scan='clean', attempts=1)
+        api.rpc.return_value = record
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+        self.assertEqual(api.rpc.call_args.args, ('finalize_document_version',))
+
+        # A lost response can be reconciled safely on the next prepare call.
+        api.rpc.return_value = dict(record, status='available')
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'filed')
+
+    def test_malformed_prepare_response_is_retried_not_marked_filed(self):
+        self.plan()
+        api = Mock()
+        api.rpc.return_value = None
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+        api.rpc.return_value = {
+            'version': 'not-a-uuid',
+            'status': 'available',
+            'scan': 'clean',
+            'present': True,
+            'recorded': True,
+            'attempts': 1,
+            'mime': 'text/plain',
+            'path': self.job['path'],
+        }
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+
+        version = str(uuid4())
+        document = str(uuid4())
+        with sqlite3.connect(self.db) as con:
+            firm, = con.execute('select firm from scope').fetchone()
+        api.rpc.return_value = {
+            'version': version,
+            'status': 'available',
+            'scan': 'clean',
+            'present': True,
+            'recorded': True,
+            'attempts': 1,
+            'mime': 'text/plain',
+            'path': f"{str(uuid4())}/{document}/{version}/proof.txt",
+        }
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
+
+        api.rpc.return_value['path'] = f"{firm}/{document}/{version}/proof.txt"
+        api.rpc.return_value['mime'] = 'application/pdf'
+        m.run(self.db, 1, lambda _: api)
+        self.assertEqual(self.states()['proof.txt'], 'retry')
 
     def test_change(self):
         (self.root/'bad.txt').symlink_to(self.path)
@@ -92,7 +202,7 @@ class Intake(unittest.TestCase):
     def test_blocked(self):
         self.plan()
         api = Mock()
-        api.rpc.return_value = dict(self.job, status='uploading', version='one', present=True,
+        api.rpc.return_value = dict(self.job, status='uploading', version=str(uuid4()), present=True,
                                     recorded=True, scan='error', attempts=3)
         m.run(self.db, 1, lambda _: api)
         self.assertEqual(self.states()['proof.txt'], 'blocked')

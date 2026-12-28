@@ -8,14 +8,32 @@ const decode = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: true }).
 function mainStory(bytes: Uint8Array) {
   let found = false,
     done = false,
+    tooLarge = false,
+    tooManyEntries = false,
+    entryCount = 0,
     length = 0;
-  const output = new Uint8Array(2 * fileLimit);
+  // Bound decompressed DOCX story data independently of the compressed upload
+  // size. A small ZIP can expand far beyond the original 1 MiB input limit.
+  const maxStoryBytes = 2 * fileLimit;
+  const output = new Uint8Array(maxStoryBytes);
   const zip = new Unzip((file) => {
+    entryCount++;
+    if (entryCount > 4096) {
+      tooManyEntries = true;
+      return;
+    }
     if (file.name !== "word/document.xml") return;
     if (found) throw Error("Duplicate story");
     found = true;
     file.ondata = (error, chunk, final) => {
-      if (error) throw error;
+      if (error) {
+        tooLarge = true;
+        return;
+      }
+      if (chunk.length > maxStoryBytes - length) {
+        tooLarge = true;
+        return;
+      }
       output.set(chunk, length);
       length += chunk.length;
       done = final;
@@ -25,6 +43,8 @@ function mainStory(bytes: Uint8Array) {
   zip.register(UnzipInflate);
   for (let i = 0; i < bytes.length; i += 1024)
     zip.push(bytes.subarray(i, i + 1024), i + 1024 >= bytes.length);
+  if (tooManyEntries) throw Error("DOCX archive contains too many entries");
+  if (tooLarge) throw Error("Expanded DOCX story exceeds the extraction limit");
   if (!done) throw Error("Incomplete story");
   const parser = new SaxesParser({ xmlns: true });
   const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";

@@ -1,8 +1,11 @@
 # LegalOS Intelligence — Technical Architecture
 
-**Status:** Synthetic test implementation on `work/matter-document-search`
+**Status:** Historical design record for the initial matter-first foundation; implementation has since advanced.
 **Decision:** Provider-flexible; firm-wide knowledge target; matter-scoped first release  
+**Current implementation and operational limits:** see [current architecture](ARCHITECTURE.md#6-ai-architecture--partially-implemented-synthetic-first), [hosted Matter AI operations](MATTER-AI-HOSTED.md) and [development handover](DEVELOPMENT-HANDOVER.md).
 **Initial implementation branch:** `ai/matter-intelligence-foundation`
+
+> **Version note:** Sections below preserve the original design decisions and early implementation notes. They are not a current deployment checklist. In particular, the original on-demand file/page limits and the statement that hosted indexing, OCR or provider paths are not wired may have been superseded. The current hosted index is synthetic-firm-only; provider calls and production confidentiality approval remain separate release gates. Do not use real client documents based on this historical document.
 
 ## 1. Product decisions
 

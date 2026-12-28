@@ -46,7 +46,14 @@ const added = sql(after).filter((path) => !before.has(path));
 const previous = sql(before).at(-1);
 const handover = readFileSync("docs/DEVELOPMENT-HANDOVER.md", "utf8");
 for (const path of added) {
-  assert.ok(!previous || path > previous, `Backdated migration: ${path}`);
+  // Discovery was already applied on the hosted ledger while main added five
+  // later repository-only migrations. Preserve its exact ledger timestamp and blob.
+  const concurrentDiscovery =
+    path === "supabase/migrations/20261228070620_workspace_discovery.sql" &&
+    after.get(path) === "100644 blob 9c3227cdfa306e40f912b64dd195a0fb138ae793" &&
+    before.has("supabase/migrations/20261228013551_managed_intake.sql") &&
+    before.has("supabase/migrations/20261228210000_require_document_version_checksum_before_finalization.sql");
+  assert.ok(!previous || path > previous || concurrentDiscovery, `Backdated migration: ${path}`);
   const version = path.split("/").pop().slice(0, 14);
   assert.ok(
     handover.includes(version),

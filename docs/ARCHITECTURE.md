@@ -58,23 +58,31 @@ Verify versions in `package.json` and the live service before relying on this in
 
 A source-code change does not prove a live service change has happened. A migration commit is not proof it has been applied. A successful migration is not proof the application workflow works. Record all three states separately.
 
+**Environment separation:** the generated browser client at `src/integrations/supabase/client.ts` is transformed by a Vite pre-build plugin rather than edited directly. All builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; the plugin rejects secret/service-role keys, non-HTTPS build URLs and unexpected generated-client formats. CI verifies the compiled bundle uses the configured target. The authenticated server runtime separately reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; these must match the browser target. Explicit local development uses `LEGALOS_LOCAL_DEV=1` with a loopback URL. This guard does not create separate staging/production projects or settle data residency. Service-role keys and provider secrets must remain server-side.
+
 ## 3. Supabase architecture
 
 Supabase is the current backend platform. The application uses its PostgreSQL database, Auth and private Storage. PostgreSQL is the source of truth for firm records and access policy.
 
-### Live project snapshot (20 December 2026)
+### Live project snapshot
 
+The following is a historical, dated snapshot rather than a continuously refreshed status feed.
+
+**20 December 2026 verification**
 - Project ref: `lxrairlqtdyfdoasuytw`.
 - Status: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
 - Reported region: `ap-northeast-1`.
-- Applied migrations: 97 (latest recorded live ledger version `20261220001543`).
+- Applied migrations: 97 (latest recorded ledger version `20261220001543`).
 - Repository migrations: 97.
-- Live and repository migration version lists were checked and matched exactly in the 20 December handover verification.
+- Live and repository migration version lists matched on that date, before the three later repository-only migrations were added.
 
-**Data-residency warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change generally requires a deliberate migration/redeployment plan; it is not a simple settings toggle.
+**28 December 2026 handover**
+- The repository now contains 132 migration files through `20261228210000`; the hosted synthetic-project ledger remains at 127 applied versions through `20261228013551`. The five latest repository migrations are not applied to the hosted project.
+- The latest recorded project inspection still identified `ap-northeast-1`; no Australian-region migration has been performed.
+- The connected organisation was last verified on the Supabase Free plan. Recheck the current plan, region, migration ledger and provider configuration before relying on this snapshot.
 
-The organisation is currently on the Supabase Free plan. Plan-dependent controls and production capabilities must be rechecked before launch. Leaked-password protection is not enabled and is unavailable on the current plan according to the current project review.
+**Data-residency and production warning:** `ap-northeast-1` is not an Australian region. Do not claim Australian data residency or place real client information in this project on the assumption that it is hosted in Australia. Confirm the required jurisdiction, available Supabase regions, contractual terms and migration implications before production use. A region change requires a deliberate migration/redeployment plan; it is not a simple settings toggle. The handover also records that independent backup destination/key custody, provider recovery, hosted malware scanning and real-firm browser verification remain incomplete. Treat the connected project as synthetic development infrastructure, not production hosting.
 
 ### Data and authorisation model
 
@@ -96,9 +104,10 @@ The organisation is currently on the Supabase Free plan. Plan-dependent controls
 - Document versions are immutable; a new upload creates a new version.
 - Access is checked before a short-lived signed preview/download is issued.
 - Upload finalisation and failed-upload cleanup must be verified against the underlying object state.
+- Finalisation now requires recorded SHA-256 metadata. The current browser path computes that digest client-side; this is a completeness/integrity reference, not proof that the stored bytes match. The managed-intake scanner independently downloads and compares bytes before a clean verdict, but ordinary Document Centre uploads do not yet pass through that mandatory server-side verification gate.
 - The current application upload limit is 50 MiB; this is an application limit, not a statement of total platform capacity.
 
-Known remaining work includes malware scanning/quarantine, OCR and content extraction, content indexing/full-text search, server-verified integrity checks, retention/legal-hold workflows, firm quotas and independent object backup/restore. Database backups alone do not prove that document objects can be restored.
+**Current implementation and remaining controls (28 December 2026):** the repository now contains a hosted matter-index pipeline, OCR/text extraction and hybrid text/vector retrieval for opted-in synthetic testing; these are distinct from the ordinary Document Centre upload path and do not establish complete firm-wide document ingestion. The managed-intake operator workflow has a durable ledger and hosted scan gate, with local ClamAV rehearsal and synthetic scale tests. Ordinary browser uploads still lack a persistent cross-reload queue and a verified hosted malware-scanning/quarantine gate. Independent off-site Storage backup, independent key custody, provider-level restore, retention/legal-hold workflows, production quotas and Australian-region deployment remain open. Database backups alone do not prove that document objects can be restored. See the dated handover and operational runbooks for exact test boundaries.
 
 See [ADR-001 — Supabase and enterprise document storage](architecture/ADR-001-supabase-and-enterprise-document-storage.md) and the existing `DOCUMENT-CENTRE-DESIGN.md`, `DOCUMENT-STORAGE-IMPLEMENTATION.md` and `SECURITY-REVIEW.md`.
 
@@ -181,51 +190,39 @@ The deterministic rules and temporal layer must work without an AI provider. AI 
 
 Template definitions, draft/publish workflows, additive appearance application and explicit lawyer reconciliation decisions are implemented in the repository and covered by disposable PostgreSQL tests. The migrations are committed to the repository; hosted Supabase application has not been verified or changed in this session. Event-driven reassessment and template matching/applicability rules remain unfinished.
 
-## 6. AI architecture — planned, not yet implemented
+## 6. AI architecture — partially implemented, synthetic-first
 
-LegalOS Intelligence should be built as a server-side application service, not by calling model APIs directly from browser components.
+LegalOS now has several distinct AI/evidence capabilities. They must not be described as one fully deployed, firm-wide AI system. The implementation is substantial, but provider verification, production controls and real-firm approval remain incomplete.
 
-```text
-Desktop / future mobile / future assistant interfaces
-                    |
-                    v
-          LegalOS Intelligence API
-                    |
-          Authentication + policy gate
-                    |
-       Permission-aware context retrieval
-        /           |             \
-  Postgres      Document index   Approved legal sources
-        \           |             /
-          Context + provenance builder
-                    |
-          Provider/model router
-             /            \
-        Provider A      Provider B
-                    |
-          Output validation and
-          source/provenance mapping
-                    |
-        User review / approval gate
-                    |
-          Save to LegalOS records
-                    |
-               Audit event
-```
+### A. Matter-scoped on-demand analysis
 
-Design requirements:
-- Provider API keys and prompts remain server-side.
-- Check firm membership, role and matter ethical walls before retrieving or transmitting context.
-- Retrieval must return only records the current user is permitted to access.
-- Apply the same access checks to semantic search, background jobs, cached results, generated files and mobile.
-- Store provider/model, request purpose, usage/cost, source IDs, output status and appropriate audit metadata without unnecessarily copying sensitive legal content into logs.
-- Distinguish authoritative legal sources from user files and model-generated analysis.
-- Use structured outputs, bounded context, timeouts, retries, rate limits and clear failure states.
-- Drafts remain drafts until a lawyer approves them.
-- Evaluate provider confidentiality, retention, training, subprocessors, processing location, deletion and contractual terms before confidential matter context is sent.
-- Build evaluations from synthetic or approved redacted matter data before production use.
+The original matter Q&A path authenticates through LegalOS server functions, resolves matter access, retrieves bounded current document versions, validates source identity and returns source-linked excerpts. The early path has strict per-file/request/page limits and does not prove that every document was read. It must be treated as a bounded evidence review, not exhaustive matter knowledge.
 
-Planned provider candidates include OpenAI and Anthropic, but no provider choice is final. No production LegalOS AI integration is established by this document.
+### B. Hosted document indexing and firm evidence search
+
+The synthetic Tokyo project has a JWT-verified `matter-index` worker, private job/chunk storage, pgvector and full-text retrieval, scheduled dispatch, retries, segmented PDF processing, OCR provenance and page-level coverage. The 28 December handover records worker v15 and migration ledger through `20261228013551`. The separate firm evidence search is explicitly enabled only when the server is configured with `LEGALOS_HOSTED_INDEX=1` and the synthetic `LEGALOS_AI_TEST_FIRM`. It returns a bounded set of source excerpts; it is not a general production-wide index.
+
+The retrieval server rechecks current caller-visible document IDs, current versions, matter links and firm role after the worker returns. This is important defence in depth, but the UI cannot continuously revoke text already displayed, and no access check can recall bytes already sent to an external processor.
+
+### C. Drafting and generation
+
+The authenticated drafting workspace supports working copies, autosave, revision restore, conflict recovery, reviewable generation and paragraph rewrites. A server-side gateway path exists. Synthetic tests and local model smoke checks are not equivalent to a validated commercial provider integration or a production confidentiality assessment. Provider responses in recent search/AI tests have been mocked. No real-client provider use is approved.
+
+### D. Required controls and limitations
+
+- Provider secrets remain server-side; browsers must never receive provider credentials.
+- Resolve active firm membership, role, matter access and ethical walls before retrieval and again before generation or returning sources.
+- Treat source text as untrusted evidence. Validate citation IDs against the exact source set supplied to the model.
+- Distinguish recorded facts, lawyer-reviewed facts, inferences, contradictions and unknowns. Absence from retrieved passages is not proof that a fact does not exist.
+- Keep drafts as drafts until a lawyer reviews and approves them. AI must not independently file documents, send correspondence, change authoritative matter facts or make legal decisions.
+- Keep deterministic dates, deadlines, requirement lifecycle and access decisions outside model judgement.
+- Record minimal audit metadata, provider/model, source revision IDs, outcome and usage without copying sensitive prompts or full evidence into ordinary logs.
+- Add shared firm/provider-wide quotas and distributed rate controls before multi-instance production use; per-process limits do not provide a firm-wide ceiling.
+- Review provider retention, training, subprocessors, processing locations, deletion, contractual confidentiality and incident handling before confidential material is transmitted.
+- Validate OCR gaps, source revisions, citation accuracy, abstention, denials, contradictory accounts and role revocation with solicitor-labelled synthetic or approved redacted evaluations.
+
+**Production boundary:** the connected project is synthetic infrastructure in `ap-northeast-1`, not an approved Australian production environment. Do not use real client information until residency, backup, hosted malware scanning/quarantine, provider processing, retention, access-control and release requirements are signed off. See [hosted Matter AI operations](MATTER-AI-HOSTED.md), [development handover](DEVELOPMENT-HANDOVER.md) and [backup and restore](operations/BACKUP-AND-RESTORE.md).
+
 
 ## 7. Mobile architecture — planned
 
@@ -253,7 +250,7 @@ Longer-term intended domain arrangement:
 - Marketing website: `legalos.com.au`.
 - Application: `app.legalos.com.au`.
 
-Keep the marketing website separate from the authenticated legal application. Hosting, custom domains, production environment separation, secrets, CI/CD and rollback need to be explicitly configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
+Keep the marketing website separate from the authenticated legal application. The generated Supabase browser client is now transformed by a Vite pre-build plugin: builds require `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, reject secret/service-role keys, and fail if the generated client format changes. Local development can explicitly target loopback Supabase with `LEGALOS_LOCAL_DEV=1`. CI verifies the compiled bundle contains the configured target rather than the generated synthetic default. This is a build-time safety boundary only; separate staging/production projects, Australian data residency, secrets management, hosted CI/CD, custom domains and rollback still need to be configured and verified before launch. Do not publish or change paid hosting plans without the owner's approval.
 
 ## 9. Scaling and portability
 
