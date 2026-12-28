@@ -44,6 +44,14 @@ class Intake(unittest.TestCase):
             with self.assertRaises(OSError):
                 m.secret('INTAKE_TEST_SECRET')
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO creation is unavailable")
+    def test_secret_file_rejects_fifo_without_blocking(self):
+        fifo = self.root / 'secret-pipe'
+        os.mkfifo(fifo, 0o600)
+        with patch.dict(os.environ, {'INTAKE_TEST_SECRET': str(fifo)}):
+            with self.assertRaises(ValueError):
+                m.secret('INTAKE_TEST_SECRET')
+
     def test_secret_file_fails_closed_without_no_follow_support(self):
         secret = self.root / 'service-token'
         secret.write_text('token-value')
