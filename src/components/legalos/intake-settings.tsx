@@ -21,13 +21,13 @@ export function IntakeSettings() {
   });
   if (!firmId) return null;
   const enabled = !!query.data?.enabled;
-  const link = `${window.location.origin}/enquire/${firmId}`;
+  const link = `${globalThis.location?.origin}/enquire/${firmId}`;
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success('Copied.'); } catch { toast.error('Could not copy.'); } };
-  const snippet = `fetch("${window.location.origin}/api/enquiry", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({ firmId: "${firmId}", name, phone, email, message, urgent, website: "" })\n})`;
+  const snippet = `fetch("${globalThis.location?.origin}/api/enquiry", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({ firmId: "${firmId}", name, phone, email, message, urgent, website: "" })\n})`;
 
-  return <section className="settings-section mt-8">
+  return <section className="settings-section">
     <SectionHeading title="Website enquiry form" subtitle="Lets people send an enquiry from your website straight into the CRM pipeline."/>
-    {query.isPending ? <p role="status">Loading…</p> : <>
+    {query.isPending ? <p role="status">Loading…</p> : query.error ? <div role="alert">Could not check the enquiry form. <Button onClick={()=>void query.refetch()}>Retry</Button></div> : <>
       <p className="muted-copy">Enquiries arrive as new leads (source: website), appear on Today, and urgent ones are pinned to the top. A hidden trap field, a limit of 20 website enquiries an hour and a 10 minute duplicate check protect against spam. Visitors are asked not to include sensitive details.</p>
       {role === 'owner'
         ? <Button className="mt-3" variant={enabled ? 'outline' : 'default'} disabled={toggle.isPending} onClick={() => toggle.mutate(!enabled)}>{enabled ? 'Turn the form off' : 'Turn the form on'}</Button>

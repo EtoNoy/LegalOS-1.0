@@ -3829,3 +3829,29 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .filing-review progress { width: 100%; }
 .filing-review small { color: var(--muted-foreground); }
 .document-selected-file-info .filing-problem { color: var(--destructive); overflow-wrap: anywhere; }
+
+.settings-space { container-type: inline-size; }
+.settings-space section[id] { scroll-margin-top: 5rem; }
+.settings-space section.rounded-xl { background-color: var(--card); }
+.settings-space input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+.settings-space .settings-preference-row p { font-size: 12px; }
+.settings-space summary::marker { color: var(--primary); }
+@container (max-width: 700px) {
+  .settings-space .settings-preference-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .settings-space .settings-preference-row > div { max-width: 100%; flex-wrap: wrap; }
+  .settings-space .rounded-xl.p-5 { padding: 14px; }
+  .settings-space .sticky { position: static; }
+  .settings-space select { max-width: 100%; min-width: 0; }
+  .settings-space .sm\:flex-row { flex-direction: column; }
+}
+@container (max-width: 700px) {
+  .settings-space .membership-grid, .settings-space .membership-grid tbody,
+  .settings-space .membership-grid tr, .settings-space .membership-grid td {
+    display: block; min-width: 0; width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  .settings-space .membership-grid thead { position: absolute; clip-path: inset(100%); }
+  .settings-space .membership-grid tr { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; }
+  .settings-space .membership-grid td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .settings-space .membership-grid td[data-label]::before { content: attr(data-label); color: var(--muted-foreground); }
+}
+.settings-space label:target { scroll-margin-top: 6rem; outline: 2px solid var(--primary); outline-offset: 5px; border-radius: 6px; }

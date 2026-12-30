@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-settings.tsx'), 'utf8');
-const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
+const configuration = readFileSync(resolve(process.cwd(), 'src/components/legalos/settings-fields.ts'), 'utf8') + readFileSync(resolve(process.cwd(), 'src/components/legalos/firm-configuration-settings.tsx'), 'utf8');
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115039_firm_settings_configuration.sql'), 'utf8');
 const historyMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115043_firm_settings_history_actor_identity.sql'), 'utf8');
 const securityHardening = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216115216_supabase_security_performance_hardening.sql'), 'utf8');
@@ -25,8 +25,8 @@ describe('Firm settings workspace', () => {
 
   it('keeps firm administration owner-gated while preserving personal preferences for other members', () => {
     expect(source).toContain("const owner = role === 'owner'");
-    expect(source).toContain("const locked=!owner&&item.key!=='personal'");
-    expect(source).toContain('Owner access required');
+    expect(source).toContain("owner || item.key==='personal'");
+    expect(source).toContain('Only firm owners');
   });
 
   it('enforces last-active-owner protection in the database and server action', () => {
@@ -85,8 +85,8 @@ describe('Firm settings workspace', () => {
   it('places website intake and a clearly non-live reputation configuration in client experience', () => {
     expect(source).toContain('<IntakeSettings/>');
     expect(source).toContain('Reputation & reviews');
-    expect(source).toContain('Not connected · Setup required');
-    expect(source).toContain('sample ratings and fictional requests');
+    expect(source).toContain('No review service connected');
+    expect(source).not.toContain('sample ratings and fictional requests');
     expect(source).not.toContain('4.9 / 5');
     expect(source).not.toContain('Emma Thompson');
   });

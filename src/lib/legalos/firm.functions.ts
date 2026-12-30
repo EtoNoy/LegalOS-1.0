@@ -1766,3 +1766,18 @@ export const getFirmAnalytics = createServerFn({ method: 'GET' })
     fail(result.error);
     return result.data as AnalyticsResult;
   });
+
+export const getDocumentActivity = createServerFn({method:'GET'})
+  .middleware([attachFirmSession,requireSupabaseAuth])
+  .validator(input=>firmInput.parse(input))
+  .handler(async ({data,context})=>{
+    setResponseHeader('Cache-Control','private, no-store');
+    const access = await context.supabase.rpc('is_firm_member',{_firm:data.firmId});
+    fail(access.error);
+    if (!access.data) throw new Error('Your firm membership is no longer active.');
+    const since = new Date(Date.now()-86_400_000).toISOString();
+    const result = await context.supabase.from('documents').select('id',{head:true,count:'exact'})
+      .eq('firm_id',data.firmId).gte('created_at',since);
+    fail(result.error);
+    return result.count ?? 0;
+  });
