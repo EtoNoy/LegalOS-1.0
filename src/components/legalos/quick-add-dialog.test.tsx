@@ -46,3 +46,17 @@ it('keeps restricted actions out of both staff selectors', () => {
   fireEvent.click(controls.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('opens assistant proposals in the editable task form without assigning a matter or deadline', () => {
+  const dismiss = vi.fn();
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<QueryClientProvider client={client}><QuickAdd taskDraft="Review affidavit" dismissDraft={dismiss}/></QueryClientProvider>);
+  expect(screen.getByRole('combobox',{name:'Add'})).toHaveValue('task');
+  const title = screen.getByDisplayValue('Review affidavit');
+  fireEvent.change(title,{target:{value:'Review signed affidavit'}});
+  expect(title).toHaveValue('Review signed affidavit');
+  expect(screen.getByRole('combobox',{name:'Matter (optional)'})).toHaveValue('');
+  expect(document.querySelector('input[type="datetime-local"]')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+});

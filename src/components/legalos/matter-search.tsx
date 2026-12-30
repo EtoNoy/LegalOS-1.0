@@ -17,14 +17,15 @@ function downloadReport(report: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function MatterSearch({ firmId, matterId }: { firmId: string; matterId: string }) {
-  return <MatterSearchSession key={firmId + "/" + matterId} firmId={firmId} matterId={matterId} />;
+type MatterSearchProps = { firmId:string; matterId:string; initialQuestion?:string };
+export function MatterSearch({ firmId, matterId, initialQuestion="" }: MatterSearchProps) {
+  return <MatterSearchSession key={firmId + "/" + matterId} firmId={firmId} matterId={matterId} initialQuestion={initialQuestion} />;
 }
 
-function MatterSearchSession({ firmId, matterId }: { firmId: string; matterId: string }) {
+function MatterSearchSession({ firmId, matterId, initialQuestion="" }: MatterSearchProps) {
   const search = useServerFn(searchMatter);
   const download = useServerFn(createFirmDocumentVersionDownloadUrl);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [result, setResult] = useState<Awaited<ReturnType<typeof search>>>();
   const load = useServerFn(loadMatterWorkspace);
   type Workspace = Awaited<ReturnType<typeof load>>;

@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import FirmAssistant from "./firm-assistant";
+const { discover, evidence, open, review } = vi.hoisted(() => ({
+  discover: vi.fn(),
+  evidence: vi.fn(),
+  open: vi.fn(),
+  review: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/legalos/ai/search.functions", () => ({
+  discoverWorkspace: discover,
+  searchFirmEvidence: evidence,
+}));
+vi.mock("./matter-search", () => ({
+  MatterSearch: ({ matterId, initialQuestion }: { matterId: string; initialQuestion: string }) => (
+    <p>
+      Scoped to {matterId} · {initialQuestion}
+    </p>
+  ),
+}));
+const row = {
+  record: "r",
+  target: "a",
+  tab: "client",
+  kind: "Client",
+  title: "Alex",
+  matter: null,
+};
+beforeEach(() => {
+  discover.mockResolvedValue([row]);
+  evidence.mockResolvedValue([
+    {
+      id: "d",
+      version: "v",
+      version_number: 2,
+      ordinal: 1,
+      page_number: 15,
+      name: "Test.pdf",
+      matter_id: "m",
+      matter: "Civil",
+      body: "Witness statement",
+      is_ocr: true,
+    },
+  ]);
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  vi.useRealTimers();
+});
+function setup(legal = true) {
+  render(
+    <FirmAssistant
+      firmId="firm"
+      open={open}
+      legal={legal}
+      reviewTask={review}
+      counts={{
+        overdueTasks: 3,
+        newEnquiries: 2,
+        unresolvedCourtDates: 1,
+        canViewBilling: false,
+        overdueInvoices: 777,
+      }}
+    />,
+  );
+}
+function ask(value: string) {
+  const box = screen.getByLabelText("Ask LegalOS");
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+it("restricts staff to record discovery and opens the selected target", async () => {
+  setup(false);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  ask("Find Alex");
+  fireEvent.click(await screen.findByText("Alex"));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ destination: "clients", id: "a" }));
+  expect(evidence).not.toHaveBeenCalled();
+});
+it("runs independent searches until context is explicitly selected", async () => {
+  setup();
+  ask("Alex");
+  await screen.findByText("Alex", { selector: "button" });
+  fireEvent.click(screen.getByText("Refine search"));
+  ask("hearing");
+  await screen.findByText("Alex hearing");
+  expect(discover.mock.calls[1]?.[0].data).toEqual({ firmId: "firm", question: "Alex hearing" });
+  ask("Other");
+  await screen.findByText("Other");
+  expect(discover.mock.calls[2]?.[0].data.question).toBe("Other");
+  expect(evidence).not.toHaveBeenCalled();
+});
+it("keeps evidence available on partial failure and scopes AI to one matter", async () => {
+  setup();
+  discover.mockRejectedValueOnce(Error("private"));
+  fireEvent.click(screen.getByRole("checkbox"));
+  ask("Witness");
+  await screen.findByText(/Record search unavailable/);
+  expect(screen.getByText(/Page 15/)).toBeTruthy();
+  expect(screen.getByText(/verify original/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Ask Matter AI"));
+  await screen.findByText("Scoped to m · Witness");
+  fireEvent.click(screen.getByText("Back to firm search"));
+  fireEvent.click(screen.getByText("Open document"));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "d", destination: "documents" }));
+});
+it("discards late responses after stop", async () => {
+  let done: (data: unknown[]) => void = () => {};
+  discover.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        done = resolve;
+      }),
+  );
+  setup();
+  ask("Find client");
+  fireEvent.click(screen.getByText("Stop"));
+  await act(async () => done([row]));
+  expect(screen.queryByText("Alex")).toBeNull();
+  expect(discover.mock.calls[0]?.[0].signal.aborted).toBe(true);
+});
+it("clears search on page hide", async () => {
+  setup();
+  ask("Find client");
+  await screen.findByText("Alex");
+  fireEvent(window, new Event("pagehide"));
+  expect(screen.queryByText("Alex")).toBeNull();
+});
+it("uses the dashboard, never disclosing restricted counts", () => {
+  setup();
+  ask("How many overdue tasks?");
+  expect(screen.getByText(/dashboard shows 3/)).toBeTruthy();
+  ask("How many overdue invoices?");
+  expect(screen.getByText(/total is unavailable/)).toBeTruthy();
+  expect(screen.queryByText(/777/)).toBeNull();
+  expect(discover).not.toHaveBeenCalled();
+});
+it("requires review for a task proposal", () => {
+  setup();
+  ask("Create a task to Review evidence");
+  expect(review).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Review task"));
+  expect(review).toHaveBeenCalledWith("Review evidence");
+  expect(discover).not.toHaveBeenCalled();
+});
+it("filters records and excerpts without another request", async () => {
+  setup();
+  fireEvent.click(screen.getByRole("checkbox"));
+  ask("Find witness");
+  fireEvent.click(await screen.findByText("Document text · 1"));
+  expect(screen.queryByText("Alex")).toBeNull();
+  expect(screen.getByText("Witness statement")).toBeTruthy();
+  fireEvent.click(screen.getByText("Client · 1"));
+  expect(screen.getByText("Alex")).toBeTruthy();
+  expect(screen.queryByText("Witness statement")).toBeNull();
+  expect(discover).toHaveBeenCalledTimes(1);
+  expect(evidence).toHaveBeenCalledTimes(1);
+});
+it("clears sensitive text after inactivity", () => {
+  vi.useFakeTimers();
+  setup();
+  fireEvent.change(screen.getByLabelText("Ask LegalOS"), { target: { value: "private text" } });
+  act(() => vi.advanceTimersByTime(120001));
+  expect(screen.getByLabelText("Ask LegalOS")).toHaveValue("");
+  expect(screen.getByText("Search cleared for privacy.")).toBeTruthy();
+});

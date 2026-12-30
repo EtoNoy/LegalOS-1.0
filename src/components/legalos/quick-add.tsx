@@ -32,7 +32,7 @@ const formatTimerElapsed = (seconds: number) => {
   return [hours, minutes, secs].map(value => String(value).padStart(2, '0')).join(':');
 };
 
-export function QuickAdd() {
+export function QuickAdd({taskDraft='',dismissDraft}:{taskDraft?:string;dismissDraft?:()=>void}={}) {
   const { firm, role } = useFirm();
   const canOpenMatters = role === 'owner' || role === 'solicitor';
   const firmId = firm?.id ?? '';
@@ -68,18 +68,19 @@ export function QuickAdd() {
 
   const timerElapsedSeconds = timer.accumulatedSeconds + (timer.startedAt ? Math.max(0, Math.floor((clock - timer.startedAt) / 1000)) : 0);
   if (!firmId) return null;
-  return <Dialog.Root open={open} onOpenChange={setOpen}>
+  const close=()=>{setOpen(false);dismissDraft?.()};
+  return <Dialog.Root open={open||!!taskDraft} onOpenChange={next=>next?setOpen(true):close()}>
     <Dialog.Trigger asChild>
       <Button size="sm" title="Quick add" className="quick-add-trigger" aria-label={timer.startedAt ? `Quick add, timer running ${formatTimerElapsed(timerElapsedSeconds)}` : timer.accumulatedSeconds ? `Quick add, timer paused ${formatTimerElapsed(timerElapsedSeconds)}` : 'Quick add'}>
         <Plus size={14}/><span className="quick-add-label">Quick add</span>
         {(timer.startedAt || timer.accumulatedSeconds > 0) && <span className="ml-2 inline-flex items-center gap-1 text-xs font-mono tabular-nums"><Clock3 size={13}/><span className="quick-add-label">{formatTimerElapsed(timerElapsedSeconds)}{timer.startedAt ? ' · Running' : ' · Paused'}</span></span>}
       </Button>
     </Dialog.Trigger>
-    {open && <QuickAddDialog firmId={firmId} canOpenMatters={canOpenMatters} timer={timer} setTimer={setTimer} clock={clock} onClose={() => setOpen(false)}/>}
+    {(open||taskDraft) && <QuickAddDialog taskDraft={taskDraft} firmId={firmId} canOpenMatters={canOpenMatters} timer={timer} setTimer={setTimer} clock={clock} onClose={close}/>}
   </Dialog.Root>;
 }
 
-function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClose }: { firmId: string; canOpenMatters: boolean; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
+function QuickAddDialog({ taskDraft, firmId, canOpenMatters, timer, setTimer, clock, onClose }: { taskDraft:string; firmId: string; canOpenMatters: boolean; timer: TimerState; setTimer: (value: TimerState | ((current: TimerState) => TimerState)) => void; clock: number; onClose: () => void }) {
   const zone = useScheduleZone(true);
   const queryClient = useQueryClient();
   const invalidateDates = useInvalidateDates();
@@ -100,13 +101,13 @@ function QuickAddDialog({ firmId, canOpenMatters, timer, setTimer, clock, onClos
   const finalize = useServerFn(finalizeFirmDocumentVersion);
   const failVersion = useServerFn(failFirmDocumentVersion);
   const markFailed = useServerFn(markFirmDocumentUploadFailed);
-  const [mode, setMode] = useState<Mode>(() => timer.startedAt || timer.accumulatedSeconds > 0 ? 'time' : 'date');
+  const [mode, setMode] = useState<Mode>(() => taskDraft?'task':timer.startedAt || timer.accumulatedSeconds > 0 ? 'time' : 'date');
   const [search, setSearch] = useState('');
   const [matterId, setMatterId] = useState('');
   const [kind, setKind] = useState<EventKind>('mention');
   const [startsAt, setStartsAt] = useState('');
   const [court, setCourt] = useState('');
-  const [taskTitle, setTaskTitle] = useState('');
+  const [taskTitle, setTaskTitle] = useState(taskDraft);
   const [dueAt, setDueAt] = useState('');
   const [pages, setPages] = useState<File[]>([]);
   const [scanLabel, setScanLabel] = useState('');
