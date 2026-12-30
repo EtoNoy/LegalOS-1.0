@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Private model and evidence coverage
+
+Verified local Qwen generation with structured quotations and synthetic retrieval, plus authenticated hosted search, daily evidence and a proposed checklist. Case search now prioritises separate documents and pages within the existing twelve-excerpt budget. Daily briefs surface both sides of conflicting accounts and offer reconciliation steps.
+
+Still open are a conflict-free hosted generation test, restricted-user browser checks, durable inference infrastructure, real 8,000-page ingestion and recall measurements, and the hosted quarantine and transfer canary. Keep public release and real client use gated on security, residency and quality review.
+
 ## 31 December 2026 — Cited daily briefs and cross-record checks
 
 Ask retains the automatic dashboard brief. Lawyers can now review a single matter and request a generated daily briefing with matched quotes from document and operational sources. Comparison checks include shared dates and references, change wording, scheduling overlaps, task collisions and possible preparation gaps. Review tasks flow into existing approvals. The evidence window is bounded and requires human verification.

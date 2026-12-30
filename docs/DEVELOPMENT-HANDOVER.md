@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Private model and evidence coverage
+
+Application ed436827323e1d24144c5a699d20cd1fbddacbbb passed [CI 52865861245](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52865861245). Local 1,240 tests, 93 focused tests, lint, typecheck after correcting a fixture, production builds and target assertion passed. Replayed 137 migrations and checked the 15,000-document database fixture locally. The 8,000-page test exercises selection from synthetic candidates, not file ingestion.
+
+Extended scripts/matter-ai/chat.mjs and gateway.server with opt-in structured loopback support. Reused the existing pinned Qwen worker, access checks, grounding and retrieval. Added check-structured.ts and updated check-chat.ts for quota simulation and a separate --daily smoke test. Real inference passed the direct citation, conversation, assessment and reviewed daily tests with simulated Supabase transport. Initial worker was killed under memory pressure during concurrent builds. Restarted with reduced temporary storage and ran inference separately. Release32 uses the synthetic firm and temporary loopback model on port 8766. See [operations](MATTER-AI-HOSTED.md) for restart steps.
+
+Changed case-search, search.server, matter-search and daily.server to diversify selected evidence, show pass coverage, reject inconsistent chunks and retain conflicting accounts. The signed-in Testing session on port 3000 returned eight synthetic matches. Two matter briefs opened independently. Verified conflicting interview times and a proposed reconciliation checklist on release32. No task approved. The hosted conflict correctly blocked generation. No hosted model answer verified on a conflict-free file. No Supabase migration, public release or paid provider. Hosted aggregate showed one active member and no staff.
+
+Next verify generation with an eligible hosted task and clean document, arrange a restricted test account, benchmark real long PDFs, validate larger model quality before any external deployment, and provision scanner and uploader for the hosted canary.
+
 ## 31 December 2026 — Cited daily briefs and cross-record checks
 
 Application commit 66793929d07f721c62fb7cf60e232cd43760ea7d. [GitHub run 52863464869](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52863464869) passed both jobs, including all 1,236 tests, typecheck, production build and PostgreSQL access tests. An earlier full run overlapped the reference matcher edit and failed its new test. The clean local rerun passed 1,236 tests. Lint, Supabase build target and 37 focused tests passed.

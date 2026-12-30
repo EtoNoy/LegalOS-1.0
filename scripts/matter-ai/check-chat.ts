@@ -27,6 +27,13 @@ const docs = [
   page_number: 1,
   version_number: 1,
 }));
+const daily = process.argv.includes("--daily");
+const taskId = randomUUID();
+if (daily) {
+  assert.ok(configuredGateway()?.structured, "Enable structured findings first");
+  docs.splice(1);
+  docs[0]!.body = "The hearing notice lists Parramatta as the venue.";
+}
 const turns: Record<string, unknown>[] = [];
 const phases: string[] = [];
 const client = createClient<Database>("https://test.invalid", "synthetic", {
@@ -36,6 +43,10 @@ const client = createClient<Database>("https://test.invalid", "synthetic", {
       const path = new URL(String(url)).pathname;
       if (path.endsWith("/matters"))
         return Response.json({ id: matterId, title: "Synthetic", status: "open" });
+      if (daily && path.endsWith("/tasks"))
+        return Response.json([
+          { id: taskId, title: "Review the hearing notice before the conference.", due_at: null },
+        ]);
       if (path.endsWith("/tasks") || path.endsWith("/matter_events")) return Response.json([]);
       if (path.endsWith("/matter_ai_turns")) {
         if (options?.method === "POST")
@@ -58,7 +69,7 @@ const client = createClient<Database>("https://test.invalid", "synthetic", {
         );
       if (path.endsWith("/document_versions")) return Response.json([]);
       if (path.endsWith("/ai_coverage"))
-        return Response.json({ ready: 2, total: 2, pending: 0, failed: 0 });
+        return Response.json({ ready: docs.length, total: docs.length, pending: 0, failed: 0 });
       if (path.endsWith("/matter-index")) return Response.json(docs);
       if (path.endsWith("/consume_matter_ai_generation_slot")) return Response.json(true);
       if (path.endsWith("/record_matter_ai_access")) {
@@ -69,6 +80,24 @@ const client = createClient<Database>("https://test.invalid", "synthetic", {
     },
   },
 });
+if (daily) {
+  const { brief } = await import("../../src/lib/legalos/ai/daily.server");
+  const scope = { firmId, matterId, zone: "Australia/Sydney" };
+  const preview = await brief(client, userId, scope, AbortSignal.timeout(5000));
+  assert.ok(preview.enabled);
+  assert.equal(preview.answer, null);
+  assert.equal(preview.sources.length, 2);
+  const generated = await brief(
+    client,
+    userId,
+    { ...scope, reviewed: preview.digest },
+    AbortSignal.timeout(90000),
+  );
+  assert.match(generated.answer ?? "", /Parramatta/);
+  assert.ok(phases.includes("gateway"));
+  console.log("Verified a reviewed daily briefing through the real loopback gateway");
+  process.exit(0);
+}
 const threadId = randomUUID();
 for (const [prompt, expected] of [
   ["Where was Casey interviewed?", /Parramatta/i],
