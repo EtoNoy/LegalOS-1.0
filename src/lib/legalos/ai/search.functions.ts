@@ -1,3 +1,4 @@
+import { queues } from "./workload";
 import { graphQuery, decisionInput } from "./graph";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
@@ -198,4 +199,78 @@ export const discoverWorkspace = createServerFn({ method: "POST" })
     });
     if (result.error) throw Error("Search unavailable");
     return discovered.parse(result.data);
+  });
+
+// Use the caller's authenticated client for every queue. No service-role reads.
+export const listAttention = createServerFn({ method: "POST" })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator((input) => z.strictObject({ firmId: z.uuid(), queue: z.enum(queues) }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const db = context.supabase;
+    const member = await db.rpc("is_firm_member", { _firm: data.firmId });
+    if (member.error || member.data !== true) throw Error("Access unavailable");
+    const now = Date.now();
+    if (data.queue === "new enquiries" || data.queue === "stale enquiries") {
+      const query = db
+        .from("enquiries")
+        .select("id,name")
+        .eq("firm_id", data.firmId)
+        .order("created_at")
+        .order("id")
+        .limit(30);
+      const result = await (data.queue === "new enquiries"
+        ? query.eq("status", "new")
+        : query
+            .in("status", ["new", "contacted"])
+            .lt("created_at", new Date(now - 48 * 3600000).toISOString()));
+      if (result.error) throw Error("Queue unavailable");
+      return result.data.map((r) => ({
+        kind: "Enquiry",
+        title: r.name,
+        record: r.id,
+        target: r.id,
+        tab: "enquiry" as const,
+        matter: null,
+      }));
+    }
+    if (data.queue === "matters awaiting clients") {
+      const result = await db
+        .from("matters")
+        .select("id,title,reference")
+        .eq("firm_id", data.firmId)
+        .eq("status", "awaiting_client")
+        .order("opened_on")
+        .order("id")
+        .limit(30);
+      if (result.error) throw Error("Queue unavailable");
+      return result.data.map((r) => ({
+        kind: "Matter",
+        title: r.title,
+        record: r.id,
+        target: r.id,
+        tab: "overview" as const,
+        matter: r.reference,
+      }));
+    }
+    const query = db
+      .from("tasks")
+      .select("id,title")
+      .eq("firm_id", data.firmId)
+      .eq("completed", false)
+      .order("due_at", { nullsFirst: false })
+      .order("id")
+      .limit(30);
+    const result = await (data.queue === "overdue tasks"
+      ? query.lt("due_at", new Date(now).toISOString())
+      : query);
+    if (result.error) throw Error("Queue unavailable");
+    return result.data.map((r) => ({
+      kind: "Task",
+      title: r.title,
+      record: r.id,
+      target: r.id,
+      tab: "task" as const,
+      matter: null,
+    }));
   });

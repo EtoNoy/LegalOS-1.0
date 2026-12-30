@@ -1,8 +1,24 @@
+import { workloadIntent, type Queue, type Workload } from "@/lib/legalos/ai/workload";
 import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
 import { useCallback, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Sparkles } from "lucide-react";
-import { discoverWorkspace, searchFirmEvidence } from "@/lib/legalos/ai/search.functions";
+import {
+  ArrowUp,
+  Sparkles,
+  ArrowUpRight,
+  CalendarClock,
+  Files,
+  ListChecks,
+  Mail,
+  Search,
+  ShieldCheck,
+  SquarePen,
+} from "lucide-react";
+import {
+  listAttention,
+  discoverWorkspace,
+  searchFirmEvidence,
+} from "@/lib/legalos/ai/search.functions";
 import { discoveryRequest, type Hit } from "@/lib/legalos/ai/discovery";
 import { Button } from "@/components/ui/button";
 import type { GlobalSearchRequest } from "./global-search-context";
@@ -10,6 +26,7 @@ import type { GlobalSearchRequest } from "./global-search-context";
 const Matter = lazy(async () => ({ default: (await import("./matter-search")).MatterSearch }));
 type Evidence = Awaited<ReturnType<typeof searchFirmEvidence>>;
 type Turn = {
+  queue?: Queue;
   question: string;
   filter?: string;
   answer?: string;
@@ -19,14 +36,6 @@ type Turn = {
   failures: string[];
   indexed: boolean;
 };
-type Counts = {
-  overdueTasks: number;
-  newEnquiries: number;
-  unresolvedCourtDates: number;
-  overdueInvoices: number;
-  canViewBilling: boolean;
-};
-
 export default function FirmAssistant({
   firmId,
   legal,
@@ -37,9 +46,10 @@ export default function FirmAssistant({
   firmId: string;
   legal: boolean;
   open: (request: GlobalSearchRequest) => void;
-  counts?: Counts | undefined;
+  counts?: Workload | undefined;
   reviewTask: (title: string) => void;
 }) {
+  const attention = useServerFn(listAttention);
   const discover = useServerFn(discoverWorkspace);
   const evidence = useServerFn(searchFirmEvidence);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -101,7 +111,10 @@ export default function FirmAssistant({
     };
   }, [turns, pending, matter, question, clear]);
   useEffect(() => {
-    log.current?.lastElementChild?.scrollIntoView?.({ block: "nearest" });
+    const area = log.current;
+    const latest = area?.lastElementChild;
+    if (area && latest)
+      area.scrollTop += latest.getBoundingClientRect().top - area.getBoundingClientRect().top;
   }, [turns, pending]);
   const prompt = [refine, question.trim()].filter(Boolean).join(" ");
   async function send() {
@@ -109,30 +122,19 @@ export default function FirmAssistant({
     const task = /^(?:please )?(?:create|add|draft) (?:a )?task(?: to|:)?\s+(.+)$/i
       .exec(prompt)?.[1]
       ?.trim();
-    const metric =
-      /^(?:how many |count )(overdue tasks|new enquiries|unresolved court dates|overdue invoices)(?: (?:are there|do we have))?\??$/i
-        .exec(prompt)?.[1]
-        ?.toLowerCase();
-    if (!refine && (task || metric)) {
-      const totals: Record<string, number | undefined> = {
-        "overdue tasks": counts?.overdueTasks,
-        "new enquiries": counts?.newEnquiries,
-        "unresolved court dates": counts?.unresolvedCourtDates,
-        "overdue invoices": counts?.canViewBilling ? counts.overdueInvoices : undefined,
-      };
-      const value = metric ? totals[metric] : undefined;
+    const intent = refine ? undefined : workloadIntent(prompt, counts, turns.at(-1)?.queue);
+    if (!refine && (task || intent?.answer)) {
       const answer = task
         ? task.length > 200
           ? "Shorten the task title to 200 characters."
           : "Review the title, matter and deadline in Quick add. Nothing has been saved."
-        : value === undefined
-          ? "This total is unavailable in your dashboard."
-          : "Your dashboard shows " + value + " for “" + metric + "”.";
+        : (intent?.answer ?? "Dashboard unavailable.");
       setTurns((old) => [
         ...old.slice(-5),
         {
           question: prompt,
           answer,
+          ...(intent?.queue ? { queue: intent.queue } : {}),
           ...(task && task.length <= 200 ? { task } : {}),
           records: [],
           evidence: [],
@@ -148,10 +150,13 @@ export default function FirmAssistant({
     request.current = controller;
     setPending(prompt);
     setExpired(false);
-    const include = legal && indexed;
+    const queue = intent?.list ? intent.queue : undefined;
+    const include = !queue && legal && indexed;
     const args = { data: { firmId, question: prompt }, signal: controller.signal };
     const [a, b] = await Promise.allSettled([
-      Promise.resolve().then(() => discover(args)),
+      Promise.resolve().then(async (): Promise<Hit[]> =>
+        queue ? attention({ data: { firmId, queue }, signal: controller.signal }) : discover(args),
+      ),
       include ? Promise.resolve().then(() => evidence(args)) : Promise.resolve([]),
     ]);
     if (controller.signal.aborted) return;
@@ -163,7 +168,14 @@ export default function FirmAssistant({
     const excerpts = b.status === "fulfilled" ? b.value : [];
     setTurns((old) => [
       ...old.slice(-5),
-      { question: prompt, records, evidence: excerpts, failures, indexed: include },
+      {
+        question: prompt,
+        records,
+        evidence: excerpts,
+        failures,
+        indexed: include,
+        ...(queue ? { queue } : {}),
+      },
     ]);
     setPending("");
     setQuestion("");
@@ -172,7 +184,7 @@ export default function FirmAssistant({
   }
   if (matter)
     return (
-      <div className="space-y-4">
+      <div className="ask-matter space-y-4">
         <Button variant="outline" onClick={() => setMatter(undefined)}>
           Back to firm search
         </Button>
@@ -186,79 +198,178 @@ export default function FirmAssistant({
       </div>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-3 text-sm">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground">
-          Private search · Clears on close, tab switch or after two minutes of inactivity
+    <div className="ask-body text-sm">
+      <div className="ask-tools">
+        <span title="Search clears when closed, hidden or idle for two minutes">
+          <ShieldCheck size={14} />
+          Private session
         </span>
-        <Button size="sm" variant="outline" onClick={clear}>
+        {turns.length > 0 && (
+          <select
+            aria-label="Jump to question"
+            value=""
+            onChange={(e) => {
+              const article = log.current?.querySelectorAll("article")[Number(e.target.value)];
+              article?.scrollIntoView?.({ block: "start" });
+              article?.focus({ preventScroll: true });
+            }}
+          >
+            <option value="" disabled>
+              Recent questions ({turns.length})
+            </option>
+            {turns.map((turn, i) => (
+              <option key={i} value={i}>
+                {i + 1}. {turn.question.slice(0, 60)}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            clear();
+            input.current?.focus();
+          }}
+        >
+          <SquarePen size={15} />
           New chat
-        </Button>
+        </button>
       </div>
-      <div
-        ref={log}
-        role="log"
-        aria-label="Firm conversation"
-        className="max-h-[46dvh] space-y-5 overflow-y-auto overscroll-contain p-1"
-      >
+      <div ref={log} role="log" aria-label="Firm conversation" className="ask-log space-y-5">
         {!turns.length && !pending && (
-          <div className="rounded-2xl bg-gradient-to-br from-primary/10 to-muted/30 p-5">
-            <Sparkles className="mb-3 text-primary" />
-            <h3 className="text-xl font-semibold">What are you looking for?</h3>
-            <p className="my-2">
-              Search authorised records by name, event or situation.{" "}
-              {legal ? "Select one matter to ask AI for an evidence-based answer." : ""}
+          <div className="ask-welcome">
+            <div className="ask-orbit">
+              <Sparkles size={26} />
+            </div>
+            <h2>How can I help today?</h2>
+            <p>
+              Find records across your firm
+              {legal
+                ? ", then explore the evidence with Matter AI."
+                : " or prepare a task for review."}
             </p>
             {expired && <p role="status">Search cleared for privacy.</p>}
-            {counts && (
-              <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  ["Overdue tasks", counts.overdueTasks],
-                  ["New enquiries", counts.newEnquiries],
-                  ["Court outcomes due", counts.unresolvedCourtDates],
-                  ...(counts.canViewBilling ? [["Overdue invoices", counts.overdueInvoices]] : []),
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-card p-3">
-                    <strong className="block text-lg">{value}</strong>
-                    <span className="text-xs">{label}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
+            <div className="ask-suggestions">
               {[
-                "How many overdue tasks?",
-                "Create a task to ",
-                "Find a hearing for ",
-                "Show emails about ",
-                "Find an invoice for ",
-                ...(legal ? ["Find evidence about "] : []),
-              ].map((example) => (
+                {
+                  icon: Search,
+                  title: "Find a record",
+                  example: "Find a hearing for ",
+                  hint: "Search by client, date or event",
+                },
+                ...(legal
+                  ? [
+                      {
+                        icon: Files,
+                        title: "Explore evidence",
+                        example: "Find evidence about ",
+                        hint: "Look inside indexed documents",
+                      },
+                    ]
+                  : [
+                      {
+                        icon: Mail,
+                        title: "Find correspondence",
+                        example: "Find emails about ",
+                        hint: "Look through recorded communications",
+                      },
+                    ]),
+                {
+                  icon: ListChecks,
+                  title: "Plan a task",
+                  example: "Create a task to ",
+                  hint: "Prepare an editable task for review",
+                },
+                {
+                  icon: CalendarClock,
+                  title: "Check workload",
+                  example: "What needs attention today?",
+                  hint: "Review deadlines and follow-ups",
+                },
+              ].map(({ icon: Icon, title, example, hint }) => (
                 <button
-                  key={example}
-                  className="rounded-full border bg-card px-3 py-2 text-xs hover:border-primary"
+                  key={title}
+                  type="button"
                   onClick={() => {
+                    setIndexed(title === "Explore evidence");
                     setQuestion(example);
                     input.current?.focus();
                   }}
                 >
-                  {example}…
+                  <Icon size={18} />
+                  <span>
+                    <b>{title}</b>
+                    <small>{hint}</small>
+                  </span>
+                  <ArrowUpRight size={14} />
                 </button>
               ))}
             </div>
+            {counts && (
+              <div className="ask-metrics">
+                {[
+                  ["Overdue tasks", counts.overdueTasks],
+                  ["New enquiries", counts.newEnquiries],
+                  ["Unresolved court dates", counts.unresolvedCourtDates],
+                  ...(counts.canViewBilling ? [["Overdue invoices", counts.overdueInvoices]] : []),
+                ].map(([label, value]) => (
+                  <button
+                    type="button"
+                    key={label}
+                    onClick={() => {
+                      setQuestion("How many " + String(label).toLowerCase() + "?");
+                      setIndexed(false);
+                      input.current?.focus();
+                    }}
+                  >
+                    <b>{value}</b>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {turns.map((turn, i) => (
-          <article key={i + turn.question} className="space-y-3 [overflow-wrap:anywhere]">
+          <article
+            tabIndex={-1}
+            key={i + turn.question}
+            className="space-y-3 [overflow-wrap:anywhere]"
+          >
             <p className="ml-auto w-fit max-w-[90%] rounded-2xl bg-primary px-4 py-2 text-primary-foreground">
               {turn.question}
             </p>
+            {turn.records.length === 30 && (
+              <small>Top 30 records shown. Refine the search for closer matches.</small>
+            )}
+            {turn.evidence.length === 12 && (
+              <small>Top 12 excerpts shown. Check original documents for context.</small>
+            )}
             {turn.failures.map((f) => (
               <p key={f} role="alert">
                 {f} unavailable. Check access or retry.
               </p>
             ))}
-            {turn.answer && <p>{turn.answer}</p>}
+            {turn.answer && <p className="whitespace-pre-line leading-7">{turn.answer}</p>}
+            {turn.answer && turn.queue && (
+              <button
+                className="rounded-xl border px-3 py-2 text-sm"
+                disabled={!!pending}
+                onClick={() => {
+                  setRefine("");
+                  setIndexed(false);
+                  setQuestion("Show " + turn.queue);
+                  input.current?.focus();
+                }}
+              >
+                List {turn.queue} ↗
+              </button>
+            )}
+            {!turn.answer && turn.queue && (
+              <p className="text-xs text-muted-foreground">
+                Current {turn.queue} · Up to 30 visible records
+              </p>
+            )}
             {turn.task && <Button onClick={() => reviewTask(turn.task!)}>Review task</Button>}
             {!turn.answer && (
               <p className="font-medium">
@@ -266,7 +377,7 @@ export default function FirmAssistant({
                 {turn.indexed ? " · " + turn.evidence.length + " excerpts" : ""}
               </p>
             )}
-            {!turn.answer && !turn.records.length && !turn.evidence.length && (
+            {!turn.answer && !turn.queue && !turn.records.length && !turn.evidence.length && (
               <p>
                 Try a name, reference or different wording. A missing match does not establish that
                 a record is absent.
@@ -357,7 +468,8 @@ export default function FirmAssistant({
                       onClick={() => open(target)}
                     >
                       <span className="block text-xs text-muted-foreground">
-                        {row.kind} · {row.matter}
+                        {row.kind}
+                        {row.matter ? " · " + row.matter : ""}
                       </span>
                       {row.title}
                     </button>
@@ -380,7 +492,7 @@ export default function FirmAssistant({
                 );
               })}
             <div className="flex flex-wrap gap-2">
-              {!turn.answer && turn.question.length < 495 && (
+              {!turn.answer && !turn.queue && turn.question.length < 495 && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -413,7 +525,7 @@ export default function FirmAssistant({
         {pending && <p role="status">Searching for “{pending}”…</p>}
       </div>
       <form
-        className="rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-1 focus-within:ring-primary"
+        className="ask-composer"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -435,7 +547,11 @@ export default function FirmAssistant({
           disabled={!!pending}
           className="block w-full resize-none bg-transparent outline-none"
           maxLength={500}
-          placeholder={refine ? "Add a name, date or detail…" : "Describe a record or incident…"}
+          placeholder={
+            refine
+              ? "Add a name, date or detail…"
+              : "Ask about a record, describe an incident or create a task…"
+          }
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
@@ -447,17 +563,19 @@ export default function FirmAssistant({
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           {legal && (
-            <label className="flex items-center gap-2 text-xs">
+            <label className="ask-evidence">
               <input
                 type="checkbox"
                 checked={indexed}
                 disabled={!!pending}
                 onChange={(e) => setIndexed(e.target.checked)}
               />
-              Include indexed document text
+              Search inside documents
             </label>
           )}
-          <small>{prompt.length}/500</small>
+          <small className="ml-auto" role="status">
+            {prompt.length > 500 ? "Shorten by " + (prompt.length - 500) : prompt.length + "/500"}
+          </small>
           {pending ? (
             <Button type="button" onClick={cancel}>
               Stop
@@ -465,13 +583,17 @@ export default function FirmAssistant({
           ) : (
             <Button disabled={!question.trim() || prompt.length < 2 || prompt.length > 500}>
               <ArrowUp size={15} />
-              Search
+              {/^(?:please )?(?:create|add|draft) (?:a )?task\b/i.test(question)
+                ? "Prepare"
+                : /^(?:how many |count )/i.test(question)
+                  ? "Ask"
+                  : "Search"}
             </Button>
           )}
         </div>
       </form>
-      <p className="text-xs text-muted-foreground">
-        Ranked matches only · Up to 30 records and 12 excerpts. Firm search cannot modify records.
+      <p className="ask-disclosure">
+        Clears on close, tab switch or 2 minutes idle. Verify matches before relying on them.
       </p>
     </div>
   );

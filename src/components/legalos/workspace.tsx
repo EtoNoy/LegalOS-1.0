@@ -1,3 +1,4 @@
+import {AssistantSurface} from './assistant-surface';
 import { attentionCount } from './attention-count';
 import {RecordDiscovery} from "./record-discovery";
 import { ScheduleZoneContext } from './schedule-zone';
@@ -44,7 +45,8 @@ export function Workspace({ children }: { children: ReactNode }) {
   const signOut = async () => { await queryClient.cancelQueries(); queryClient.clear(); const result = await supabase.auth.signOut(); if (result.error) return; await navigate({ to: '/auth', replace: true }); };
   const pathname = useRouterState({ select: state => state.location.pathname });
   const showSamplePages = pathname === '/sample' || navigation.some(item => item.group === 'preview' && item.path === pathname);
-  const current = navigation.find(item => item.path === pathname)?.title ?? 'Today';
+  const askPage = pathname === '/ask';
+  const current = askPage?'Ask LegalOS':navigation.find(item => item.path === pathname)?.title ?? 'Today';
   const [regularSidebar, setRegularSidebar] = useState(false);
   const [draftSidebar, setDraftSidebar] = useState(true);
   const collapsed = pathname === '/drafting' ? draftSidebar : regularSidebar;
@@ -81,7 +83,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
+      if (event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
           document.querySelector('[aria-modal="true"]')) return;
       event.preventDefault();
       searchInput.current?.select();
@@ -94,6 +96,22 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [proposal,setProposal]=useState<{firm:string;title:string;actor:string}|null>(null);
   useEffect(()=>setProposal(null),[firm?.id,userId,role]);
   const [assistant,setAssistant]=useState(false);
+  function quickAsk(){
+    setSearch('');setMobileOpen(false);
+    if(askPage) document.querySelector<HTMLTextAreaElement>('.ask-shell textarea')?.focus();
+    else setAssistant(true);
+  }
+  useEffect(()=>{
+    function shortcut(event:KeyboardEvent){
+      if(!firm || pathname==='/sample'||event.repeat||!(event.ctrlKey||event.metaKey)||!event.shiftKey||event.key.toLowerCase()!=='k'||document.querySelector('[aria-modal="true"]'))return;
+      event.preventDefault();
+      setSearch('');setMobileOpen(false);
+      if(pathname==='/ask')document.querySelector<HTMLTextAreaElement>('.ask-shell textarea')?.focus();
+      else setAssistant(true);
+    }
+    window.addEventListener('keydown',shortcut);
+    return ()=>window.removeEventListener('keydown',shortcut);
+  },[firm,pathname]);
   const [notifications, setNotifications] = useState(false);
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -205,12 +223,12 @@ export function Workspace({ children }: { children: ReactNode }) {
       <Link to="/" className="firm-brand"><span className="brand-symbol">L</span><div className="brand-copy"><div className="brand-name">LegalOS<span className="attention">.</span></div></div></Link>
       <SidebarFirm />
       <div className="nav-caption">WORKSPACE</div>
-      <nav className="sidebar-nav">{firm && pathname!=='/sample' && <button type="button" title="Ask LegalOS" className="nav-link w-full" onClick={()=>{setSearch('');setMobileOpen(false);setAssistant(true)}}><Sparkles/><span className="nav-title">Ask LegalOS</span></button>}{navigation.filter(item => item.group === 'main' && (item.path !== '/drafting' || role === 'owner' || role === 'solicitor')).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
+      <nav className="sidebar-nav">{firm && pathname!=='/sample' && <Link to="/ask" title="Ask LegalOS" aria-current={askPage?'page':undefined} className={askPage?'nav-link active':'nav-link'}><Sparkles/><span className="nav-title">Ask LegalOS</span></Link>}{navigation.filter(item => item.group === 'main' && (item.path !== '/drafting' || role === 'owner' || role === 'solicitor')).map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       <div className="nav-caption mt-6">MANAGEMENT</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'management').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav>
       {showSamplePages && <><div className="nav-caption mt-6">SAMPLE DATA ONLY</div><nav className="sidebar-nav">{navigation.filter(item => item.group === 'preview').map(item => <Link key={item.path} to={item.path} title={item.title} aria-current={pathname === item.path ? 'page' : undefined} className={`nav-link ${pathname === item.path ? 'active' : ''}`}><item.icon/><span className="nav-title">{item.title}</span></Link>)}</nav></>}
       <div className="sidebar-bottom"><div className="user-profile"><div className="avatar" aria-hidden="true">{(profile?.full_name || profile?.email || "Account").trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "A"}</div><div className="profile-copy"><div className="text-xs">{profile?.full_name || "Account"}</div><small><Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button></small></div></div></div>
     </aside>
-    <div className="main-workspace" inert={mobileOpen}><header className="utility-header"><Button variant="ghost" size="icon" title={narrow ? 'Open navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} ref={navToggle} aria-label="Toggle navigation" aria-controls="firm-navigation" aria-expanded={narrow ? mobileOpen : !collapsed} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input ref={searchInput} aria-keyshortcuts="Control+k Meta+k" onKeyDown={event => { if (event.key === "Escape") { setSearch(""); event.currentTarget.blur(); } }} aria-label="Search LegalOS" placeholder="Search LegalOS…" value={search} onChange={event => setSearch(event.target.value)}/>{!search && <kbd>Ctrl / ⌘ K</kbd>}{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label><QuickAdd key={JSON.stringify([firm?.id,userId,role])} taskDraft={proposal&&proposal.firm===firm?.id&&proposal.actor===userId?proposal.title:''} dismissDraft={()=>setProposal(null)}/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
+    <div className="main-workspace" inert={mobileOpen}><header className="utility-header"><Button variant="ghost" size="icon" title={narrow ? 'Open navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} ref={navToggle} aria-label="Toggle navigation" aria-controls="firm-navigation" aria-expanded={narrow ? mobileOpen : !collapsed} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}</Button><div className="breadcrumb">Workspace<ChevronRight size={10}/><span>{current}</span></div><label className="global-search"><Search size={15}/><input ref={searchInput} aria-keyshortcuts="Control+k Meta+k" onKeyDown={event => { if (event.key === "Escape") { setSearch(""); event.currentTarget.blur(); } }} aria-label="Search LegalOS" placeholder="Search LegalOS…" value={search} onChange={event => setSearch(event.target.value)}/>{!search && <kbd>Ctrl / ⌘ K</kbd>}{search && <Button variant="ghost" size="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></Button>}</label>{firm&&pathname!=='/sample'&&<button type="button" title="Quick ask (Ctrl / ⌘ Shift K)" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Quick ask" className="ask-trigger" onClick={quickAsk}><Sparkles size={16}/><span>Ask</span></button>}<QuickAdd key={JSON.stringify([firm?.id,userId,role])} taskDraft={proposal&&proposal.firm===firm?.id&&proposal.actor===userId?proposal.title:''} dismissDraft={()=>setProposal(null)}/><span className="utility-divider"/><span className="sample-label">{pathname === "/sample" ? "SAMPLE WORKSPACE" : "FIRM WORKSPACE"}</span><Button variant="ghost" size="icon" title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</Button><Button variant="ghost" size="icon" aria-label={notificationCount ? 'Notifications, items require attention' : 'Notifications'} title="Notifications" className="notification-trigger" onClick={() => setNotifications(true)}><Bell size={16}/>{notificationCount > 0 && <span className="notification-badge">{notificationCount > 99 ? '99+' : notificationCount}</span>}</Button></header>
       {query && <div className="search-results">
         <div className="eyebrow">{pathname === '/sample' ? 'Sample workspace results' : 'Firm-wide search'}</div>
         {firm && pathname!=="/sample" && query.length>=2 && <RecordDiscovery includeEvidence={role==='owner'||role==='solicitor'} key={JSON.stringify([firm.id,userId,role,search])} firmId={firm.id} question={search.trim()} open={openSearchDestination}/>}
@@ -219,9 +237,9 @@ export function Workspace({ children }: { children: ReactNode }) {
           {results.length === 0 && <p>No clients or matters match “{search}”.</p>}
         </> : query.length < 2 ? <p>Type at least two characters to search this firm.</p> : query.length>100 ? <p>Use up to 100 characters for quick matches or 500 for expanded search.</p> : query !== settledQuery ? <p role="status">Preparing search…</p> : liveSearch.isPending ? <p role="status">Searching clients, matters, documents and tasks…</p> : liveSearch.error ? <p role="alert">{liveSearch.error.message}</p> : liveSearch.data?.length ? liveSearch.data.map(row => <button type="button" className="search-result" key={`${row.kind}-${row.id}`} onClick={() => openSearchDestination(row)}><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small><span>Open {row.kind.toLowerCase()}</span></button>) : <p>No firm records match “{search}”.</p>}
       </div>}
-      <main className="page-content"><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest, openRecord: openSearchDestination }}>{children}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS"}</span></footer></main>
+      <main className={askPage?"page-content assistant-main":"page-content"}><GlobalSearchContext.Provider value={{ request: searchRequest, clearRequest: clearSearchRequest, openRecord: openSearchDestination }}>{children}    {(assistant||askPage) && firm && pathname!=='/sample' && <AssistantSurface page={askPage} firm={firm.name} close={()=>setAssistant(false)} expand={()=>void navigate({to:'/ask'})}><FirmAssistant key={JSON.stringify([firm.id,userId,role])} firmId={firm.id} legal={role==='owner'||role==='solicitor'} counts={dashboard?{...dashboard.counts,courtDatesAvailable:dashboard.courtDatesAvailable}:undefined} reviewTask={title=>{if(userId){setProposal({firm:firm.id,title,actor:userId});setAssistant(false)}}} open={result=>{setAssistant(false);openSearchDestination(result)}}/></AssistantSurface>}</GlobalSearchContext.Provider><footer className="footer"><span>{firm?.name ?? "LegalOS"} <span className="mx-2">/</span> LegalOS</span><span>{pathname === "/sample" ? "All figures in AUD · Sample data" : "LegalOS"}</span></footer></main>
     </div>
-    {assistant && firm && pathname!=='/sample' && <Modal wide title="Ask LegalOS" onClose={()=>setAssistant(false)}><FirmAssistant key={JSON.stringify([firm.id,userId,role])} firmId={firm.id} legal={role==='owner'||role==='solicitor'} counts={dashboard?.counts} reviewTask={title=>{if(userId){setProposal({firm:firm.id,title,actor:userId});setAssistant(false)}}} open={result=>{setAssistant(false);openSearchDestination(result)}}/></Modal>}
+
     {notifications && <Modal title="Notifications & attention" onClose={() => setNotifications(false)}>
       <div className="notice-band">Live firm attention items · Email, push notifications and automated reminders are not connected.</div>
       {pathname === '/sample' ? <p className="notification-empty">Live attention items are available in a connected firm workspace.</p> : dashboardQuery.isPending ? <p role="status">Loading firm attention items…</p> : dashboardQuery.error ? <div className="notice-band" role="alert">{dashboardQuery.error.message}</div> : dashboard && <div className="notification-centre">

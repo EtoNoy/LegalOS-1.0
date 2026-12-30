@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import FirmAssistant from "./firm-assistant";
-const { discover, evidence, open, review } = vi.hoisted(() => ({
+const { attention, discover, evidence, open, review } = vi.hoisted(() => ({
+  attention: vi.fn(),
   discover: vi.fn(),
   evidence: vi.fn(),
   open: vi.fn(),
@@ -9,6 +10,7 @@ const { discover, evidence, open, review } = vi.hoisted(() => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/legalos/ai/search.functions", () => ({
+  listAttention: attention,
   discoverWorkspace: discover,
   searchFirmEvidence: evidence,
 }));
@@ -165,4 +167,33 @@ it("clears sensitive text after inactivity", () => {
   act(() => vi.advanceTimersByTime(120001));
   expect(screen.getByLabelText("Ask LegalOS")).toHaveValue("");
   expect(screen.getByText("Search cleared for privacy.")).toBeTruthy();
+});
+
+it("follows a count with a live queue without sending it to document search", async () => {
+  setup();
+  attention.mockResolvedValueOnce([{ ...row, title: "Review brief", kind: "Task", tab: "task" }]);
+  ask("How many overdue tasks do we have?");
+  expect(screen.getByText(/dashboard shows 3/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox"));
+  ask("Show them");
+  fireEvent.click(await screen.findByText("Review brief"));
+  expect(attention.mock.calls[0]?.[0].data).toEqual({ firmId: "firm", queue: "overdue tasks" });
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ destination: "tasks", id: "a" }));
+  expect(evidence).not.toHaveBeenCalled();
+  expect(discover).not.toHaveBeenCalled();
+});
+it("selects document scope only for evidence starters", () => {
+  setup();
+  fireEvent.click(screen.getByText("Explore evidence"));
+  expect(screen.getByRole("checkbox")).toBeChecked();
+  fireEvent.click(screen.getByText("Plan a task"));
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByLabelText("Ask LegalOS")).toHaveValue("Create a task to ");
+});
+it("keeps a private brief free of restricted billing figures", () => {
+  setup(false);
+  ask("What needs attention today?");
+  expect(screen.getByText(/Firm attention summary/)).toHaveTextContent("3 · overdue tasks");
+  expect(screen.queryByText(/777/)).toBeNull();
+  expect(discover).not.toHaveBeenCalled();
 });
