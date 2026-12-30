@@ -224,6 +224,11 @@ def audit(db, expected):
     report["missing"] = len(rows)
     report["source_matches_plan"] = (report["planned"] == expected == report["valid"]
                                      and not report["added"])
+    if report["source_matches_plan"]:
+        # One scanner download per file, canary readback, then whole-ledger verification.
+        # First file order can vary after recovery, so budget for the largest canary.
+        report["planned_download_bytes"] = (2 * report["source_bytes"] +
+                                             (report["largest_file_bytes"] if expected > 1 else 0))
     return report
 
 
@@ -454,9 +459,12 @@ def verify(db, expected, factory=API, workers=1, *, canary=False):
         return {"verified": filed, "bytes": total}
 
 
-def transfer(db, expected, factory=API, wait=time.sleep):
+def transfer(db, expected, factory=API, wait=time.sleep, *, max_source_bytes=None):
     """Drain one canary, then batches of 100. Caller holds the ledger lock."""
-    require(audit(db, expected)["source_matches_plan"])
+    report = audit(db, expected)
+    require(report["source_matches_plan"])
+    if max_source_bytes is not None:
+        require(max_source_bytes > 0 and report["source_bytes"] <= max_source_bytes)
     require(not os.getenv("INTAKE_SERVICE_FILE"))
     stalled = 0
     last = None
@@ -494,7 +502,10 @@ def main():
     parser.add_argument("--limit",type=int,default=100)
     parser.add_argument("--expected", type=int)
     parser.add_argument("--workers", type=int, choices=range(1, 5))
+    parser.add_argument("--max-source-bytes", type=int,
+                        help="Reject a transfer before network access if total planned source bytes exceed this ceiling")
     args = parser.parse_args()
+    require(args.max_source_bytes is None or args.action == "transfer")
     require(args.workers is None or args.action == "verify")
     if args.action == "check-scanner":
         require(args.socket and os.path.isabs(args.socket))
@@ -529,7 +540,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action == "transfer":
                 require(args.expected is not None and args.limit == 100)
-                print(json.dumps(transfer(db, args.expected)))
+                print(json.dumps(transfer(db, args.expected, max_source_bytes=args.max_source_bytes)))
                 return
             if args.action == "audit":
                 require(args.expected is not None)

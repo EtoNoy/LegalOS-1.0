@@ -55,3 +55,14 @@ class Transfer(TestCase):
         with self.assertRaises(ValueError):
             self.run_transfer(block)
         self.assertEqual(len(self.api.objects), 1)
+
+    def test_budget_counts_downloads_and_fails_before_connecting(self):
+        report = managed.audit(self.db, 102)
+        self.assertEqual(report["planned_download_bytes"], 205 * len(b'example'))
+        def no_connection(_):
+            self.fail('Over-budget plan must not make any API calls')
+        with self.assertRaises(ValueError):
+            managed.transfer(self.db, 102, no_connection, max_source_bytes=report['source_bytes'] - 1)
+        result = managed.transfer(self.db, 102, lambda _: self.api, self.drain,
+                                  max_source_bytes=report['source_bytes'])
+        self.assertEqual(result['verified'], 102)

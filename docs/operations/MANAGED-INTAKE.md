@@ -86,3 +86,15 @@ python3 -B scripts/intake/managed.py transfer --db "$LEDGER" --expected "$EXPECT
 The command locks and audits the ledger. On a fresh plan it uploads one file, waits for the independent scanner, finalises it and verifies its downloaded bytes before admitting batches of up to 100. It waits for each batch to clear and verifies the whole ledger on completion. With a previously started ledger it handles waiting rows first. Ten checks without filing progress stop the run. For an expired session refresh the uploader file and rerun the same command. For a retry state review the ledger and use the original controlled run procedure after fixing the fault. Investigate blocked files and checksum failures. Never use a fresh ledger to retry an uncertain upload. The command does not release pending browser uploads.
 
 The installed-daemon drill uses this same batch loop with simulated Storage and a real ClamAV socket. It also repeats readback with four workers. The drill does not test network performance, database policies or live credentials.
+
+## Estimating a transfer before connecting
+
+Run the local audit first. For an intact plan, source_bytes is the sum of file sizes and planned_download_bytes allows for one scanner download, one verification download and an extra canary readback for a multi-file batch. It budgets the largest file for the canary. Neither number includes retries, provider traffic, database requests, later downloads, OCR, indexing, copies or backups. A 15,000-file import averaging 1 MB is about 15 GB stored and 30 GB downloaded on the first pass. Check existing project usage and the billing dashboard.
+
+Use the following form to refuse a plan over a chosen source size before making network requests. The example ceiling is one decimal GB. This is a source-size limit, not a spending cap.
+
+```sh
+python3 -B scripts/intake/managed.py transfer --db "$LEDGER" --expected "$EXPECTED" --max-source-bytes 1000000000
+```
+
+The scanner should stay on for automatic processing. The uploader can be a separate existing trusted Linux computer, online only during bulk transfer and verification. Start with a one-file synthetic ledger. Keep service credentials off the uploader, website and developer chat. Confirm current pricing, region and spending controls before starting a larger batch.
