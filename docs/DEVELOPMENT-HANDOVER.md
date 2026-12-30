@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 30 December 2026 — Continuous intake and Ask LegalOS
+
+Code 1a7d001 adds the scanner worker, Linux service template, transfer command, drills and intake tests. Follow [managed intake](operations/MANAGED-INTAKE.md) on separate scanner and uploader hosts. The hosted aggregate check returned one enrolled synthetic firm, zero versions and no verdicts. No credentials for those hosts were provisioned, no production uploads attempted, no migration or policy changes. Keep quarantine on.
+
+Code 732a352 adds firm-assistant and sidebar entry, scoped question handoff to matter-search and editable Quick Add task proposals. Firm search keeps six turns in memory with explicit refinements. The browser clears them when closed, hidden or idle. Record discovery and optional indexed text retrieval run independently. No firm-wide provider prompt or automatic writes. Scoped Matter AI follows existing access, saved conversation and generation controls. Review task titles manually, including dates and names. They are not resolved into fields automatically.
+
+Checks passed locally for 1,196 web tests, 31 intake tests, TypeScript, lint, build and target assertion. The isolated marker test caught both controls. With fresh official ClamAV definitions and simulated Storage, the bounded transfer drill verified 15,000 tiny text files totalling 453,890 bytes in 46.98 seconds including serial and four-worker readback. This is not hosted throughput. The service passed unit file verification but was not installed. Release26 served the updated bundle on private Cloud port 3000. Public deployment and signed-in multi-role testing remain open. Check GitHub Actions on the final documentation commit.
+
+Next run a hosted one-file canary on isolated hosts, verify blocked and clean outcomes, then scaled transfer and restore. Exercise restricted members, firm switches, ambiguous queries, provider citations and task approval on signed-in sessions. External integration credentials and a separate production environment remain outstanding.
+
 ## 30 December 2026 — Settings and notifications
 
 Code 5f8b67b changes the Settings route, firm settings and configuration forms, intake error handling, workspace bell, firm server functions, styles and regression tests. The settings directory hides owner tools for ordinary members. Search recognises field labels, and configuration editors protect edits from query refreshes. The bell uses saved category preferences. Its document count includes visible records created in the previous 24 hours, fetched only when opened. No database migration or hosted configuration change.

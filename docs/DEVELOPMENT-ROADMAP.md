@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 30 December 2026 — Intake and universal assistant
+
+- Implemented supervised polling and a resumable transfer with first-file verification and bounded batches. Completed the local 15,000-file drill with official signatures. Separate hosted worker and uploader provisioning, hosted canary, large mixed-file testing and off-site recovery remain open.
+- Ask LegalOS now offers authorised record discovery, optional legal document excerpts, result filters, refinement, selected-matter analysis and a task draft for human review. Four dashboard count questions use dashboard data. Generative analysis remains matter-scoped.
+- Next expand retrieval coverage and measure recall on ambiguous cases, then add audited multi-step action approvals with idempotent execution. Keep external sends, financial changes and permission changes outside automatic execution. Verify live role isolation before expanding rollout.
+
 ## Settings — 30 December 2026
 
 Delivered role-aware navigation, direct search for configuration fields, responsive membership controls, retry and discard, conflict review on refresh, searchable change logs and preference-aware in-app notifications.
