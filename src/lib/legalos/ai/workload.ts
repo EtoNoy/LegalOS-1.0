@@ -47,7 +47,7 @@ export function workloadIntent(
     "matters without a next action": counts?.mattersWithoutNextAction,
   };
   if (
-    /^(?:daily brief|brief me|what needs attention(?: today)?|show (?:my |the )?workload)$/.test(
+    /^(?:daily brief(?:ing)?|morning brief(?:ing)?|brief me|what needs attention(?: today)?|show (?:my |the )?workload)$/.test(
       query,
     )
   ) {
@@ -57,6 +57,8 @@ export function workloadIntent(
       "overdue tasks",
       "tasks due later today",
       "stale enquiries",
+      "new enquiries",
+      "matters awaiting clients",
       "matters without a next action",
       "overdue invoices",
     ];

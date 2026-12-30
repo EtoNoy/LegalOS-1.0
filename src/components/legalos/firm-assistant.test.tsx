@@ -262,3 +262,47 @@ it("searches history with a literal term and hides superseded results", async ()
   await screen.findByText("No matching conversations.");
   expect(archive.mock.calls[1]?.[0].data.term).toBe("100%");
 });
+
+it("automatically ranks daily flags and opens the authorised queue", async () => {
+  attention.mockResolvedValueOnce([{ ...row, title: "Review file", kind: "Task", tab: "task" }]);
+  setup(false);
+  const brief = screen.getByLabelText("Daily briefing");
+  expect(brief).toHaveTextContent(/Confirm court outcomes.*Triage overdue tasks/);
+  expect(brief).not.toHaveTextContent("777");
+  fireEvent.click(screen.getByLabelText("Show overdue tasks"));
+  expect(await screen.findByText("Review file")).toBeVisible();
+  expect(attention.mock.calls[0]?.[0].data.queue).toBe("overdue tasks");
+  expect(discover).not.toHaveBeenCalled();
+});
+it("asks for a matter choice when a checklist follow-up is ambiguous", async () => {
+  discover.mockResolvedValueOnce(
+    ["First", "Second"].map((title) => ({
+      ...row,
+      title,
+      target: title,
+      kind: "Matter",
+      tab: "overview",
+    })),
+  );
+  setup();
+  ask("Find hearing");
+  await screen.findByText("First");
+  ask("Create an action plan");
+  expect(screen.getByText(/Several matters match/)).toBeVisible();
+  expect(discover).toHaveBeenCalledTimes(1);
+  expect(review).not.toHaveBeenCalled();
+});
+it("resolves saved queue follow-ups without replaying a search until requested", async () => {
+  archive.mockResolvedValue({
+    rows: [{ ...entry, questions: ["Count overdue tasks", "Show them"] }],
+    more: false,
+  });
+  attention.mockResolvedValue([]);
+  setup();
+  fireEvent.click(screen.getByText("History"));
+  fireEvent.click(await screen.findByText("Restore questions"));
+  expect(attention).not.toHaveBeenCalled();
+  ask("Show them");
+  await screen.findByText(/Current overdue tasks/);
+  expect(attention.mock.calls[0]?.[0].data.queue).toBe("overdue tasks");
+});

@@ -46,6 +46,7 @@ try {
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ask-history.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("ask-actions.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("intake.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("browser-quarantine.sql", import.meta.url), "utf8"));
@@ -167,6 +168,7 @@ try {
       { title: "File", due_at: "2027-02-02T12:00:00Z" },
     ];
     await revokeDuring(batch, [JSON.stringify(checklist)]);
+    await revokeDuring(`select public.decide_ask_plan(${ids},gen_random_uuid(),true,$1::jsonb)`, [JSON.stringify(checklist)]);
     await assert.rejects(
       second.query(batch, [JSON.stringify([...checklist, { title: "" }])]),
       /title and due date/,

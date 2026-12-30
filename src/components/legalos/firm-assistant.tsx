@@ -1,3 +1,4 @@
+import { DayBrief } from "./day-brief";
 import { EvidenceReview } from "./firm-review";
 import { workloadIntent, type Queue, type Workload } from "@/lib/legalos/ai/workload";
 import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
@@ -24,6 +25,7 @@ import { discoveryRequest, type Hit } from "@/lib/legalos/ai/discovery";
 import { Button } from "@/components/ui/button";
 import type { GlobalSearchRequest } from "./global-search-context";
 
+const Plan = lazy(() => import("./action-plan"));
 const AskHistory = lazy(async () => ({ default: (await import("./ask-history")).AskHistory }));
 const Matter = lazy(async () => ({ default: (await import("./matter-search")).MatterSearch }));
 type Evidence = Awaited<ReturnType<typeof searchFirmEvidence>>;
@@ -43,12 +45,16 @@ export default function FirmAssistant({
   firmId,
   legal,
   open,
+  zone = "Australia/Sydney",
+  updated = Date.now(),
   counts,
   reviewTask,
 }: {
   firmId: string;
   legal: boolean;
   open: (request: GlobalSearchRequest) => void;
+  zone?: string;
+  updated?: number;
   counts?: Workload | undefined;
   reviewTask: (title: string) => void;
 }) {
@@ -61,6 +67,7 @@ export default function FirmAssistant({
   const [indexed, setIndexed] = useState(false);
   const [refine, setRefine] = useState("");
   const [history, setHistory] = useState(false);
+  const [plan, setPlan] = useState<{ id: string; name: string; prompt: string }>();
   const [matter, setMatter] = useState<{
     id: string;
     name: string;
@@ -83,6 +90,7 @@ export default function FirmAssistant({
     setRefine("");
     setQuestion("");
     setHistory(false);
+    setPlan(undefined);
     setMatter(undefined);
     setExpired(false);
   }, [cancel]);
@@ -119,7 +127,7 @@ export default function FirmAssistant({
       clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
     };
-  }, [turns, pending, matter, question, history, clear]);
+  }, [turns, pending, plan, matter, question, history, clear]);
   useEffect(() => {
     const area = log.current;
     const latest = area?.lastElementChild;
@@ -127,8 +135,55 @@ export default function FirmAssistant({
       area.scrollTop += latest.getBoundingClientRect().top - area.getBoundingClientRect().top;
   }, [turns, pending]);
   const prompt = [refine, question.trim()].filter(Boolean).join(" ");
-  async function send() {
-    if (request.current || !question.trim() || prompt.length < 2 || prompt.length > 500) return;
+  async function send(promptOverride?: string) {
+    const prompt = promptOverride ?? [refine, question.trim()].filter(Boolean).join(" ");
+    if (
+      request.current ||
+      (!promptOverride && !question.trim()) ||
+      prompt.length < 2 ||
+      prompt.length > 500
+    )
+      return;
+    const previous = turns.at(-1);
+    if (
+      legal &&
+      !refine &&
+      /^(?:please )?(?:(?:make|draft|create|prepare|suggest|build) (?:me )?(?:an? )?)?(?:action plan|checklist|next steps|plan actions)(?: for (?:this|that)(?: matter)?)?[?.!]*$/i.test(
+        prompt,
+      )
+    ) {
+      const choices = new Map<string, string>();
+      for (const row of previous?.records ?? []) {
+        const target = discoveryRequest(row);
+        if (target.destination === "matters" && (!previous?.scope || previous.scope === target.id))
+          choices.set(target.id, row.matter || row.title);
+      }
+      for (const hit of previous?.evidence ?? []) {
+        if (!previous?.scope || previous.scope === hit.matter_id)
+          choices.set(hit.matter_id, hit.matter);
+      }
+      if (choices.size === 1) {
+        const [id, name] = [...choices][0]!;
+        setPlan({ id, name, prompt: previous!.question });
+        setQuestion("");
+      } else {
+        setTurns((old) => [
+          ...old.slice(-5),
+          {
+            question: prompt,
+            answer: choices.size
+              ? "Several matters match. Choose Plan actions beside the intended result above."
+              : "Find a matter first, then choose Plan actions beside its name.",
+            records: [],
+            evidence: [],
+            failures: [],
+            indexed: false,
+          },
+        ]);
+        setQuestion("");
+      }
+      return;
+    }
     const task = /^(?:please )?(?:create|add|draft) (?:a )?task(?: to|:)?\s+(.+)$/i
       .exec(prompt)?.[1]
       ?.trim();
@@ -192,6 +247,20 @@ export default function FirmAssistant({
     setRefine("");
     requestAnimationFrame(() => input.current?.focus());
   }
+  if (plan && legal)
+    return (
+      <Suspense fallback={<p>Opening plan…</p>}>
+        <Plan
+          key={plan.id + zone}
+          firmId={firmId}
+          matterId={plan.id}
+          name={plan.name}
+          prompt={plan.prompt}
+          zone={zone}
+          back={() => setPlan(undefined)}
+        />
+      </Suspense>
+    );
   if (history)
     return (
       <Suspense fallback={<p role="status">Opening history…</p>}>
@@ -216,15 +285,20 @@ export default function FirmAssistant({
             )
               return;
             clear();
+            let queue: Queue | undefined;
             setTurns(
-              prompts.map((q) => ({
-                question: q,
-                answer: "Saved question · Edit and run again for current results.",
-                failures: [],
-                records: [],
-                evidence: [],
-                indexed: false,
-              })),
+              prompts.map((q) => {
+                queue = workloadIntent(q, counts, queue)?.queue;
+                return {
+                  ...(queue ? { queue } : {}),
+                  question: q,
+                  answer: "Saved question · Edit and run again for current results.",
+                  failures: [],
+                  records: [],
+                  evidence: [],
+                  indexed: false,
+                };
+              }),
             );
             setQuestion(prompts.at(-1) ?? "");
             requestAnimationFrame(() => input.current?.focus());
@@ -309,6 +383,17 @@ export default function FirmAssistant({
                 : " or prepare a task for review."}
             </p>
             {expired && <p role="status">Search cleared for privacy.</p>}
+            {counts && (
+              <DayBrief
+                counts={counts}
+                zone={zone}
+                updated={updated}
+                show={(queue) => {
+                  if (!question.trim() || window.confirm("Replace your draft with this queue?"))
+                    void send("Show " + queue);
+                }}
+              />
+            )}
             <div className="ask-suggestions">
               {[
                 {
@@ -365,29 +450,6 @@ export default function FirmAssistant({
                 </button>
               ))}
             </div>
-            {counts && (
-              <div className="ask-metrics">
-                {[
-                  ["Overdue tasks", counts.overdueTasks],
-                  ["New enquiries", counts.newEnquiries],
-                  ["Unresolved court dates", counts.unresolvedCourtDates],
-                  ...(counts.canViewBilling ? [["Overdue invoices", counts.overdueInvoices]] : []),
-                ].map(([label, value]) => (
-                  <button
-                    type="button"
-                    key={label}
-                    onClick={() => {
-                      setQuestion("How many " + String(label).toLowerCase() + "?");
-                      setIndexed(false);
-                      input.current?.focus();
-                    }}
-                  >
-                    <b>{value}</b>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         )}
         {turns.map((turn, i) => (
@@ -533,6 +595,15 @@ export default function FirmAssistant({
                         >
                           Ask Matter AI
                         </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setPlan({ id: hit.matter_id, name: hit.matter, prompt: turn.question })
+                          }
+                        >
+                          Plan actions
+                        </Button>
                       </div>
                     </div>
                   ),
@@ -556,6 +627,21 @@ export default function FirmAssistant({
                       </span>
                       {row.title}
                     </button>
+                    {legal && target.destination === "matters" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setPlan({
+                            id: target.id,
+                            name: row.matter || row.title,
+                            prompt: turn.question,
+                          })
+                        }
+                      >
+                        Plan actions
+                      </Button>
+                    )}
                     {legal && target.destination === "matters" && (
                       <Button
                         variant="outline"

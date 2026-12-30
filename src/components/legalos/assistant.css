@@ -3,8 +3,7 @@
 .ask-bar button,
 .ask-tools button,
 .ask-tools span,
-.ask-evidence,
-.ask-metrics button {
+.ask-evidence {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -26,8 +25,7 @@
 }
 .ask-trigger:hover,
 .ask-bar button:hover,
-.ask-tools button:hover,
-.ask-metrics button:hover {
+.ask-tools button:hover {
   background: var(--accent);
   color: var(--foreground);
 }
@@ -90,8 +88,7 @@ body:has(.ask-popup[open]) {
 }
 .ask-bar p,
 .ask-tools,
-.ask-disclosure,
-.ask-metrics {
+.ask-disclosure {
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -225,18 +222,6 @@ body:has(.ask-popup[open]) {
   color: var(--muted-foreground);
   margin-top: 2px;
 }
-.ask-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.ask-metrics button {
-  padding: 7px;
-  border-radius: 9px;
-}
-.ask-metrics b {
-  color: var(--foreground);
-}
 .ask-composer {
   padding: 15px;
   border: 1px solid var(--line);
@@ -306,6 +291,10 @@ body:has(.ask-popup[open]) {
   }
 }
 @container (max-width:550px) {
+  .ask-welcome:has([aria-label="Daily briefing"]) .ask-orbit,
+  .ask-welcome:has([aria-label="Daily briefing"]) > p:not([role]) {
+    display: none;
+  }
   .ask-bar {
     padding: 9px 12px;
   }
