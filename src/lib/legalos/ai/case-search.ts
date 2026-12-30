@@ -131,7 +131,8 @@ export async function caseSearch(
     }),
   );
   const missing = focus.pages.filter((_, i) => !groups[i]?.length);
-  const selected = new Map<string, Passage>();
+  const pool = new Map<string, Passage>();
+  const leaders = new Set<string>();
   const revisions = new Map<string, string>();
   // Interleave independent searches so a frequent term cannot crowd out the second account.
   for (let rank = 0; rank < 8; rank++)
@@ -147,13 +148,56 @@ export async function caseSearch(
         throw Error("Evidence changed");
       revisions.set(documentId, revision);
       const key = JSON.stringify([documentId, chunkId]);
-      if (selected.size < 12 && !selected.has(key))
-        selected.set(key, {
-          ...hit,
-          source: { ...hit.source, sourceId: "S" + (selected.size + 1) },
-        });
+      const prior = pool.get(key);
+      if (
+        prior &&
+        (prior.content !== hit.content ||
+          prior.source.pageStart !== hit.source.pageStart ||
+          prior.matterId !== hit.matterId ||
+          prior.firmId !== hit.firmId)
+      )
+        throw Error("Evidence changed");
+      if (!prior) pool.set(key, hit);
+      if (rank === 0) leaders.add(key);
     }
+  // Preserve each query's strongest match. Allocate remaining slots to new
+  // documents, then unseen physical pages, then remaining chunks in rank order.
+  const selected = new Map<string, Passage>();
+  const docs = new Set<string>();
+  const pages = new Set<string>();
+  const contexts = new Map<string, Set<string>>();
+  for (const [i, hits] of groups.entries()) {
+    for (const h of hits) {
+      const key = JSON.stringify([h.source.documentId, h.source.chunkId]);
+      const passes = contexts.get(key) ?? new Set<string>();
+      passes.add(terms[i]!);
+      contexts.set(key, passes);
+    }
+  }
+  for (const stage of ["leader", "document", "page", "remaining"]) {
+    for (const [key, hit] of pool) {
+      if (selected.size >= 12 || selected.has(key)) continue;
+      const { documentId, pageStart } = hit.source;
+      const page = JSON.stringify([documentId, pageStart]);
+      if (stage === "leader" && !leaders.has(key)) continue;
+      if (stage === "document" && docs.has(documentId)) continue;
+      if (stage === "page" && (pageStart === null || pages.has(page))) continue;
+      docs.add(documentId);
+      if (pageStart !== null) pages.add(page);
+      selected.set(key, { ...hit, source: { ...hit.source, sourceId: "S" + (selected.size + 1) } });
+    }
+  }
+  const breakdown = terms.map((term) => ({
+    term,
+    refs: [...selected]
+      .filter(([key]) => contexts.get(key)?.has(term))
+      .map(([, hit]) => hit.source.sourceId),
+  }));
   return {
+    breakdown,
+    candidates: pool.size,
+    documents: docs.size,
+    physicalPages: pages.size,
     passages: [...selected.values()],
     focus: focus.pages,
     unresolved: focus.unresolved,

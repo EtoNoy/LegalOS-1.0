@@ -37,3 +37,12 @@ it("bounds the number of actor buckets retained by one process", () => {
   // A later request prunes expired entries before admitting a new actor.
   expect(() => takeGenerationSlot("next-actor", now + 60_001)).not.toThrow();
 });
+it("requires explicit opt-in for structured local findings", () => {
+  vi.stubEnv("LEGALOS_AI_PROVIDER", "loopback");
+  vi.stubEnv("LEGALOS_CHAT_TOKEN", "x".repeat(32));
+  vi.stubEnv("LEGALOS_AI_APPROVED_MODEL", "local");
+  vi.stubEnv("LEGALOS_AI_STRUCTURED", "0");
+  expect(configuredGateway()?.structured).toBe(false);
+  vi.stubEnv("LEGALOS_AI_STRUCTURED", "1");
+  expect(configuredGateway()?.structured).toBe(true);
+});

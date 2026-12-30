@@ -60,6 +60,7 @@ const client = createClient<Database>("https://test.invalid", "synthetic", {
       if (path.endsWith("/ai_coverage"))
         return Response.json({ ready: 2, total: 2, pending: 0, failed: 0 });
       if (path.endsWith("/matter-index")) return Response.json(docs);
+      if (path.endsWith("/consume_matter_ai_generation_slot")) return Response.json(true);
       if (path.endsWith("/record_matter_ai_access")) {
         phases.push(JSON.parse(String(options?.body))._phase);
         return Response.json(randomUUID());

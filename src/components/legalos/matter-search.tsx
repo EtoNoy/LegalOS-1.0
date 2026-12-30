@@ -417,6 +417,10 @@ function MatterSearchSession({ firmId, matterId, initialThread, initialQuestion=
                 {result.searchPlan.passes} {result.searchPlan.passes === 1 ? "search" : "searches"}{" "}
                 · {result.passages.length} excerpts
               </strong>
+              <p>Selected from {result.searchPlan.candidates} distinct retrieved excerpts · {result.searchPlan.documents} documents · {result.searchPlan.physicalPages} identified pages. Search results are a sample.</p>
+              <details><summary className="cursor-pointer">How these sources were found</summary>
+                {result.searchPlan.breakdown?.map(({term,refs})=><p key={term} className="break-words py-1">{term} · {refs.length?refs.map(ref=><a className="mr-2 underline" key={ref} href={"#matter-source-"+ref}>{ref}</a>):"No selected evidence"}</p>)}
+              </details>
               {!!result.searchPlan.pages.length && (
                 <p>
                   Physical PDF pages {result.searchPlan.pages.join(", ")} across this matter. Check

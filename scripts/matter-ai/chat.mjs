@@ -23,7 +23,26 @@ const grammar = await llama.createGrammarForJsonSchema({
       type: "array",
       minItems: 1,
       maxItems: 8,
-      items: { enum: Array.from({ length: 8 }, (_, i) => "S" + (i + 1)) },
+      items: { enum: Array.from({ length: 12 }, (_, i) => "S" + (i + 1)) },
+    },
+  },
+});
+const findingGrammar = await llama.createGrammarForJsonSchema({
+  type: "object",
+  properties: {
+    findings: {
+      type: "array",
+      minItems: 1,
+      maxItems: 4,
+      items: {
+        type: "object",
+        properties: {
+          kind: { enum: ["record", "check", "inference"] },
+          sourceId: { enum: Array.from({ length: 12 }, (_, i) => "S" + (i + 1)) },
+          quote: { type: "string" },
+          statement: { type: "string" },
+        },
+      },
     },
   },
 });
@@ -55,6 +74,9 @@ createServer(async (req, res) => {
     }
     const data = JSON.parse(body);
     const [system, user] = data.messages;
+    const structured =
+      data.response_format?.type === "json_schema" &&
+      data.response_format.json_schema?.name === "matter_findings";
     const drafting = system.content.startsWith("You assist an Australian solicitor.");
     if (data.model !== name || system.role !== "system" || user.role !== "user") throw Error();
     const size = model.tokenize(system.content).length + model.tokenize(user.content).length;
@@ -63,15 +85,18 @@ createServer(async (req, res) => {
     context = await model.createContext({ contextSize: 8192, threads: 2 });
     const chat = new LlamaChatSession({
       contextSequence: context.getSequence(),
-      systemPrompt: drafting
-        ? system.content
-        : system.content +
-          " Write at most three short sentences. Use source identifiers such as S1.",
+      systemPrompt: structured
+        ? system.content +
+          " Copy a short exact quote from the content of each relevant source. Use short statements. Never put source IDs into statements."
+        : drafting
+          ? system.content
+          : system.content +
+            " Write at most three short sentences. Use source identifiers such as S1.",
     });
     const { responseText: content, stopReason } = await chat.promptWithMeta(user.content, {
-      grammar: drafting ? draftGrammar : grammar,
+      grammar: structured ? findingGrammar : drafting ? draftGrammar : grammar,
       temperature: 0,
-      maxTokens: 320,
+      maxTokens: structured ? 480 : 320,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(70000)]),
     });
     if (stopReason === "maxTokens" || stopReason === "abort") throw Error();

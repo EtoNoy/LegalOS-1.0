@@ -99,7 +99,40 @@ export async function brief(client: Client, actor: string, input: Scope, signal:
       },
       signal,
     );
-    const excerpts = result.passages.slice(0, 4);
+    // Keep both sides of a detected discrepancy visible before filling the
+    // remaining slots. Re-number citations after the operational records.
+    const conflicts = (result.comparisons ?? []).filter((c) => c.conflict);
+    const ordered = new Set<(typeof result.passages)[number]>();
+    for (const c of conflicts) {
+      const values = new Set<string>();
+      for (const e of c.entries) {
+        const hit = result.passages.find((p) => p.source.sourceId === e.sourceId);
+        if (hit && !values.has(e.value)) {
+          ordered.add(hit);
+          values.add(e.value);
+        }
+      }
+    }
+    const excerpts = [...new Set([...ordered, ...result.passages])].slice(0, 4);
+    const discrepancies = conflicts.map((c) => {
+      const entries = c.entries.flatMap((e) => {
+        const index = excerpts.findIndex((p) => p.source.sourceId === e.sourceId);
+        return index < 0 ? [] : [{ ref: "S" + (data.records.length + index + 1), value: e.value }];
+      });
+      return {
+        text:
+          "Conflicting " +
+          c.kind +
+          " · " +
+          c.label +
+          " · " +
+          (new Set(entries.map((e) => e.value)).size > 1
+            ? entries.map((e) => e.ref + " " + e.value).join(" / ")
+            : "Review additional accounts in Matter AI"),
+        refs: [...new Set(entries.map((e) => e.ref))],
+        action: "Reconcile conflicting " + c.kind + " against the original records",
+      };
+    });
     const versions = [
       ...new Set(
         excerpts.flatMap((p) => (p.source.documentVersionId ? [p.source.documentVersionId] : [])),
@@ -162,6 +195,7 @@ export async function brief(client: Client, actor: string, input: Scope, signal:
     return {
       ...data,
       flags: [
+        ...discrepancies,
         ...data.flags,
         ...(result.hasOCR
           ? []

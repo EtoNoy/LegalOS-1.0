@@ -160,3 +160,29 @@ it("fails before any provider request on generation quota denial", async () => {
   await expect(run(first.digest)).rejects.toThrow("Rate limited");
   expect(send).not.toHaveBeenCalled();
 });
+it("brings a low-ranked conflicting register into the briefing and renumbers both citations", async () => {
+  const { run, doc } = setup();
+  retrieve.mockResolvedValue({
+    ...doc,
+    enabled: false,
+    passages: Array.from({ length: 6 }, (_, i) => ({
+      content: i === 5 ? "Register" : "Account",
+      source: { ...doc.passages[0]!.source, sourceId: "S" + (i + 1) },
+    })),
+    comparisons: [
+      {
+        kind: "interview times",
+        label: "12 May",
+        conflict: true,
+        entries: [
+          { sourceId: "S1", value: "09:00" },
+          { sourceId: "S6", value: "09:45" },
+        ],
+      },
+    ],
+  });
+  const result = await run();
+  expect(result.flags[0]?.refs).toEqual(["S2", "S3"]);
+  expect(result.sources[2]?.content).toBe("Register");
+  expect(result.enabled).toBe(false);
+});

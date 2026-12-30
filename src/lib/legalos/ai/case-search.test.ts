@@ -33,7 +33,7 @@ it("balances separate references, deduplicates and detects concurrent reindexing
   const result = await caseSearch(question, question, [], async (term) =>
     Array.from({ length: 8 }, (_, n) => ({
       ...hit,
-      content: term,
+      content: n === 1 ? "shared" : term,
       source: { ...hit.source, chunkId: "g/" + (n === 1 ? "shared" : term + n) },
     })),
   );
@@ -117,3 +117,58 @@ it.each([
     expect(plan).toMatchObject({ targeted: true, unresolved: true, passes: 0, passages: [] });
   },
 );
+it("preserves a late conflicting account across an 8000-page evidence pool", async () => {
+  const pages = Array.from({ length: 8000 }, (_, i) => ({
+    firmId: "f",
+    matterId: "m",
+    content:
+      i === 7999
+        ? "The interview began at 09:45 on 12 May."
+        : "The interview began at 09:00 on 12 May.",
+    source: {
+      sourceId: "S1",
+      documentId: i === 7999 ? "register" : "bundle",
+      documentVersionId: "v",
+      chunkId: "g/" + i,
+      documentName: "File",
+      pageStart: i + 1,
+      pageEnd: i + 1,
+      heading: null,
+    },
+  }));
+  let pass = 0;
+  const result = await caseSearch("Summarise this case", "summary", [], async () => {
+    const first = pass++ * 8;
+    return [...pages.slice(first, first + 7), pages[7999]!];
+  });
+  expect(result.passages).toHaveLength(12);
+  expect(result.candidates).toBe(29);
+  expect(result.documents).toBe(2);
+  expect(result.passages[4]?.source.pageStart).toBe(8000);
+  expect(result.breakdown.every((x) => x.refs.includes("S5"))).toBe(true);
+  const { analyseSources } = await import("./comparison");
+  expect(analyseSources(result.passages).comparisons.some((c) => c.conflict)).toBe(true);
+});
+it("rejects two bodies claiming the same indexed chunk", async () => {
+  const hit = rank(
+    [
+      {
+        file: {
+          firmId: "f",
+          matterId: "m",
+          documentId: "d",
+          versionId: "v",
+          name: "case.txt",
+          filename: "case.txt",
+        },
+        lines: ["Witness evidence"],
+      },
+    ],
+    "witness",
+  )[0]!;
+  await expect(
+    caseSearch("Compare witness and evidence", "witness", [], async (term) => [
+      { ...hit, content: term },
+    ]),
+  ).rejects.toThrow("Evidence changed");
+});

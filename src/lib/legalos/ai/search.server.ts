@@ -390,6 +390,10 @@ export async function search(client: Client, userId: string, input: Request, sig
               unresolved: review.unresolved,
               overflow: review.overflow,
               passes: review.passes,
+              breakdown: review.breakdown,
+              candidates: review.candidates,
+              documents: review.documents,
+              physicalPages: review.physicalPages,
             }
           : null,
       local: !!local,

@@ -30,7 +30,8 @@ export function configuredGateway() {
   if (!key || !model || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)) return null;
   if (id === "loopback" && key.length < 32) return null;
   const structured =
-    id === "openai" || (id === "lovable" && process.env["LEGALOS_AI_STRUCTURED"] === "1");
+    id === "openai" ||
+    ((id === "lovable" || id === "loopback") && process.env["LEGALOS_AI_STRUCTURED"] === "1");
   return {
     id: id as keyof typeof endpoints,
     model,
