@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Private Ask history and evidence review
+
+Code 38fb17e adds Ask History to the popup and /ask. Users preview and explicitly save up to six questions, then search, restore or delete that copy. Results are fetched on rerun. Saved questions may themselves contain privileged information and stay private to the active user in that firm until deleted. They have no matter association or automatic expiry. Matter AI has its own persistence and visibility rules. Search covers accessible questions, answers and matter titles. Resume rechecks access and fetches up to 100 recent turns in the chosen thread.
+
+Migration 20261230121236 (ask_history) was applied to the sole hosted synthetic Supabase project. Verified ledger SQL, RLS and anonymous exclusion, and exercised authenticated save, search and delete with rollback. No separate staging project. Local replay of 136 migrations passed with the 15,000-document fixture, permission changes, pagination and stale evidence tests. 1,214 web tests passed, followed by 37 focused tests including an additional thread switch test. Typecheck, lint, production builds and Supabase target check passed. Mocked Chromium exercised popup expansion and history at 320, 390, 768 and 1280 px. Private release28 served /ask and the history asset on port 3000.
+
+Firm review groups by matter ID, ranks reference and wording clues and links discrepancies back to returned excerpts. OCR stays outside chronology and conflict analysis. Review drafts require human action. No firm-wide provider call. Verify hosted signed-in owner and restricted sessions and agree retention policy before extending to client data. No public release. Scanner and uploader hosts remain outstanding.
+
 ## 30 December 2026 — Ask workspace and import budgets
 
 Code 4ed2bf2 adds a local transfer-size check and download estimate to scripts/intake. See [managed intake](operations/MANAGED-INTAKE.md). Code c1fa995 adds /ask, AssistantSurface, the header shortcut, a refreshed firm assistant, workload intent parsing and authenticated task, matter and enquiry lists. Workspace owns the session so expansion retains questions. Firm search remains ephemeral. Matter AI uses its existing persistence and review path. Counts come from the visible dashboard snapshot. Live queues fetch up to 30 rows using the caller's session and active firm membership.

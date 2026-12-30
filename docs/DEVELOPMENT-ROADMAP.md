@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Private Ask history and evidence review
+
+Delivered private opt-in question history, literal search with pagination across saved questions and authorised Matter AI threads, direct thread resume, and per-matter evidence review. The review shows matching and absent clue types, tied leads, chronology, conflicting accounts and original citations. Coverage is limited to returned excerpts. A missing clue does not establish absence from the file.
+
+Next test hosted session changes and restricted roles, define retention and deletion for sensitive prompts, and benchmark recall on ambiguous queries. Extend the daily brief with source links and approval-gated actions with audit records. Keep provider generation scoped to individual matters. Run the hosted intake canary once scanner and uploader environments exist.
+
 ## 30 December 2026 — Assistant workspace and transfer planning
 
 Delivered the dedicated /ask page, quick popup, keyboard access, session question navigation, dashboard brief and follow-up lists for tasks, enquiries and matters awaiting clients. Managed transfer now supports a source-byte ceiling before any remote call. The ceiling cannot guarantee a provider bill.
