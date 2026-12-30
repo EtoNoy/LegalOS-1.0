@@ -75,7 +75,7 @@ export async function saveTurn(
   if (saved.error || saved.data?.question !== input.prompt) throw Error("Unable to save");
 }
 
-export async function workspace(client: Client, { firmId, matterId }: Scope) {
+export async function workspace(client: Client, { firmId, matterId, threadId }: Scope & {threadId?:string|undefined}) {
   if (process.env["LEGALOS_AI_TEST_FIRM"] !== firmId) throw Error("Unavailable");
   async function check(phase: "read" | "return") {
     const audit = await client.rpc("record_matter_ai_access", {
@@ -92,7 +92,7 @@ export async function workspace(client: Client, { firmId, matterId }: Scope) {
   const [history, matter, tasks, events, docs, past] = await Promise.all([
     turns(client)
       .select("thread_id,turn_id,question,answer,sources,versions,created_at")
-      .match(where)
+      .match(threadId ? {...where,thread_id:threadId}:where)
       .order("created_at", { ascending: false })
       .limit(101),
     client

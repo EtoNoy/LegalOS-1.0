@@ -432,3 +432,22 @@ it("compares two payment terms and prepares a question without sending the excer
   expect(question.value).not.toContain("Tenant");
   expect(search).not.toHaveBeenCalled();
 });
+
+it("loads an older history selection by thread and clears it on revoked selection", async () => {
+  const row = {
+    id: "a",
+    thread: "older",
+    at: new Date().toISOString(),
+    question: "Previous?",
+    answer: "Older saved answer",
+    sources: [{ version: "v", label: "First source" }],
+  };
+  load.mockResolvedValueOnce({ ...snapshot, rows: [row] });
+  const view = render(<MatterSearch firmId="f" matterId="m" initialThread="older" />);
+  expect(await screen.findByText("Older saved answer")).toBeVisible();
+  expect(load.mock.calls[0]?.[0].data).toEqual({firmId:"f", matterId:"m", threadId:"older"});
+  load.mockResolvedValueOnce(snapshot);
+  view.rerender(<MatterSearch firmId="f" matterId="m" initialThread="revoked" />);
+  await screen.findByText(/conversation is no longer available/);
+  expect(screen.queryByText("Older saved answer")).toBeNull();
+});

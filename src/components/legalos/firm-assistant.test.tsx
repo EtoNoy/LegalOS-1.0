@@ -197,3 +197,68 @@ it("keeps a private brief free of restricted billing figures", () => {
   expect(screen.queryByText(/777/)).toBeNull();
   expect(discover).not.toHaveBeenCalled();
 });
+
+const archive = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/legalos/ai/history.functions", () => ({ askHistory: archive }));
+const entry = {
+  id: "session",
+  matter: null,
+  title: null,
+  questions: ["Find Alex"],
+  at_time: "2026-12-31T00:00:00Z",
+};
+it("saves only user questions after review and retries with the original id", async () => {
+  archive.mockResolvedValue({ rows: [], more: false });
+  setup();
+  ask("Find Alex");
+  await screen.findByText("Alex");
+  fireEvent.click(screen.getByText("History"));
+  await screen.findByText("No saved conversations yet.");
+  fireEvent.click(screen.getByText("Save current chat"));
+  expect(archive).toHaveBeenCalledTimes(1);
+  archive.mockRejectedValueOnce(Error("offline"));
+  fireEvent.click(screen.getByText("Save questions"));
+  await screen.findByText(/Could not confirm/);
+  fireEvent.click(screen.getByText("Save questions"));
+  await screen.findByText("Questions saved.");
+  const data = archive.mock.calls[1]?.[0].data;
+  expect(data).toEqual({
+    action: "save",
+    id: expect.any(String),
+    firmId: "firm",
+    questions: ["Find Alex"],
+  });
+  expect(archive.mock.calls[2]?.[0].data).toEqual(data);
+});
+it("restores prompts without automatically reading records or triggering actions", async () => {
+  archive.mockResolvedValue({ rows: [entry], more: false });
+  setup();
+  fireEvent.click(screen.getByText("History"));
+  fireEvent.click(await screen.findByText("Restore questions"));
+  expect(screen.getByLabelText("Ask LegalOS")).toHaveValue("Find Alex");
+  expect(discover).not.toHaveBeenCalled();
+  expect(review).not.toHaveBeenCalled();
+});
+it("deletes a saved search only after confirmation", async () => {
+  archive.mockResolvedValue({ rows: [entry], more: false });
+  setup();
+  fireEvent.click(screen.getByText("History"));
+  fireEvent.click(await screen.findByText("Delete"));
+  expect(archive).toHaveBeenCalledTimes(1);
+  archive.mockResolvedValue({ rows: [], more: false });
+  fireEvent.click(screen.getByText("Delete permanently"));
+  await screen.findByText("No saved conversations yet.");
+  expect(archive.mock.calls[1]?.[0].data).toMatchObject({ action: "delete", id: "session" });
+});
+it("searches history with a literal term and hides superseded results", async () => {
+  archive
+    .mockResolvedValueOnce({ rows: [entry], more: false })
+    .mockResolvedValue({ rows: [], more: false });
+  setup();
+  fireEvent.click(screen.getByText("History"));
+  await screen.findByText("Restore questions");
+  fireEvent.change(screen.getByLabelText("Search your history"), { target: { value: "100%" } });
+  expect(screen.queryByText("Find Alex")).toBeNull();
+  await screen.findByText("No matching conversations.");
+  expect(archive.mock.calls[1]?.[0].data.term).toBe("100%");
+});

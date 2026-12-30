@@ -37,7 +37,7 @@ export const searchMatter = createServerFn({ method: "POST" })
 
 export const loadMatterWorkspace = createServerFn({ method: "POST" })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => z.strictObject({ firmId: z.uuid(), matterId: z.uuid() }).parse(input))
+  .validator((input) => z.strictObject({ firmId: z.uuid(), matterId: z.uuid(), threadId:z.uuid().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader("Cache-Control", "private, no-store");
     try {

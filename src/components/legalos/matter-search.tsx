@@ -17,12 +17,12 @@ function downloadReport(report: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-type MatterSearchProps = { firmId:string; matterId:string; initialQuestion?:string };
-export function MatterSearch({ firmId, matterId, initialQuestion="" }: MatterSearchProps) {
-  return <MatterSearchSession key={firmId + "/" + matterId} firmId={firmId} matterId={matterId} initialQuestion={initialQuestion} />;
+type MatterSearchProps = { firmId:string; matterId:string; initialThread?:string|undefined; initialQuestion?:string };
+export function MatterSearch({ firmId, matterId, initialThread, initialQuestion="" }: MatterSearchProps) {
+  return <MatterSearchSession key={firmId + "/" + matterId + "/" + (initialThread??"")} firmId={firmId} matterId={matterId} initialThread={initialThread} initialQuestion={initialQuestion} />;
 }
 
-function MatterSearchSession({ firmId, matterId, initialQuestion="" }: MatterSearchProps) {
+function MatterSearchSession({ firmId, matterId, initialThread, initialQuestion="" }: MatterSearchProps) {
   const search = useServerFn(searchMatter);
   const download = useServerFn(createFirmDocumentVersionDownloadUrl);
   const [question, setQuestion] = useState(initialQuestion);
@@ -36,13 +36,13 @@ function MatterSearchSession({ firmId, matterId, initialQuestion="" }: MatterSea
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const resume = useRef("");
+  const resume = useRef(initialThread??"");
   const loader = useRef(load);
   loader.current = load;
   useEffect(() => {
     const controller = new AbortController();
     loader
-      .current({ data: { firmId, matterId }, signal: controller.signal })
+      .current({ data: { firmId, matterId,...(resume.current && resume.current===initialThread?{threadId:resume.current}:{}) }, signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         if (resume.current) {
@@ -68,7 +68,7 @@ function MatterSearchSession({ firmId, matterId, initialQuestion="" }: MatterSea
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [firmId, matterId, refresh]);
+  }, [firmId, matterId, initialThread, refresh]);
   const [history, setHistory] = useState<Turn[]>([]);
   const [current, setCurrent] = useState<Turn>();
   const input = useRef<HTMLInputElement>(null);

@@ -1,3 +1,4 @@
+import { EvidenceReview } from "./firm-review";
 import { workloadIntent, type Queue, type Workload } from "@/lib/legalos/ai/workload";
 import { evidenceCue } from "@/lib/legalos/ai/firm-evidence";
 import { useCallback, lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -11,7 +12,7 @@ import {
   ListChecks,
   Mail,
   Search,
-  ShieldCheck,
+  History,
   SquarePen,
 } from "lucide-react";
 import {
@@ -23,12 +24,14 @@ import { discoveryRequest, type Hit } from "@/lib/legalos/ai/discovery";
 import { Button } from "@/components/ui/button";
 import type { GlobalSearchRequest } from "./global-search-context";
 
+const AskHistory = lazy(async () => ({ default: (await import("./ask-history")).AskHistory }));
 const Matter = lazy(async () => ({ default: (await import("./matter-search")).MatterSearch }));
 type Evidence = Awaited<ReturnType<typeof searchFirmEvidence>>;
 type Turn = {
   queue?: Queue;
   question: string;
   filter?: string;
+  scope?: string;
   answer?: string;
   task?: string;
   records: Hit[];
@@ -57,7 +60,13 @@ export default function FirmAssistant({
   const [pending, setPending] = useState("");
   const [indexed, setIndexed] = useState(false);
   const [refine, setRefine] = useState("");
-  const [matter, setMatter] = useState<{ id: string; name: string; prompt: string }>();
+  const [history, setHistory] = useState(false);
+  const [matter, setMatter] = useState<{
+    id: string;
+    name: string;
+    prompt: string;
+    thread?: string;
+  }>();
   const request = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -73,6 +82,7 @@ export default function FirmAssistant({
     setTurns([]);
     setRefine("");
     setQuestion("");
+    setHistory(false);
     setMatter(undefined);
     setExpired(false);
   }, [cancel]);
@@ -93,7 +103,7 @@ export default function FirmAssistant({
     };
   }, [clear]);
   useEffect(() => {
-    if (!turns.length && !pending && !matter && !question) return;
+    if (!turns.length && !pending && !matter && !question && !history) return;
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => {
       clearTimeout(timer);
@@ -109,7 +119,7 @@ export default function FirmAssistant({
       clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
     };
-  }, [turns, pending, matter, question, clear]);
+  }, [turns, pending, matter, question, history, clear]);
   useEffect(() => {
     const area = log.current;
     const latest = area?.lastElementChild;
@@ -182,6 +192,46 @@ export default function FirmAssistant({
     setRefine("");
     requestAnimationFrame(() => input.current?.focus());
   }
+  if (history)
+    return (
+      <Suspense fallback={<p role="status">Opening history…</p>}>
+        <AskHistory
+          firmId={firmId}
+          questions={turns.map((turn) => turn.question)}
+          back={() => setHistory(false)}
+          resume={(item) => {
+            if (!item.matter || !legal) return;
+            setHistory(false);
+            setMatter({
+              id: item.matter,
+              name: "Private conversation",
+              prompt: "",
+              thread: item.id,
+            });
+          }}
+          restore={(prompts) => {
+            if (
+              (turns.length || question) &&
+              !window.confirm("Replace this session with saved questions?")
+            )
+              return;
+            clear();
+            setTurns(
+              prompts.map((q) => ({
+                question: q,
+                answer: "Saved question · Edit and run again for current results.",
+                failures: [],
+                records: [],
+                evidence: [],
+                indexed: false,
+              })),
+            );
+            setQuestion(prompts.at(-1) ?? "");
+            requestAnimationFrame(() => input.current?.focus());
+          }}
+        />
+      </Suspense>
+    );
   if (matter)
     return (
       <div className="ask-matter space-y-4">
@@ -193,17 +243,27 @@ export default function FirmAssistant({
           Questions here are saved to this matter. Firm search results stay separate.
         </p>
         <Suspense fallback={<p role="status">Opening matter…</p>}>
-          <Matter firmId={firmId} matterId={matter.id} initialQuestion={matter.prompt} />
+          <Matter
+            firmId={firmId}
+            matterId={matter.id}
+            initialQuestion={matter.prompt}
+            initialThread={matter.thread}
+          />
         </Suspense>
       </div>
     );
   return (
     <div className="ask-body text-sm">
       <div className="ask-tools">
-        <span title="Search clears when closed, hidden or idle for two minutes">
-          <ShieldCheck size={14} />
-          Private session
-        </span>
+        <button
+          type="button"
+          className="mr-auto"
+          disabled={!!pending}
+          onClick={() => setHistory(true)}
+        >
+          <History size={15} />
+          History
+        </button>
         {turns.length > 0 && (
           <select
             aria-label="Jump to question"
@@ -412,48 +472,71 @@ export default function FirmAssistant({
                 ))}
               </div>
             )}
+            {(!turn.filter || turn.filter === "excerpts") && (
+              <EvidenceReview
+                firmId={firmId}
+                hits={turn.evidence}
+                question={turn.question}
+                scope={turn.scope}
+                select={(scope) =>
+                  setTurns((old) =>
+                    old.map((row, index) => (index === i ? { ...row, scope } : row)),
+                  )
+                }
+                review={reviewTask}
+              />
+            )}
             {(!turn.filter || turn.filter === "excerpts") &&
-              turn.evidence.map((hit) => (
-                <div
-                  key={hit.version + "/" + hit.ordinal}
-                  className="space-y-2 rounded-xl border p-3"
-                >
-                  <strong>
-                    {hit.name} · v{hit.version_number} ·{" "}
-                    {hit.page_number ? "Page " + hit.page_number : "Excerpt " + hit.ordinal}
-                  </strong>
-                  <p className="text-xs">
-                    {hit.matter}
-                    {hit.is_ocr ? " · OCR, verify original" : ""}{" "}
-                    {evidenceCue(turn.question, hit.body)}
-                  </p>
-                  <blockquote className="border-l-2 border-primary pl-3">{hit.body}</blockquote>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        open({
-                          id: hit.id,
-                          title: hit.name,
-                          kind: "Document",
-                          destination: "documents",
-                        })
-                      }
+              turn.evidence.map(
+                (hit, index) =>
+                  (!turn.scope || turn.scope === hit.matter_id) && (
+                    <div
+                      key={hit.version + "/" + hit.ordinal}
+                      data-excerpt={index}
+                      tabIndex={-1}
+                      className="space-y-2 rounded-xl border p-3"
                     >
-                      Open document
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        setMatter({ id: hit.matter_id, name: hit.matter, prompt: turn.question })
-                      }
-                    >
-                      Ask Matter AI
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                      <strong>
+                        S{index + 1} · {hit.name} · v{hit.version_number} ·{" "}
+                        {hit.page_number ? "Page " + hit.page_number : "Excerpt " + hit.ordinal}
+                      </strong>
+                      <p className="text-xs">
+                        {hit.matter}
+                        {hit.is_ocr ? " · OCR, verify original" : ""}{" "}
+                        {evidenceCue(turn.question, hit.body)}
+                      </p>
+                      <blockquote className="border-l-2 border-primary pl-3">{hit.body}</blockquote>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            open({
+                              id: hit.id,
+                              title: hit.name,
+                              kind: "Document",
+                              destination: "documents",
+                            })
+                          }
+                        >
+                          Open document
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setMatter({
+                              id: hit.matter_id,
+                              name: hit.matter,
+                              prompt: turn.question,
+                            })
+                          }
+                        >
+                          Ask Matter AI
+                        </Button>
+                      </div>
+                    </div>
+                  ),
+              )}
             {turn.records
               .filter((row) => !turn.filter || turn.filter === row.kind)
               .map((row) => {
@@ -593,7 +676,8 @@ export default function FirmAssistant({
         </div>
       </form>
       <p className="ask-disclosure">
-        Clears on close, tab switch or 2 minutes idle. Verify matches before relying on them.
+        Save questions in History. Unsaved chats clear on close, tab switch or 2 minutes idle.
+        Verify matches before relying on them.
       </p>
     </div>
   );

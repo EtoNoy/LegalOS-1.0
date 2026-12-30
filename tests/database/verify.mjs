@@ -45,6 +45,7 @@ try {
   await db.query(readFileSync(new URL("principals.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("access.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("matter-ai.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("ask-history.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("ai-index.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("intake.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("browser-quarantine.sql", import.meta.url), "utf8"));
