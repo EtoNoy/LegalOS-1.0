@@ -361,11 +361,14 @@ def step(api, root, firm, matter, row):
     return "waiting", version
 
 
-def run(db, limit, factory=API):
+def run(db, limit, factory=API, *, pending_only=False):
     with sqlite3.connect(db) as con:
         root, project, firm, matter = con.execute("select * from scope").fetchone()
         api = factory(project)
-        rows = con.execute("select * from files where state in ('queued','retry','waiting') order by rowid limit ?", (limit,)).fetchall()
+        query = ("select * from files where state in ('retry','waiting') order by rowid limit ?"
+                 if pending_only else
+                 "select * from files where state in ('queued','retry','waiting') order by rowid limit ?")
+        rows = con.execute(query, (limit,)).fetchall()
         for row in rows:
             try:
                 state, version = step(api, Path(root), firm, matter, row)
@@ -411,7 +414,7 @@ def scanner_preflight(endpoint):
     require(clam(probe, endpoint) == "infected")
 
 
-def verify(db, expected, factory=API, workers=1):
+def verify(db, expected, factory=API, workers=1, *, canary=False):
     require(1 <= workers <= 4)
     # No prepare RPC. A readback should never create or alter a filing.
     with sqlite3.connect(db) as con:
@@ -419,7 +422,7 @@ def verify(db, expected, factory=API, workers=1):
         firm, matter = str(UUID(firm)), str(UUID(matter))
         count, filed, distinct = con.execute(
             "select count(*),sum(state='filed'),count(distinct version) from files").fetchone()
-        require(count == filed == distinct == expected)
+        require(count == expected and filed == distinct == (1 if canary else expected))
         api = factory(project)
 
         def check(record):
@@ -444,17 +447,46 @@ def verify(db, expected, factory=API, workers=1):
 
         total = 0
         # Bound memory and requests after a failure. Each API request owns its connection.
-        rows = con.execute("select version,size,digest from files")
+        rows = con.execute("select version,size,digest from files where state='filed'")
         with ThreadPoolExecutor(max_workers=workers) as pool:
             while batch := rows.fetchmany(workers):
                 total += sum(pool.map(check, batch))
-        return {"verified": count, "bytes": total}
+        return {"verified": filed, "bytes": total}
+
+
+def transfer(db, expected, factory=API, wait=time.sleep):
+    """Drain one canary, then batches of 100. Caller holds the ledger lock."""
+    require(audit(db, expected)["source_matches_plan"])
+    require(not os.getenv("INTAKE_SERVICE_FILE"))
+    stalled = 0
+    last = None
+    while True:
+        with sqlite3.connect(db) as con:
+            counts = dict(con.execute("select state,count(*) from files group by state"))
+        print(json.dumps(counts), flush=True)
+        require(set(counts) <= {"queued", "waiting", "filed"})
+        filed = counts.get("filed", 0)
+        if filed == expected:
+            return verify(db, expected, factory)
+        waiting = counts.get("waiting", 0)
+        if waiting:
+            stalled = stalled + 1 if last == filed else 0
+            require(stalled < 10)
+            wait(min(60, 5 * 2 ** stalled))
+            run(db, 100, factory, pending_only=True)
+        else:
+            stalled = 0
+            if filed == 1 and expected > 1:
+                # Read the canary back before sending a second file.
+                verify(db, expected, factory, canary=True)
+            run(db, 100 if filed else 1, factory)
+        last = filed
 
 
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["plan","audit","run","status","scan","review","verify","check-scanner"])
+    parser.add_argument("action", choices=["transfer","plan","audit","run","status","scan","review","verify","check-scanner"])
     parser.add_argument("--db", type=Path)
     parser.add_argument("--root", type=Path)
     for arg in ["firm","matter","project","socket"]:
@@ -492,9 +524,13 @@ def main():
     if args.action == "plan":
         plan(db,args.root.resolve(strict=True),args.project,args.firm,args.matter)
     require(db.is_file() and db.stat().st_uid == os.getuid() and not db.stat().st_mode & 0o077)
-    if args.action in ("run","verify","audit"):
+    if args.action in ("run","verify","audit","transfer"):
         with db.open("rb") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if args.action == "transfer":
+                require(args.expected is not None and args.limit == 100)
+                print(json.dumps(transfer(db, args.expected)))
+                return
             if args.action == "audit":
                 require(args.expected is not None)
                 report = audit(db, args.expected)

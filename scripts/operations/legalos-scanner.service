@@ -1,0 +1,27 @@
+[Unit]
+Description=LegalOS quarantine scanner
+After=network-online.target clamav-daemon.service
+Wants=network-online.target
+Conflicts=legalos-scan.timer legalos-scan.service
+StartLimitIntervalSec=600
+StartLimitBurst=8
+
+[Service]
+User=legalos-scan
+SupplementaryGroups=clamav
+EnvironmentFile=/etc/legalos/scanner.env
+Environment=TZ=UTC LC_ALL=C
+ExecStart=/usr/bin/python3 -B /opt/legalos/scripts/intake/worker.py --project ${PROJECT_REF} --socket /run/clamav/clamd.ctl
+Restart=on-failure
+RestartSec=45
+TimeoutStopSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

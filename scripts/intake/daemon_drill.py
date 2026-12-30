@@ -9,6 +9,7 @@ import tempfile
 import time
 
 import managed
+import worker
 
 
 class LocalStorage:
@@ -73,7 +74,7 @@ class LocalStorage:
             return self.objects[url]
 
 
-def transfer(root, count, endpoint):
+def transfer(root, count, endpoint, supervised=False):
     source = root/'input'
     source.mkdir()
     for i in range(count):
@@ -84,12 +85,24 @@ def transfer(root, count, endpoint):
     api = LocalStorage()
     def factory(_):
         return api
-    managed.run(db, count, factory)
-    for _ in range(count):
-        managed.require(managed.scan_one(api, endpoint) == 'clean')
-    managed.run(db, count, factory)
+    class Drain:
+        def is_set(self):
+            return not api.pending
+
+        def wait(self, seconds):
+            raise RuntimeError("Worker delayed during controlled drain")
+
+    def consume_batch(_seconds):
+        if supervised:
+            worker.consume(api, endpoint, Drain())
+        else:
+            while api.pending:
+                managed.require(managed.scan_one(api, endpoint) == 'clean')
+
+    result = managed.transfer(db, count, factory, consume_batch)
     managed.require(len(api.objects) == count)
-    print(managed.verify(db, count, factory, workers=4))
+    managed.require(result == managed.verify(db, count, factory, workers=4))
+    print(result)
 
 
 def drill(count):
@@ -147,7 +160,7 @@ if __name__ == '__main__':
         managed.scanner_preflight(endpoint)
         started = time.monotonic()
         with tempfile.TemporaryDirectory() as tmp:
-            transfer(Path(tmp), args.count, endpoint)
+            transfer(Path(tmp), args.count, endpoint, supervised=True)
         managed.scanner_preflight(endpoint)
         print(f'{args.count} streams verified with installed clamd and simulated Storage in '
               f'{time.monotonic()-started:.2f}s')

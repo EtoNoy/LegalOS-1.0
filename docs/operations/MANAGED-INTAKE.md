@@ -72,3 +72,17 @@ The browser filing queue is separate from managed intake. On a trusted device, s
 - The tab must remain open for transfers. Local queue recovery and server quarantine are independent.
 
 CI runs LEGALOS_SCALE_TEST=1 node tests/browser/filing-reload.cjs using a locally served synthetic module in Chromium with all requests intercepted. It exercises storage and recovery without a hosted account.
+
+## Continuous scanner and bounded transfers
+
+The existing one-shot timer remains available. For continuous polling use scripts/operations/legalos-scanner.service on the isolated scanner host instead. Stop and disable legalos-scan.timer first and let its active service finish. Use the same paths, socket, environment file, permissions and UTC configuration described above. Install the new unit, reload systemd, then start legalos-scanner.service. Watch the journal and the administrative quarantine health query. Enable at boot only after a successful synthetic canary. The worker drains available jobs, backs off from 2 to 30 seconds when idle and rechecks signature freshness and control verdicts before claiming work after a minute. Monitor repeated restarts, held verdicts, overdue jobs and missing readiness messages. A failed control stops the process. After repeated failures, investigate, correct the cause and reset the unit failure state before restarting. SIGTERM allows an active claim to finish. Keep quarantine enforced during outages.
+
+On the separate uploader host run the existing plan, review and audit commands. Start with a dedicated one-file ledger. After verifying the result and approving the target and capacity, use a fresh ledger for the larger transfer. The following command can upload **all** files in that ledger.
+
+```sh
+python3 -B scripts/intake/managed.py transfer --db "$LEDGER" --expected "$EXPECTED"
+```
+
+The command locks and audits the ledger. On a fresh plan it uploads one file, waits for the independent scanner, finalises it and verifies its downloaded bytes before admitting batches of up to 100. It waits for each batch to clear and verifies the whole ledger on completion. With a previously started ledger it handles waiting rows first. Ten checks without filing progress stop the run. For an expired session refresh the uploader file and rerun the same command. For a retry state review the ledger and use the original controlled run procedure after fixing the fault. Investigate blocked files and checksum failures. Never use a fresh ledger to retry an uncertain upload. The command does not release pending browser uploads.
+
+The installed-daemon drill uses this same batch loop with simulated Storage and a real ClamAV socket. It also repeats readback with four workers. The drill does not test network performance, database policies or live credentials.
