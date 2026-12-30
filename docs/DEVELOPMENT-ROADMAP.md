@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 30 December 2026 — Assistant workspace and transfer planning
+
+Delivered the dedicated /ask page, quick popup, keyboard access, session question navigation, dashboard brief and follow-up lists for tasks, enquiries and matters awaiting clients. Managed transfer now supports a source-byte ceiling before any remote call. The ceiling cannot guarantee a provider bill.
+
+Next verify the hosted assistant with owners and restricted users. Persistent firm-wide chats require explicit retention controls and permission revalidation. Keep model analysis matter-scoped until those protections are tested. Provision scanner and uploader separately for a hosted canary before large transfers.
+
 ## 30 December 2026 — Intake and universal assistant
 
 - Implemented supervised polling and a resumable transfer with first-file verification and bounded batches. Completed the local 15,000-file drill with official signatures. Separate hosted worker and uploader provisioning, hosted canary, large mixed-file testing and off-site recovery remain open.

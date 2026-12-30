@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 30 December 2026 — Ask workspace and import budgets
+
+Code 4ed2bf2 adds a local transfer-size check and download estimate to scripts/intake. See [managed intake](operations/MANAGED-INTAKE.md). Code c1fa995 adds /ask, AssistantSurface, the header shortcut, a refreshed firm assistant, workload intent parsing and authenticated task, matter and enquiry lists. Workspace owns the session so expansion retains questions. Firm search remains ephemeral. Matter AI uses its existing persistence and review path. Counts come from the visible dashboard snapshot. Live queues fetch up to 30 rows using the caller's session and active firm membership.
+
+1,206 web tests and 32 intake tests passed. Typecheck, lint, production build and Supabase target assertion passed. Chromium tested a mocked assistant at 320, 390, 768 and 1280 pixels, including popup expansion, text scope, result retention, draft retention and reset. The private release27 /ask and JS asset responded on port 3000. No signed-in hosted browser tests or public deployment. No migrations or hosted configuration changes. Check final CI on main.
+
+Next verify signed-in popup expansion within a real router session, restricted user queues, navigation to older records, and billing visibility. Continue with private conversation retention controls, audited actions and workflow approvals. The scanner host, separate uploader and hosted transfer remain outstanding. No purchase made.
+
 ## 30 December 2026 — Continuous intake and Ask LegalOS
 
 Code 1a7d001 adds the scanner worker, Linux service template, transfer command, drills and intake tests. Follow [managed intake](operations/MANAGED-INTAKE.md) on separate scanner and uploader hosts. The hosted aggregate check returned one enrolled synthetic firm, zero versions and no verdicts. No credentials for those hosts were provisioned, no production uploads attempted, no migration or policy changes. Keep quarantine on.
