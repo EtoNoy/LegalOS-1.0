@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Daily briefing and action approvals
+
+Delivered automatic in-app priorities on opening Ask, dashboard refresh, direct workload queues and saved queue follow-ups. A lawyer can prepare, edit, approve or decline a matter checklist and inspect recent decisions. The first workflow creates 2–5 self-assigned tasks atomically. Briefing and plan suggestions are rule-based. No scheduled delivery, unrestricted model actions or automatic correspondence.
+
+Next test the signed-in browser across roles, define retention and verify source links for additional categories. Expand conversational reasoning with permission-checked references, then add independently reviewed action types. Hosted scanning and transfer still require the separate environments.
+
 ## 31 December 2026 — Private Ask history and evidence review
 
 Delivered private opt-in question history, literal search with pagination across saved questions and authorised Matter AI threads, direct thread resume, and per-matter evidence review. The review shows matching and absent clue types, tied leads, chronology, conflicting accounts and original citations. Coverage is limited to returned excerpts. A missing clue does not establish absence from the file.

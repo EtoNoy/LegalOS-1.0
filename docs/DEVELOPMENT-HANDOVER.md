@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Daily briefing and action approvals
+
+Application commit 4d01a650b33e8bcd72a9f9c51a556b3558221380 updates workspace, firm-assistant, assistant.css, workload, day-brief, day-plan, action-plan and actions.functions. Reused the dashboard, scheduling helpers, matter search and atomic task batch. Ask now displays a time-stamped daily briefing, opens priority queues and restores queue follow-ups. Select Plan actions or ask for a checklist after a matter search. Multiple matters require a choice. Decisions are explicit and personal to the approving owner or solicitor. See [hosted operations](MATTER-AI-HOSTED.md) for retention, retries and visibility.
+
+Migration 20261230231826 ask_actions applied to the sole synthetic Supabase project. Verified exact ledger SQL, blocked anonymous execution and tested authenticated approval, repeat approval, decline, task visibility and receipts inside a rolled-back transaction. Local replay covered 137 migrations, 76 definer signatures, a 15,000-document search fixture, role denial and concurrent access revocation. Updated tests/database/ask-actions.sql, verify.mjs and definers.json. 1,218 web tests passed before the last two follow-up tests. Typecheck, lint, production builds, target check and 28 focused tests passed. Mock Chromium exercised approval at 320, 390, 768 and 1280 px. Private release30 served /ask and action-plan JS on port 3000. No public deployment or signed-in hosted browser verification.
+
+Next verify sessions with an owner and restricted user, define decision retention, add source-linked briefing items and evaluate cross-record follow-ups. Provision separate scanner and uploader before a hosted canary. No purchase made.
+
 ## 31 December 2026 — Private Ask history and evidence review
 
 Code 38fb17e adds Ask History to the popup and /ask. Users preview and explicitly save up to six questions, then search, restore or delete that copy. Results are fetched on rerun. Saved questions may themselves contain privileged information and stay private to the active user in that firm until deleted. They have no matter association or automatic expiry. Matter AI has its own persistence and visibility rules. Search covers accessible questions, answers and matter titles. Resume rechecks access and fetches up to 100 recent turns in the chosen thread.
