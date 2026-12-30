@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Cited daily briefs and cross-record checks
+
+Application commit 66793929d07f721c62fb7cf60e232cd43760ea7d. [GitHub run 52863464869](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52863464869) passed both jobs, including all 1,236 tests, typecheck, production build and PostgreSQL access tests. An earlier full run overlapped the reference matcher edit and failed its new test. The clean local rerun passed 1,236 tests. Lint, Supabase build target and 37 focused tests passed.
+
+New daily.ts, daily.functions.ts, daily.server.ts and daily-review.tsx integrate with workspace, firm-assistant and action-plan. Reused dashboard samples, search.server, gateway grounding, rate limits, access receipts and the approved checklist flow. Select a matter from Ask or a search result. Check the evidence before generation. Each brief must cite both a document and an operational record. The browser passes the reviewed digest, never the source list. Calendar matches and change wording are leads for verification. See [hosted operations](MATTER-AI-HOSTED.md).
+
+Private release31 served /ask and daily-review JS on port 3000. Chromium exercised consent and navigation using mock records at 320, 390, 768 and 1280 px. Provider tests used simulated responses through the structured adapter. No live model call, signed-in hosted test, public release or Supabase change. The private preview has no configured structured model.
+
+Next verify owner and restricted accounts on hosted synthetic data, configure an approved structured model and benchmark citations, test retrieval recall against large files, then expand reviewed calendar and communication actions. Separate scanner and uploader environments remain outstanding.
+
 ## 31 December 2026 — Daily briefing and action approvals
 
 Application commit 4d01a650b33e8bcd72a9f9c51a556b3558221380 updates workspace, firm-assistant, assistant.css, workload, day-brief, day-plan, action-plan and actions.functions. Reused the dashboard, scheduling helpers, matter search and atomic task batch. Ask now displays a time-stamped daily briefing, opens priority queues and restores queue follow-ups. Select Plan actions or ask for a checklist after a matter search. Multiple matters require a choice. Decisions are explicit and personal to the approving owner or solicitor. See [hosted operations](MATTER-AI-HOSTED.md) for retention, retries and visibility.

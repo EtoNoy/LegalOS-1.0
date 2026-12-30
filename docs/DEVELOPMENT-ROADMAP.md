@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Cited daily briefs and cross-record checks
+
+Ask retains the automatic dashboard brief. Lawyers can now review a single matter and request a generated daily briefing with matched quotes from document and operational sources. Comparison checks include shared dates and references, change wording, scheduling overlaps, task collisions and possible preparation gaps. Review tasks flow into existing approvals. The evidence window is bounded and requires human verification.
+
+Next validate signed-in permissions and provider quality on synthetic matters. Extend source coverage and benchmark contradictory evidence before considering wider context or scheduled delivery. Calendar and correspondence writes remain separate future approval workflows. Keep hosted intake blocked until scanner and uploader provisioning.
+
 ## 31 December 2026 — Daily briefing and action approvals
 
 Delivered automatic in-app priorities on opening Ask, dashboard refresh, direct workload queues and saved queue follow-ups. A lawyer can prepare, edit, approve or decline a matter checklist and inspect recent decisions. The first workflow creates 2–5 self-assigned tasks atomically. Briefing and plan suggestions are rule-based. No scheduled delivery, unrestricted model actions or automatic correspondence.
