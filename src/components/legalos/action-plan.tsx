@@ -11,6 +11,7 @@ export default function ActionPlan({
   matterId,
   name,
   prompt,
+  suggested,
   zone,
   back,
 }: {
@@ -18,13 +19,14 @@ export default function ActionPlan({
   matterId: string;
   name: string;
   prompt: string;
+  suggested?: string[] | undefined;
   zone: string;
   back: () => void;
 }) {
   const call = useServerFn(askActions);
   const client = useQueryClient();
   const [steps, edit] = useState(() =>
-    suggestedSteps(prompt).map((title) => ({ title, time: "" })),
+    (suggested ?? suggestedSteps(prompt)).map((title) => ({ title, time: "" })),
   );
   const [proposal, setProposal] = useState<Decision>();
   const [retry, setRetry] = useState<Decision>();
@@ -139,7 +141,10 @@ export default function ActionPlan({
       ) : (
         <>
           <p>
-            Suggested checklist based on your search. Verify each deadline against the matter file.
+            {suggested
+              ? "Suggested checklist from the briefing checks."
+              : "Suggested checklist based on your search."}{" "}
+            Verify each deadline against the matter file.
           </p>
           {steps.map((s, i) => (
             <div key={i} className="space-y-2 rounded-xl border p-3">

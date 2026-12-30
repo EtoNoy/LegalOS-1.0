@@ -1,3 +1,4 @@
+import { dailyChoices, type DailyScope } from "@/lib/legalos/ai/daily";
 import { DayBrief } from "./day-brief";
 import { EvidenceReview } from "./firm-review";
 import { workloadIntent, type Queue, type Workload } from "@/lib/legalos/ai/workload";
@@ -25,6 +26,7 @@ import { discoveryRequest, type Hit } from "@/lib/legalos/ai/discovery";
 import { Button } from "@/components/ui/button";
 import type { GlobalSearchRequest } from "./global-search-context";
 
+const DailyReview = lazy(() => import("./daily-review"));
 const Plan = lazy(() => import("./action-plan"));
 const AskHistory = lazy(async () => ({ default: (await import("./ask-history")).AskHistory }));
 const Matter = lazy(async () => ({ default: (await import("./matter-search")).MatterSearch }));
@@ -48,6 +50,7 @@ export default function FirmAssistant({
   zone = "Australia/Sydney",
   updated = Date.now(),
   counts,
+  dailyScope,
   reviewTask,
 }: {
   firmId: string;
@@ -55,6 +58,7 @@ export default function FirmAssistant({
   open: (request: GlobalSearchRequest) => void;
   zone?: string;
   updated?: number;
+  dailyScope?: DailyScope | undefined;
   counts?: Workload | undefined;
   reviewTask: (title: string) => void;
 }) {
@@ -67,7 +71,13 @@ export default function FirmAssistant({
   const [indexed, setIndexed] = useState(false);
   const [refine, setRefine] = useState("");
   const [history, setHistory] = useState(false);
-  const [plan, setPlan] = useState<{ id: string; name: string; prompt: string }>();
+  const [daily, selectDaily] = useState("");
+  const [plan, setPlan] = useState<{
+    id: string;
+    name: string;
+    prompt: string;
+    steps?: string[] | undefined;
+  }>();
   const [matter, setMatter] = useState<{
     id: string;
     name: string;
@@ -89,6 +99,7 @@ export default function FirmAssistant({
     setTurns([]);
     setRefine("");
     setQuestion("");
+    selectDaily("");
     setHistory(false);
     setPlan(undefined);
     setMatter(undefined);
@@ -111,7 +122,7 @@ export default function FirmAssistant({
     };
   }, [clear]);
   useEffect(() => {
-    if (!turns.length && !pending && !matter && !question && !history) return;
+    if (!daily && !turns.length && !pending && !matter && !question && !history) return;
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => {
       clearTimeout(timer);
@@ -127,7 +138,7 @@ export default function FirmAssistant({
       clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
     };
-  }, [turns, pending, plan, matter, question, history, clear]);
+  }, [turns, pending, daily, plan, matter, question, history, clear]);
   useEffect(() => {
     const area = log.current;
     const latest = area?.lastElementChild;
@@ -247,6 +258,23 @@ export default function FirmAssistant({
     setRefine("");
     requestAnimationFrame(() => input.current?.focus());
   }
+  if (daily && legal)
+    return (
+      <Suspense fallback={<p>Opening briefing…</p>}>
+        <DailyReview
+          key={daily + zone}
+          firmId={firmId}
+          matterId={daily}
+          zone={zone}
+          back={() => selectDaily("")}
+          open={open}
+          plan={(name, steps) => {
+            setPlan({ id: daily, name, steps, prompt: "review evidence" });
+            selectDaily("");
+          }}
+        />
+      </Suspense>
+    );
   if (plan && legal)
     return (
       <Suspense fallback={<p>Opening plan…</p>}>
@@ -256,6 +284,7 @@ export default function FirmAssistant({
           matterId={plan.id}
           name={plan.name}
           prompt={plan.prompt}
+          suggested={plan.steps}
           zone={zone}
           back={() => setPlan(undefined)}
         />
@@ -393,6 +422,24 @@ export default function FirmAssistant({
                     void send("Show " + queue);
                 }}
               />
+            )}
+            {legal && dailyScope && dailyChoices(dailyScope).length > 0 && (
+              <details className="w-full text-left rounded-xl border p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">
+                  Review evidence by matter
+                </summary>
+                <p className="my-2">From the current dashboard. Search Ask for other matters.</p>
+                {dailyChoices(dailyScope).map((m) => (
+                  <button
+                    className="block w-full text-left border-t py-2 [overflow-wrap:anywhere]"
+                    key={m.id}
+                    onClick={() => selectDaily(m.id)}
+                  >
+                    {m.name}
+                    <span className="block text-xs">{m.reasons}</span>
+                  </button>
+                ))}
+              </details>
             )}
             <div className="ask-suggestions">
               {[
@@ -627,6 +674,11 @@ export default function FirmAssistant({
                       </span>
                       {row.title}
                     </button>
+                    {legal && target.destination === "matters" && (
+                      <Button size="sm" variant="outline" onClick={() => selectDaily(target.id)}>
+                        Daily brief
+                      </Button>
+                    )}
                     {legal && target.destination === "matters" && (
                       <Button
                         variant="outline"
