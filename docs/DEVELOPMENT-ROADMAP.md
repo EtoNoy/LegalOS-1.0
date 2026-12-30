@@ -1,6 +1,12 @@
 # LegalOS Development Roadmap
 
-**Last reviewed:** 28 December 2026
+## Settings — 30 December 2026
+
+Delivered role-aware navigation, direct search for configuration fields, responsive membership controls, retry and discard, conflict review on refresh, searchable change logs and preference-aware in-app notifications.
+
+Next test two simultaneous owner sessions, implement version checks on save, and verify preferences and document counts in a restricted staff session. Add enforcement and delivery workflows separately with explicit approvals and audit records.
+
+**Last reviewed:** 30 December 2026
 
 Migration 20261229001500 is live. The synthetic firm requires a clean scan before releasing browser uploads. The worker requires JWT verification. The private Node release includes shared chat and drafting limits. Test authenticated traffic across instances before wider rollout. Remaining priorities include a dedicated scanner, hosted bulk transfer and independent recovery.
 **Source of truth:** GitHub `main`, the deployed Supabase project and the current [Development Handover](DEVELOPMENT-HANDOVER.md).  

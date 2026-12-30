@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 30 December 2026 — Settings and notifications
+
+Code 5f8b67b changes the Settings route, firm settings and configuration forms, intake error handling, workspace bell, firm server functions, styles and regression tests. The settings directory hides owner tools for ordinary members. Search recognises field labels, and configuration editors protect edits from query refreshes. The bell uses saved category preferences. Its document count includes visible records created in the previous 24 hours, fetched only when opened. No database migration or hosted configuration change.
+
+Local checks passed with 1,186 tests, 39 focused settings tests, TypeScript, lint and production build with target assertion. Chromium measured nine rendered fixture views at 320, 390, 768 and 1280 pixels. No authenticated hosted saves exercised. Verify CI against the final documentation commit.
+
+Next verify owner and staff behaviour in two synthetic sessions. A refresh can detect conflicting edits, but simultaneous writes still need atomic revision checks. Security and retention policy records do not enforce their contents. Workflow automation, external notifications and review services remain separate work.
+
 ## 28 December 2026 (Sydney) — Mandatory quarantine and evidence search
 
 Code 8eb74ac and b0b60b4. Release24 served /documents on Cloud port 3000 with hosted retrieval enabled for the synthetic firm. Verify final CI against the pushed documentation commit. No public web publish.
