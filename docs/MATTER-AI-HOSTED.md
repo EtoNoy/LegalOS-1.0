@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 36), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 38), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 

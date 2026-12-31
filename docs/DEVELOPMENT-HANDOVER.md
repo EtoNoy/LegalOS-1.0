@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Preference lists, sign-in and mixed PDF performance
+
+Application d5a683dec366d7a2ef79730a8d1e1c31c42e2685 passed [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52916117533). Local 1,255 application, 19 Deno and 32 intake tests passed. Fixed an outdated field-type assertion and reran the suite. TypeScript, Deno check, lint, production build and target assertion passed.
+
+- auth-screen and styles cover sign-in, registration and reset. A clean Chromium session checked 320, 390, 768 and 1440px layouts, visibility toggle, pause and reduced motion with a test build. No credential submission. preference-list, settings-fields and firm-configuration-settings preserve stored strings and save/discard protection. Settings tests cover retries, conflicts, duplicate entries and pasted lists. Private release35 served the new sign-in markup and verified JavaScript asset. Confirm real owner save and reload next.
+- case-search, firm-evidence and matter-search use explicit role order for two retrieval variants and show wording clues. No identity inference from pronouns. Test with hosted retrieval and a restricted member before relying on real-world recall.
+- Supabase had 137 migrations through 20261230231826. No schema change. Found v35 with gateway verification disabled, restored JWT verification on v36 and compared all eight files. A later sync published v37 with JWT off again. Commit f74d3bb4af40e545c58166bf3b079eb7e3fb9d8e explicitly sets verify_jwt in supabase/config.toml. Observed synced v38 with JWT enabled and all eight files matching. Check authenticated retrieval and worker dispatch after rollout. Updated index, pdf, passages and check-large-pdf. Local checks verified exact text and scan positions on two 8,000-page PDFs (67 reads for four scans and 103 for 102 scans). See MATTER-AI-HOSTED for reproduction.
+- Local ClamAV supervised drill with simulated storage verified 15,000 synthetic files totalling 453,890 bytes in 129.44s. Small-file drill only. Hosted quarantine had one enrolled firm and no verdicts. No persistent hosted scanner, uploader or permanent model host was provisioned. Keep synthetic-only and run a hosted canary when those hosts exist.
+
 ## 31 December 2026 — Hosted evidence, private generation and OCR
 
 Application 7012184b6336f8be389e8f5a292143b1fc367311 passed both [checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52913064156). Passed 1,249 application tests, 19 Deno tests, typecheck, lint, production builds and target check. Private release34 served /ask and the expected JS asset. No public release or schema changes.

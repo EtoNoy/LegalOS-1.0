@@ -1,5 +1,12 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Sign-in, settings and large matters
+
+- Sign-in uses a responsive animated arch, pause and reduced-motion controls. Ten firm settings lists now support explicit confirmation, paste preview and individual removal. Next verify with an authenticated owner on mobile, including a concurrent save.
+- Matter AI checks explicit girlfriend/boyfriend role reversals and links wording clues to excerpts. Evaluate passive language, ambiguous actors and denials with solicitor-labelled cases before generalising.
+- Worker v36 cut local mixed PDF reads from 204 to 103 for 102 scans across 8,000 pages. Measure real hosted memory, timeouts and retry counts after scanner provisioning.
+- Local supervised ClamAV and simulated storage passed 15,000 small files. Provision separate persistent scanner and uploader hosts for a hosted canary, then staged batches. Keep quarantine enforced. Dedicated model hosting and evidence quality evaluation are still pending.
+
 ## 31 December 2026 — Cited answers and counterevidence
 
 - Verified synthetic owner retrieval and generation with hosted Supabase records and a temporary private Qwen model. A different matter returned no PDF match. Compare the revised short-page instructions against solicitor-reviewed answers before relying on interpretations.
