@@ -1,85 +1,100 @@
 .entry {
   min-height: 100dvh;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: 48% 1fr;
-  background: var(--background);
+  place-items: center;
+  padding: 88px 20px;
+  background: #0b191a;
   color: var(--foreground);
 }
 .entry-art {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: radial-gradient(
-    ellipse at 72% 78%,
-    #ba7854 0,
-    #603a2b 9%,
-    #261e1d 26%,
-    #111517 64%,
-    #080e11
-  );
-}
-.entry-art svg[viewBox="0 0 700 920"] {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  z-index: -2;
-  animation: entry-drift 22s ease-in-out infinite alternate;
-  transform-origin: 70% 68%;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(18px, 3vw, 44px) clamp(20px, 4vw, 72px);
+  pointer-events: none;
 }
-.entry-art:after {
-  content: "";
-  position: absolute;
+.entry-scene {
+  position: fixed;
   inset: 0;
-  background: linear-gradient(155deg, #091013b8, transparent 41%, #100d0a16 65%, #0c1013c9);
   z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 20% 90%, #234640, transparent 55%),
+    radial-gradient(ellipse at 90% 8%, #334138, transparent 43%), #081417;
+  --dx: 0;
+  --dy: 0;
 }
-.entry[data-paused="true"] .entry-art svg {
+.entry-scene svg,
+.entry-light {
+  position: absolute;
+  left: -6%;
+  top: -7%;
+  width: 112%;
+  height: 114%;
+  transition: translate 0.85s cubic-bezier(0.2, 0.7, 0.15, 1);
+  translate: calc(var(--dx) * 4%) calc(var(--dy) * 5%);
+  animation: entry-flow 14s ease-in-out infinite alternate;
+}
+.entry-scene svg + svg {
+  translate: calc(var(--dx) * -4%) calc(var(--dy) * -5%);
+  animation-direction: alternate-reverse;
+}
+.entry-light {
+  background: radial-gradient(ellipse closest-side, #e7b77740, transparent);
+  translate: calc(var(--dx) * 42%) calc(var(--dy) * 42%);
+  transition-duration: 0.5s;
+  animation: none;
+}
+.entry[data-paused="true"] .entry-scene * {
   animation-play-state: paused;
 }
-@keyframes entry-drift {
+@keyframes entry-flow {
   to {
-    transform: scale(1.13) rotate(2deg);
+    transform: scale(1.06) rotate(2deg);
   }
 }
 .entry-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: clamp(24px, 4vw, 72px);
+  gap: 10px;
   color: #fff5e9;
-  font-size: 28px;
-  letter-spacing: -1.25px;
+  font-size: 25px;
+  letter-spacing: -1px;
   font-weight: 600;
 }
 .entry-brand b {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 44px;
-  border-radius: 11px;
+  width: 38px;
+  height: 40px;
+  border-radius: 10px;
   background: #fff1de;
   color: #251d18;
-  font: 26px Georgia;
+  font: 25px Georgia;
 }
 .entry-motion {
-  position: absolute;
-  bottom: 28px;
-  left: 32px;
-  padding: 12px;
+  pointer-events: auto;
+  padding: 13px;
   color: #fff4e3;
   border: 1px solid #fff4e36b;
   border-radius: 50%;
   background: #1413139c;
 }
 .entry-panel {
-  display: grid;
-  place-items: center;
-  padding: 48px 24px;
+  width: min(100%, 456px);
   min-width: 0;
+  background: var(--background);
+  border-radius: 24px;
+  padding: clamp(24px, 4vw, 44px);
+  border: 1px solid #ffedcc45;
+  box-shadow:
+    0 32px 90px #020c0c70,
+    0 4px 15px #0002;
 }
 .entry-form {
-  width: min(100%, 390px);
   min-width: 0;
 }
 .entry-kicker {
@@ -87,9 +102,9 @@
   gap: 12px;
   align-items: center;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
 }
 .entry-kicker:before {
   content: "";
@@ -99,18 +114,18 @@
 }
 .entry-form h1 {
   font:
-    normal clamp(38px, 4vw, 56px)/1.06 Georgia,
+    normal clamp(38px, 4vw, 48px)/1.06 Georgia,
     serif;
   letter-spacing: -0.045em;
-  margin: 22px 0 12px;
+  margin: 18px 0 12px;
 }
 .entry-intro {
   font-size: 15px;
   color: var(--muted-foreground);
-  margin-bottom: 32px;
+  margin-bottom: 26px;
 }
 .entry-form .form-stack {
-  gap: 22px;
+  gap: 18px;
 }
 .entry-form .form-stack label {
   font-size: 14px;
@@ -157,28 +172,47 @@
 .entry-form .auth-actions button {
   padding-inline: 2px;
 }
-@media (max-width: 760px) {
+
+.entry-form button[type="submit"] {
+  background: #173e37;
+  color: #fff8eb;
+}
+.entry-form button[type="submit"]:hover {
+  background: #235747;
+}
+@media (max-width: 540px) {
   .entry {
-    grid-template-columns: 100%;
-    grid-template-rows: clamp(104px, 20dvh, 180px) auto;
+    padding: 88px 14px;
   }
   .entry-panel {
-    align-items: start;
-    padding-top: 36px;
+    padding: 28px 20px;
   }
-  .entry-motion {
-    left: auto;
-    right: 22px;
-    bottom: auto;
-    top: 24px;
+  .entry-kicker {
+    font-size: 9px;
   }
-  .entry-art svg[viewBox="0 0 700 920"] {
-    object-position: center;
+  .entry-kicker:before {
+    width: 15px;
+  }
+  .entry-form .auth-actions {
+    gap: 2px;
+  }
+  .entry-form .auth-actions button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 700px) and (min-width: 541px) {
+  .entry-art {
+    padding-block: 14px;
+  }
+  .entry {
+    padding-block: 76px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .entry-art svg[viewBox="0 0 700 920"] {
-    animation: none;
+  .entry-scene * {
+    animation: none !important;
+    transition: none !important;
+    translate: none !important;
   }
   .entry-motion {
     display: none;

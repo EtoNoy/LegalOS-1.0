@@ -64,6 +64,57 @@ async function run() {
     );
     await page.reload();
     await page.getByText("Welcome back").waitFor();
+    await page.waitForLoadState("networkidle");
+    const scene = page.locator(".entry-scene");
+    const card = page.locator(".entry-panel");
+    const position = () => scene.evaluate((el) => el.style.getPropertyValue("--dx"));
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await card.boundingBox();
+      assert.ok(Math.abs(box.y + box.height / 2 - 450) < 2);
+      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.LOGIN_CAPTURE)
+        await page.screenshot({ path: "/tmp/login150-" + width + ".png" });
+    }
+    const initial = await card.boundingBox();
+    await page.mouse.move(20, 400);
+    const left = await position();
+    await page.mouse.move(1410, 400);
+    const right = await position();
+    assert.ok(Number(left) < 0 && Number(right) > 0);
+    assert.deepEqual(await card.boundingBox(), initial);
+    await page.getByLabel("Pause animation").click();
+    const frozen = await position();
+    await page.mouse.move(10, 10);
+    assert.equal(await position(), frozen);
+    await page.getByLabel("Play animation").click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.mouse.move(100, 100);
+    assert.equal(await position(), frozen);
+    assert.ok(await page.getByLabel("Pause animation").isHidden());
+    const touch = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 375, height: 700 },
+    });
+    await touch.addCookies([cookie]);
+    const phone = await touch.newPage();
+    await phone.route("**/*", (route) =>
+      route
+        .request()
+        .url()
+        .startsWith(host + "/")
+        ? route.continue()
+        : route.abort(),
+    );
+    await phone.goto(host + "/auth", { waitUntil: "networkidle" });
+    await phone.getByLabel("Show password").tap();
+    await phone.getByLabel("Hide password").waitFor();
+    assert.equal(
+      await phone.locator(".entry-scene").evaluate((el) => el.style.getPropertyValue("--dx")),
+      "",
+    );
+    await touch.close();
     assert.deepEqual(failures, []);
     console.log("Verified gate, cookie, revision, assets, hydration and reload");
   } finally {

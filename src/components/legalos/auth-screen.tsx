@@ -1,12 +1,19 @@
 import { Eye, EyeOff, ArrowRight, Pause, Play } from "lucide-react";
 import "./auth-screen.css";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 export function AuthScreen({ recovery = false }: { recovery?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
+  const art = useRef<HTMLDivElement>(null);
+  function move(x: number, y: number) {
+    if (paused || !art.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    art.current.style.setProperty("--dx", String(x));
+    art.current.style.setProperty("--dy", String(y));
+  }
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "register" | "forgot">("signin");
   const [message, setMessage] = useState("");
@@ -64,34 +71,54 @@ export function AuthScreen({ recovery = false }: { recovery?: boolean }) {
     }
   };
   return (
-    <main className="entry" data-paused={paused}>
+    <main
+      className="entry"
+      data-paused={paused}
+      onPointerMove={(e) => {
+        if (e.pointerType !== "touch")
+          move((2 * e.clientX) / window.innerWidth - 1, (2 * e.clientY) / window.innerHeight - 1);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch") move(0, 0);
+      }}
+    >
       <aside className="entry-art">
-        <svg viewBox="0 0 700 920" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <linearGradient id="bronze" x1="0" y1="0" x2="1" y2=".55">
-              <stop stopColor="#6e4733" />
-              <stop offset=".32" stopColor="#ffdfae" />
-              <stop offset=".55" stopColor="#996044" />
-              <stop offset=".82" stopColor="#efba85" />
-              <stop offset="1" stopColor="#482c20" />
-            </linearGradient>
-          </defs>
-          <g fill="none" stroke="url(#bronze)">
-            {Array.from({ length: 62 }, (_, i) => {
-              const r = 68 + i * 6.8,
-                x = 485 - i * 2.9,
-                y = 565 - i * 1.7;
-              return (
+        <div className="entry-scene" ref={art} aria-hidden="true">
+          <div className="entry-light" />
+          <svg viewBox="0 0 1600 1000" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="silk" x1="0" y1="0" x2="1" y2=".3">
+                <stop stopColor="#714929" />
+                <stop offset=".18" stopColor="#ffd9a0" />
+                <stop offset=".38" stopColor="#a3693a" />
+                <stop offset=".61" stopColor="#725332" />
+                <stop offset=".83" stopColor="#ffdfa9" />
+                <stop offset="1" stopColor="#98663a" />
+              </linearGradient>
+            </defs>
+            <g fill="none" stroke="url(#silk)">
+              {Array.from({ length: 78 }, (_, i) => (
                 <path
                   key={i}
-                  strokeWidth={i % 6 === 0 ? 2.6 : 1}
-                  opacity={0.92 - i * 0.009}
-                  d={`M${x - r} 960 V${y} a${r} ${r} 0 0 1 ${2 * r} 0 V960`}
+                  opacity={0.16 + 0.62 * Math.sin((Math.PI * i) / 78)}
+                  strokeWidth={i % 13 === 0 ? 1.8 : 0.88}
+                  d={`M-100 ${50 + i * 8} C ${240 + i * 3} ${130 + i * 12}, ${130 + i * 3} ${1120 - i * 8}, 800 ${850 - i * 6} S ${1240 + i * 2} ${-180 + i * 12}, 1700 ${80 + i * 7}`}
                 />
-              );
-            })}
-          </g>
-        </svg>
+              ))}
+            </g>
+          </svg>
+          <svg viewBox="0 0 1600 1000" preserveAspectRatio="none">
+            <g fill="none" stroke="url(#silk)" opacity=".38">
+              {Array.from({ length: 42 }, (_, i) => (
+                <path
+                  key={i}
+                  strokeWidth=".86"
+                  d={`M-100 ${930 - i * 9} Q 300 ${1120 + i * 6} 810 ${560 - i * 7} T 1700 ${820 + i * 8}`}
+                />
+              ))}
+            </g>
+          </svg>
+        </div>
         <div className="entry-brand">
           <b>L</b> LegalOS.
         </div>
