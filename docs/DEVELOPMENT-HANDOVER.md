@@ -1,5 +1,11 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Large PDF related wording
+
+Application a60a347f6bb4396a9288ad3619b60ab288f4431f passed both jobs in [run 52910786377](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52910786377). Local and CI suites passed 1,244 tests. TypeScript, lint, builds and Supabase target assertion passed. Extended bundle-reader, bundle.worker and bundle-search with an optional local related-wording search. Reused role and denial cues. Added bundle-search tests and extended scripts/matter-ai/check-bundle.mjs. The built worker found the paraphrased passage on page 7,999 of a generated 8,000-page PDF, reported the gap at 2,777 and detected the notice discrepancy. Private release33 served /ask and the updated reader asset. No new authenticated browser run.
+
+The previous release 14e840a also passed CI. The hosted read-only aggregate showed only one matter with current files, the prior conflict fixture. No schema or data changes, purchases or public release. Next test a separate conflict-free hosted fixture with an eligible file and linked task, verify with a restricted user, measure mixed OCR recall and provision scanner and uploader hosts before hosted intake.
+
 ## 31 December 2026 — Private model and evidence coverage
 
 Application ed436827323e1d24144c5a699d20cd1fbddacbbb passed [CI 52865861245](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52865861245). Local 1,240 tests, 93 focused tests, lint, typecheck after correcting a fixture, production builds and target assertion passed. Replayed 137 migrations and checked the 15,000-document database fixture locally. The 8,000-page test exercises selection from synthetic candidates, not file ingestion.

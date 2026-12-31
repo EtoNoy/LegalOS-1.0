@@ -1,5 +1,9 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Large PDF related wording
+
+Delivered optional related-wording search with nearby keyword ranking and role reversal and denial cues. Verified the production worker on an 8,000-page synthetic text PDF. The local reader has a fixed vocabulary. Hosted ingestion, mixed scan recall and full authenticated generation remain separate validation milestones.
+
 ## 31 December 2026 — Private model and evidence coverage
 
 Verified local Qwen generation with structured quotations and synthetic retrieval, plus authenticated hosted search, daily evidence and a proposed checklist. Case search now prioritises separate documents and pages within the existing twelve-excerpt budget. Daily briefs surface both sides of conflicting accounts and offer reconciliation steps.

@@ -276,3 +276,7 @@ The worker processes one request at a time. Grammar constraints enforce response
 Indexed searches preserve each pass leader, then favour distinct documents, unseen physical pages and finally remaining ranked chunks. Selection stays within four searches, eight candidates per search and twelve displayed excerpts. The evidence panel reports retrieval counts and links each search term to its selected citations. The same chunk returning different content or pages invalidates the search. Daily briefings prioritise differing accounts and renumber citations after operational records.
 
 With structured mode active run `bun scripts/matter-ai/check-chat.ts --daily` to exercise the full daily preview, digest, retrieval, generation and final validation sequence with a synthetic task and hearing notice. It simulates Supabase transport. Run after the build and scale tests to avoid CPU and memory contention. The private preview worker is temporary and must be restarted after the environment is reclaimed.
+
+## Local related wording check
+
+In Matter AI, expand Large PDF review and select Include related wording. This mode looks for common alternatives within 360 characters on each readable page. It shows the closest matching passage and recognises a limited set of English role patterns. Inspect the full page, especially for disputed accounts. Exact phrase remains a separate option. The local worker sends no PDF data to the model. After building, run `node scripts/matter-ai/check-bundle.mjs` to verify the production worker against a generated 8,000-page PDF.
