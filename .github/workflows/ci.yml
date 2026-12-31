@@ -51,6 +51,13 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
         run: node scripts/assert-supabase-build-target.mjs
 
+      - name: Verify independent staging before deployment
+        env:
+          RENDER_GIT_COMMIT: ${{ github.sha }}
+        run: |
+          node scripts/staging/build.mjs
+          CHROMIUM_PATH="$(command -v google-chrome)" node tests/browser/staging.cjs
+
       - name: Type-check TypeScript
         run: bun x tsc --noEmit
       - name: Set up Deno
