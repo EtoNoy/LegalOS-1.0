@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Cited answers and counterevidence
+
+- Verified synthetic owner retrieval and generation with hosted Supabase records and a temporary private Qwen model. A different matter returned no PDF match. Compare the revised short-page instructions against solicitor-reviewed answers before relying on interpretations.
+- Matter AI searches for opposing accounts, corrections and exceptions alongside the original question. Four searches and twelve excerpts remain the maximum. Measure recall and irrelevant matches across realistic negatives, ambiguous roles and multiple matters.
+- Hosted worker v34 handles compressed runtime assets. Local 8,000-page mixed OCR passed with 102 scans. Next measure hosted CPU, retries, transfer volume and cost after scanner provisioning, then reduce repeated file reads. Keep quarantine mandatory.
+
 ## 31 December 2026 — Large PDF related wording
 
 Delivered optional related-wording search with nearby keyword ranking and role reversal and denial cues. Verified the production worker on an 8,000-page synthetic text PDF. The local reader has a fixed vocabulary. Hosted ingestion, mixed scan recall and full authenticated generation remain separate validation milestones.

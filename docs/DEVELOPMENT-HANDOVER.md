@@ -1,5 +1,15 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Hosted evidence, private generation and OCR
+
+Application 7012184b6336f8be389e8f5a292143b1fc367311 passed both [checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52913064156). Passed 1,249 application tests, 19 Deno tests, typecheck, lint, production builds and target check. Private release34 served /ask and the expected JS asset. No public release or schema changes.
+
+The private daily briefing smoke test with simulated records timed out once. After retiring stale CPU-bound releases 27 and 32 it passed unchanged. Monitor latency before provisioning a persistent model host.
+
+Before the web update, signed-in Ask LegalOS excluded page 100 from a separate matter and found LegalOS-QA-200.pdf page 100 in its own matter. Loopback Qwen quoted S1 correctly but hedged about visible text. search.server now requests the quote first. Recheck wording in a fresh authenticated run. case-search adds bounded issue searches and matter-search explains the evidence links. Tests stub ranked hits, so real-world recall remains unmeasured.
+
+Fixed Brotli wire versus decoded length mismatch in matter-index/assets with regression coverage. Verified all eight hosted v34 files and JWT enforcement. See MATTER-AI-HOSTED for large-fixture.py and check-large-pdf.ts dense mode. Local 8,000 pages included 102 clean scans, 204 reads and 2,103 batches. No hosted bulk transfer. Next provision the isolated scanner and uploader, repeat under restricted access and benchmark degraded scans. Keep synthetic-only model and quarantine controls.
+
 ## 31 December 2026 — Large PDF related wording
 
 Application a60a347f6bb4396a9288ad3619b60ab288f4431f passed both jobs in [run 52910786377](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52910786377). Local and CI suites passed 1,244 tests. TypeScript, lint, builds and Supabase target assertion passed. Extended bundle-reader, bundle.worker and bundle-search with an optional local related-wording search. Reused role and denial cues. Added bundle-search tests and extended scripts/matter-ai/check-bundle.mjs. The built worker found the paraphrased passage on page 7,999 of a generated 8,000-page PDF, reported the gap at 2,777 and detected the notice discrepancy. Private release33 served /ask and the updated reader asset. No new authenticated browser run.
