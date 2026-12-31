@@ -142,3 +142,14 @@ Deno.test("retries OCR runtime asset loading after a failed attempt", async () =
   await load();
   assert(calls === 2, "The recovered asset should then be cached");
 });
+
+Deno.test("compressed wire lengths allow decoded bytes only within the stream limit", async () => {
+  for (const encoding of ["br", "gzip", "deflate"]) {
+    const body = () => new Response(new Uint8Array(8), {
+      headers: { "Content-Encoding": encoding, "Content-Length": "3" },
+    });
+    assert((await readBoundedAsset(body(), 8)).length === 8, "Lost decoded bytes");
+    const failed = await readBoundedAsset(body(), 7).then(() => false, () => true);
+    assert(failed, "Accepted oversized decoded body");
+  }
+});

@@ -415,10 +415,11 @@ function MatterSearchSession({ firmId, matterId, initialThread, initialQuestion=
             <div className="rounded-lg border p-3 space-y-1 text-sm">
               <strong>
                 {result.searchPlan.passes} {result.searchPlan.passes === 1 ? "search" : "searches"}{" "}
-                · {result.passages.length} excerpts
+                · {result.passages.length} {result.passages.length === 1 ? "excerpt" : "excerpts"}
               </strong>
-              <p>Selected from {result.searchPlan.candidates} distinct retrieved excerpts · {result.searchPlan.documents} documents · {result.searchPlan.physicalPages} identified pages. Search results are a sample.</p>
+              <p>Selected from {result.searchPlan.candidates} retrieved · {result.searchPlan.documents} {result.searchPlan.documents === 1 ? "document" : "documents"} · {result.searchPlan.physicalPages} {result.searchPlan.physicalPages === 1 ? "identified page" : "identified pages"}. Search results are a sample.</p>
               <details><summary className="cursor-pointer">How these sources were found</summary>
+                <p>Search terms can include alternative accounts. Only the linked excerpts are evidence.</p>
                 {result.searchPlan.breakdown?.map(({term,refs})=><p key={term} className="break-words py-1">{term} · {refs.length?refs.map(ref=><a className="mr-2 underline" key={ref} href={"#matter-source-"+ref}>{ref}</a>):"No selected evidence"}</p>)}
               </details>
               {!!result.searchPlan.pages.length && (

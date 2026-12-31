@@ -35,7 +35,10 @@ export async function readBoundedAsset(response: Response, maxBytes = 32 * 1024 
   } finally {
     reader.releaseLock();
   }
-  if (declaredBytes !== null && size !== declaredBytes) {
+  // Fetch decodes compressed bodies, but Content-Length describes the wire bytes.
+  const encoding = response.headers.get("content-encoding")?.toLowerCase();
+  const decoded = encoding === "br" || encoding === "gzip" || encoding === "deflate";
+  if (!decoded && declaredBytes !== null && size !== declaredBytes) {
     throw new Error("OCR asset length mismatch");
   }
   const bytes = new Uint8Array(size);

@@ -6,6 +6,10 @@ import { textSegment, windowBatch } from "../../supabase/functions/matter-index/
 
 const bytes = await Deno.readFile(Deno.args[0]!);
 assert.ok(bytes.length > 1024 * 1024 && bytes.length <= hostedPdfLimit);
+const dense = Deno.args.includes("--dense");
+const expected = dense
+  ? [4, 22, ...Array.from({ length: 100 }, (_, i) => (i + 1) * 80)]
+  : [4, 22, 4000, 8000];
 const scans: number[] = [];
 let offset = 0;
 let leases = 0;
@@ -34,12 +38,12 @@ while (offset < 8000) {
   assert.equal(result.more, offset !== 8000);
   if (leases % 50 === 0) console.log(leases, offset);
 }
-assert.deepEqual(scans, [4, 22, 4000, 8000]);
+assert.deepEqual(scans, expected);
 assert.equal(offset, 8000);
-assert.ok(downloads <= 70);
+assert.ok(downloads <= (dense ? 210 : 70));
 console.log(downloads, "verified reads");
 console.log(
   "PASS",
   leases,
-  "leases, 8000 pages including four real scans and a scanned final page",
+  "leases, 8000 pages including " + scans.length + " real scans and a scanned final page",
 );

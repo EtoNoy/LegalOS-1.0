@@ -87,6 +87,36 @@ export function resolvePageFocus(question: string, previous: string[]) {
   return { pages: prior, overflow: false, unresolved: unresolved && !prior.length };
 }
 
+// Search both sides of a disputed issue. These probes never become model instructions.
+function issueProbes(question: string, anchors: string[]) {
+  const issues: [RegExp, string, string][] = [
+    [
+      /\b(?:hit|hitting|struck|assault(?:ed)?|slapped|punched)\b/i,
+      "witness statement physical assault struck incident",
+      "denied assault conflicting account self defence retraction",
+    ],
+    [
+      /\b(?:invoices?|paid|payment|refund|unpaid)\b/i,
+      "invoice payment receipt bank transfer settlement",
+      "disputed amount corrected invoice credit note reversal outstanding balance",
+    ],
+    [
+      /\b(?:attend(?:ed|ance)?|present|interview|arrived)\b/i,
+      "attendance register arrival time interview record",
+      "absence nonattendance rescheduled corrected time cancellation",
+    ],
+    [
+      /\b(?:agreement|contract|clause|notice|termination|obligation)\b/i,
+      "original signed agreement obligation notice service",
+      "amendment exception waiver superseded clause disputed service",
+    ],
+  ];
+  const context = [...anchors.slice(0, 2)];
+  if (/\b(?:child|children|handover|custody)\b/i.test(question)) context.push("child handover");
+  const matches = issues.filter(([pattern]) => pattern.test(question));
+  return [2, 1].flatMap((i) => matches.map((issue) => [...context, issue[i]].join(" ")));
+}
+
 export async function caseSearch(
   question: string,
   retrieval: string,
@@ -107,13 +137,16 @@ export async function caseSearch(
   const briefing =
     /\b(?:summari[sz]e|summary|briefing|overview|assess)\b/i.test(question) &&
     /\b(?:case|file|matter|evidence|bundle)\b/i.test(question);
+  const probes = briefing || targeted ? [] : issueProbes(question, anchors);
   const terms = targeted
     ? focus.pages.map((p) => "page " + p)
     : [
         ...new Set([
           retrieval,
           ...anchors,
+          ...probes.slice(0, 1),
           ...(clauses.length > 1 ? clauses : []),
+          ...probes.slice(1),
           ...(previous.length ? [question] : []),
           ...(briefing
             ? [

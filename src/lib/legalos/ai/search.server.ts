@@ -310,7 +310,7 @@ export async function search(client: Client, userId: string, input: Request, sig
             (review?.focus.length
               ? "\nUse and cite evidence from each requested physical page (" +
                 review.focus.join(", ") +
-                "). Identify separate documents. Explain what each excerpt does and does not establish."
+                "). Start with the exact words found on each page and identify the document. For short excerpts report the visible text directly. Distinguish missing context from missing text."
               : ""),
         },
         signal,

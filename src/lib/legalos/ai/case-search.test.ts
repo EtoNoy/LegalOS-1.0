@@ -172,3 +172,45 @@ it("rejects two bodies claiming the same indexed chunk", async () => {
     ]),
   ).rejects.toThrow("Evidence changed");
 });
+
+it.each([
+  ["Was invoice INV-99 paid?", "INV-99 disputed amount"],
+  ["Who hit whom during child handover?", "child handover denied assault"],
+  ["When was the interview?", "corrected time"],
+  ["Was notice served under the agreement?", "waiver"],
+])("searches for counterevidence on %s", async (question, probe) => {
+  const result = await caseSearch(question, question, [], async (term) =>
+    term.includes(probe)
+      ? [
+          {
+            firmId: "f",
+            matterId: "m",
+            content: "Independent record",
+            source: {
+              sourceId: "S8",
+              documentId: "d",
+              documentVersionId: "v",
+              chunkId: "g/1",
+              documentName: "Case",
+              pageStart: 8000,
+              pageEnd: 8000,
+              heading: null,
+            },
+          },
+        ]
+      : [],
+  );
+  expect(result.passes).toBeLessThanOrEqual(4);
+  expect(result.breakdown.find((row) => row.term.includes(probe))?.refs).toEqual(["S1"]);
+  expect(result.passages.map((hit) => hit.content)).toEqual(["Independent record"]);
+});
+
+it("keeps physical page searches isolated from issue probes", async () => {
+  const result = await caseSearch(
+    "Was invoice INV-99 paid on page 50?",
+    "payment",
+    [],
+    async () => [],
+  );
+  expect(result.breakdown).toEqual([{ term: "page 50", refs: [] }]);
+});
