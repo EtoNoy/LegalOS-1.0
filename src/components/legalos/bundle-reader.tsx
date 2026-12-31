@@ -12,6 +12,7 @@ export function BundleReader() {
   const [name, label] = useState("");
   const [busy, wait] = useState(false);
   const [query, ask] = useState("");
+  const [related, expandTerms] = useState(false);
   const [phrase, exact] = useState(false);
   useEffect(() => () => worker.current?.terminate(), []);
   function clear() {
@@ -25,6 +26,7 @@ export function BundleReader() {
     label("");
     wait(false);
     exact(false);
+    expandTerms(false);
   }
   function send(message: BundleRequest) {
     worker.current?.postMessage(message);
@@ -63,7 +65,7 @@ export function BundleReader() {
   }
   function search(offset: number) {
     wait(true);
-    send({ query, phrase, offset });
+    send({ query, phrase, related, offset });
   }
   return (
     <details className="ev-desk">
@@ -225,12 +227,33 @@ export function BundleReader() {
                   checked={phrase}
                   onChange={(e) => {
                     exact(e.target.checked);
+                    if (e.target.checked) expandTerms(false);
                     show(undefined);
                     view(undefined);
                   }}
                 />{" "}
                 Exact phrase
               </label>
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={related}
+                  onChange={(e) => {
+                    expandTerms(e.target.checked);
+                    if (e.target.checked) exact(false);
+                    show(undefined);
+                    view(undefined);
+                  }}
+                />{" "}
+                Include related wording
+              </label>
+              {related && (
+                <p className="text-xs text-muted-foreground">
+                  Matches common alternatives and abbreviations together in a passage. Check who did
+                  what and whether the account is disputed.
+                </p>
+              )}
               <Button disabled={busy || !query.trim() || state.total === state.gaps.length}>
                 {busy ? "Processing…" : "Search all readable pages"}
               </Button>
@@ -240,7 +263,11 @@ export function BundleReader() {
                 <div className="ev-bar">
                   <span role="status">
                     {results.count} matching pages ·{" "}
-                    {phrase ? "phrase order" : "ranked by distinct keywords"}
+                    {phrase
+                      ? "phrase order"
+                      : related
+                        ? "ranked by nearby clues"
+                        : "ranked by distinct keywords"}
                   </span>
                   {results.offset > 0 && (
                     <button disabled={busy} onClick={() => search(results.offset - 20)}>
@@ -258,6 +285,8 @@ export function BundleReader() {
                     <button onClick={() => send({ page: h.page })}>
                       Page {h.page} · Read text
                     </button>
+                    {h.terms && <p className="text-xs">Matched wording · {h.terms.join(" · ")}</p>}
+                    {h.cue && <strong className="text-sm">{h.cue}</strong>}
                     <p>{h.quote}</p>
                   </article>
                 ))}

@@ -21,6 +21,7 @@ if (!isMainThread) {
     const special = {
       1: "Notice N7 sent on 4 May 2026.",
       4000: "Notice N7 received on 7 May 2026.",
+      7999: "The girlfriend struck her boyfriend during their daughter’s handover.",
       8000: "Notice N7 received on 2 May 2026.",
     };
     page.drawText((special[i] ?? "File note.") + " Ref AX" + i + ".", {
@@ -55,6 +56,14 @@ if (!isMainThread) {
       hit.hits.map((h) => h.page),
       [8000],
     );
+    const related = await request({
+      query: "gf hitting bf about their child",
+      phrase: false,
+      related: true,
+      offset: 0,
+    });
+    assert.equal(related.hits[0].page, 7999);
+    assert.match(related.hits[0].cue, /Same role order/);
     const check = await request({ analyse: true });
     assert.equal(check.accountCount, 3);
     assert.deepEqual(check.skipped, []);

@@ -65,6 +65,6 @@ self.onmessage = (event: MessageEvent<BundleRequest>) => {
     });
   else if ("analyse" in req) send({ type: "analysis", ...analyseBundle(pages) });
   else if ("query" in req)
-    send({ type: "result", ...findBundle(pages, req.query, req.phrase, req.offset) });
+    send({ type: "result", ...findBundle(pages, req.query, req.phrase, req.offset, req.related) });
   else if ("page" in req) send({ type: "page", page: req.page, text: pages[req.page - 1] ?? "" });
 };
