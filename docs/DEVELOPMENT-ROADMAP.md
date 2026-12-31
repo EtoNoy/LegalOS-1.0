@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 31 December 2026 — Independent staging and evidence matching
+
+- Render Free Blueprint prepared for successful main checks. See [activation and costs](STAGING.md). Connect Render and GitHub, verify the first deployment and compare the next automatically deployed revision. No independent URL confirmed yet.
+- The staging browser check covers the access gate, JavaScript loading and sign-in controls. Next test authenticated owner and restricted-member sessions and confirm Supabase email callbacks.
+- Evidence searches now distinguish parent, spouse and partner wording and keep the requested action. Next evaluate mixed accounts, pronouns, legal aliases and false positives on labelled synthetic matters. Persistent model hosting and isolated scanner and uploader hosts are still outstanding.
+
 ## 31 December 2026 — Sign-in, settings and large matters
 
 - Sign-in uses a responsive animated arch, pause and reduced-motion controls. Ten firm settings lists now support explicit confirmation, paste preview and individual removal. Next verify with an authenticated owner on mobile, including a concurrent save.

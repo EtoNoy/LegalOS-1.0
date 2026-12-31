@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 31 December 2026 — Render Blueprint and family evidence
+
+Application 67fd8c23ca161215d2d737b9b92cab9d2d6e6a52 and workflow 3c1df525f6d9d739a1a2dcea41ff9c0110365645 passed [both jobs](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52951138425). Local 1,259 tests, TypeScript, lint, production build and Supabase target assertion passed. The final full rerun resolved a mixed-source result while editing. The private daily briefing smoke used a real local model with simulated records.
+
+- render.yaml, scripts/staging and tests/browser/staging.cjs implement a gated Node deployment. Render schema validation and local and CI Chromium tests passed. Nitro middleware needed explicit asset handling. The login screen identifies the build and the root release notice handles stale tabs without auto-refresh. GitHub checks include this browser test.
+- No Render account connected or hosted service verified. Follow [STAGING](STAGING.md) before claiming deployment. Check normal sign-in, recovery callbacks, revision changes and access control after provisioning. The gate blocks non-browser integrations. The Free plan can sleep and has usage limits.
+- Updated firm-evidence and case-search with role-pair tests. Search variants describe possible wording. They do not establish identities or facts. No paid inference enabled. Hosted matter-index v38 remained active with JWT verification. Ledger unchanged at 137 migrations through 20261230231826. No migrations applied.
+
 ## 31 December 2026 — Preference lists, sign-in and mixed PDF performance
 
 Application d5a683dec366d7a2ef79730a8d1e1c31c42e2685 passed [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52916117533). Local 1,255 application, 19 Deno and 32 intake tests passed. Fixed an outdated field-type assertion and reran the suite. TypeScript, Deno check, lint, production build and target assertion passed.
