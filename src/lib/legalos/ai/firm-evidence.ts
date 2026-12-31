@@ -117,7 +117,7 @@ export function rankEvidence<T extends { body: string }>(question: string, rows:
   const wanted = directions(question);
   return rows
     .map((row) => {
-      const seen = wanted.size === 1 ? directions(row.body) : new Set<string>();
+      const seen = relatedRoles(wanted, row.body);
       const bonus = seen.size === 1 ? (seen.has([...wanted][0] ?? "") ? 1 : -1) : 0;
       const clues = matchClues(question, row.body);
       const score = clues.reduce(
@@ -131,31 +131,54 @@ export function rankEvidence<T extends { body: string }>(question: string, rows:
 }
 
 // Text patterns describe wording only. Keep ambiguous and contrary evidence visible.
+const pairs = new Map([
+  ["girlfriend", "boyfriend"],
+  ["boyfriend", "girlfriend"],
+  ["wife", "husband"],
+  ["husband", "wife"],
+  ["mother", "father"],
+  ["father", "mother"],
+]);
+function relatedRoles(wanted: Set<string>, body: string) {
+  const actor = [...wanted][0];
+  if (wanted.size !== 1 || !actor) return new Set<string>();
+  const seen = directions(body);
+  return new Set([...seen].filter((value) => value === actor || value === pairs.get(actor)));
+}
+export function familyContext(question: string) {
+  return (
+    question
+      .match(/\b(?:child|children|custody|handover|son|daughter|changeover|parenting)\b/gi)
+      ?.join(" ")
+      .slice(0, 80) ?? ""
+  );
+}
+const rolePatterns = Array.from(pairs, ([actor, target]) => {
+  const active = new RegExp(
+    "\\b" +
+      actor +
+      " (?:allegedly |reportedly |did not |never |denied |didn't )?(?:hit|hits|hitting|slap|slapping|slapped|strike|striking|struck|punch|punching|punched|assaulted|assaulting|pushed|pushing) (?:her |his |their |the |a )?" +
+      target +
+      "\\b",
+  );
+  const passive = new RegExp(
+    "\\b" +
+      target +
+      " (?:was |is |being |had been )(?:not )?(?:hit|slapped|struck|punched|assaulted|pushed) by (?:her |his |their |the |a )?" +
+      actor +
+      "\\b",
+  );
+  return { actor, active, passive };
+});
 function directions(text: string) {
   const found = new Set<string>();
   const normal = text
     .toLowerCase()
     .replace(/\bgf\b/g, "girlfriend")
     .replace(/\bbf\b/g, "boyfriend")
+    .replace(/’/g, "'")
     .replace(/\s+/g, " ");
-  for (const [actor, target] of [
-    ["girlfriend", "boyfriend"],
-    ["boyfriend", "girlfriend"],
-  ] as const) {
-    const active = new RegExp(
-      "\\b" +
-        actor +
-        " (?:allegedly |did not |never |denied |didn't )?(?:hit|hits|hitting|slap|slapping|slapped|strike|striking|struck|punch|punching|punched) (?:her |his |their |the |a )?" +
-        target +
-        "\\b",
-    );
-    const passive = new RegExp(
-      "\\b" +
-        target +
-        " (?:was |is |being |had been )(?:not )?(?:hit|slapped|struck|punched) by (?:her |his |their |the |a )?" +
-        actor +
-        "\\b",
-    );
+  for (const { actor, active, passive } of rolePatterns) {
     if (active.test(normal) || passive.test(normal)) found.add(actor);
   }
   return found;
@@ -165,21 +188,29 @@ function directions(text: string) {
 export function roleSearches(question: string) {
   const actors = directions(question);
   if (actors.size !== 1) return [];
-  const actor = [...actors][0];
-  const target = actor === "girlfriend" ? "boyfriend" : "girlfriend";
-  const context = /\b(?:child|children|custody|handover)\b/i.test(question)
-    ? " child handover"
-    : "";
+  const actor = [...actors][0]!;
+  const target = pairs.get(actor)!;
+  const action = /\bpush(?:ed|ing)\b/i.test(question)
+    ? "pushed"
+    : /\bassault(?:ed|ing)\b/i.test(question)
+      ? "assaulted"
+      : /\bslap(?:ped|ping)?\b/i.test(question)
+        ? "slapped"
+        : /\bpunch(?:ed|ing)?\b/i.test(question)
+          ? "punched"
+          : "struck";
+  const detail = familyContext(question);
+  const context = detail ? " " + detail : "";
   return [
-    target + " was struck by " + actor + context,
-    actor + " was struck by " + target + context,
+    target + " was " + action + " by " + actor + context,
+    actor + " was " + action + " by " + target + context,
   ];
 }
 
 export function evidenceCue(question: string, body: string) {
   const wanted = directions(question);
   if (wanted.size !== 1) return "";
-  const seen = directions(body);
+  const seen = relatedRoles(wanted, body);
   const cue =
     seen.size > 1
       ? "Both directions mentioned"

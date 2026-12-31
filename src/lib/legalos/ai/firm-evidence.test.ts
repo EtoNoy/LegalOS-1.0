@@ -65,3 +65,18 @@ it("explains retrieval across related legal wording without claiming facts", () 
   ).toEqual(["Children", "Handover"]);
   expect(evidenceTerms(q).terms).toContain("amendment");
 });
+
+it("separates parent and spouse wording without inventing a handover", async () => {
+  const { roleSearches } = await import("./firm-evidence");
+  const q = "The mother allegedly pushed the father about their daughter";
+  expect(roleSearches(q)).toEqual([
+    "father was pushed by mother daughter",
+    "mother was pushed by father daughter",
+  ]);
+  expect(evidenceCue(q, "The father was pushed by the mother")).toBe("Same role order");
+  expect(evidenceCue(q, "The wife hit her husband")).toBe("");
+  expect(evidenceCue("wife slapped husband", "The husband didn’t slap his wife")).toMatch(
+    /Reversed roles.*negation/,
+  );
+  expect(roleSearches("The wife slapped her husband and the father hit the mother")).toEqual([]);
+});

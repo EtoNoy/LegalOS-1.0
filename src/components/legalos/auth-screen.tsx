@@ -105,7 +105,13 @@ export function AuthScreen({ recovery = false }: { recovery?: boolean }) {
       </aside>
       <section className="entry-panel">
         <div className="entry-form">
-          <p className="entry-kicker">Firm workspace</p>
+          <p className="entry-kicker">
+            {import.meta.env["VITE_STAGING_REVISION"]
+              ? "Staging · " +
+                import.meta.env["VITE_STAGING_REVISION"].slice(0, 8) +
+                " · Synthetic only"
+              : "Firm workspace"}
+          </p>
           <h1>
             {recovery
               ? "Reset password"

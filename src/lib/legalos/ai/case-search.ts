@@ -1,4 +1,4 @@
-import {roleSearches} from "./firm-evidence";
+import { familyContext, roleSearches } from "./firm-evidence";
 import type { RetrievedMatterPassage as Passage } from "./contracts";
 
 // Physical PDF numbers only. Never expand an arbitrary range into unbounded calls.
@@ -92,7 +92,7 @@ export function resolvePageFocus(question: string, previous: string[]) {
 function issueProbes(question: string, anchors: string[]) {
   const issues: [RegExp, string, string][] = [
     [
-      /\b(?:hit|hitting|struck|assault(?:ed)?|slapped|punched)\b/i,
+      /\b(?:hit|hitting|struck|assault(?:ed|ing)?|push(?:ed|ing)|slapped|punched)\b/i,
       "witness statement physical assault struck incident",
       "denied assault conflicting account self defence retraction",
     ],
@@ -113,7 +113,8 @@ function issueProbes(question: string, anchors: string[]) {
     ],
   ];
   const context = [...anchors.slice(0, 2)];
-  if (/\b(?:child|children|handover|custody)\b/i.test(question)) context.push("child handover");
+  const detail = familyContext(question);
+  if (detail) context.push(detail);
   const matches = issues.filter(([pattern]) => pattern.test(question));
   return [2, 1].flatMap((i) => matches.map((issue) => [...context, issue[i]].join(" ")));
 }

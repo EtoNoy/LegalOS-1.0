@@ -1,0 +1,18 @@
+# Connect this repository through the Render GitHub App so CI results are visible.
+services:
+  - type: web
+    name: legalos-staging
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: bun install --frozen-lockfile && node scripts/staging/build.mjs
+    startCommand: node scripts/staging/start.mjs
+    healthCheckPath: /__staging/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: STAGING_ACCESS_CODE
+        generateValue: true

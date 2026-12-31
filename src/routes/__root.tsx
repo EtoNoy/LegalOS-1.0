@@ -1,3 +1,4 @@
+import { ReleaseNotice } from "@/components/legalos/release-notice";
 import { forgetAllRecovery } from "@/lib/legalos/filing-recovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -141,6 +142,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <ReleaseNotice revision={import.meta.env["VITE_STAGING_REVISION"]} />
     </QueryClientProvider>
   );
 }

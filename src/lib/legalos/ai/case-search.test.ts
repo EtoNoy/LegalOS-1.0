@@ -219,8 +219,8 @@ it("searches both party orders without assigning roles to ambiguous pronouns", a
   const search = async (question: string) =>
     (await caseSearch(question, question, [], async () => [])).breakdown.map((b) => b.term);
   const terms = await search("gf hitting her bf about their child");
-  expect(terms).toContain("boyfriend was struck by girlfriend child handover");
-  expect(terms).toContain("girlfriend was struck by boyfriend child handover");
+  expect(terms).toContain("boyfriend was struck by girlfriend child");
+  expect(terms).toContain("girlfriend was struck by boyfriend child");
   expect(terms).toHaveLength(4);
   expect((await search("She hit him")).join(" ")).not.toMatch(/boyfriend|girlfriend/);
   expect(await search("gf hitting her bf on page 84")).toEqual(["page 84"]);
