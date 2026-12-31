@@ -2,7 +2,7 @@
 
 ## Current deployment
 
-The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 34), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
+The synthetic Tokyo Supabase project runs the JWT-verified `matter-index` Edge Function (version 36), pgvector, pg_net and pg_cron. A Node production build of `main` is running in a private Cloud preview. The connected Lovable project remains unpublished. Deploying the Edge Function does not update the LegalOS web application. Keep client data out until residency, retention, processor terms, file security and release controls have been reviewed.
 
 The hosted database has these forward migrations.
 
@@ -115,9 +115,9 @@ deno run --no-lock --config supabase/functions/matter-index/deno.json \
   scripts/matter-ai/check-large-pdf.ts /tmp/legalos-8000.pdf
 ```
 
-For the heavier mixed case add `--dense` after `large-fixture.py` and after the PDF path on the verifier command. This places scans on pages 4, 22 and every 80th physical page through 8,000. The local run matched all page labels exactly, with 102 English scans, 204 reads and 2,103 batches. The fixture now uses PDF compression. It measures clean synthetic text, excluding handwriting, damaged scans and complex layouts. Version 34 checks decoded asset sizes against the stream ceiling and SHA-256 digest. Only uncompressed responses must also match the declared wire length.
+For the heavier mixed case add `--dense` after `large-fixture.py` and after the PDF path on the verifier command. This places scans on pages 4, 22 and every 80th physical page through 8,000. The local run matched all page labels exactly, with 102 English scans, 103 reads (previously 204) and 2,103 batches. The fixture now uses PDF compression. It measures clean synthetic text, excluding handwriting, damaged scans and complex layouts. Version 34 checks decoded asset sizes against the stream ceiling and SHA-256 digest. Only uncompressed responses must also match the declared wire length.
 
-The original 5.2 MiB fixture passed with 70 full-file reads and 2,005 four-excerpt batches including four English scans. The previous 16-excerpt simulation needed 506 reads. These counts model the parser and cursor, excluding real embedding CPU, retries, queue time and network latency. The hosted 16-excerpt attempt hit the CPU limit. Do not derive a hosted time estimate from local execution. Repeated reads remain significant on scan-heavy files.
+Worker v36 reads past a leading scan on the first attempt and retains only the following digital pages after the database advances its cursor. Partial scans and retries keep the conservative path. The four-scan test now uses 67 reads. The original 5.2 MiB fixture passed with 70 full-file reads and 2,005 four-excerpt batches including four English scans. The previous 16-excerpt simulation needed 506 reads. These counts model the parser and cursor, excluding real embedding CPU, retries, queue time and network latency. The hosted 16-excerpt attempt hit the CPU limit. Do not derive a hosted time estimate from local execution. Repeated reads remain significant on scan-heavy files.
 
 ## Evidence match review
 

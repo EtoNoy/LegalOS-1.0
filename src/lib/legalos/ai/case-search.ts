@@ -1,3 +1,4 @@
+import {roleSearches} from "./firm-evidence";
 import type { RetrievedMatterPassage as Passage } from "./contracts";
 
 // Physical PDF numbers only. Never expand an arbitrary range into unbounded calls.
@@ -144,6 +145,7 @@ export async function caseSearch(
         ...new Set([
           retrieval,
           ...anchors,
+          ...roleSearches(question),
           ...probes.slice(0, 1),
           ...(clauses.length > 1 ? clauses : []),
           ...probes.slice(1),

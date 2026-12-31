@@ -17,7 +17,7 @@ export async function withPdfPage<T extends { cleanup(): void }, R>(
 export async function pdfPages(bytes: Uint8Array, signal: AbortSignal) {
   return (await readPdf(bytes, signal)).pages;
 }
-export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number, window = 1) {
+export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: number, window = 1, scanAhead = false) {
   if (
     number !== undefined &&
     (!Number.isInteger(number) ||
@@ -63,7 +63,8 @@ export async function readPdf(bytes: Uint8Array, signal: AbortSignal, number?: n
         return extracted;
       });
       pages.push(parts.join(" "));
-      // Leave OCR and multi-excerpt pages their full processing budget.
+      // Only the first blank can be OCR'd this lease. Stop before a second scan.
+      if (scanAhead && pages.length === 1 && !pages[0]!.trim()) continue;
       if (number && (!pages.at(-1)!.trim() || length >= Math.min(window * 900, 96000))) break;
     }
     return { pages, count: pdf.numPages };

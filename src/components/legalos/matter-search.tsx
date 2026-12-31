@@ -1,3 +1,4 @@
+import {evidenceCue} from "@/lib/legalos/ai/firm-evidence";
 import { BundleReader } from "./bundle-reader";
 import { EvidenceTimeline } from "./evidence-timeline";
 import { EvidenceGraph } from "./evidence-graph";
@@ -726,6 +727,7 @@ function MatterSearchSession({ firmId, matterId, initialThread, initialQuestion=
               descriptions, or when no model is configured.
             </p>
           )}
+          {current && <RoleReview question={current.question} passages={result.passages}/>}
           {result.passages.map(({ source, content, opening }) => (
             <article
               tabIndex={-1}
@@ -774,4 +776,17 @@ function MatterSearchSession({ firmId, matterId, initialThread, initialQuestion=
       )}
     </section>
   );
+}
+
+
+function RoleReview({question,passages}:{question:string;passages:{content:string;source:{sourceId:string}}[]}){
+  const matches=passages.map(({content,source})=>({cue:evidenceCue(question,content),id:source.sourceId})).filter(({cue})=>cue);
+  if(!matches.length)return null;
+  return <section className="space-y-2 rounded-lg border p-4 text-sm">
+    <h3 className="font-medium">Check the accounts</h3>
+    <p>These clues compare wording with your question. Check who acted and what was denied in the original.</p>
+    {Array.from(new Set(matches.map(m=>m.cue)),cue=><div key={cue} className="flex flex-wrap gap-2">{cue}
+      {matches.filter(m=>m.cue===cue).map(m=><a key={m.id} className="underline" href={"#matter-source-"+m.id}>{m.id}</a>)}
+    </div>)}
+  </section>
 }

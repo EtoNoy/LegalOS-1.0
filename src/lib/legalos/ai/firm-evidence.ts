@@ -160,6 +160,22 @@ function directions(text: string) {
   }
   return found;
 }
+// Probe both directions only when the question specifies an unambiguous role order.
+// These are search strings, never assertions about the matter.
+export function roleSearches(question: string) {
+  const actors = directions(question);
+  if (actors.size !== 1) return [];
+  const actor = [...actors][0];
+  const target = actor === "girlfriend" ? "boyfriend" : "girlfriend";
+  const context = /\b(?:child|children|custody|handover)\b/i.test(question)
+    ? " child handover"
+    : "";
+  return [
+    target + " was struck by " + actor + context,
+    actor + " was struck by " + target + context,
+  ];
+}
+
 export function evidenceCue(question: string, body: string) {
   const wanted = directions(question);
   if (wanted.size !== 1) return "";

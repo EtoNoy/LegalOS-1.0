@@ -54,3 +54,10 @@ export function textSegment(pages: string[]) {
     ? segment
     : null;
 }
+
+// The database trims one entry per completed physical page at commit.
+// Use a disposable slot for the scan. Never persist OCR as digital text.
+export function afterScan(pages: string[], complete: boolean) {
+  if (!complete || !pages[1]?.trim()) return null;
+  return textSegment(["-", ...pages.slice(1)]);
+}

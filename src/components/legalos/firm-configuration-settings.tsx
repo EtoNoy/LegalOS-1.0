@@ -1,3 +1,4 @@
+import { PreferenceList } from './preference-list';
 import { useSettingsEdit } from './settings-edits';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,10 +36,12 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
   const stored = query.data?.[section];
   const baseline = JSON.stringify({...definition.defaults,...(stored && typeof stored==='object' && !Array.isArray(stored)?stored:{})});
   const configured = !!stored && Object.keys(stored).length>0;
-  const dirty = !!savedSnapshot && JSON.stringify(values) !== savedSnapshot;
+  const [drafts,setDrafts] = useState<Record<string,string>>({});
+  const pending = Object.values(drafts).some(v=>v.trim());
+  const dirty = !!savedSnapshot && (pending || JSON.stringify(values) !== savedSnapshot);
   useSettingsEdit(section, dirty);
   const conflict = dirty && savedSnapshot !== baseline;
-  function loadSaved() {
+  function loadSaved() { setDrafts({});
     setValues(JSON.parse(baseline));
     setSavedSnapshot(baseline);
   }
@@ -64,9 +67,11 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
     <section className="rounded-xl border border-border bg-card p-5">
       <SectionHeading title={definition.title} subtitle={definition.description}/>
       <div className="mt-3 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs leading-5"><ShieldCheck size={16} className="mt-0.5 shrink-0"/><div><strong className="block">{['security','workflows','branding','client_experience'].includes(section)?'For reference only':'How these defaults work'}</strong>{definition.notice}</div></div>
-      {query.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading firm configuration…</p> : query.error && !query.data ? <p role="alert" className="mt-4 text-sm text-destructive">{query.error.message} <Button type="button" variant="outline" onClick={()=>void query.refetch()}>Retry</Button></p> : <form className="mt-5 space-y-4" onSubmit={event => { event.preventDefault(); if((dirty || !configured) && !conflict && !mutation.isPending) mutation.mutate(); }}>
+      {query.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading firm configuration…</p> : query.error && !query.data ? <p role="alert" className="mt-4 text-sm text-destructive">{query.error.message} <Button type="button" variant="outline" onClick={()=>void query.refetch()}>Retry</Button></p> : <form className="mt-5 space-y-4" onSubmit={event => { event.preventDefault(); if(!pending && (dirty || !configured) && !conflict && !mutation.isPending) mutation.mutate(); }}>
         <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">
-          {definition.fields.map(field => <label id={'setting-'+field.key} key={field.key} className={`flex min-w-0 flex-col gap-1.5 text-sm ${field.type === 'textarea' ? 'md:col-span-2' : ''}`}>
+          {definition.fields.map(field => field.type==='list' ? <PreferenceList key={field.key} field={field}
+            draft={drafts[field.key]??''} onDraft={v=>setDrafts(current=>({...current,[field.key]:v}))}
+            value={String(values[field.key]??'')} disabled={mutation.isPending} onChange={v=>update(field.key,v)}/> : <label id={'setting-'+field.key} key={field.key} className={`flex min-w-0 flex-col gap-1.5 text-sm ${field.type === 'textarea' ? 'md:col-span-2' : ''}`}>
             <span className="font-medium">{field.label}</span>
             <span className="block flex-1 text-xs leading-5 text-muted-foreground">{field.description}</span>
             {field.type === 'textarea' ? <textarea className="field min-h-24 w-full" rows={3} maxLength={12000} disabled={mutation.isPending} value={String(values[field.key] ?? '')} placeholder={field.placeholder} onChange={event => update(field.key, event.target.value)}/> :
@@ -79,9 +84,9 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
           {definition.fields.filter(field=>values[field.key]!==JSON.parse(baseline)[field.key]).map(field=><p className="break-words whitespace-pre-wrap" key={field.key}>{field.label} · Saved value · {String(JSON.parse(baseline)[field.key])||'Empty'}</p>)}
           <Button type="button" variant="outline" onClick={()=>setSavedSnapshot(baseline)}>Keep my version for review</Button></div>}
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
-          {dirty ? <span role="status" className="text-sm">{changes.length} unsaved {changes.length===1?'change':'changes'}</span> :
+          {pending ? <span role="status" className="text-sm">Confirm or clear pending entries before saving.</span> : dirty ? <span role="status" className="text-sm">{changes.length} unsaved {changes.length===1?'change':'changes'}</span> :
           <p className="text-xs text-muted-foreground">{configured && query.data?.updated_at ? `Last firm configuration update: ${new Date(String(query.data.updated_at)).toLocaleString('en-AU')}` : 'Review these suggested values before saving.'}</p>}
-          <div className="flex flex-wrap items-center gap-3">{!dirty && configured && savedSnapshot && <span role="status" className="flex items-center gap-1 text-xs text-emerald-700"><Check size={14}/>Saved</span>}<Button type="button" variant="outline" disabled={mutation.isPending || JSON.stringify(values) === JSON.stringify(definition.defaults)} onClick={() => setValues(definition.defaults)}>Restore defaults</Button>{dirty && <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={()=>{mutation.reset();loadSaved()}}>Discard edits</Button>}<Button type="submit" disabled={conflict || !savedSnapshot || (configured && !dirty) || mutation.isPending || query.isPending}>{mutation.isPending ? 'Saving…' : 'Save firm settings'}</Button></div>
+          <div className="flex flex-wrap items-center gap-3">{!dirty && configured && savedSnapshot && <span role="status" className="flex items-center gap-1 text-xs text-emerald-700"><Check size={14}/>Saved</span>}<Button type="button" variant="outline" disabled={mutation.isPending || JSON.stringify(values) === JSON.stringify(definition.defaults)} onClick={() => {setDrafts({});setValues(definition.defaults)}}>Restore defaults</Button>{dirty && <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={()=>{mutation.reset();loadSaved()}}>Discard edits</Button>}<Button type="submit" disabled={pending || conflict || !savedSnapshot || (configured && !dirty) || mutation.isPending || query.isPending}>{mutation.isPending ? 'Saving…' : 'Save firm settings'}</Button></div>
         </div>
         {mutation.error && <p role="alert" className="text-sm text-destructive">{mutation.error.message}</p>}
       </form>}

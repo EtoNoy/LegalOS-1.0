@@ -1,4 +1,4 @@
-import { textSegment, windowBatch, passages, Unsupported } from "./passages.ts";
+import { afterScan, textSegment, windowBatch, passages, Unsupported } from "./passages.ts";
 import { readPdf, hostedPdfLimit } from "./pdf.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import { extract, fileLimit } from "./extract.ts";
@@ -86,6 +86,7 @@ async function read(
       AbortSignal.timeout(15000),
       job.pdfPage,
       job.attempt >= 3 ? 1 : 128,
+      job.attempt === 1,
     );
     if (!pages[0]!.trim()) {
       const { recognise } = await import("./ocr.ts");
@@ -98,9 +99,9 @@ async function read(
         return { batch: [], gap: job.pdfPage, total: count, more: job.pdfPage < count };
       }
     }
-    const result = windowBatch(pages, job.pdfPage, job.pageOffset, count, job.offset, limit);
+    const result = windowBatch(scanned.size ? pages.slice(0, 1) : pages, job.pdfPage, job.pageOffset, count, job.offset, limit);
     // OCR must retain scan provenance and is never cached as digital text.
-    return { ...result, segment: scanned.size ? null : textSegment(pages) };
+    return { ...result, segment: scanned.size ? afterScan(pages, result.batch.at(-1)?.pageEnd === true) : textSegment(pages) };
   }
   return plain(extract(bytes, job.filename).join("\n"));
 }

@@ -4,7 +4,7 @@ type FieldDefinition = {
   key: string;
   label: string;
   description: string;
-  type?: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color';
+  type?: 'text' | 'list' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color';
   min?: number;
   max?: number;
   step?: number;
@@ -40,12 +40,12 @@ export const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> 
     description: 'Define the legal work your firm accepts and the conventions used to organise it.',
     notice: 'Saved defaults are used when creating new matters: the default status is preselected and configured practice areas are offered as suggestions. Existing matters are not rewritten. Custom-field rendering and automatic numbering still require integration.',
     fields: [
-      { key: 'practiceAreas', label: 'Practice areas', description: 'One practice area per line. Keep names consistent with the areas used by intake and matter records.', type: 'textarea', placeholder: 'Commercial law\nProperty law\nWills & estates' },
-      { key: 'matterTypes', label: 'Matter types', description: 'Reusable matter classifications, one per line.', type: 'textarea', placeholder: 'Advisory\nDispute\nTransaction' },
+      { key: 'practiceAreas', label: 'Practice areas', description: 'Keep names consistent with the areas used by intake and matter records.', type: 'list', placeholder: 'Commercial law\nProperty law\nWills & estates' },
+      { key: 'matterTypes', label: 'Matter types', description: 'Reusable matter classifications.', type: 'list', placeholder: 'Advisory\nDispute\nTransaction' },
       { key: 'defaultMatterStatus', label: 'Default matter status', description: 'The initial status to use when a new matter is opened.', type: 'select', options: [{ value: 'new', label: 'New' }, { value: 'in_progress', label: 'In progress' }, { value: 'awaiting_client', label: 'Awaiting client' }] },
       { key: 'matterReferencePrefix', label: 'Matter reference prefix', description: 'Proposed prefix for future matter references. Existing references remain unchanged.', placeholder: 'MAT' },
       { key: 'clientReferencePrefix', label: 'Client reference prefix', description: 'Proposed prefix for future client references.', placeholder: 'CLI' },
-      { key: 'customFields', label: 'Custom field register', description: 'Describe firm-specific fields and the record types they belong to, one per line.', type: 'textarea', placeholder: 'Matter: Court file number\nClient: Preferred contact method' },
+      { key: 'customFields', label: 'Custom field register', description: 'Describe firm-specific fields and the record types they belong to.', type: 'list', placeholder: 'Matter: Court file number\nClient: Preferred contact method' },
     ],
     defaults: { practiceAreas: 'Commercial law\nProperty law\nWills & estates', matterTypes: 'Advisory\nDispute\nTransaction', defaultMatterStatus: 'new', matterReferencePrefix: 'MAT', clientReferencePrefix: 'CLI', customFields: '' },
   },
@@ -54,9 +54,9 @@ export const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> 
     description: 'Create consistent checklists and define the firm’s intended workflow standards.',
     notice: 'Saved workflow templates are currently a controlled reference library. They do not automatically create tasks, send communications or trigger approvals until the workflow engine is connected. No automation is represented as active by these settings.',
     fields: [
-      { key: 'matterOpeningChecklist', label: 'Matter opening checklist', description: 'One step per line. Consider conflicts, engagement terms, identity checks and scope confirmation.', type: 'textarea' },
-      { key: 'courtPreparationChecklist', label: 'Court preparation checklist', description: 'Standard preparation steps for hearings and court events.', type: 'textarea' },
-      { key: 'matterClosureChecklist', label: 'Matter closure checklist', description: 'Closure, final correspondence, billing and document retention steps.', type: 'textarea' },
+      { key: 'matterOpeningChecklist', label: 'Matter opening checklist', description: 'Consider conflicts, engagement terms, identity checks and scope confirmation.', type: 'list' },
+      { key: 'courtPreparationChecklist', label: 'Court preparation checklist', description: 'Standard preparation steps for hearings and court events.', type: 'list' },
+      { key: 'matterClosureChecklist', label: 'Matter closure checklist', description: 'Closure, final correspondence, billing and document retention steps.', type: 'list' },
       { key: 'defaultTaskOwner', label: 'Default task assignment approach', description: 'The preferred owner when a workflow step is created.', type: 'select', options: [{ value: 'matter_responsible', label: 'Matter responsible solicitor' }, { value: 'creator', label: 'Person creating the task' }, { value: 'unassigned', label: 'Leave unassigned' }] },
       { key: 'requireApproval', label: 'Require supervisor review for completed matter-opening checks', description: 'Record the firm’s intended review standard. Workflow enforcement is not yet connected.', type: 'checkbox' },
     ],
@@ -73,7 +73,7 @@ export const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> 
       { key: 'paymentTermsDays', label: 'Standard payment terms (days)', description: 'Default number of days between invoice issue and due date.', type: 'number', min: 0, max: 365, step: 1, placeholder: '14' },
       { key: 'invoicePrefix', label: 'Invoice reference prefix', description: 'Proposed prefix for future invoices; does not alter existing invoice numbers.', placeholder: 'INV' },
       { key: 'paymentInstructions', label: 'Payment instructions', description: 'Standard payment wording for future invoice templates.', type: 'textarea' },
-      { key: 'reminderSchedule', label: 'Preferred reminder schedule (days after due date)', description: 'One number per line. This is a proposed schedule, not an active sending rule.', type: 'textarea', placeholder: '3\n7\n14' },
+      { key: 'reminderSchedule', label: 'Preferred reminder schedule (days after due date)', description: 'This is a proposed schedule, not an active sending rule.', type: 'list', placeholder: '3\n7\n14' },
     ],
     defaults: { currency: 'AUD', taxLabel: 'GST', taxRate: '10', paymentTermsDays: '14', invoicePrefix: 'INV', paymentInstructions: '', reminderSchedule: '3\n7\n14' },
   },
@@ -84,7 +84,7 @@ export const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> 
     fields: [
       { key: 'responseTargetHours', label: 'Target first response (business hours)', description: 'The service target for acknowledging a new enquiry.', type: 'number', min: 1, max: 168, step: 1, placeholder: '4' },
       { key: 'businessHours', label: 'Client contact hours', description: 'The hours clients should expect routine contact.', placeholder: 'Monday–Friday, 9:00 am–5:00 pm' },
-      { key: 'preferredChannels', label: 'Preferred client communication channels', description: 'One channel per line.', type: 'textarea', placeholder: 'Email\nTelephone\nClient portal (when available)' },
+      { key: 'preferredChannels', label: 'Preferred client communication channels', description: 'Add each preference separately.', type: 'list', placeholder: 'Email\nTelephone\nClient portal (when available)' },
       { key: 'enquiryAcknowledgement', label: 'Enquiry acknowledgement template', description: 'Draft wording for a future connected acknowledgement workflow.', type: 'textarea' },
       { key: 'reviewRequestPolicy', label: 'Review request policy', description: 'Document the firm’s neutral, voluntary review-request approach.', type: 'textarea' },
       { key: 'clientCareOwner', label: 'Client care escalation owner', description: 'Role or position responsible for unresolved service concerns.', placeholder: 'Practice manager' },
@@ -110,10 +110,10 @@ export const sectionDefinitions: Record<FirmSettingsSection, SectionDefinition> 
     description: 'Define the filing conventions and metadata standards used by the firm.',
     notice: 'The default category is preselected in the upload form. New matters automatically receive this top-level folder structure; existing matters can use Apply matter template to add missing folders without moving documents. Folder and naming conventions remain visible as guidance, and LegalOS does not silently rename or move uploaded files. Retention execution and legal-hold enforcement still require integration with the storage lifecycle.',
     fields: [
-      { key: 'folderTemplate', label: 'Default matter folder structure', description: 'One folder per line, in the preferred order.', type: 'textarea', placeholder: '01 - Instructions\n02 - Correspondence\n03 - Pleadings\n04 - Evidence\n05 - Court documents\n06 - Costs and invoices' },
+      { key: 'folderTemplate', label: 'Default matter folder structure', description: 'Add folders in your preferred order.', type: 'list', placeholder: '01 - Instructions\n02 - Correspondence\n03 - Pleadings\n04 - Evidence\n05 - Court documents\n06 - Costs and invoices' },
       { key: 'fileNamingConvention', label: 'File naming convention', description: 'Describe the standard order of date, document type, subject and version.', placeholder: 'YYYY-MM-DD - Document type - Description - v01' },
       { key: 'defaultDocumentCategory', label: 'Default document category', description: 'Category used when a document is not yet classified.', placeholder: 'General correspondence' },
-      { key: 'requiredMetadata', label: 'Recommended document metadata', description: 'One field per line.', type: 'textarea', placeholder: 'Document date\nDocument type\nAuthor\nConfidentiality\nRelated matter' },
+      { key: 'requiredMetadata', label: 'Recommended document metadata', description: 'Add each preference separately.', type: 'list', placeholder: 'Document date\nDocument type\nAuthor\nConfidentiality\nRelated matter' },
       { key: 'retentionYears', label: 'Default retention review period (years)', description: 'Reference period only; not an automated deletion instruction.', type: 'number', min: 1, max: 100, step: 1, placeholder: '7' },
       { key: 'legalHoldPolicy', label: 'Legal hold procedure', description: 'Describe who can apply, review and release a legal hold.', type: 'textarea' },
     ],

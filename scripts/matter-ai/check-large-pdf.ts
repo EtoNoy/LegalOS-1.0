@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { recognise } from "../../supabase/functions/matter-index/ocr.ts";
 import { hostedPdfLimit, readPdf } from "../../supabase/functions/matter-index/pdf.ts";
-import { textSegment, windowBatch } from "../../supabase/functions/matter-index/passages.ts";
+import {
+  afterScan,
+  textSegment,
+  windowBatch,
+} from "../../supabase/functions/matter-index/passages.ts";
 
 const bytes = await Deno.readFile(Deno.args[0]!);
 assert.ok(bytes.length > 1024 * 1024 && bytes.length <= hostedPdfLimit);
@@ -21,15 +25,17 @@ while (offset < 8000) {
   if (!segment.length) downloads++;
   const { pages, count } = segment.length
     ? { pages: segment, count: 8000 }
-    : await readPdf(bytes.slice(), AbortSignal.timeout(15000), page, 128);
+    : await readPdf(bytes.slice(), AbortSignal.timeout(15000), page, 128, true);
   segment = textSegment(pages) ?? [];
   assert.equal(count, 8000);
   if (!pages[0]!.trim()) {
     scans.push(page);
     pages[0] = (await recognise(bytes, [page - 1]))[0]!.trim();
   }
-  const result = windowBatch(pages, page, 0, count, offset, 4);
-  segment = segment.slice(result.batch.length);
+  const scan = scans.at(-1) === page;
+  const result = windowBatch(scan ? pages.slice(0, 1) : pages, page, 0, count, offset, 4);
+  if (scan) segment = afterScan(pages, result.batch.at(-1)!.pageEnd) ?? [];
+  segment = segment.slice(result.batch.filter((part) => part.pageEnd).length);
   for (const part of result.batch) {
     const label = scans.includes(offset + 1) ? "Witness statement" : "Synthetic attendance";
     offset++;
@@ -40,7 +46,7 @@ while (offset < 8000) {
 }
 assert.deepEqual(scans, expected);
 assert.equal(offset, 8000);
-assert.ok(downloads <= (dense ? 210 : 70));
+assert.ok(downloads <= (dense ? 110 : 70));
 console.log(downloads, "verified reads");
 console.log(
   "PASS",

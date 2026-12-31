@@ -64,3 +64,22 @@ it("keeps hosted and on-demand page boundaries separate", async () => {
   await expect(readPdf(bytes, signal, 8001)).rejects.toThrow("Invalid page");
   await expect(readPdf(bytes, signal, 1, 129)).rejects.toThrow("Invalid page");
 });
+
+it("reads past a leading scan only on opt-in and trims it before digital reuse", async () => {
+  const { readPdf } = await import("../../../../supabase/functions/matter-index/pdf");
+  const { afterScan } = await import("../../../../supabase/functions/matter-index/passages");
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.addPage().drawText("Digital account");
+  doc.addPage();
+  doc.addPage().drawText("Later account");
+  const bytes = await doc.save();
+  const signal = AbortSignal.timeout(10000);
+  expect((await readPdf(bytes.slice(), signal, 1, 4)).pages).toEqual([""]);
+  const { pages } = await readPdf(bytes.slice(), signal, 1, 4, true);
+  expect(pages).toEqual(["", "Digital account", ""]);
+  pages[0] = "Scanned evidence";
+  expect(afterScan(pages, false)).toBeNull();
+  expect(afterScan(pages, true)?.slice(1)).toEqual(["Digital account"]);
+  expect(afterScan(["OCR", "", "later"], true)).toBeNull();
+});

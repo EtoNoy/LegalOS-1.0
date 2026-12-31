@@ -68,7 +68,10 @@ it("searches field labels and opens the only match with Enter", async () => {
   fireEvent.change(search, { target: { value: "payment terms" } });
   expect(screen.getByText("Standard payment terms (days)")).toBeTruthy();
   fireEvent.keyDown(search, { key: "Enter" });
-  expect(state.navigate).toHaveBeenCalledWith({ search: { panel: "billing" }, hash:"setting-paymentTermsDays" });
+  expect(state.navigate).toHaveBeenCalledWith({
+    search: { panel: "billing" },
+    hash: "setting-paymentTermsDays",
+  });
   fireEvent.change(search, { target: { value: "xyz123" } });
   fireEvent.click(screen.getByText("Clear search"));
   expect(screen.getByText("Team & access")).toBeTruthy();
@@ -82,7 +85,8 @@ it("ignores an owner link for staff without fetching protected data", () => {
 });
 it("protects unsaved edits during refresh and can discard to the newest saved values", async () => {
   const client = setup("practice");
-  const field = await screen.findByDisplayValue("Family");
+  await screen.findByText("Family");
+  const field = screen.getByLabelText("Practice areas");
   fireEvent.change(field, { target: { value: "Property" } });
   vi.spyOn(window, "confirm").mockReturnValue(false);
   expect(state.block()).toBe(true);
@@ -92,13 +96,17 @@ it("protects unsaved edits during refresh and can discard to the newest saved va
   fireEvent.click(screen.getByText("Save firm settings"));
   expect(state.save).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Discard edits"));
-  expect(screen.getByDisplayValue("Commercial")).toBeTruthy();
+  expect(screen.getByText("Commercial")).toBeTruthy();
   expect(state.block()).toBe(false);
 });
 it("retains failed saves and retries just the active section", async () => {
   setup("practice");
   state.save.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({});
-  fireEvent.change(await screen.findByDisplayValue("Family"), { target: { value: "Probate" } });
+  fireEvent.click(await screen.findByLabelText("Remove Family"));
+  const field = screen.getByLabelText("Practice areas");
+  fireEvent.change(field, { target: { value: " Probate " } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(screen.getByText("Probate")).toBeTruthy();
   fireEvent.click(screen.getByText("Save firm settings"));
   await screen.findByText("Offline");
   state.load.mockResolvedValue({ practice: { practiceAreas: "Probate" } });
@@ -160,4 +168,39 @@ it("filters history by readable field without displaying stored content", async 
   expect(screen.getByText("No matching changes")).toBeTruthy();
   fireEvent.click(screen.getByText("Firm activity"));
   await screen.findByText("No firm audit events yet");
+});
+
+it("confirms list entries, blocks duplicate saves and preserves the stored line format", async () => {
+  setup("practice");
+  await screen.findByText("Family");
+  const input = screen.getByLabelText("Practice areas");
+  const add = screen.getByLabelText("Add to Practice areas");
+  const save = screen.getByText("Save firm settings");
+  fireEvent.change(input, { target: { value: " family " } });
+  expect(screen.getByText("Already added.")).toBeTruthy();
+  fireEvent.click(add);
+  fireEvent.click(save);
+  expect(state.save).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Escape" });
+  fireEvent.change(input, { target: { value: " Commercial " } });
+  fireEvent.click(add);
+  expect(screen.getByLabelText("Remove Commercial")).toBeTruthy();
+  state.save.mockResolvedValueOnce({});
+  fireEvent.click(save);
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1));
+  expect(state.save.mock.calls[0]?.[0].data.value.practiceAreas).toBe("Family\nCommercial");
+});
+
+it("previews a pasted list and confirms it as individual preferences", async () => {
+  setup("practice");
+  await screen.findByText("Family");
+  const input = screen.getByLabelText("Practice areas");
+  fireEvent.paste(input, { clipboardData: { getData: () => "Tax\r\n\r\nHealth\n" } });
+  expect(screen.getByText("Add 2")).toBeTruthy();
+  expect(screen.queryByLabelText("Remove Tax")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Add to Practice areas"));
+  expect(screen.getByLabelText("Remove Tax")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Remove Health"));
+  expect(screen.queryByLabelText("Remove Health")).toBeNull();
+  expect(screen.getByLabelText("Remove Family")).toBeTruthy();
 });

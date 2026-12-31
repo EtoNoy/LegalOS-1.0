@@ -201,14 +201,14 @@ describe('Firm settings workspace', () => {
   });
 
   it('uses native, bounded input controls for firm configuration values', () => {
-    expect(configuration).toContain("type?: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color'");
+    expect(configuration).toContain("type?: 'text' | 'list' | 'textarea' | 'select' | 'checkbox' | 'number' | 'date' | 'url' | 'email' | 'color'");
     expect(configuration).toContain("type: 'url'");
     expect(configuration).toContain("type: 'color'");
     expect(configuration).toContain("type: 'number', min: 0, max: 100, step: 0.01");
     expect(configuration).toContain("type: 'date'");
     expect(configuration).toContain('min={field.min} max={field.max} step={field.step}');
     expect(configuration).toContain('Restore defaults');
-    expect(configuration).toContain('onClick={() => setValues(definition.defaults)}');
+    expect(configuration).toContain('setDrafts({});setValues(definition.defaults)');
   });
 
   it('keeps workflow, billing, security and document limitations explicit rather than implying unsupported enforcement', () => {
