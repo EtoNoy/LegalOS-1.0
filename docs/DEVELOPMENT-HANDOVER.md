@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 1 January 2027 — Drafting, firm oversight and billing
+
+Application 953f34356c18f080bf959b12af612552a7e7b277 · [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52977257749).
+
+- DraftPages, DraftCanvas and drafting.css default to continuous editing. Layout opens A4 for margins and running text. A temporary Chromium fixture rendered WritingDesk with mocked account services at 1366×768, 768×1024 and 390×844. Reached paragraph 150, toggled panel and focus, fitted A4 and jumped to page 3. Check signed-in save/reopen, print and mobile keyboards on devices next.
+- FirmOverview no longer requests raw audit events. The generic firm records endpoint excludes them. Owners can review recent events under Settings → Audit & compliance → Firm activity. Verify access after live role changes.
+- Billing filters and CSV operate on loaded invoices. Amounts in CSV use decimal strings with a separate currency column. Reconcile partial payments against a multi-currency ledger before rollout.
+- secure-response.ts adds HTML cache and resource controls. Render adds frame protection. Local checks included 1,262 tests before final edits, 77 focused tests after edits, tsc, lint and staging Chromium. Check final CI and deployed SHA independently. No migrations, scanner or AI changes.
+
 ## 1 January 2027 — Authentication layout
 
 Application 2b40fdda4f68dfab1bc5c2c04b56854e4aa11af0 · [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52973859640). auth-screen.tsx and auth-screen.css centre the form over independent motion layers. tests/browser/staging.cjs checks centring and overflow at 320, 390, 768 and 1440px, mouse movement, pause, reduced motion and touch. Fixed touch pointer leave resetting the background. Local Chromium, 1,259 tests, typecheck, lint and production build with target assertion passed. No authentication logic or Supabase changes. The owner reports Render working. No live revision verified in this session. Existing staging code screen remains separate.

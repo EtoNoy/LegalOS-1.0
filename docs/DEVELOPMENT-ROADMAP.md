@@ -1,5 +1,10 @@
 # LegalOS Development Roadmap
 
+## 1 January 2027 — Drafting, firm oversight and billing
+
+- Continuous drafting, focus, page jump, owner-only Settings audit review and invoice follow-up filters implemented. Next verify draft recovery and document layout on physical phones, then extend invoice filtering and totals across the entire authorised ledger.
+- Verify session expiry and owner demotion across tabs. Review production framing and script policy against required embedding, authentication and document previews. Keep hosted scanning and AI engine work paused at the owner’s request.
+
 ## 1 January 2027 — Interactive sign-in and next release checks
 
 - Centred authentication card and pointer-responsive background implemented. Render is reported working by the owner. Verify the new revision on the actual staging URL, including sign-in and password recovery.
