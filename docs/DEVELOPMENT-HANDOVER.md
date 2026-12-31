@@ -1,5 +1,9 @@
 # LegalOS Development Handover
 
+## 1 January 2027 — Authentication layout
+
+Application 2b40fdda4f68dfab1bc5c2c04b56854e4aa11af0 · [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52973859640). auth-screen.tsx and auth-screen.css centre the form over independent motion layers. tests/browser/staging.cjs checks centring and overflow at 320, 390, 768 and 1440px, mouse movement, pause, reduced motion and touch. Fixed touch pointer leave resetting the background. Local Chromium, 1,259 tests, typecheck, lint and production build with target assertion passed. No authentication logic or Supabase changes. The owner reports Render working. No live revision verified in this session. Existing staging code screen remains separate.
+
 ## 31 December 2026 — Render Blueprint and family evidence
 
 Application 67fd8c23ca161215d2d737b9b92cab9d2d6e6a52 and workflow 3c1df525f6d9d739a1a2dcea41ff9c0110365645 passed [both jobs](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52951138425). Local 1,259 tests, TypeScript, lint, production build and Supabase target assertion passed. The final full rerun resolved a mixed-source result while editing. The private daily briefing smoke used a real local model with simulated records.

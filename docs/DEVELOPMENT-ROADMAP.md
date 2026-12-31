@@ -1,5 +1,10 @@
 # LegalOS Development Roadmap
 
+## 1 January 2027 — Interactive sign-in and next release checks
+
+- Centred authentication card and pointer-responsive background implemented. Render is reported working by the owner. Verify the new revision on the actual staging URL, including sign-in and password recovery.
+- Prioritise the hosted scanner and uploader canary, evidence provenance and restricted-user checks, then large transfers, independent recovery and AI answer quality. Keep synthetic data until the operational and privacy checks are complete.
+
 ## 31 December 2026 — Independent staging and evidence matching
 
 - Render Free Blueprint prepared for successful main checks. See [activation and costs](STAGING.md). Connect Render and GitHub, verify the first deployment and compare the next automatically deployed revision. No independent URL confirmed yet.
