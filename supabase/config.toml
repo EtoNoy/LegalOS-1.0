@@ -1,1 +1,5 @@
 project_id = "lxrairlqtdyfdoasuytw"
+
+# Keep gateway verification enabled when the connected project republishes the worker.
+[functions.matter-index]
+verify_jwt = true
