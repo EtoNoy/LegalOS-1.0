@@ -14,22 +14,35 @@ const literal = (text: string) =>
 export function DraftPages({
   editor,
   zoom,
+  flow,
+  fit,
+  setFit,
   ruler,
 }: {
   editor: Editor;
   zoom: number;
   ruler: boolean;
+  flow: boolean;
+  fit: boolean;
+  setFit: (value: boolean) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(height);
   const [count, setCount] = useState(1);
   const [page, setPage] = useState(1);
   const [available, setAvailable] = useState(width);
   const doc = useEditorState({ editor, selector: ({ editor: e }) => e.state.doc });
   const { header, footer, numbers, margin } = settings(editor);
-  const scale = (Math.min(1, available / width) * zoom) / 100;
+  const scale =
+    fit && !flow
+      ? Math.min(1, available / width, room / (height + (ruler ? 30 : 0)))
+      : (Math.min(1, available / width) * zoom) / 100;
   useLayoutEffect(() => {
     const el = scroll.current!;
-    const resize = () => setAvailable(Math.max(200, el.clientWidth - 32));
+    const resize = () => {
+      setAvailable(Math.max(200, el.clientWidth - 32));
+      setRoom(Math.max(100, el.clientHeight - 34));
+    };
     resize();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(resize);
@@ -37,6 +50,7 @@ export function DraftPages({
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
+    if (flow) return;
     const el = editor.view.dom;
     const measure = () => {
       const n = Math.max(1, Math.round((el.scrollWidth + 2 * margin + gap) / stride));
@@ -50,28 +64,74 @@ export function DraftPages({
       el.removeEventListener("load", measure, true);
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [editor, doc, margin]);
+  }, [editor, doc, margin, flow]);
+  const lastPage = useRef(page);
+  useLayoutEffect(() => {
+    lastPage.current = page;
+  }, [page]);
+  useLayoutEffect(() => {
+    const el = scroll.current!;
+    if (!flow) el.scrollLeft = (lastPage.current - 1) * stride * scale;
+  }, [scale, flow]);
+  useLayoutEffect(() => {
+    const el = scroll.current!;
+    el.scrollTop = 0;
+    if (flow) el.scrollLeft = 0;
+    const caret = editor.view.domAtPos(editor.state.selection.head).node;
+    const target = caret instanceof Element ? caret : caret.parentElement;
+    if (target && target !== editor.view.dom)
+      target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [editor, flow]);
   function go(n: number) {
     scroll.current?.scrollTo({ left: (n - 1) * stride * scale, top: 0 });
     setPage(n);
   }
   return (
     <>
-      <div className="page-switch">
-        <button aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
-          <ChevronLeft size={16} />
-        </button>
-        <span aria-live="polite">
-          Page {page} of {count}
-        </span>
-        <button aria-label="Next page" disabled={page >= count} onClick={() => go(page + 1)}>
-          <ChevronRight size={16} />
-        </button>
-      </div>
+      {!flow && (
+        <div className="page-switch">
+          <button aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
+            <ChevronLeft size={16} />
+          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const field = e.currentTarget.elements.namedItem("page") as HTMLInputElement;
+              go(field.valueAsNumber);
+              field.blur();
+            }}
+          >
+            Page{" "}
+            <input
+              key={page}
+              name="page"
+              aria-label="Go to page"
+              type="number"
+              min={1}
+              max={count}
+              required
+              defaultValue={page}
+              onFocus={(e) => e.currentTarget.select()}
+              onBlur={(e) => {
+                e.currentTarget.value = String(page);
+              }}
+            />{" "}
+            of {count}
+          </form>
+          <button aria-label="Next page" disabled={page >= count} onClick={() => go(page + 1)}>
+            <ChevronRight size={16} />
+          </button>
+          <button aria-pressed={fit} onClick={() => setFit(!fit)}>
+            {fit ? "Fit width" : "Fit page"}
+          </button>
+        </div>
+      )}
       <div
-        className="draft-scroll paged"
+        className={"draft-scroll paged" + (flow ? " continuous" : "")}
+        style={{ "--reading-scale": zoom / 100 } as React.CSSProperties}
         ref={scroll}
         onScroll={(e) =>
+          !flow &&
           setPage(
             Math.max(
               1,
@@ -96,33 +156,34 @@ export function DraftPages({
               top: ruler ? 30 * scale : 0,
             }}
           >
-            {Array.from({ length: count }, (_, i) => (
-              <div
-                className="sheet"
-                key={i}
-                aria-hidden="true"
-                style={{ left: i * stride, width, height, paddingInline: margin }}
-              >
-                {ruler && (
-                  <div className="paper-ruler" style={{ paddingInline: margin }}>
-                    {Array.from({ length: 17 }, (_, j) => (
-                      <span key={j}>{j}</span>
-                    ))}
-                  </div>
-                )}
-                <div className="running-head" style={{ height: margin }}>
-                  {header}
-                </div>
-                <div className="running-foot" style={{ height: margin }}>
-                  <span>{footer}</span>
-                  {numbers && (
-                    <span>
-                      {i + 1} / {count}
-                    </span>
+            {!flow &&
+              Array.from({ length: count }, (_, i) => (
+                <div
+                  className="sheet"
+                  key={i}
+                  aria-hidden="true"
+                  style={{ left: i * stride, width, height, paddingInline: margin }}
+                >
+                  {ruler && (
+                    <div className="paper-ruler" style={{ paddingInline: margin }}>
+                      {Array.from({ length: 17 }, (_, j) => (
+                        <span key={j}>{j}</span>
+                      ))}
+                    </div>
                   )}
+                  <div className="running-head" style={{ height: margin }}>
+                    {header}
+                  </div>
+                  <div className="running-foot" style={{ height: margin }}>
+                    <span>{footer}</span>
+                    {numbers && (
+                      <span>
+                        {i + 1} / {count}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
             <EditorContent
               editor={editor}
               className="legal-paper"

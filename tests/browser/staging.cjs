@@ -20,6 +20,10 @@ async function run() {
   try {
     const [line] = await once(server.stdout, "data", { signal: AbortSignal.timeout(15000) });
     const host = "http://localhost:" + String(line).match(/listening on (\d+)/)[1];
+    const headers = (await fetch(host + "/__staging/health")).headers;
+    assert.equal(headers.get("x-frame-options"), "DENY");
+    assert.equal(headers.get("referrer-policy"), "no-referrer");
+    assert.match(headers.get("content-security-policy"), /frame-ancestors .none./);
     assert.deepEqual(await (await fetch(host + "/__staging/health")).json(), { commit });
     for (const path of ["/auth", "/api/enquiry", "/assets/test.js"])
       assert.equal((await fetch(host + path)).status, 401);

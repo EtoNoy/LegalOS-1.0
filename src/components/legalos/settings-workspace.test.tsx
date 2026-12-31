@@ -204,3 +204,19 @@ it("previews a pasted list and confirms it as individual preferences", async () 
   expect(screen.queryByLabelText("Remove Health")).toBeNull();
   expect(screen.getByLabelText("Remove Family")).toBeTruthy();
 });
+
+it("hides previously loaded history when an owner loses access", async () => {
+  const client = new QueryClient();
+  const panel = () => (
+    <QueryClientProvider client={client}>
+      <FirmSettingsHistory />
+    </QueryClientProvider>
+  );
+  state.role = "owner";
+  const view = render(panel());
+  await screen.findByText(/Changed: Practice areas/);
+  state.role = "staff";
+  view.rerender(panel());
+  expect(view.container.textContent).toBe("");
+  state.role = "owner";
+});

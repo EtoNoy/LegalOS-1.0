@@ -386,3 +386,17 @@ it("compares figures and restores the historical links and layout with the text"
   await screen.findByText("Saved · v3");
   expect(save.mock.calls[0]![0].data.body.attrs).toEqual({ sources, layout });
 });
+it("keeps the same editable document through layout and focus changes", async () => {
+  await desk();
+  const original = document.querySelector(".continuous .tiptap");
+  expect(original).toBeTruthy();
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  click("A4");
+  click("Fit page");
+  click("Continuous");
+  click("Focus mode");
+  expect(document.querySelector(".draft-frame[data-focus=true]")).toBeTruthy();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(document.querySelector(".draft-frame[data-focus=false]")).toBeTruthy();
+  expect(document.querySelector(".continuous .tiptap")).toBe(original);
+});

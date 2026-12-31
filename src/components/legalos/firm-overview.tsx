@@ -12,7 +12,6 @@ import { EVENT_KIND_LABELS, eventUrgency, formatEventWhen, upcomingEvents, type 
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 import { PageHeading, Status } from './primitives';
-import { LiveRecords } from './live-records';
 import { useGlobalSearchRequest } from './global-search-context';
 import { getDailyGreeting } from '@/lib/legalos/dashboard-utils';
 import { formatBillingAmount } from '@/lib/legalos/billing-decimal';
@@ -29,7 +28,7 @@ function countLabel(value: number | undefined, singular: string, plural = singul
 
 export function FirmOverview() {
   const zone = useScheduleZone();
-  const { firm, role } = useFirm();
+  const { firm } = useFirm();
   const { openRecord } = useGlobalSearchRequest();
   const loadDashboard = useServerFn(getFirmDashboard);
   const firmId = firm?.id ?? '';
@@ -188,6 +187,5 @@ export function FirmOverview() {
         </aside>
       </div>
     </>}
-    {role === 'owner' && <LiveRecords kind="audit_events" title="Audit events" />}
   </>;
 }

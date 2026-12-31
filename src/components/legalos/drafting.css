@@ -1057,3 +1057,218 @@
   border-left: 3px solid var(--ink);
   padding: 10px;
 }
+
+/* The document owns the scroll position. Keep save and view controls in reach. */
+@media screen {
+  .main-workspace:has(.draft-desk) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .main-workspace:has(.draft-desk) > .utility-header {
+    flex-shrink: 0;
+  }
+  .page-content:has(.draft-desk),
+  .draft-home:has(.draft-desk),
+  .draft-home > section:has(.draft-desk),
+  .draft-desk,
+  .draft-frame,
+  .page-work {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .page-content:has(.draft-desk) {
+    padding: 6px 12px 8px;
+    max-width: none;
+  }
+  .draft-home:has(.draft-desk) .draft-matter {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    display: block;
+    text-overflow: ellipsis;
+    font-size: 12px;
+  }
+  .draft-home:has(.draft-desk) .draft-matter svg {
+    display: inline;
+    margin-right: 6px;
+  }
+  .draft-desk {
+    margin: 0 !important;
+  }
+  .draft-title {
+    gap: 6px;
+    margin: 3px 0 6px;
+  }
+  .draft-title input.field {
+    height: 34px;
+    padding: 4px 8px;
+    font-size: 16px;
+  }
+  .draft-desk > section,
+  .draft-frame > [role="alert"] {
+    max-height: 35dvh;
+    overflow: auto;
+    flex: none;
+  }
+  .draft-split {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .draft-panel,
+  .draft-scroll.paged {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overscroll-behavior: contain;
+  }
+  .draft-scroll.paged {
+    flex: 1;
+  }
+  .draft-frame .word-tabs,
+  .draft-frame .draft-ribbon,
+  .draft-status,
+  .page-switch {
+    flex: none;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  .draft-frame .word-tabs button {
+    padding: 7px 10px;
+  }
+  .draft-frame .draft-ribbon {
+    padding: 5px 6px;
+    min-height: 0;
+    scrollbar-width: thin;
+  }
+  .draft-frame .draft-ribbon > div {
+    flex-wrap: nowrap;
+    flex: none;
+    padding-block: 0;
+  }
+  .draft-frame .draft-ribbon > * {
+    flex-shrink: 0;
+  }
+  .draft-frame .draft-ribbon > div[data-group]:after {
+    display: none;
+  }
+  .draft-frame[data-compact="true"] .draft-ribbon {
+    display: none;
+  }
+  .draft-status {
+    padding: 2px 9px;
+  }
+  .draft-status button[aria-pressed="true"],
+  .page-switch button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--wash);
+    font-weight: 600;
+  }
+  .draft-scroll.continuous {
+    padding: 12px;
+  }
+  .continuous .sheet-track,
+  .continuous .sheet-flow,
+  .continuous .legal-paper {
+    width: 100% !important;
+    position: static;
+    transform: none !important;
+    height: auto !important;
+    min-height: 100%;
+    overflow: visible;
+  }
+  .continuous .sheet-track {
+    max-width: calc(850px * var(--reading-scale));
+    background: #fff;
+    box-shadow: 0 2px 7px #0001;
+  }
+  .continuous .legal-paper .tiptap {
+    height: auto;
+    columns: auto;
+    min-height: 50dvh;
+    padding: clamp(20px, 4vw, 56px) clamp(20px, 6vw, 88px);
+    zoom: var(--reading-scale);
+  }
+  .continuous .manual-break {
+    margin: 20px 0;
+  }
+  .main-workspace:has(.draft-frame[data-focus="true"]) {
+    margin-left: 0 !important;
+  }
+  .workspace:has(.draft-frame[data-focus="true"]) .firm-sidebar,
+  .main-workspace:has(.draft-frame[data-focus="true"]) > .utility-header,
+  .draft-frame[data-focus="true"] :is(.word-tabs, .draft-ribbon, .draft-panel) {
+    display: none;
+  }
+  .draft-frame[data-focus="true"] .draft-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .draft-frame[data-focus="true"] .draft-scroll {
+    padding-block: 4px;
+  }
+}
+@media screen and (max-width: 930px) {
+  .page-content:has(.draft-desk) {
+    padding: 4px;
+  }
+  .draft-split:has(.draft-panel:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+  }
+  .draft-frame[data-focus="true"] .draft-split {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .draft-panel {
+    border-top: 1px solid var(--edge);
+  }
+  .draft-panel nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 2px;
+  }
+  .draft-panel nav svg {
+    display: none;
+  }
+  .draft-scroll.continuous {
+    padding: 4px;
+  }
+  .draft-status {
+    gap: 2px;
+    padding: 2px;
+  }
+  .draft-status button {
+    padding: 7px 5px;
+  }
+}
+@media screen and (max-width: 650px) {
+  .draft-title input.field {
+    min-width: 80px;
+  }
+  .draft-title [role="status"] {
+    order: 5;
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .draft-status span:first-child {
+    order: 5;
+  }
+  .continuous .legal-paper .tiptap {
+    padding: 18px;
+  }
+}
+@media screen and (max-height: 510px) {
+  .main-workspace:has(.draft-desk) {
+    min-height: 510px;
+  }
+}
+.page-switch input {
+  width: 5.5em;
+  padding: 1px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  text-align: center;
+}

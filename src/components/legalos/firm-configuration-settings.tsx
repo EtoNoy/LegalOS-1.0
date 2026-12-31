@@ -96,13 +96,13 @@ export function FirmConfigurationSettings({ section }: { section: FirmSettingsSe
 }
 
 export function FirmSettingsHistory() {
-  const { firm } = useFirm();
+  const { firm, role, userId } = useFirm();
   const firmId = firm?.id ?? '';
   const getHistory = useServerFn(getFirmSettingsHistory);
   const query = useQuery({
-    queryKey: ['firm', firmId, 'settings-history'],
+    queryKey: ['firm', firmId, 'settings-history', userId],
     queryFn: () => getHistory({ data: { firmId } }),
-    enabled: !!firmId,
+    enabled: role === 'owner' && !!firmId,
     staleTime: 10_000,
   });
   const [log,setLog] = useState<'configuration'|'activity'>('configuration');
@@ -118,11 +118,12 @@ export function FirmSettingsHistory() {
   }).filter(row=>matches([row.section,row.actor_name,...row.changes]));
   const getAudit = useServerFn(getFirmAuditHistory);
   const auditQuery = useQuery({
-    queryKey: ['firm', firmId, 'audit-history'],
+    queryKey: ['firm', firmId, 'audit-history', userId],
     queryFn: () => getAudit({ data: { firmId, limit: 50 } }),
-    enabled: !!firmId && log==='activity',
+    enabled: role === 'owner' && !!firmId && log==='activity',
     staleTime: 10_000,
   });
+  if (role !== 'owner') return null;
   const auditRows = (auditQuery.data ?? []).filter(event=>matches([event.actor_name,event.table_name,event.action,...event.changed_fields]));
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">

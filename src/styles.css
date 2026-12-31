@@ -1368,7 +1368,7 @@
 .billing-tabs button.active { color: var(--foreground); border-bottom-color: var(--primary); }
 .billing-tabs button span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 4px; background: var(--secondary); color: var(--muted-foreground); font: 10px var(--font-mono); }
 .billing-tabs button.active span { color: var(--primary); }
-.billing-filters { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.billing-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; }
 .billing-search { display: flex; align-items: center; gap: 8px; width: 260px; height: 34px; padding: 0 10px; border: 1px solid var(--border); color: var(--muted-foreground); }
 .billing-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--foreground); font-size: 12px; }
 .billing-filters select { max-width: 150px; height: 36px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: 11px var(--font-sans); }

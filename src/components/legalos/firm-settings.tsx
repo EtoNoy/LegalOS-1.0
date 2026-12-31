@@ -28,7 +28,7 @@ const groups: { label: string; items: SettingItem[] }[] = [
     { key: 'integrations', title: 'Integrations', description: 'Browse the integrations directory', icon: Plug },
     { key: 'security', title: 'Security & privacy', description: 'Security contacts, review dates and policy records', icon: ShieldCheck },
     { key: 'documents', title: 'Documents & data', description: 'Upload category, folders and retention guidance', icon: FileText },
-    { key: 'audit', title: 'Audit & compliance', description: 'Configuration history and oversight', icon: Activity },
+    { key: 'audit', title: 'Audit & compliance', description: 'Firm activity, audit events and configuration changes', icon: Activity },
   ] },
   { label: 'Personal', items: [{ key: 'personal', title: 'My preferences', description: 'Profile, appearance, calendar and notifications', icon: SlidersHorizontal }] },
 ];

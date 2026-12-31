@@ -4,7 +4,7 @@ import { DraftCheck } from "./draft-review";
 import { keyOf, mergeSources, type SourceRef } from "@/lib/legalos/draft-review";
 import { ListChecks, Highlighter, Subscript, Superscript } from "lucide-react";
 import { reviewed, type Picked } from "@/lib/legalos/draft-evidence";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
   Undo2,
@@ -55,9 +55,27 @@ export function DraftCanvas({
 }) {
   const [section, setSection] = useState("Home");
   const [ruler, setRuler] = useState(true);
-  const [panel, setPanel] = useState(true);
+  const [panel, setPanel] = useState(
+    () => typeof window === "undefined" || window.innerWidth > 930,
+  );
+  const [flow, setFlow] = useState(true);
+  const [compact, setCompact] = useState(false);
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (!focus) return;
+    const exit = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setFocus(false);
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [focus]);
   const [tab, setTab] = useState(ai ? "Assistant" : "Outline");
-  const [zoom, setZoom] = useState(100);
+  const [fit, setFit] = useState(false);
+  const [zoom, changeZoom] = useState(100);
+  const setZoom = (value: number) => {
+    setFit(false);
+    changeZoom(value);
+  };
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const state = useEditorState({
@@ -107,13 +125,36 @@ export function DraftCanvas({
     }
   }
   return (
-    <div className="draft-frame">
+    <div className="draft-frame" data-focus={focus} data-compact={compact}>
       <nav aria-label="Ribbon" className="word-tabs">
+        <button
+          title="Toggle side panel"
+          aria-label="Toggle side panel"
+          aria-pressed={panel}
+          onClick={() => setPanel(!panel)}
+        >
+          <PanelRight size={16} />
+        </button>
         {["File", "Home", "Insert", "Layout", "Review", "View"].map((t) => (
-          <button aria-pressed={section === t} key={t} onClick={() => setSection(t)}>
+          <button
+            aria-pressed={section === t}
+            key={t}
+            onClick={() => {
+              setSection(t);
+              if (t === "Layout") setFlow(false);
+              setCompact(false);
+            }}
+          >
             {t}
           </button>
         ))}
+        <button
+          className="fold-tools"
+          aria-expanded={!compact}
+          onClick={() => setCompact(!compact)}
+        >
+          {compact ? "Show ribbon" : "Hide ribbon"}
+        </button>
         <button
           className="word-ai"
           onClick={() => {
@@ -133,10 +174,13 @@ export function DraftCanvas({
             setPanel(true);
             setTab(name);
           }}
-          focus={() => setPanel(false)}
+          focus={() => setFocus(true)}
           zoom={setZoom}
-          ruler={ruler}
-          showRuler={() => setRuler(!ruler)}
+          ruler={!flow && ruler}
+          showRuler={() => {
+            setRuler(flow || !ruler);
+            setFlow(false);
+          }}
         />
       ) : (
         <div className="draft-ribbon" aria-label="Document formatting" role="group">
@@ -286,21 +330,20 @@ export function DraftCanvas({
               <Download />
               Word
             </button>
-            <button
-              title="Toggle side panel"
-              aria-label="Toggle side panel"
-              aria-pressed={panel}
-              onClick={() => setPanel(!panel)}
-            >
-              <PanelRight />
-            </button>
           </div>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
       <div className={"draft-split" + (panel ? "" : " wide")}>
         <div className="page-work">
-          <DraftPages editor={editor} zoom={zoom} ruler={ruler} />
+          <DraftPages
+            fit={fit}
+            setFit={setFit}
+            editor={editor}
+            zoom={zoom}
+            ruler={ruler}
+            flow={flow}
+          />
         </div>
         <section className="draft-panel" hidden={!panel}>
           <nav aria-label="Drafting tools">
@@ -369,14 +412,42 @@ export function DraftCanvas({
         <span>
           {words} {words === 1 ? "word" : "words"}
         </span>
-        <span>A4 · English (AU)</span>
-        <button aria-label="Zoom out" disabled={zoom <= 70} onClick={() => setZoom(zoom - 10)}>
+        <button
+          aria-pressed={flow}
+          title="Scroll continuously without page gaps"
+          onClick={() => setFlow(true)}
+        >
+          Continuous
+        </button>
+        <button
+          aria-pressed={!flow}
+          title="See paper margins, headers and footers"
+          onClick={() => setFlow(false)}
+        >
+          A4
+        </button>
+        <button
+          aria-pressed={focus}
+          title="Hide workspace controls. Escape to exit."
+          onClick={() => setFocus(!focus)}
+        >
+          {focus ? "Exit focus" : "Focus mode"}
+        </button>
+        <button
+          aria-label="Zoom out"
+          disabled={zoom <= 70}
+          onClick={() => setZoom(Math.max(70, zoom - 10))}
+        >
           <Minus size={15} />
         </button>
         <button title="Reset zoom" onClick={() => setZoom(100)}>
-          {zoom}%
+          {fit && !flow ? "Fit" : zoom + "%"}
         </button>
-        <button aria-label="Zoom in" disabled={zoom >= 150} onClick={() => setZoom(zoom + 10)}>
+        <button
+          aria-label="Zoom in"
+          disabled={zoom >= 150}
+          onClick={() => setZoom(Math.min(150, zoom + 10))}
+        >
           <Plus size={15} />
         </button>
       </div>

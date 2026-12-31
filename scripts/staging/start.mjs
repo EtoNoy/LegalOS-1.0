@@ -63,6 +63,9 @@ const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+    res.setHeader("Referrer-Policy", "no-referrer");
     const path = req.url.split("?")[0];
     const read = req.method === "GET" || req.method === "HEAD";
     if (read && path === "/__staging/health") {

@@ -7,14 +7,14 @@ import { PageHeading } from './primitives';
 import { useFirm } from './firm-context';
 import { FirmOnboarding } from './firm-settings';
 
-type Kind = 'clients'|'matters'|'enquiries'|'documents'|'invoices'|'payments'|'communications'|'tasks'|'audit_events';
+type Kind = 'clients'|'matters'|'enquiries'|'documents'|'invoices'|'payments'|'communications'|'tasks';
 const PAGE_SIZE = 100;
 
 export function LiveRecords({ kind, title }: { kind: Kind; title: string }) {
   const { firm, role } = useFirm();
   const get = useServerFn(getFirmRecords);
   const [search, setSearch] = useState('');
-  const permitted = !(['invoices','payments'].includes(kind) && role === 'staff') && !(kind === 'audit_events' && role !== 'owner');
+  const permitted = !(['invoices','payments'].includes(kind) && role === 'staff');
   const id = firm?.id ?? '';
   const query = useInfiniteQuery({
     queryKey: ['firm', id, kind],
@@ -28,7 +28,7 @@ export function LiveRecords({ kind, title }: { kind: Kind; title: string }) {
   const records = query.data?.pages.flatMap(page => page) ?? [];
   const rows = records.map(row => ({
     id: String(row.id),
-    name: 'name' in row ? row.name : 'title' in row ? row.title : 'number' in row ? row.number : 'subject' in row ? row.subject : 'action' in row ? `${row.action} · ${row.table_name ?? ''}` : 'Payment',
+    name: 'name' in row ? row.name : 'title' in row ? row.title : 'number' in row ? row.number : 'subject' in row ? row.subject : 'Payment',
     status: 'status' in row ? row.status : 'completed' in row ? row.completed ? 'Completed' : 'Open' : '',
     date: 'created_at' in row ? row.created_at : '',
   }));
@@ -36,7 +36,7 @@ export function LiveRecords({ kind, title }: { kind: Kind; title: string }) {
 
   return <>
     <PageHeading title={title}/>
-    {!permitted ? <p>This area is restricted to {kind === 'audit_events' ? 'firm owners' : 'firm owners and solicitors'}.</p> : <>
+    {!permitted ? <p>This area is restricted to firm owners and solicitors.</p> : <>
       <div className="filter-bar">
         <input className="field" aria-label={`Search ${kind}`} placeholder={`Search ${title.toLowerCase()}…`} value={search} onChange={event => setSearch(event.target.value)}/>
       </div>

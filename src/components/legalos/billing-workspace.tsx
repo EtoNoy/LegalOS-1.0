@@ -1,3 +1,4 @@
+import { matchesDue, outstandingByCurrency } from "./invoice-followup";
 import { invoiceState, totalsReady } from '@/lib/legalos/invoice-state';
 import {EstimateInbox} from "./cost-revisions";
 import { TimeBilling, TimeSources } from "./time-billing";
@@ -69,6 +70,9 @@ export function BillingWorkspace() {
   const permitted = role === 'owner' || role === 'solicitor';
   const today = useScheduleDay();
   const [search, setSearch] = useState('');
+  const [dueWindow,setDueWindow]=useState('all');
+  const [invoiceSort,setInvoiceSort]=useState('priority');
+  const [currencyFilter,setCurrencyFilter]=useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [view, setView] = useState<'invoices' | 'payments' | 'time'>('invoices');
   const [timeSearch, setTimeSearch] = useState('');
@@ -193,12 +197,21 @@ export function BillingWorkspace() {
 
   const visibleInvoices = invoices.filter(invoice => {
     const text = [invoice.number, getClientName(invoice), getMatterName(invoice), invoiceStatus(invoice)].join(' ').toLowerCase();
-    return text.includes(search.trim().toLowerCase()) && stateFor(invoice).matches(statusFilter);
+    return text.includes(search.trim().toLowerCase()) && stateFor(invoice).matches(statusFilter)
+      && (!currencyFilter || invoice.currency===currencyFilter)
+      && matchesDue(invoice,getBalance(invoice),today,dueWindow);
   }).sort((a, b) => {
+    if(invoiceSort==='balance'){
+      const order=a.currency.localeCompare(b.currency)||getBalance(b)-getBalance(a);
+      if(order)return order;
+    }
+    if(invoiceSort==='due')return (a.due_on??'9999-12-31').localeCompare(b.due_on??'9999-12-31');
     const aOverdue = stateFor(a).overdue ? 0 : 1;
     const bOverdue = stateFor(b).overdue ? 0 : 1;
     return aOverdue - bOverdue || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31');
   });
+  const filteredBalances=outstandingByCurrency(visibleInvoices,getBalance);
+  const currencies=[...new Set(invoices.map(invoice=>invoice.currency))].sort();
   const outstanding = invoices.filter(invoice => !['draft', 'void'].includes(invoice.status) && getBalance(invoice) > 0);
   const overdue = outstanding.filter(invoice => invoice.due_on && invoice.due_on < today);
   const collectedByCurrency = useMemo(() => groupPaymentsByInvoiceCurrency(payments, invoices), [payments, invoices]);
@@ -429,7 +442,7 @@ export function BillingWorkspace() {
       {permitted && view === 'invoices' && <Button size="sm" onClick={() => { if (!invoiceIssuedOn) setInvoiceIssuedOn(today); setInvoiceNotes(billingDefaultsQuery.data?.paymentInstructions ?? ''); setInvoiceCreateOpen(true); }}><Plus size={14}/>Create invoice</Button>}
       {permitted && view === 'time' && <Button size="sm" onClick={openTimeEntryCreate} disabled={!matters.length}><Plus size={14}/>Record time</Button>}
       <Button size="sm" variant="outline" disabled={!permitted || (view === 'invoices' ? !balancesReady || !visibleInvoices.length : view === 'payments' ? !visiblePayments.length : !visibleTimeEntries.length)} onClick={() => view === 'invoices'
-        ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), money(invoice.amount_cents, invoice.currency), money(getBalance(invoice), invoice.currency)]))
+        ? exportCsv('legalos-invoices.csv', ['Invoice', 'Client', 'Matter', 'Due date', 'Status', 'Total', 'Balance', 'Currency'], visibleInvoices.map(invoice => [invoice.number, getClientName(invoice), getMatterName(invoice), invoice.due_on ?? '', invoiceStatus(invoice), decimalAmount(invoice.amount_cents), decimalAmount(getBalance(invoice)), invoice.currency]))
         : view === 'payments'
           ? exportCsv('legalos-payments.csv', ['Payment reference', 'Invoice', 'Client', 'Paid on', 'Method', 'Amount', 'Currency'], visiblePayments.map(payment => { const invoice = invoiceById.get(payment.invoice_id); return [payment.id, invoice?.number ?? '', invoice ? getClientName(invoice) : 'Invoice not loaded', payment.paid_on, payment.method ?? '', decimalAmount(Number(payment.amount_cents)), invoice?.currency ?? 'Unknown']; }))
           : exportTimeEntries()}>
@@ -455,11 +468,27 @@ export function BillingWorkspace() {
       {view === 'invoices' && <Receivables key={[firmId,userId,role,today].join('-')} firmId={firmId} userId={userId} today={today} exportCsv={exportCsv}/>}
       <div className="billing-workspace">
         <div className="billing-toolbar">
-          <div className="billing-filters"><label className="billing-search"><Search size={14}/><input aria-label={view === 'time' ? 'Search time entries' : 'Search billing records'} placeholder={view === 'invoices' ? 'Search invoices, clients or matters…' : view === 'payments' ? 'Search reference, date, invoice or method…' : 'Search work, matters or staff…'} value={view === 'time' ? timeSearch : search} onChange={event => view === 'time' ? setTimeSearch(event.target.value) : setSearch(event.target.value)}/></label>{view === 'invoices' && <select aria-label="Filter invoice status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="awaiting_payment">Awaiting payment</option><option value="partially_paid">Partially paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="void">Void</option></select>}{view === 'time' && <select aria-label="Filter time entry billing type" value={timeBillableFilter} onChange={event => setTimeBillableFilter(event.target.value as typeof timeBillableFilter)}><option value="all">All time</option><option value="billable">Billable only</option><option value="non_billable">Non-billable only</option></select>}</div>
+          <div className="billing-filters"><label className="billing-search"><Search size={14}/><input aria-label={view === 'time' ? 'Search time entries' : 'Search billing records'} placeholder={view === 'invoices' ? 'Search invoices, clients or matters…' : view === 'payments' ? 'Search reference, date, invoice or method…' : 'Search work, matters or staff…'} value={view === 'time' ? timeSearch : search} onChange={event => view === 'time' ? setTimeSearch(event.target.value) : setSearch(event.target.value)}/></label>{view === 'invoices' && <select aria-label="Filter invoice status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="awaiting_payment">Awaiting payment</option><option value="partially_paid">Partially paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="void">Void</option></select>}
+          {view==='invoices' && <>
+            <select aria-label="Filter outstanding by due date" value={dueWindow} onChange={e=>setDueWindow(e.target.value)}>
+              <option value="all">All due dates</option><option value="today">Due today</option><option value="week">Due next 7 days</option>
+              <option value="late">30+ days overdue</option><option value="missing">No due date</option>
+            </select>
+            {(currencies.length>1||currencyFilter)&&<select aria-label="Invoice currency" value={currencyFilter} onChange={e=>setCurrencyFilter(e.target.value)}>
+              <option value="">All currencies</option>{currencies.map(c=><option key={c}>{c}</option>)}
+            </select>}
+            <select aria-label="Sort invoices" value={invoiceSort} onChange={e=>setInvoiceSort(e.target.value)}>
+              <option value="priority">Overdue first</option><option value="due">Earliest due</option><option value="balance">Highest balance by currency</option>
+            </select>
+            {(search||statusFilter!=='all'||dueWindow!=='all'||currencyFilter||invoiceSort!=='priority')&&
+              <Button variant="ghost" size="sm" onClick={()=>{setSearch('');setStatusFilter('all');setDueWindow('all');setCurrencyFilter('');setInvoiceSort('priority')}}>Reset filters</Button>}
+          </>}
+          {view === 'time' && <select aria-label="Filter time entry billing type" value={timeBillableFilter} onChange={event => setTimeBillableFilter(event.target.value as typeof timeBillableFilter)}><option value="all">All time</option><option value="billable">Billable only</option><option value="non_billable">Non-billable only</option></select>}</div>
         </div>
         {view === "time" && permitted && <TimeBilling key={[firmId,userId,today,billingDefaultsQuery.data?.currency,billingDefaultsQuery.data?.taxRate].join("-")} firmId={firmId} today={today} defaults={billingDefaultsQuery.isError?undefined:billingDefaultsQuery.data}/>}
         {view === "payments" && permitted && <Reconciliation key={firmId} firmId={firmId} exportCsv={exportCsv}/>}
         {view === 'invoices' ? invoicesQuery.isPending || totalsPages.some(page => page.isPending) ? <p className="billing-loading" role="status">Loading invoices and payment totals…</p> : invoicesQuery.error || totalsError ? <div className="notice-band" role="alert">{(invoicesQuery.error || totalsError)?.message}</div> : visibleInvoices.length ? <>
+          <p className="my-2 text-sm" role="status">Outstanding in {visibleInvoices.length} matching loaded invoices · {filteredBalances.map(([currency,cents])=>money(cents,currency)).join(' · ')||'None'}</p>
           <div className="billing-table-wrap"><table className="billing-table"><thead><tr><th>Invoice</th><th>Client / matter</th><th>Due date</th><th>Status</th><th className="numeric">Total</th><th className="numeric">Balance</th></tr></thead><tbody>{visibleInvoices.map(invoice => <tr key={invoice.id} onClick={() => openInvoice(invoice)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openInvoice(invoice); } }}><td><strong>{invoice.number}</strong><small>Issued {dateLabel(invoice.issued_on ?? invoice.created_at)}</small></td><td><strong>{getClientName(invoice)}</strong><small>{getMatterName(invoice)}</small></td><td><span className="billing-due">{dateLabel(invoice.due_on)}</span></td><td><Status value={invoiceStatus(invoice)}/></td><td className="numeric mono">{money(invoice.amount_cents, invoice.currency)}</td><td className="numeric mono">{money(getBalance(invoice), invoice.currency)}</td></tr>)}</tbody></table></div>
           <div className="live-records-pagination"><span>Showing {visibleInvoices.length} of {invoices.length} loaded invoices{invoicesQuery.hasNextPage ? ' · more available' : ''}</span>{invoicesQuery.hasNextPage && <Button size="sm" variant="outline" disabled={invoicesQuery.isFetchingNextPage} onClick={() => invoicesQuery.fetchNextPage()}>{invoicesQuery.isFetchingNextPage ? 'Loading…' : 'Load next 100 invoices'}</Button>}</div>
         </> : <div className="empty-state"><FileText size={25}/><h2>{invoices.length ? 'No matching invoices' : 'No invoices yet'}</h2>{invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button>}{invoicesQuery.hasNextPage && <Button variant="outline" disabled={invoicesQuery.isFetching} onClick={() => void invoicesQuery.fetchNextPage()}>Load older invoices</Button>}</div> : view === 'payments' ? (paymentsQuery.isPending ? <p className="billing-loading" role="status">Loading payments…</p> : paymentsQuery.error ? <div className="notice-band" role="alert">{paymentsQuery.error.message}</div> : visiblePayments.length ? <>
