@@ -268,8 +268,9 @@ function FirmCrmWorkspace() {
   const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [conflictFilter, setConflictFilter] = useState('all');
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
-  const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('all');
+  const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('open');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
+  const [returnToClientId, setReturnToClientId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -434,6 +435,7 @@ function FirmCrmWorkspace() {
   });
   useEffect(() => {
     if (searchRequest?.destination !== 'clients') return;
+    setClientEditor(undefined); setReturnToClientId(null); setEnquiryEditor(undefined); setFollowUpEnquiry(null); setConvertTarget(null); setHistoryEnquiry(null);
     if (searchRequest.kind === 'Client') {
       setTab('clients');
       setSelectedClientId(searchRequest.id);
@@ -501,7 +503,15 @@ function FirmCrmWorkspace() {
       const fields = { firmId, name: clientName, email: clientEmail, phone: clientPhone, client_type: clientType as 'individual' | 'business', status: clientStatus as 'active' | 'inactive' };
       return clientEditor ? updateClient({ data: { ...fields, id: clientEditor.id } }) : createClient({ data: fields });
     },
-    onSuccess: async () => { await refresh(); setClientEditor(undefined); toast.success(clientEditor ? 'Client updated.' : 'Client added.'); },
+    onSuccess: async result => {
+      await refresh();
+      setClientEditor(undefined);
+      if (returnToClientId || (!clientEditor && result?.id)) {
+        if (!returnToClientId) setTab('clients'); setSelectedClientId(returnToClientId ?? result!.id);
+      }
+      setReturnToClientId(null);
+      toast.success(clientEditor ? 'Client updated.' : 'Client added.');
+    },
     onError: (error) => toast.error(error.message),
   });
   const markContactedMutation = useMutation({
@@ -571,14 +581,20 @@ function FirmCrmWorkspace() {
   }, [contactMatches.data, conversionClientsQuery.data, chosenConversionClient, matchesCurrentContact]);
   const matchedClientIds = new Set(((matchesCurrentContact ? contactMatches.data?.clients : undefined) ?? []).map(match => match.id));
   const openNewClient = () => {
+    setReturnToClientId(null);
     setClientName(''); setClientEmail(''); setClientPhone(''); setClientType('individual'); setClientStatus('active'); setClientEditor(null);
   };
   const openClient = (row: ClientRecord) => {
+    setReturnToClientId(null);
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
     setEnquiryNoteDraft('');
     setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryAssigneeId(userId ?? ''); setEnquiryEditor(null);
+  };
+  const cancelClientEdit = () => {
+    setClientEditor(undefined);
+    if (returnToClientId) { setSelectedClientId(returnToClientId); setReturnToClientId(null); }
   };
   const submitClient = (event: FormEvent) => { event.preventDefault(); clientMutation.mutate(); };
   const submitEnquiry = (event: FormEvent) => { event.preventDefault(); enquiryMutation.mutate(); };
@@ -598,7 +614,7 @@ function FirmCrmWorkspace() {
     setFollowUpAssignee(row.assigned_to && crmAssignees.some(member => member.user_id === row.assigned_to) ? row.assigned_to : userId ?? '');
   };
   if (selectedClientId) {
-    return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={client => { setSelectedClientId(null); openClient(client); }} />;
+    return <ClientProfile key={selectedClientId} clientId={selectedClientId} backLabel={tab === 'enquiries' ? 'Back to enquiries' : 'Back to clients'} onBack={() => setSelectedClientId(null)} onEdit={client => { setSelectedClientId(null); openClient(client); setReturnToClientId(client.id); }} />;
   }
 
   return (
@@ -784,7 +800,7 @@ function FirmCrmWorkspace() {
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setConvertTarget(null)}>Cancel</Button><Button type="submit" disabled={convertTarget.conflict_check_status !== 'clear' || convertMutation.isPending || (convertMode === 'link' && !convertClientId)}>{convertMutation.isPending ? 'Converting…' : 'Convert enquiry'}</Button></div>
         </form>
       </Modal>}
-      {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={() => setClientEditor(undefined)}>
+      {clientEditor !== undefined && <Modal title={clientEditor ? 'Edit client' : 'Add client'} onClose={cancelClientEdit}>
         <form className="form-stack" onSubmit={submitClient}>
           <label>Full name / business name<input className="field" required maxLength={200} value={clientName} onChange={(event) => setClientName(event.target.value)}/></label>
           <label>Email address<input className="field" type="email" maxLength={254} value={clientEmail} onChange={(event) => setClientEmail(event.target.value)}/></label>
@@ -792,7 +808,7 @@ function FirmCrmWorkspace() {
           {possibleDuplicateClients.length > 0 && <div className="notice-band" role="status"><strong>Possible existing client</strong><p>These records share the same email address or phone number. Check before creating another record.</p><ul>{possibleDuplicateClients.map((row) => <li key={row.id}>{row.name}{row.email ? ` · ${row.email}` : ''}{row.phone ? ` · ${row.phone}` : ''}</li>)}</ul></div>}
           <label>Client type<select className="select-field" value={clientType} onChange={(event) => setClientType(event.target.value)}><option value="individual">Individual</option><option value="business">Business</option></select></label>
           <label>Status<select className="select-field" value={clientStatus} onChange={(event) => setClientStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
-          <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setClientEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={clientMutation.isPending}>{clientMutation.isPending ? 'Saving…' : clientEditor ? 'Save changes' : 'Create client'}</Button></div>
+          <div className="heading-actions"><Button type="button" variant="outline" onClick={cancelClientEdit}><X size={14}/> Cancel</Button><Button type="submit" disabled={clientMutation.isPending}>{clientMutation.isPending ? 'Saving…' : clientEditor ? 'Save changes' : 'Create client'}</Button></div>
         </form>
       </Modal>}
 

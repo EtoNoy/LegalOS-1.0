@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getCrmClientRegister, getCrmEnquiryRegister, getCrmPipelineQuickCounts, getMatterCreationClients, getCrmClientDocumentRegister, assignCrmEnquiry, markCrmEnquiryContacted, getClientActivityPage, addClientFollowUp } from './crm.functions';
+import { getCrmClientRegister, getCrmEnquiryRegister, getCrmPipelineQuickCounts, getMatterCreationClients, getCrmClientDocumentRegister, getCrmClientEnquiryHistory, assignCrmEnquiry, markCrmEnquiryContacted, getClientActivityPage, addClientFollowUp } from './crm.functions';
 import { crmRegisterSearchFilter, getCrmFollowUpLabel } from './crm-utils';
 
 vi.mock('@tanstack/react-start', () => ({
@@ -194,4 +194,14 @@ it('requests exact pipeline-wide quick-view counts using firm membership and rea
   expect(f.query.eq).toHaveBeenCalledWith('due_tasks.completed', false);
   expect(f.query.lte).toHaveBeenCalledWith('due_tasks.due_at', expect.any(String));
   expect(result).toEqual({ all: 42, open: 42, follow_up: 42, stale: 42, consultations: 42, closed: 42 });
+});
+
+it('recovers original enquiries using the exact client relationship and firm scope', async () => {
+  const f = fixture();
+  const clientId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const result = await getCrmClientEnquiryHistory({ data: { firmId, clientId, offset: 10 }, context: f.context } as never);
+  expect(f.query.eq).toHaveBeenCalledWith('firm_id', firmId);
+  expect(f.query.eq).toHaveBeenCalledWith('client_id', clientId);
+  expect(f.query.range).toHaveBeenCalledWith(10, 19);
+  expect(result).toMatchObject({ total: 205, offset: 10 });
 });

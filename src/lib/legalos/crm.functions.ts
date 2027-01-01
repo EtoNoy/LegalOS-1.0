@@ -234,6 +234,27 @@ export const getCrmClientDocumentRegister = createServerFn({ method: 'GET' })
     return payload;
   });
 
+/** Show the original intake records on the client profile without recreating them. */
+export const getCrmClientEnquiryHistory = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({
+    clientId: z.uuid(), offset: z.number().int().min(0).max(10000000).default(0),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const client = await context.supabase.from('clients').select('id')
+      .eq('firm_id', data.firmId).eq('id', data.clientId).maybeSingle();
+    fail(client.error);
+    if (!client.data) throw new Error('Client not found in this firm.');
+    const result = await context.supabase.from('enquiries')
+      .select('id,name,practice_area,lead_source,status,conflict_check_status,created_at,assigned_to', { count: 'exact' })
+      .eq('firm_id', data.firmId).eq('client_id', data.clientId)
+      .order('created_at', { ascending: false }).order('id').range(data.offset, data.offset + 9);
+    fail(result.error);
+    return { records: result.data ?? [], total: result.count ?? 0, offset: data.offset };
+  });
+
 export const createCrmClient = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
   .validator((input) => firmIdSchema.extend(clientFields).parse(input))

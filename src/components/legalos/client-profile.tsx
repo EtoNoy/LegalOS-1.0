@@ -12,19 +12,19 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
-import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, getCrmClientEnquiryHistory, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
 
 
-type Props = { clientId: string; onBack: () => void; onEdit: (client: Awaited<ReturnType<typeof getClientProfile>>['client']) => void };
+type Props = { clientId: string; backLabel?: string; onBack: () => void; onEdit: (client: Awaited<ReturnType<typeof getClientProfile>>['client']) => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
 type FollowUp = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; assignee_id: string | null };
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
-export function ClientProfile({ clientId, onBack, onEdit }: Props) {
+export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack, onEdit }: Props) {
   const { openRecord } = useGlobalSearchRequest();
   const zone = useScheduleZone();
   const dateTime = (value: string) => new Date(value).toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
@@ -34,6 +34,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const getProfile = useServerFn(getClientProfile);
   const getActivityPage = useServerFn(getClientActivityPage);
   const getClientDocuments = useServerFn(getCrmClientDocumentRegister);
+  const getClientEnquiries = useServerFn(getCrmClientEnquiryHistory);
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
@@ -72,6 +73,15 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
     enabled: !!firmId && !!clientId && activeTab === 'activity',
   });
+  const intakeQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'client-enquiry-history', clientId],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getClientEnquiries({ data: { firmId, clientId, offset: pageParam } }),
+    getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
+    enabled: !!firmId && !!clientId && activeTab === 'overview',
+  });
+  const intakeRecords = intakeQuery.data?.pages.flatMap(page => page.records) ?? [];
+  const intakeTotal = intakeQuery.data?.pages[0]?.total ?? 0;
   const documentQuery = useInfiniteQuery({
     queryKey: ['crm', firmId, 'client-documents', clientId, documentLookup],
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
@@ -125,7 +135,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const submitFollowUp = (event: FormEvent) => { event.preventDefault(); followUpMutation.mutate(); };
 
   if (profile.isPending) return <div role="status" className="notice-band">Loading client profile…</div>;
-  if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>Back to clients</Button></div>;
+  if (profile.error || !data) return <div className="notice-band" role="alert">{profile.error?.message ?? 'Client profile unavailable.'}<Button size="sm" variant="outline" onClick={onBack}>{backLabel}</Button></div>;
 
   const client = data.client;
   const matterName = (id: string | null) => id ? matters.find(matter => matter.id === id)?.title ?? 'Linked matter' : 'General client activity';
@@ -149,7 +159,7 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
 
   return (
     <div className="client-profile">
-      <div className="profile-back"><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={15}/> Back to clients</Button></div>
+      <div className="profile-back"><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft size={15}/> {backLabel}</Button></div>
       <PageHeading eyebrow="CLIENT PROFILE" title={client.name} subtitle={client.client_type === 'business' ? 'Business client' : 'Individual client'}>
         <Button size="sm" variant="outline" onClick={() => onEdit(client)}><Pencil size={14}/> Edit details</Button>
         <Button size="sm" onClick={() => setActivityOpen(true)}><Plus size={14}/> Record activity</Button>
@@ -205,6 +215,13 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
               <div className="section-heading"><div><h2>Matters</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('matters')}>View all</Button></div>
               {matters.length ? <div className="profile-list">{matters.slice(0, 5).map((matter) => <div className="profile-list-item" key={matter.id}><div><button type="button" className="text-link text-left font-semibold" onClick={() => openRecord({ id: matter.id, title: matter.title, destination: 'matters', kind: 'Matter' })}>{matter.title}</button><span>{matter.reference || 'No reference'} · {matter.practice_area || 'Practice area not set'}</span></div><Status value={matter.status.replaceAll('_',' ')}/></div>)}</div> : <div className="empty-state compact"><Users size={20}/><p>No matters linked to this client yet.</p></div>}
               {data.matterCount > 5 && <p className="sample-note">{data.matterCount - 5} additional matters</p>}
+            </section>
+            <section className="profile-section">
+              <div className="section-heading"><div><h2>Original enquiries</h2>{!intakeQuery.isPending && !intakeQuery.isError && <p>{intakeTotal} linked {intakeTotal === 1 ? 'enquiry' : 'enquiries'}</p>}</div></div>
+              {intakeQuery.isPending ? <p role="status" className="muted-copy">Loading intake history…</p> : intakeQuery.isError ? <div className="notice-band" role="alert">{intakeQuery.error.message}<Button size="sm" variant="outline" onClick={() => intakeQuery.refetch()}>Retry</Button></div> : intakeRecords.length ? <div className="profile-list">{intakeRecords.map(enquiry => <div className="profile-list-item" key={enquiry.id}>
+                <div><button type="button" className="text-link text-left font-semibold" onClick={() => openRecord({ id: enquiry.id, title: enquiry.name, destination: 'clients', kind: 'Enquiry' })}>{enquiry.name}</button><span>{enquiry.practice_area || 'Practice area not set'} · {enquiry.lead_source.replaceAll('_', ' ')} · {dateOnly(enquiry.created_at)}</span><span>Conflict record: {enquiry.conflict_check_status.replaceAll('_',' ')} · {assigneeName(enquiry.assigned_to)}</span></div><Status value={enquiry.status.replaceAll('_', ' ')}/>
+              </div>)}</div> : <div className="empty-state compact"><MessageSquare size={20}/><p>No enquiry was linked to this client.</p></div>}
+              {intakeQuery.hasNextPage && <div className="live-records-pagination"><span>{intakeRecords.length} of {intakeTotal} loaded</span><Button size="sm" variant="outline" disabled={intakeQuery.isFetchingNextPage} onClick={() => intakeQuery.fetchNextPage()}>Load more enquiries</Button></div>}
             </section>
             <section className="profile-section">
               <div className="section-heading"><div><h2>Recent activity</h2></div><Button size="sm" variant="ghost" onClick={() => setActiveTab('activity')}>View all</Button></div>
