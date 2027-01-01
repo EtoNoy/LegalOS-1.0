@@ -26,3 +26,7 @@ CHROMIUM_PATH="$(command -v chromium)" node tests/browser/staging.cjs
 ```
 
 The smoke test uses a temporary local code, blocks external browser requests and checks a signed cookie, tampering, revision, JavaScript, controls and reload. It does not exercise live identity providers. Public health exposes only the revision. Unauthenticated API consumers, including calendar subscriptions and public enquiry integrations, cannot pass the staging gate. Use a separate controlled test for those integrations. Roll back a faulty release by reverting its changes via a reviewed commit and letting checks run again.
+
+### Direct deploy fallback
+
+Save the existing legalos-staging Deploy Hook from Render Settings as the GitHub Actions repository secret RENDER_STAGING_DEPLOY_HOOK. Never paste it into logs, issues or source. After promotion, the workflow requests that exact SHA and checks the public health endpoint. Without the secret GitHub warns and only confirms the branch update. Re-run the promotion job on the latest successful main run after setting the secret. If GitHub push notifications resume, disable the service's native trigger in render.yaml once the hook is verified to avoid duplicate builds.

@@ -111,7 +111,7 @@ jobs:
     needs: [verify, database]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 12
     permissions:
       contents: write
     steps:
@@ -127,3 +127,38 @@ jobs:
             exit 0
           fi
           gh api --method PATCH "$repo/refs/heads/staging" -f sha="$GITHUB_SHA" -F force=false
+          echo "PROMOTED=true" >> "$GITHUB_ENV"
+      - name: Request Render deployment and verify the served revision
+        if: env.PROMOTED == 'true'
+        timeout-minutes: 9
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOY_HOOK" ]]; then
+            echo "::warning::RENDER_STAGING_DEPLOY_HOOK missing. Only branch promotion was verified."
+            exit 0
+          fi
+          if [[ "$DEPLOY_HOOK" != https://api.render.com/deploy/srv-dcr51acs728c73f3aht0\?key=* ]]; then
+            echo "::error::Check the deploy hook for legalos-staging."
+            exit 1
+          fi
+          health=https://legalos-staging.onrender.com/__staging/health
+          is_live() {
+            curl -fsS --max-time 10 "$health?t=$(date +%s)" |
+              jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null
+          }
+          if is_live; then exit 0; fi
+          curl --fail --silent --max-time 30 --output /dev/null --request POST "$DEPLOY_HOOK&ref=$GITHUB_SHA" || {
+            echo "::error::Render rejected the deploy request or timed out. Check the staging hook."
+            exit 1
+          }
+          for attempt in {1..30}; do
+            sleep 12
+            if is_live; then
+              echo "Verified $GITHUB_SHA on LegalOS staging."
+              exit 0
+            fi
+          done
+          echo "::error::Staging did not serve $GITHUB_SHA within the verification window."
+          exit 1
