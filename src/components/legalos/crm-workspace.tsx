@@ -19,6 +19,7 @@ import {
   getAccessibleEnquiry,
   getCrmClientRegister,
   getCrmEnquiryRegister,
+  getCrmPipelineQuickCounts,
   getMatterCreationClients,
   updateCrmClient,
   updateCrmEnquiry,
@@ -234,6 +235,7 @@ function FirmCrmWorkspace() {
   const queryClient = useQueryClient();
   const getClientRegister = useServerFn(getCrmClientRegister);
   const getEnquiryRegister = useServerFn(getCrmEnquiryRegister);
+  const getPipelineQuickCounts = useServerFn(getCrmPipelineQuickCounts);
   const findClients = useServerFn(getMatterCreationClients);
   const createClient = useServerFn(createCrmClient);
   const updateClient = useServerFn(updateCrmClient);
@@ -357,6 +359,13 @@ function FirmCrmWorkspace() {
     getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
     enabled: !!firmId && tab === 'enquiries' && !!selectedPipeline,
     refetchInterval: 60_000,
+  });
+  const quickCounts = useQuery({
+    queryKey: ['crm', firmId, 'pipeline-quick-counts', selectedPipeline?.id],
+    queryFn: () => getPipelineQuickCounts({ data: { firmId, pipelineId: selectedPipeline!.id } }),
+    enabled: !!firmId && tab === 'enquiries' && !!selectedPipeline,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
   const query = tab === 'clients' ? clientQuery : enquiryQuery;
   const searchPending = search.trim() !== serverSearch || (tab === 'enquiries' && practiceAreaFilter.trim() !== serverPracticeArea);
@@ -653,7 +662,7 @@ function FirmCrmWorkspace() {
       {tab === 'enquiries' && <div className="flex flex-wrap items-center justify-between gap-3 my-3">
         <div className="crm-enquiry-quick-views" role="group" aria-label="Enquiry quick views">
           {([['all','All enquiries'],['open','Open'],['follow_up','Follow-ups due'],['stale','Received 2+ days ago'],['consultations','Upcoming consultations'],['closed','Closed']] as const).map(([value, label]) =>
-            <Button key={value} size="sm" variant={enquiryView === value ? 'default' : 'outline'} aria-pressed={enquiryView === value} onClick={() => setEnquiryView(value)}>{label}</Button>)}
+            <Button key={value} size="sm" variant={enquiryView === value ? 'default' : 'outline'} aria-pressed={enquiryView === value} onClick={() => setEnquiryView(value)}>{label}{quickCounts.data && <span className="crm-quick-count" title="Total in selected pipeline, before additional filters">{quickCounts.data[value]}</span>}</Button>)}
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Enquiry layout">
           <Button size="sm" variant={enquiryLayout === 'board' ? 'default' : 'outline'} aria-pressed={enquiryLayout === 'board'} onClick={() => setEnquiryLayout('board')}><LayoutGrid size={14}/> Board</Button>
@@ -663,7 +672,7 @@ function FirmCrmWorkspace() {
       </div>}
       {(!query.isPending && !query.error) && <div className="crm-register-meta" aria-live="polite">
         <span>{searchPending ? 'Searching…' : `${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} loaded of ${registerTotal} matching records`}</span>
-        {tab === 'enquiries' && enquiryLayout === 'board' && <span>Stage counts show loaded cards</span>}
+        {tab === 'enquiries' && quickCounts.data && <span>Quick-view totals cover the entire pipeline</span>}{tab === 'enquiries' && enquiryLayout === 'board' && <span>Stage counts show loaded cards</span>}
         {(search || filtersApplied > 0 || (tab === 'enquiries' && enquiryView !== 'all')) && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
       </div>}
       {tab === 'enquiries' && pipelinesQuery.isError ? <div className="notice-band" role="alert">{pipelinesQuery.error.message}<Button size="sm" variant="outline" onClick={() => pipelinesQuery.refetch()}>Retry</Button></div> : tab === 'enquiries' && !pipelinesQuery.isPending && !selectedPipeline ? <div className="empty-state"><Inbox className="mx-auto"/><h2>No active pipeline</h2><p>Ask a firm owner to configure an active enquiry pipeline.</p>{role === 'owner' && <Button size="sm" onClick={() => setTab('pipelines')}>Configure pipelines</Button>}</div> : searchPending || query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}<Button size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></div> : tab === 'clients' ? (

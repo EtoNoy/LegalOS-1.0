@@ -28,7 +28,7 @@ describe('Client activity history pagination', () => {
   });
 
   it('loads older activity on demand instead of silently stopping at the profile preview limit', () => {
-    expect(ui).toContain("['crm', firmId, 'client-activity', clientId]");
+    expect(ui).toContain("['crm', firmId, 'client-activity', clientId, activityLookup, activityFilter]");
     expect(ui).toContain("limit: 100");
     expect(ui).toContain('Load older activity');
     expect(ui).toContain('{activityRecords.length} of {activityTotal} activities loaded');
@@ -40,4 +40,11 @@ it('checks the matter against the selected client and scopes the count and recor
   expect(handler).toContain(".eq('firm_id', data.firmId).eq('client_id', data.clientId).eq('id', data.matterId).maybeSingle()");
   expect(handler).toContain("if (data.matterId) records.eq('matter_id', data.matterId)");
   expect(handler.indexOf("records.eq('matter_id'")).toBeLessThan(handler.indexOf('.range('));
+});
+
+it('applies activity search and channel filtering to the entire accessible register before pagination', () => {
+  expect(handler).toContain("records.eq('channel', data.channel)");
+  expect(handler).toContain("crmRegisterSearchFilter(['subject', 'body', 'channel', 'direction'], data.search)");
+  expect(handler.indexOf('records.or(filter)')).toBeLessThan(handler.indexOf('.range('));
+  expect(ui).toContain('search: activityLookup, channel: activityFilter');
 });

@@ -173,6 +173,30 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     return { records: (result.data ?? []) as unknown as Record[], total: result.count ?? 0, offset: data.offset };
   });
 
+/** Quick-view totals are computed for the entire selected pipeline, independently of the current page. */
+export const getCrmPipelineQuickCounts = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ pipelineId: z.uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const now = new Date();
+    const base = () => context.supabase.from('enquiries').select('id', { count: 'exact', head: true })
+      .eq('firm_id', data.firmId).eq('pipeline_id', data.pipelineId);
+    const open = () => base().not('status', 'in', '(converted,declined)');
+    const due = context.supabase.from('enquiries')
+      .select('id,due_tasks:tasks!tasks_enquiry_id_firm_id_fkey!inner(id)', { count: 'exact', head: true })
+      .eq('firm_id', data.firmId).eq('pipeline_id', data.pipelineId).not('status', 'in', '(converted,declined)')
+      .eq('due_tasks.completed', false).lte('due_tasks.due_at', now.toISOString());
+    const [all, active, followUp, stale, consultations, closed] = await Promise.all([
+      base(), open(), due, open().lte('created_at', new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString()),
+      open().gte('consultation_at', now.toISOString()), base().in('status', ['converted', 'declined']),
+    ]);
+    for (const result of [all, active, followUp, stale, consultations, closed]) fail(result.error);
+    return { all: all.count ?? 0, open: active.count ?? 0, follow_up: followUp.count ?? 0,
+      stale: stale.count ?? 0, consultations: consultations.count ?? 0, closed: closed.count ?? 0 };
+  });
+
 /** The client Documents tab uses the same RLS-protected, keyset-paginated register as Document Centre.
  * Do not fall back to a firm-wide search if the client-filtered RPC is unavailable. */
 export const getCrmClientDocumentRegister = createServerFn({ method: 'GET' })
@@ -459,6 +483,8 @@ const clientActivityPageInput = firmIdSchema.extend({
   matterId: z.uuid().optional(),
   offset: z.number().int().min(0).max(10000000).default(0),
   limit: z.number().int().min(1).max(100).default(100),
+  search: z.string().trim().max(200).refine(value => !/[\p{Cc}]/u.test(value)).default(''),
+  channel: z.enum(['all', 'internal_note', 'email', 'phone', 'meeting', 'other']).default('all'),
 });
 
 export const getClientActivityPage = createServerFn({ method: 'GET' })
@@ -481,6 +507,9 @@ export const getClientActivityPage = createServerFn({ method: 'GET' })
       .select('id,firm_id,client_id,matter_id,channel,direction,subject,body,occurred_at,created_at', { count: 'exact' })
       .eq('firm_id', data.firmId).eq('client_id', data.clientId);
     if (data.matterId) records.eq('matter_id', data.matterId);
+    if (data.channel !== 'all') records.eq('channel', data.channel);
+    const filter = crmRegisterSearchFilter(['subject', 'body', 'channel', 'direction'], data.search);
+    if (filter) records.or(filter);
     const result = await records
       .order('occurred_at', { ascending: false }).order('id', { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
@@ -735,6 +764,7 @@ const followUpInput = firmIdSchema.extend({
   matterId: z.uuid(),
   title: z.string().trim().min(1).max(200),
   dueAt: z.iso.datetime(),
+  assigneeId: z.uuid().optional(),
 });
 
 export const addClientFollowUp = createServerFn({ method: 'POST' })
@@ -746,9 +776,14 @@ export const addClientFollowUp = createServerFn({ method: 'POST' })
       .eq('id', data.matterId).eq('client_id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
     fail(matter.error);
     if (!matter.data) throw new Error('Choose a matter belonging to this client.');
+    const assigneeId = data.assigneeId ?? context.userId;
+    const assignee = await context.supabase.from('firm_memberships').select('user_id').eq('firm_id', data.firmId)
+      .eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
+    fail(assignee.error);
+    if (!assignee.data) throw new Error('Choose an active firm member for this follow-up.');
     const result = await context.supabase.from('tasks').insert({
       firm_id: data.firmId, matter_id: data.matterId, title: data.title,
-      due_at: data.dueAt, assignee_id: context.userId,
+      due_at: data.dueAt, assignee_id: assigneeId, created_by: context.userId,
     }).select('id,firm_id,matter_id,title,due_at,completed,created_at').single();
     fail(result.error);
     return result.data;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getCrmClientRegister, getCrmEnquiryRegister, getMatterCreationClients, getCrmClientDocumentRegister, assignCrmEnquiry, markCrmEnquiryContacted } from './crm.functions';
+import { getCrmClientRegister, getCrmEnquiryRegister, getCrmPipelineQuickCounts, getMatterCreationClients, getCrmClientDocumentRegister, assignCrmEnquiry, markCrmEnquiryContacted, getClientActivityPage, addClientFollowUp } from './crm.functions';
 import { crmRegisterSearchFilter, getCrmFollowUpLabel } from './crm-utils';
 
 vi.mock('@tanstack/react-start', () => ({
@@ -21,12 +21,13 @@ const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 function fixture(member = true) {
   const query = {
-    update: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: userId }, error: null }),
+    update: vi.fn().mockReturnThis(), insert: vi.fn().mockReturnThis(), single: vi.fn().mockResolvedValue({ data: { id: userId }, error: null }), maybeSingle: vi.fn().mockResolvedValue({ data: { id: userId }, error: null }),
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
     filter: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(), gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
     range: vi.fn().mockResolvedValue({ data: [{ id: 'synthetic' }], count: 205, error: null }),
+    then: (resolve: (value: unknown) => void) => resolve({ data: null, count: 42, error: null }),
   };
   const from = vi.fn(() => query);
   const rpc = vi.fn().mockResolvedValue({ data: member, error: null });
@@ -156,4 +157,41 @@ describe('Client-linked documents and targeted enquiry actions', () => {
     expect(f.query.is).toHaveBeenCalledWith('client_id', null);
     expect(f.query.eq).toHaveBeenCalledWith('updated_at', updatedAt);
   });
+});
+
+describe('Client activity and follow-up workflow', () => {
+  const clientId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  it('applies activity channel and literal search on the server before requesting the next page', async () => {
+    const f = fixture();
+    const result = await getClientActivityPage({ data: { firmId, clientId, channel: 'phone', search: "O'Connor", offset: 100 }, context: f.context } as never);
+    expect(f.query.eq).toHaveBeenCalledWith('client_id', clientId);
+    expect(f.query.eq).toHaveBeenCalledWith('channel', 'phone');
+    expect(f.query.or).toHaveBeenCalledWith(crmRegisterSearchFilter(['subject', 'body', 'channel', 'direction'], "O'Connor"));
+    expect(f.query.range).toHaveBeenCalledWith(100, 199);
+    expect(result.total).toBe(205);
+  });
+
+  it('assigns a follow-up only to an active member of the selected firm', async () => {
+    const f = fixture();
+    await addClientFollowUp({ data: { firmId, clientId, matterId: stageId, title: 'Synthetic callback', dueAt: '2027-01-02T00:00:00Z', assigneeId: userId }, context: f.context } as never);
+    expect(f.query.eq).toHaveBeenCalledWith('firm_id', firmId);
+    expect(f.query.eq).toHaveBeenCalledWith('user_id', userId);
+    expect(f.query.eq).toHaveBeenCalledWith('status', 'active');
+    expect(f.query.insert).toHaveBeenCalledWith(expect.objectContaining({ firm_id: firmId, matter_id: stageId, assignee_id: userId }));
+    const gone = fixture();
+    gone.query.maybeSingle.mockResolvedValueOnce({ data: { id: stageId }, error: null }).mockResolvedValueOnce({ data: null, error: null });
+    await expect(addClientFollowUp({ data: { firmId, clientId, matterId: stageId, title: 'Synthetic callback', dueAt: '2027-01-02T00:00:00Z', assigneeId: userId }, context: gone.context } as never)).rejects.toThrow('active firm member');
+    expect(gone.query.insert).not.toHaveBeenCalled();
+  });
+});
+
+it('requests exact pipeline-wide quick-view counts using firm membership and real due tasks', async () => {
+  const f = fixture();
+  const result = await getCrmPipelineQuickCounts({ data: { firmId, pipelineId }, context: f.context } as never);
+  expect(f.query.select).toHaveBeenCalledWith('id,due_tasks:tasks!tasks_enquiry_id_firm_id_fkey!inner(id)', { count: 'exact', head: true });
+  expect(f.query.eq).toHaveBeenCalledWith('firm_id', firmId);
+  expect(f.query.eq).toHaveBeenCalledWith('pipeline_id', pipelineId);
+  expect(f.query.eq).toHaveBeenCalledWith('due_tasks.completed', false);
+  expect(f.query.lte).toHaveBeenCalledWith('due_tasks.due_at', expect.any(String));
+  expect(result).toEqual({ all: 42, open: 42, follow_up: 42, stale: 42, consultations: 42, closed: 42 });
 });

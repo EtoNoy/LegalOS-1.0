@@ -7,6 +7,8 @@ it("invalidates all task surfaces only within the selected firm", async () => {
   const keys = [
     ["crm", "a", "client", "id"],
     ["crm", "a", "enquiry-follow-ups", "id"],
+    ["crm", "a", "enquiry-register", "query"],
+    ["crm", "a", "pipeline-quick-counts", "pipeline"],
     ...["task-workspace", "dashboard", "calendar-task-deadlines"].map((view) => [
       "firm",
       "a",
