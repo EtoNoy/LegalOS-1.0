@@ -1,3 +1,7 @@
+import { DraftInspector } from "./draft-inspector";
+import { FieldPanel } from "./field-panel";
+import { RevisionPanel } from "./revision-panel";
+import { reviewOf, setReview } from "./revision-engine";
 import { DraftIndex } from "./draft-index";
 import { EditingTools, WordCount, ListOptions } from "./draft-editing";
 import { DraftPages } from "./draft-pages";
@@ -53,7 +57,7 @@ export function DraftCanvas({
 }: {
   editor: Editor;
   title: string;
-  duplicate: ((name: string) => void) | undefined;
+  duplicate: ((name: string, clean: boolean) => void) | undefined;
   scope: Scope;
   ai: boolean;
   picks: Picked[];
@@ -63,6 +67,36 @@ export function DraftCanvas({
   const [section, setSection] = useState("Home");
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
+      if (editor.isFocused && (e.ctrlKey || e.metaKey)) {
+        const key = e.key.toLowerCase();
+        const tab =
+          e.altKey && !e.shiftKey
+            ? ({ m: "Comments", f: "Footnotes", d: "Endnotes" } as Record<string, string>)[key]
+            : e.shiftKey && !e.altKey && key === "e"
+              ? "Changes"
+              : null;
+        if (tab) {
+          e.preventDefault();
+          setCompact(false);
+          setFocus(false);
+          setPanel(true);
+          setTab(tab);
+          setSection(tab === "Changes" || tab === "Comments" ? "Review" : "References");
+          if (tab === "Changes") {
+            const r = reviewOf(editor.state.doc);
+            if (!r.tracking || !r.changes.length)
+              setReview(editor, { ...r, tracking: !r.tracking });
+          } else
+            requestAnimationFrame(() => {
+              if (!editor.isDestroyed)
+                editor.view.dom
+                  .closest(".draft-frame")
+                  ?.querySelector<HTMLTextAreaElement>(".review-panel textarea")
+                  ?.focus();
+            });
+          return;
+        }
+      }
       if (
         !(e.ctrlKey || e.metaKey) ||
         e.altKey ||
@@ -92,6 +126,7 @@ export function DraftCanvas({
   const [panel, setPanel] = useState(
     () => typeof window === "undefined" || window.innerWidth > 930,
   );
+  const [markup, setMarkup] = useState(true);
   const [flow, setFlow] = useState(true);
   const [compact, setCompact] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -179,7 +214,7 @@ export function DraftCanvas({
     }
   }
   return (
-    <div className="draft-frame" data-focus={focus} data-compact={compact}>
+    <div className="draft-frame" data-markup={markup} data-focus={focus} data-compact={compact}>
       <nav aria-label="Ribbon" className="word-tabs">
         <button
           title="Toggle side panel"
@@ -229,6 +264,8 @@ export function DraftCanvas({
         </button>
         {section !== "Home" ? (
           <DraftTools
+            markup={markup}
+            toggleMarkup={() => setMarkup(!markup)}
             duplicate={duplicate}
             title={title}
             section={section}
@@ -490,6 +527,8 @@ export function DraftCanvas({
                 ["Sources", FileSearch],
                 ["Assistant", Sparkles],
                 ["Checks", ListChecks],
+                ["Changes", ListChecks],
+                ["Comments", FileSearch],
               ] as const
             ).map(([name, Icon]) => (
               <button key={name} aria-pressed={name === tab} onClick={() => setTab(name)}>
@@ -498,6 +537,13 @@ export function DraftCanvas({
               </button>
             ))}
           </nav>
+          {["Contents", "Footnotes", "Endnotes", "Bookmarks", "Cross-references"].includes(tab) && (
+            <FieldPanel key={tab} tab={tab} editor={editor} />
+          )}
+          {(tab === "Changes" || tab === "Comments") && (
+            <RevisionPanel key={tab} editor={editor} comments={tab === "Comments"} />
+          )}
+          {tab === "Inspect" && <DraftInspector editor={editor} show={setTab} />}
           <div hidden={tab !== "Assistant"}>{children}</div>
           {(tab === "Index" || tab === "Accessibility") && (
             <DraftIndex editor={editor} access={tab === "Accessibility"} />
@@ -573,12 +619,29 @@ export function DraftCanvas({
                 Find · Ctrl / ⌘ F<br />
                 Replace · Ctrl / ⌘ H<br />
                 Page break · Ctrl / ⌘ Enter
+                <br />
+                Comment · Ctrl / ⌘ Alt M<br />
+                Track Changes · Ctrl / ⌘ Shift E<br />
+                Footnote · Ctrl / ⌘ Alt F<br />
+                Endnote · Ctrl / ⌘ Alt D
               </p>
             </div>
           )}
         </section>
       </div>
       <div className="draft-status">
+        {reviewOf(state.doc).tracking && (
+          <button
+            className="tracking-on"
+            onClick={() => {
+              setPanel(true);
+              setTab("Changes");
+              setFocus(false);
+            }}
+          >
+            Tracking · {reviewOf(state.doc).changes.length}
+          </button>
+        )}
         <WordCount editor={editor} words={words} />
         <button
           aria-pressed={flow}

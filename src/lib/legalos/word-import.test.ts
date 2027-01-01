@@ -166,3 +166,81 @@ it("keeps lettered clauses, nested Roman subparagraphs and returning parent leve
   const { body } = importWord(new Uint8Array(await Packer.toBuffer(file)));
   expect(body.content).toMatchObject([parent]);
 });
+
+it("exports native notes and linked headings without private review data, then imports them", async () => {
+  const anchor = crypto.randomUUID();
+  const attrs = {
+    review: {
+      tracking: true,
+      changes: [
+        {
+          by: "Author",
+          at: new Date().toISOString(),
+          index: 2,
+          count: 1,
+          before: [
+            { type: "paragraph", content: [{ type: "text", text: "Hidden earlier draft" }] },
+          ],
+        },
+      ],
+      threads: [
+        {
+          from: 1,
+          to: 1,
+          resolved: false,
+          quote: "",
+          messages: [{ by: "Author", at: new Date().toISOString(), text: "Internal review only" }],
+        },
+      ],
+    },
+  };
+  const content = [
+    { type: "contents", attrs: { depth: 4 } },
+    {
+      type: "heading",
+      attrs: { level: 1, anchor },
+      content: [{ type: "text", text: "Jurisdiction" }],
+    },
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "See " },
+        { type: "crossReference", attrs: { target: anchor } },
+        { type: "footnote", attrs: { note: "Evidence Act 1995, s 55." } },
+      ],
+    },
+  ];
+  const file = wordFile({ type: "doc", attrs, content }, "Test");
+  const bytes = new Uint8Array(await Packer.toBuffer(file));
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const parts = unzipSync(bytes);
+  const xml = strFromU8(parts["word/document.xml"]!);
+  expect(xml).toContain("footnoteReference");
+  expect(xml).toContain("w:hyperlink");
+  expect(strFromU8(parts["word/footnotes.xml"]!)).toContain("Evidence Act 1995");
+  expect(xml).not.toMatch(/Hidden earlier draft|Internal review only/);
+  expect(importWord(bytes).body.content).toMatchObject(content);
+});
+
+it("distinguishes footnotes and endnotes with the same numeric ID and keeps bookmark links", async () => {
+  const id = crypto.randomUUID();
+  const content = [
+    {
+      type: "paragraph",
+      attrs: { bookmark: { id, label: "Clause A" } },
+      content: [{ type: "text", text: "Clause A" }],
+    },
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Clause reference " },
+        { type: "crossReference", attrs: { target: id } },
+        { type: "endnote", attrs: { note: "End authority" } },
+        { type: "footnote", attrs: { note: "Page authority" } },
+      ],
+    },
+  ];
+  const file = wordFile({ type: "doc", content }, "Terms");
+  const { body } = importWord(new Uint8Array(await Packer.toBuffer(file)));
+  expect(body.content).toMatchObject(content);
+});

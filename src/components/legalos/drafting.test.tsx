@@ -551,3 +551,129 @@ it("opens a copy with a fresh ID and no revision without overwriting the saved d
   expect(open.mock.calls[0]![0].id).not.toEqual(initial.id);
   expect(save).not.toHaveBeenCalled();
 });
+
+it("saves changes with a comment, reopens and rejects without losing the thread", async () => {
+  await desk();
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  click("Review");
+  click("Track Changes");
+  fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "Original" } });
+  fireEvent.change(screen.getByLabelText("Replace with"), { target: { value: "Revised" } });
+  click("Find next");
+  click("New comment");
+  fireEvent.change(screen.getByLabelText("New comment"), { target: { value: "Check facts" } });
+  click("Post comment");
+  click("Replace");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Revised letter");
+  save.mockResolvedValueOnce({ revision: 3 });
+  click("Save");
+  await screen.findByText("Saved · v3");
+  const body = save.mock.calls[0]![0].data.body;
+  expect(body.attrs.review.changes).toHaveLength(1);
+  expect(body.attrs.review.threads).toHaveLength(1);
+  cleanup();
+  render(
+    <WritingDesk
+      scope={scope}
+      initial={{ ...initial, body, revision: 3 }}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  await screen.findByLabelText("Draft content");
+  click("Changes");
+  click("Reject");
+  expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+  click("Comments");
+  expect(screen.getByText("Check facts")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Write a reply"), { target: { value: "Checked" } });
+  click("Reply");
+  expect(screen.getByText("Checked")).toBeVisible();
+  click("Resolve");
+  fireEvent.click(screen.getByLabelText("Show resolved"));
+  click("Reopen");
+  expect(screen.getByText("Checked")).toBeVisible();
+});
+
+it("adds a contents block, heading cross-reference and editable footnotes", async () => {
+  const body = {
+    type: "doc" as const,
+    content: [
+      ...initial.body.content,
+      {
+        type: "heading" as const,
+        attrs: { level: 1 },
+        content: [{ type: "text" as const, text: "Orders sought" }],
+      },
+    ],
+  };
+  render(
+    <WritingDesk
+      scope={scope}
+      initial={{ ...initial, body }}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  const el = await screen.findByLabelText("Draft content");
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  click("References");
+  click("Cross-reference");
+  click("Insert · Orders sought");
+  expect(el.querySelector(".heading-link")).toHaveAttribute("data-label", "Orders sought");
+  click("Footnotes");
+  fireEvent.change(screen.getByLabelText("Footnote text"), { target: { value: "Case authority" } });
+  click("Insert footnote");
+  expect(el.querySelector(".document-notes")).toHaveTextContent("Case authority");
+  fireEvent.change(screen.getByLabelText("Edit note 1"), { target: { value: "Pinpoint 21" } });
+  click("Update note");
+  click("Table of contents");
+  click("Insert at start");
+  expect(el.querySelector(".auto-contents")).toHaveTextContent("Orders sought");
+  expect(el.querySelector(".document-notes")).toHaveTextContent("Pinpoint 21");
+  save.mockResolvedValueOnce({ revision: 3 });
+  click("Save");
+  await screen.findByText("Saved · v3");
+  const saved = save.mock.calls[0]![0].data.body;
+  expect(saved.content[0].type).toBe("contents");
+  expect(saved.content[2].attrs.anchor).toBeTruthy();
+  cleanup();
+  render(
+    <WritingDesk
+      scope={scope}
+      initial={{ ...initial, body: saved, revision: 3 }}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  const again = await screen.findByLabelText("Draft content");
+  expect(again.querySelector(".auto-contents")).toHaveTextContent("Orders sought");
+  expect(again.querySelector(".document-notes")).toHaveTextContent("Pinpoint 21");
+  expect(again.querySelector(".heading-link")).toHaveAttribute("data-label", "Orders sought");
+});
+
+it("renumbers converted notes and marks a removed bookmark target", async () => {
+  await desk();
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const el = screen.getByLabelText("Draft content");
+  click("References");
+  click("Bookmarks");
+  fireEvent.change(screen.getByLabelText("Bookmark name"), { target: { value: "Instructions" } });
+  click("Add bookmark");
+  click("Cross-reference");
+  click("Insert · Instructions");
+  expect(el.querySelector(".heading-link")).toHaveAttribute("data-label", "Instructions");
+  click("Bookmarks");
+  click("Remove bookmark");
+  expect(el.querySelector(".heading-link")).toHaveAttribute(
+    "data-label",
+    "[Missing or ambiguous heading]",
+  );
+  click("Footnotes");
+  fireEvent.change(screen.getByLabelText("Footnote text"), { target: { value: "Source A" } });
+  click("Insert footnote");
+  click("Convert to endnote");
+  click("Endnotes");
+  expect(el.querySelector(".note-marker")).toHaveAttribute("data-label", "E1");
+  expect(screen.getByLabelText("Edit note 1")).toHaveValue("Source A");
+});

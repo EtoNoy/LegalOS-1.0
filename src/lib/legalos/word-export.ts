@@ -1,5 +1,9 @@
 import {
   AlignmentType,
+  Bookmark,
+  InternalHyperlink,
+  FootnoteReferenceRun,
+  EndnoteReferenceRun,
   Table,
   TableRow,
   TableCell,
@@ -22,6 +26,33 @@ import { draftBody } from "./drafts";
 
 export function wordFile(raw: JSONContent, title: string) {
   const body = draftBody.parse(raw);
+  const targets: { node: JSONContent; anchor: string; label: string; level: number }[] = [];
+  function scan(n: JSONContent) {
+    if (n.type === "paragraph" && n.attrs?.["bookmark"]) {
+      const { id, label } = n.attrs["bookmark"];
+      targets.push({ node: n, anchor: "BM_" + id.replaceAll("-", ""), label, level: 0 });
+    }
+    if (n.type === "heading") {
+      const id = n.attrs?.["anchor"];
+      targets.push({
+        node: n,
+        anchor: id ? "LOS_" + id.replaceAll("-", "") : "Heading_" + targets.length,
+        label:
+          n.content
+            ?.map((t) => t.text ?? "")
+            .join("")
+            .trim() || "Untitled heading",
+        level: n.attrs?.["level"],
+      });
+    }
+    n.content?.forEach(scan);
+  }
+  scan(body as JSONContent);
+  const link = (h: (typeof targets)[number]) =>
+    new InternalHyperlink({
+      anchor: h.anchor,
+      children: [new TextRun({ text: h.label, style: "Hyperlink" })],
+    });
   const children: (Paragraph | Table)[] = [];
   const layout = body.attrs?.layout;
   const { w, h } = layout?.paper ?? presets.A4;
@@ -42,6 +73,23 @@ export function wordFile(raw: JSONContent, title: string) {
     bullet = false,
     output: (Paragraph | Table)[] = children,
   ) {
+    if (node.type === "contents") {
+      output.push(
+        new Paragraph({
+          style: "LegalOSContents" + node.attrs?.["depth"],
+          children: [new TextRun({ text: "Contents", bold: true })],
+        }),
+      );
+      for (const h of targets.filter((h) => h.level > 0 && h.level <= node.attrs?.["depth"]))
+        output.push(
+          new Paragraph({
+            style: "LegalOSEntry",
+            indent: { left: (h.level - 1) * 240 },
+            children: [link(h)],
+          }),
+        );
+      return;
+    }
     if (node.type === "pageBreak") {
       output.push(new Paragraph({ children: [new PageBreak()] }));
       return;
@@ -123,6 +171,19 @@ export function wordFile(raw: JSONContent, title: string) {
     const align = node.attrs?.["textAlign"];
     const heading = node.type === "heading" ? node.attrs?.["level"] : 0;
     const runs = node.content?.map((n) => {
+      if (n.type === "endnote")
+        return new EndnoteReferenceRun({ children: [new Paragraph(n.attrs?.["note"])] });
+      if (n.type === "footnote")
+        return new FootnoteReferenceRun({ children: [new Paragraph(n.attrs?.["note"])] });
+      if (n.type === "crossReference") {
+        const matches = targets.filter(
+          (h) =>
+            (h.node.attrs?.["anchor"] ?? h.node.attrs?.["bookmark"]?.id) === n.attrs?.["target"],
+        );
+        return matches.length === 1
+          ? link(matches[0]!)
+          : new TextRun("[Missing or ambiguous heading]");
+      }
       if (n.type === "hardBreak") return new TextRun({ break: 1 });
       const mark = (name: string) => n.marks?.find((m) => m.type === name);
       const attrs = mark("textStyle")?.attrs;
@@ -149,7 +210,15 @@ export function wordFile(raw: JSONContent, title: string) {
     });
     output.push(
       new Paragraph({
-        children: runs ?? [],
+        children:
+          heading || node.attrs?.["bookmark"]
+            ? [
+                new Bookmark({
+                  id: targets.find((h) => h.node === node)!.anchor,
+                  children: runs ?? [],
+                }),
+              ]
+            : (runs ?? []),
         alignment:
           align === "justify"
             ? AlignmentType.JUSTIFIED

@@ -18,7 +18,12 @@ function stories(bytes: Uint8Array) {
     seen.add(name);
     const photo = /^word\/media\/[\w.-]+\.jpe?g$/i.test(name);
     const rels = name === "word/_rels/document.xml.rels";
-    if (!photo && !rels && !/^word\/(document|numbering|header1|footer1)\.xml$/.test(name)) return;
+    if (
+      !photo &&
+      !rels &&
+      !/^word\/(document|numbering|header1|footer1|footnotes|endnotes)\.xml$/.test(name)
+    )
+      return;
     let text = "";
     const decoder = new TextDecoder("utf-8", { fatal: true });
     file.ondata = (err, data, final) => {
@@ -57,7 +62,14 @@ function children(el: Element | undefined, tag: string) {
 }
 const child = (el: Element | undefined, tag: string) => children(el, tag)[0];
 const value = (el: Element | undefined, tag: string) => child(el, tag)?.getAttributeNS(ns, "val");
-function paragraph(p: Element) {
+function anchorId(name: string | null | undefined) {
+  const match =
+    /^(?:LOS|BM)_([a-f0-9]{8})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{12})$/i.exec(
+      name ?? "",
+    );
+  return match?.slice(1).join("-");
+}
+function readParagraph(p: Element, notes: Map<string, string>) {
   const props = child(p, "pPr");
   const heading = /^heading\s*([1-6])$/i.exec(value(props, "pStyle") ?? "");
   const jc = value(props, "jc");
@@ -86,6 +98,14 @@ function paragraph(p: Element) {
   const content: unknown[] = [];
   for (const r of Array.from(p.getElementsByTagNameNS(ns, "r"))) {
     const pr = child(r, "rPr");
+    const parent = r.parentElement;
+    const target =
+      parent?.localName === "hyperlink" ? anchorId(parent.getAttributeNS(ns, "anchor")) : undefined;
+    if (target) {
+      if (children(parent ?? undefined, "r")[0] === r)
+        content.push({ type: "crossReference", attrs: { target } });
+      continue;
+    }
     if (child(pr, "vanish")) continue;
     const marks: unknown[] = [];
     for (const [tag, type] of [
@@ -121,13 +141,33 @@ function paragraph(p: Element) {
       });
     for (const t of Array.from(r.children)) {
       if (t.namespaceURI !== ns) continue;
+      if (t.localName === "footnoteReference" || t.localName === "endnoteReference") {
+        const kind = t.localName === "endnoteReference" ? "endnote" : "footnote";
+        const note = notes.get(kind + t.getAttributeNS(ns, "id"));
+        if (!note) throw Error("Unsupported Word layout. Check footnotes.");
+        content.push({ type: kind, attrs: { note } });
+      }
       if (["br", "cr"].includes(t.localName)) content.push({ type: "hardBreak" });
       const text = t.localName === "t" ? t.textContent : t.localName === "tab" ? "\t" : "";
       if (text) content.push({ type: "text", text, ...(marks.length ? { marks } : {}) });
     }
   }
+  const bookmark = child(p, "bookmarkStart")?.getAttributeNS(ns, "name");
+  const id = anchorId(bookmark);
+  if (!heading && id && bookmark?.startsWith("BM_"))
+    Object.assign(attrs, {
+      bookmark: { id, label: p.textContent?.trim().slice(0, 100) || "Bookmark" },
+    });
   return heading
-    ? { type: "heading", attrs: { ...attrs, level: Number(heading[1]) }, content }
+    ? {
+        type: "heading",
+        attrs: {
+          ...attrs,
+          level: Number(heading[1]),
+          anchor: anchorId(child(p, "bookmarkStart")?.getAttributeNS(ns, "name")),
+        },
+        content,
+      }
     : { type: "paragraph", attrs, content };
 }
 export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: string[] } {
@@ -166,6 +206,33 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     ]),
   );
   const warnings = new Set<string>();
+  const notes = new Map<string, string>();
+  for (const kind of ["footnote", "endnote"])
+    for (const foot of children(xml.get("word/" + kind + "s.xml"), kind)) {
+      if (
+        foot.getElementsByTagNameNS(ns, "del").length ||
+        foot.getElementsByTagNameNS(ns, "ins").length
+      )
+        throw Error("Resolve tracked changes in Word before importing.");
+      const text = children(foot, "p")
+        .map((p) =>
+          Array.from(p.getElementsByTagNameNS(ns, "t"))
+            .map((t) => t.textContent)
+            .join(""),
+        )
+        .join("\n")
+        .trim();
+      if (text) notes.set(kind + foot.getAttributeNS(ns, "id"), text);
+    }
+  if (notes.size)
+    warnings.add("Footnotes and endnotes imported as plain text. Check numbering and formatting.");
+  if (
+    Array.from(body.getElementsByTagNameNS(ns, "bookmarkStart")).some((el) =>
+      el.getAttributeNS(ns, "name")?.startsWith("BM_"),
+    )
+  )
+    warnings.add("Review imported bookmark labels. They use the target paragraph text.");
+  const paragraph = (p: Element) => readParagraph(p, notes);
   const blocks: unknown[] = [];
   type Item = { type: "listItem"; content: unknown[] };
   const stack: { id: string; items: Item[] }[] = [];
@@ -208,6 +275,20 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
       continue;
     }
     if (el.localName !== "p") throw Error("Unsupported Word layout. Save a simpler copy first.");
+    const style = value(child(el, "pPr"), "pStyle") ?? "";
+    if (/^LegalOSContents[1-6]$/.test(style) && el.textContent?.trim() === "Contents") {
+      blocks.push({ type: "contents", attrs: { depth: Number(style.slice(-1)) } });
+      stack.length = 0;
+      continue;
+    }
+    if (
+      style === "LegalOSEntry" &&
+      child(el, "hyperlink") &&
+      (blocks.at(-1) as { type?: string })?.type === "contents"
+    ) {
+      warnings.add("Generated contents entries refreshed from headings.");
+      continue;
+    }
     const standalone = !el.getElementsByTagNameNS(ns, "t").length;
     if (
       Array.from(el.getElementsByTagNameNS(ns, "br")).some(

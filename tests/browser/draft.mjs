@@ -69,8 +69,21 @@ try {
     const box = p.getByLabel("Go to page");
     await box.fill("3");
     await box.press("Enter");
-    await p.waitForFunction(() => document.querySelector(".draft-scroll").scrollLeft > 0);
+    await p.waitForFunction(() => document.querySelector(".draft-scroll").scrollTop > 0);
     assert.equal(await box.inputValue(), "3");
+    assert(
+      await p.evaluate(() => {
+        const el = document.querySelector(".draft-scroll");
+        const sheets = document.querySelectorAll(".sheet");
+        return (
+          el.scrollWidth <= el.clientWidth + 1 &&
+          sheets.length > 45 &&
+          sheets[2].offsetTop > sheets[1].offsetTop &&
+          document.querySelector(".tiptap p:last-child").getBoundingClientRect().top >
+            sheets[40].getBoundingClientRect().top
+        );
+      }),
+    );
     await click("Continuous");
     await click("Focus mode");
     await p.keyboard.press("Escape");
@@ -94,6 +107,54 @@ try {
         Array.from({ length: 900 }, (_, i) => i + 1),
       );
     }
+    await click("Review");
+    await click("Track Changes");
+    await el.locator("p").first().click();
+    await p.keyboard.press("Home");
+    await p.keyboard.type("Proposed ");
+    await click("Reject");
+    assert(!(await el.innerText()).includes("Proposed"));
+    await click("Stop tracking");
+    await click("Review");
+    await click("New comment");
+    await p.getByLabel("New comment", { exact: true }).fill("Private review text");
+    await click("Post comment");
+    await click("References");
+    await click("Footnotes");
+    await p.getByLabel("Footnote text", { exact: true }).fill("Printed note text");
+    await click("Insert footnote");
+    await el.locator(".document-notes").waitFor();
+    await click("File");
+    await click("Inspect document");
+    await p.getByText("Open comments · 1", { exact: true }).waitFor();
+    await p.getByText("Footnotes · 1", { exact: true }).waitFor();
+    if (width === 1366) {
+      const reviewedPdf = await p.pdf({ preferCSSPageSize: true });
+      const printed = execFileSync("pdftotext", ["-", "-"], {
+        input: reviewedPdf,
+        encoding: "utf8",
+      });
+      assert.match(printed, /Printed note text/);
+      assert.doesNotMatch(printed, /Private review text|Proposed/);
+    }
+    await click("Home");
+    await el.locator("p").last().click();
+    await p.getByLabel("Paragraph style").selectOption("1");
+    await click("References");
+    await click("Table of contents");
+    await click("Insert at start");
+    await click("Legal");
+    const target = p.locator(".auto-contents button").first();
+    await p.waitForFunction(
+      () => Number(document.querySelector(".auto-contents button")?.dataset.sheet) > 40,
+    );
+    const pageNumber = Number(await target.getAttribute("data-sheet"));
+    await target.click();
+    await p.waitForFunction(
+      (n) => Math.abs(Number(document.querySelector('input[name="page"]').value) - n) <= 1,
+      pageNumber,
+    );
+    console.log("Heading reached on sheet", pageNumber);
     assert.deepEqual(errors, []);
     console.log("Passed", width, height);
     await p.close();

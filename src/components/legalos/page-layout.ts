@@ -1,3 +1,4 @@
+import { fieldExtensions } from "./draft-fields";
 import { FindHighlights } from "./draft-find";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { Extension, Node, type Editor } from "@tiptap/core";
@@ -44,6 +45,7 @@ const Break = Node.create({
   renderHTML: () => ["div", { class: "manual-break", "aria-label": "Page break" }],
 });
 export const pageExtensions = [
+  ...fieldExtensions,
   Layout,
   FindHighlights,
   Break,

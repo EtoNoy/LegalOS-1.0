@@ -61,11 +61,11 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 9.4 Image layout | 1241–1255 | Open |
 | 9.5 Shapes | 1257–1286 | Open |
 | 9.6 Other graphics | 1288–1312 | Open |
-| 10.1 Table of contents | 1314–1330 | Open |
-| 10.2 Footnotes | 1332–1343 | Open |
-| 10.3 Endnotes | 1345–1353 | Open |
+| 10.1 Table of contents | 1314–1330 | Live heading hierarchy to a selected depth, clickable entries, remove and refresh. Screen page numbers use the vertical preview. Word receives linked entries rather than an automatic Word field. |
+| 10.2 Footnotes | 1332–1343 | Insert, edit, navigate, delete, number and convert. DOCX native notes. Browser output collects them at the end. |
+| 10.3 Endnotes | 1345–1353 | Independent numbering, navigation, editing and bidirectional note conversion with native DOCX export. |
 | 10.4 Citations and bibliographies | 1355–1372 | Case and legislation insertion prompts and navigation. No bibliography engine. |
-| 10.5 Cross-references | 1374–1389 | Open |
+| 10.5 Cross-references | 1374–1389 | Dynamic heading and paragraph bookmark targets, Ctrl or Command click, broken-link warnings and linked Word export. Imported bookmark labels use paragraph text. |
 | 10.6 Captions | 1391–1402 | Open |
 | 10.7 Indexing | 1404–1413 | Live reference navigation, no generated back-of-book index. |
 | 10.8 Legal references | 1415–1430 | Possible Australian citations, pinpoints and exhibits. No authority validation. |
@@ -75,13 +75,13 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 11.4 Undo and redo | 1481–1490 | ProseMirror undo and redo plus server revision history. |
 | 11.5 Word count and statistics | 1492–1501 | Document and selection statistics. Words use whitespace boundaries. |
 | 11.6 Editing assistance | 1503–1529 | Browser spellcheck, repeated words and placeholder checks. |
-| 12.1 Track Changes | 1531–1552 | Open |
-| 12.2 Accept and reject changes | 1554–1565 | AI proposal acceptance is separate from tracked Word revisions. |
-| 12.3 Comments | 1567–1585 | Open |
+| 12.1 Track Changes | 1531–1552 | Draft-level tracking. Adjacent body blocks grouped with a last-editor label, time, visual markers, text comparisons, hide markup, filters and order controls. No native Word revision exchange. |
+| 12.2 Accept and reject changes | 1554–1565 | Accept or reject a group or all, confirm bulk actions and undo. No independent word-level decisions within one edited block. |
+| 12.3 Comments | 1567–1585 | Searchable threads on selections and documents, replies, resolve, reopen, delete and mapped anchors. Reviewer display labels are client metadata. No comments in external exports. |
 | 12.4 Document comparison | 1587–1598 | AI text comparison and saved versions. No general DOCX redline. |
 | 12.5 Document collaboration | 1600–1615 | Matter sharing and revision conflicts. No simultaneous coauthoring. |
 | 13.1 Access protection | 1619–1630 | Authenticated matter access. Downloaded files have no added protection. |
-| 13.2 Information protection | 1632–1645 | Source review and access boundaries. No export redaction or sensitivity labels. |
+| 13.2 Information protection | 1632–1645 | Inspect document before sharing and optionally omit internal review data when copying. No automated redaction. |
 | 13.3 Document integrity | 1647–1660 | Revision history. No digital signatures. |
 | 14.1 Form controls | 1662–1673 | Open |
 | 14.2 Form functionality | 1675–1685 | Open |
@@ -98,8 +98,8 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 16.6 Document branding | 1830–1853 | Open |
 | 17.1 Document views | 1855–1863 | Continuous, paged and focus modes. |
 | 17.2 Zoom | 1865–1879 | Fit width, fit page and 70–150 percent manual zoom. |
-| 17.3 Page display | 1881–1892 | Horizontal paged canvas and continuous scrolling. |
-| 17.4 Navigation | 1894–1904 | Heading search and depth filters, find, reference index and go to page. |
+| 17.3 Page display | 1881–1892 | Stacked pages with vertical navigation in browsers supporting wrapped CSS columns. Others use continuous vertical editing and print preview. |
+| 17.4 Navigation | 1894–1904 | Heading filters, bookmarks, note navigation, clickable contents, find, reference index and jump to page. |
 | 17.5 Workspace controls | 1906–1919 | Collapsible ribbon, scrolling, side pane, focus and ruler. |
 | 17.6 Window management | 1921–1935 | Open |
 | 18.1 Print preview | 1937–1949 | Paper preview and browser print dialog. |
@@ -112,11 +112,11 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 19.3 Language support | 2049–2060 | Australian English browser spelling. |
 | 19.4 Input assistance | 2062–2073 | Keyboard and standard OS input. No application dictation. |
 | 20.1 Automatic formatting | 2075–2086 | StarterKit input rules. |
-| 20.2 Fields | 2088–2112 | Page numbers and totals only. Inserted dates are static. |
+| 20.2 Fields | 2088–2112 | Contents, notes, page numbering and anchored cross-references. Inserted dates remain static. |
 | 20.3 Macros and automation | 2114–2128 | Open |
 | 20.4 Developer features | 2130–2143 | Open |
 | 20.5 Microsoft Copilot and AI | 2145–2165 | Existing matter assistant and selected evidence. Provider work paused. |
-| 21 Shortcuts and efficiency | 2167–2229 | Editor shortcuts for save, find, replace, formatting, page break and history. Browser shortcuts may take precedence. |
+| 21 Shortcuts and efficiency | 2167–2229 | Editor shortcuts for save, find, replace, formatting, page break, history, tracking, comments and notes. Browser shortcuts may take precedence. |
 | 22.1 Document structure | 2231–2258 | Schema-validated drafts with nested lists and rectangular tables. No sections or floating objects. |
 | 22.2 Pagination engine | 2260–2284 | CSS columns and paged media. A 900-paragraph trial covers ordered text, not general print equivalence. |
 | 22.3 Editing engine | 2286–2301 | Tiptap selections, transactions, marks, history and guarded saves. |
@@ -127,7 +127,7 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 23.1 Legal document formatting | 2386–2404 | Nineteen legal outlines. Confirm court forms and filing rules separately. |
 | 23.2 Legal numbering | 2406–2415 | Alphabetic, Roman and decimal numbering, nesting and restarts. No section-aware renumbering. |
 | 23.3 Legal citations | 2417–2428 | Case and statute prompts, exhibit labels, possible citation recognition. No external legal research. |
-| 23.4 Legal document navigation | 2430–2440 | Navigable heading and reference panes. No live exported table of contents. |
+| 23.4 Legal document navigation | 2430–2440 | Navigable heading and reference panes, automatic contents in the editor, bookmarks and links. No live exported Word field. |
 | 23.5 Legal-specific document intelligence | 2442–2462 | Existing evidence picker, linked sources, draft checks and assistant. No automatic validation of legal conclusions. |
 
 ## Implementation choices and release checks
@@ -139,6 +139,6 @@ Run `bun run test` for unit and editor integrations. For the long-document check
 ### Next acceptance gates
 
 1. Compare preview, exported Word and printed PDF using the same typefaces and a mixed 50-page submission with tables, exhibits, page breaks and numbered clauses. Cover section-specific margins, running text, long rows and substituted fonts. CSS pagination and the browser print engine currently reflow independently.
-2. Add persistent section nodes, stable anchors and reference fields before implementing a live contents table, footnotes and cross-references. Handle deletion and undo of both references and targets. Reject unsupported fields rather than silently flattening them.
-3. Add comment threads and attributed revisions under matter permissions with edit mapping, conflict handling and audit events. Test revocation, cross-firm access and restricted matters before enabling sharing. Keep AI proposals distinct from formal tracked changes.
+2. Add section-specific layout and page-local note placement, then test dynamic Word field exchange in desktop Word. Preserve unrecognised content on import or warn before conversion.
+3. Verify comment and revision round trips against signed-in hosted accounts. Add independently verified author identities before using review metadata as an audit record. Test role revocation, concurrent saves, stale clients and offline recovery.
 4. Evaluate ONLYOFFICE Docs and Collabora using a synthetic corpus if fidelity requires a separate service. Compare exact DOCX preservation, integration and licensing costs, data location, isolation, callback security and accessibility before sending any matter data. No additional editor service was installed.

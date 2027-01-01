@@ -1,3 +1,4 @@
+import { RevisionEngine } from "./revision-engine";
 import { TextChanges } from "./text-changes";
 import { mergeSources, quoteRange } from "@/lib/legalos/draft-review";
 import { pageExtensions } from "./page-layout";
@@ -338,6 +339,7 @@ export function WritingDesk({
   close: () => void;
 }) {
   const [picks, setPicks] = useState<Picked[]>([]);
+  const reviewer = useFirm();
   const save = useServerFn(saveWorkingDraft);
   const load = useServerFn(readWorkingDraft);
   const [title, setTitle] = useState(initial.title);
@@ -353,6 +355,9 @@ export function WritingDesk({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      RevisionEngine.configure({
+        name: reviewer.profile?.full_name || reviewer.userId?.slice(0, 8) || "Reviewer",
+      }),
       ...pageExtensions,
       ParagraphLayout,
       Color,
@@ -543,6 +548,8 @@ export function WritingDesk({
                 editor.view.dispatch(
                   editor.state.tr
                     .replaceWith(0, editor.state.doc.content.size, old.content)
+                    .setMeta("legalReviewDecision", true)
+                    .setDocAttribute("review", history.body.attrs?.review ?? null)
                     .setDocAttribute("layout", history.body.attrs?.layout ?? null)
                     .setDocAttribute("sources", history.body.attrs?.sources ?? null),
                 );
@@ -563,12 +570,16 @@ export function WritingDesk({
       <DraftCanvas
         duplicate={
           openCopy && state === "ready" && !dirty && revision > 0
-            ? (name) =>
+            ? (name, clean) =>
                 openCopy({
                   id: crypto.randomUUID(),
                   title: name,
                   revision: 0,
-                  body: draftBody.parse(editor.getJSON()),
+                  body: draftBody.parse(
+                    clean
+                      ? { ...editor.getJSON(), attrs: { ...editor.state.doc.attrs, review: null } }
+                      : editor.getJSON(),
+                  ),
                 })
             : undefined
         }

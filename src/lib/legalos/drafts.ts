@@ -73,31 +73,42 @@ const style = z.strictObject({
     tracking: z.int().min(-20).max(200).nullish(),
   }),
 });
+const marks = z
+  .array(
+    z.union([
+      z.strictObject({
+        type: z.enum([
+          "bold",
+          "italic",
+          "underline",
+          "strike",
+          "highlight",
+          "superscript",
+          "subscript",
+        ]),
+      }),
+      style,
+    ]),
+  )
+  .max(8)
+  .optional();
 const inline = z.union([
+  z.strictObject({
+    type: z.enum(["footnote", "endnote"]),
+    marks,
+    attrs: z.strictObject({ note: z.string().trim().min(1).max(3000) }),
+  }),
+  z.strictObject({
+    type: z.literal("crossReference"),
+    marks,
+    attrs: z.strictObject({ target: z.uuid() }),
+  }),
   z.strictObject({
     type: z.literal("text"),
     text: z.string().min(1),
-    marks: z
-      .array(
-        z.union([
-          z.strictObject({
-            type: z.enum([
-              "bold",
-              "italic",
-              "underline",
-              "strike",
-              "highlight",
-              "superscript",
-              "subscript",
-            ]),
-          }),
-          style,
-        ]),
-      )
-      .max(8)
-      .optional(),
+    marks,
   }),
-  z.strictObject({ type: z.literal("hardBreak") }),
+  z.strictObject({ type: z.literal("hardBreak"), marks }),
 ]);
 const line = z.array(inline).optional();
 const align = {
@@ -113,12 +124,19 @@ const align = {
 };
 const paragraph = z.strictObject({
   type: z.literal("paragraph"),
-  attrs: z.strictObject(align).optional(),
+  attrs: z
+    .strictObject({
+      ...align,
+      bookmark: z
+        .strictObject({ id: z.uuid(), label: z.string().trim().min(1).max(100) })
+        .nullish(),
+    })
+    .optional(),
   content: line,
 });
 const heading = z.strictObject({
   type: z.literal("heading"),
-  attrs: z.strictObject({ ...align, level: z.int().min(1).max(6) }),
+  attrs: z.strictObject({ ...align, anchor: z.uuid().nullish(), level: z.int().min(1).max(6) }),
   content: line,
 });
 type List = {
@@ -196,23 +214,68 @@ const image = z.strictObject({
     height: z.int().min(1).max(560),
   }),
 });
+const block = z.union([
+  paragraph,
+  heading,
+  list(8),
+  table,
+  image,
+  z.strictObject({ type: z.literal("pageBreak") }),
+  z.strictObject({
+    type: z.literal("contents"),
+    attrs: z.strictObject({ depth: z.int().min(1).max(6) }),
+  }),
+]);
+const stamp = { by: z.string().max(100), at: z.string().datetime() };
+const message = z.strictObject({ ...stamp, text: z.string().trim().min(1).max(2000) });
+const review = z.strictObject({
+  tracking: z.boolean(),
+  changes: z
+    .array(
+      z.strictObject({
+        ...stamp,
+        index: z.int().nonnegative(),
+        count: z.int().nonnegative(),
+        before: z.array(block).max(3000),
+      }),
+    )
+    .max(3000),
+  threads: z
+    .array(
+      z.strictObject({
+        from: z.int().nonnegative(),
+        to: z.int().nonnegative(),
+        quote: z.string().max(300),
+        resolved: z.boolean(),
+        messages: z.array(message).min(1).max(100),
+      }),
+    )
+    .max(500),
+});
+export type DraftReview = z.infer<typeof review>;
 export const draftBody = z
   .strictObject({
     type: z.literal("doc"),
-    attrs: z.strictObject({ layout: layout.nullish(), sources: linkedRefs.nullish() }).optional(),
-    content: z
-      .array(
-        z.union([
-          paragraph,
-          heading,
-          list(8),
-          table,
-          image,
-          z.strictObject({ type: z.literal("pageBreak") }),
-        ]),
-      )
-      .min(1)
-      .max(3000),
+    attrs: z
+      .strictObject({
+        layout: layout.nullish(),
+        sources: linkedRefs.nullish(),
+        review: review.nullish(),
+      })
+      .optional(),
+    content: z.array(block).min(1).max(3000),
+  })
+  .refine((d) => {
+    if (d.attrs?.review?.changes.length && !d.attrs.review.tracking) return false;
+    let end = 0,
+      original = d.content.length;
+    for (const c of d.attrs?.review?.changes ?? []) {
+      if (c.index < end || c.index + c.count > d.content.length || (!c.count && !c.before.length))
+        return false;
+      end = c.index + c.count;
+      original += c.before.length - c.count;
+    }
+    return original >= 1 && original <= 3000;
   })
   .transform(
     (b) =>
@@ -220,6 +283,9 @@ export const draftBody = z
         JSON.stringify(b, (key, v) =>
           v === null &&
           [
+            "bookmark",
+            "anchor",
+            "review",
             "tracking",
             "before",
             "after",

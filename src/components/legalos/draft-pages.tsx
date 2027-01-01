@@ -24,10 +24,16 @@ export function DraftPages({
   fit: boolean;
   setFit: (value: boolean) => void;
 }) {
+  const fallback =
+    !flow &&
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    !CSS.supports("column-wrap", "wrap");
+  flow = flow || fallback;
   const paper = settings(editor).paper ?? presets.A4;
   const width = paper.w / 15,
     height = paper.h / 15,
-    stride = width + gap;
+    stride = height + gap + (ruler ? 30 : 0);
   const scroll = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(height);
   const [count, setCount] = useState(1);
@@ -55,25 +61,47 @@ export function DraftPages({
     if (flow) return;
     const el = editor.view.dom;
     const measure = () => {
-      const n = Math.max(1, Math.round((el.scrollWidth + 2 * margin + gap) / stride));
+      const n = Math.max(
+        1,
+        Math.ceil((el.scrollHeight + stride - height + 2 * margin - 1) / stride),
+      );
       setCount(n);
+      // Screen-only page references. Printing uses a separate pagination engine.
+      const origin = el.getBoundingClientRect().top;
+      const entries = Array.from(
+        el.querySelectorAll<HTMLElement>(".auto-contents [data-heading-pos]"),
+      ).map((button) => {
+        const heading = editor.view.nodeDOM(Number(button.dataset["headingPos"]));
+        const y = heading instanceof Element ? heading.getClientRects()[0]?.top : undefined;
+        const num = y === undefined ? null : 1 + Math.floor((y - origin + 1) / (stride * scale));
+        return { button, num };
+      });
+      for (const { button, num } of entries) {
+        if (num && num > 0 && num <= n) button.dataset["sheet"] = String(num);
+        else delete button.dataset["sheet"];
+      }
       setPage((v) => Math.min(n, v));
     };
     measure();
+    const frame = window.requestAnimationFrame?.(measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(el);
     el.addEventListener("load", measure, true);
     document.fonts?.addEventListener("loadingdone", measure);
     return () => {
+      window.cancelAnimationFrame?.(frame);
+      observer?.disconnect();
       el.removeEventListener("load", measure, true);
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [editor, doc, margin, flow, stride]);
+  }, [editor, doc, margin, flow, stride, height, scale]);
   const lastPage = useRef(page);
   useLayoutEffect(() => {
     lastPage.current = page;
   }, [page]);
   useLayoutEffect(() => {
     const el = scroll.current!;
-    if (!flow) el.scrollLeft = (lastPage.current - 1) * stride * scale;
+    if (!flow) el.scrollTop = (lastPage.current - 1) * stride * scale;
   }, [scale, flow, stride]);
   useLayoutEffect(() => {
     const el = scroll.current!;
@@ -85,11 +113,12 @@ export function DraftPages({
       target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [editor, flow]);
   function go(n: number) {
-    scroll.current?.scrollTo({ left: (n - 1) * stride * scale, top: 0 });
+    scroll.current?.scrollTo({ top: (n - 1) * stride * scale, left: 0 });
     setPage(n);
   }
   return (
     <>
+      {fallback && <small>Continuous view on this browser. Use Print to preview pages.</small>}
       {!flow && (
         <div className="page-switch">
           <button aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
@@ -137,7 +166,15 @@ export function DraftPages({
           setPage(
             Math.max(
               1,
-              Math.min(count, 1 + Math.round(e.currentTarget.scrollLeft / (stride * scale))),
+              Math.min(
+                count,
+                1 +
+                  Math.floor(
+                    (e.currentTarget.scrollTop +
+                      Math.min(e.currentTarget.clientHeight, stride * scale) / 2) /
+                      (stride * scale),
+                  ),
+              ),
             ),
           )
         }
@@ -145,15 +182,15 @@ export function DraftPages({
         <div
           className="sheet-track"
           style={{
-            width: (count * stride - gap) * scale,
-            height: (height + (ruler ? 30 : 0)) * scale,
+            width: width * scale,
+            height: (count * stride - gap) * scale,
           }}
         >
           <div
             className="sheet-flow"
             style={{
-              width: count * stride - gap,
-              height,
+              width,
+              height: count * stride - gap,
               transform: "scale(" + scale + ")",
               top: ruler ? 30 * scale : 0,
             }}
@@ -164,7 +201,7 @@ export function DraftPages({
                   className="sheet"
                   key={i}
                   aria-hidden="true"
-                  style={{ left: i * stride, width, height, paddingInline: margin }}
+                  style={{ top: i * stride, width, height, paddingInline: margin }}
                 >
                   {ruler && (
                     <div
@@ -202,13 +239,16 @@ export function DraftPages({
             <EditorContent
               editor={editor}
               className="legal-paper"
-              style={{
-                top: margin,
-                left: margin,
-                width: width - 2 * margin,
-                height: height - 2 * margin,
-                columnGap: gap + 2 * margin,
-              }}
+              style={
+                {
+                  top: margin,
+                  left: margin,
+                  width: width - 2 * margin,
+                  height: "auto",
+                  "--page-body": height - 2 * margin + "px",
+                  "--row-gap": stride - height + 2 * margin + "px",
+                } as React.CSSProperties
+              }
             />
           </div>
         </div>

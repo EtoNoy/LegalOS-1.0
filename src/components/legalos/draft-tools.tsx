@@ -1,3 +1,5 @@
+import { plainDraft } from "./draft-fields";
+import { reviewOf, setReview } from "./revision-engine";
 import { useState } from "react";
 import { useEditorState } from "@tiptap/react";
 import { PageTools } from "./draft-pages";
@@ -63,6 +65,8 @@ export const ParagraphLayout = Extension.create({
   },
 });
 export function DraftTools({
+  markup,
+  toggleMarkup,
   section,
   editor,
   title,
@@ -74,10 +78,12 @@ export function DraftTools({
   showRuler,
   ruler,
 }: {
+  markup: boolean;
+  toggleMarkup: () => void;
   section: string;
   editor: Editor;
   title: string;
-  duplicate: ((name: string) => void) | undefined;
+  duplicate: ((name: string, clean: boolean) => void) | undefined;
   download: () => void;
   show: (name: string) => void;
   focus: () => void;
@@ -85,11 +91,13 @@ export function DraftTools({
   showRuler: () => void;
   ruler: boolean;
 }) {
+  const [clean, setClean] = useState(false);
   const [copyName, setCopyName] = useState("");
   const current = useEditorState({
     editor,
     selector: ({ editor: e }) => e.getAttributes(e.isActive("heading") ? "heading" : "paragraph"),
   });
+  const review = useEditorState({ editor, selector: ({ editor: e }) => reviewOf(e.state.doc) });
   function update(attrs: Record<string, number | boolean | null>) {
     editor
       .chain()
@@ -106,11 +114,12 @@ export function DraftTools({
       <PageTools editor={editor} section={section} />
       {section === "File" && (
         <>
+          <button onClick={() => show("Inspect")}>Inspect document</button>
           <form
             className="draft-copy"
             onSubmit={(e) => {
               e.preventDefault();
-              if (copyName.trim()) duplicate?.(copyName.trim());
+              if (copyName.trim()) duplicate?.(copyName.trim(), clean);
             }}
           >
             <input
@@ -124,6 +133,10 @@ export function DraftTools({
             <button disabled={!duplicate || !copyName.trim()} type="submit">
               Open as new copy
             </button>
+            <label style={{ gridColumn: "1/-1" }}>
+              <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />{" "}
+              Current text without comments or revision history
+            </label>
             <small>
               {duplicate
                 ? "Save the copy to keep it in this matter."
@@ -133,7 +146,7 @@ export function DraftTools({
           <button
             onClick={() => {
               const url = URL.createObjectURL(
-                new Blob([editor.getText({ blockSeparator: "\n" })], {
+                new Blob([plainDraft(editor.state.doc)], {
                   type: "text/plain;charset=utf-8",
                 }),
               );
@@ -272,6 +285,11 @@ export function DraftTools({
       )}
       {section === "References" && (
         <>
+          <button onClick={() => show("Contents")}>Table of contents</button>
+          <button onClick={() => show("Footnotes")}>Footnotes</button>
+          <button onClick={() => show("Endnotes")}>Endnotes</button>
+          <button onClick={() => show("Bookmarks")}>Bookmarks</button>
+          <button onClick={() => show("Cross-references")}>Cross-reference</button>
           <button onClick={() => show("Index")}>Reference index</button>
           <button onClick={() => show("Sources")}>Evidence sources</button>
           <button onClick={() => insert("[Case name] [year] [court] [number] at [pinpoint]")}>
@@ -286,6 +304,20 @@ export function DraftTools({
       )}
       {section === "Review" && (
         <>
+          <button
+            aria-pressed={review.tracking}
+            onClick={() => {
+              if (!review.tracking || !review.changes.length)
+                setReview(editor, { ...review, tracking: !review.tracking });
+              show("Changes");
+            }}
+          >
+            Track Changes
+          </button>
+          <button aria-pressed={markup} onClick={toggleMarkup}>
+            {markup ? "Hide markup" : "Show markup"}
+          </button>
+          <button onClick={() => show("Comments")}>New comment</button>
           <button onClick={() => show("Checks")}>Draft checks</button>
           <button onClick={() => show("Accessibility")}>Accessibility checks</button>
           <button onClick={() => show("Sources")}>
