@@ -65,6 +65,8 @@ try {
     console.log("Passed 15,000 document search fixture including setup (ms)", Date.now() - start);
   }
   await db.query(readFileSync(new URL("drafting.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("draft-review.sql", import.meta.url), "utf8"));
+  console.log("Passed rollback-only draft review, conflict, role and access checks");
   const catalogSQL = readFileSync(
     new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url),
     "utf8",
