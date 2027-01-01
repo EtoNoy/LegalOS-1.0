@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 1 January 2027 — Vertical pages and document review
+
+Application commit 99790612e65401cf39c255a39e8d37e0f74c045c. Check Actions and staging health on the containing main commit. No migration. See [register](DRAFTING-CAPABILITIES.md).
+
+- revision-engine and revision-panel store adjacent body block changes and mapped comments in the existing versioned draft. Review labels are client metadata. Paper settings and evidence links are outside tracking. Review data counts toward the 240,000-byte limit.
+- draft-fields, field-panel, draft-pages and Word import/export handle references and notes. Contents page numbers use screen layout. Word gets linked entries and native notes. PDF groups notes at the end. Unsupported browsers use continuous editing. Resolve edits before sharing as exports include proposed text.
+- Local suite passed 1,305 tests, plus 46 focused tests after adding reopen assertions. TypeScript, lint and build passed. Chromium fixture reached sheet 54 via contents on desktop, phone and tablet. Checked long PDF order and comment exclusion, DOCX download and save with mocked account and persistence.
+- Pending hosted solicitor and owner save/reopen, stale version and role revocation checks, desktop Word comparison and Safari fallback testing. Tracked Word input remains blocked. Do not assume native revision or comment exchange.
+
 ## 1 January 2027 — Word feature implementation
 
 Application commit 65e2e74bead2d21d26d5fe96736ed82d05d9e21d. See the [capability register and acceptance gates](DRAFTING-CAPABILITIES.md) for limitations. Verify Actions on the containing main revision before deployment.

@@ -1,5 +1,13 @@
 # LegalOS Development Roadmap
 
+## 1 January 2027 — Vertical pages and document review
+
+Drafting now supports vertical sheets, grouped body changes with decisions, comment threads, live contents, bookmarks, linked references, editable footnotes and endnotes, document inspection and clean copies. See [Word coverage](DRAFTING-CAPABILITIES.md).
+
+1. Verify hosted two-user save conflicts and revoked access. Validate review payload size limits and establish server-backed reviewer identity before using labels as attribution.
+2. Test Word desktop interoperability, then implement native review exchange and updateable Word fields. Current exports include proposed changes and strip internal review data.
+3. Extend vertical pagination to browsers without column wrapping and test per-page footnotes, section layouts, captions and page references against print output.
+
 ## 1 January 2027 — Word feature implementation
 
 - [Capability register](DRAFTING-CAPABILITIES.md) maps sections 1–23 of the Word specification and records the remaining acceptance gates. This increment covers editing, page geometry, nested list import, legal templates and reference navigation.
