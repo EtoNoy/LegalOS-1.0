@@ -10,6 +10,17 @@ export type Change = DraftReview["changes"][number];
 export type Thread = DraftReview["threads"][number];
 export const reviewOf = (doc: Node): DraftReview =>
   doc.attrs["review"] ?? { tracking: false, threads: [], changes: [] };
+// A clean output contains proposed text, not a redline. Confirm before discarding review context.
+export function confirmReviewOutput(doc: Node, action: string): boolean {
+  const { changes, threads } = reviewOf(doc);
+  if (!changes.length && !threads.length) return true;
+  const open = threads.filter((thread) => !thread.resolved).length;
+  return window.confirm(
+    `${action}? Current text includes ${changes.length} pending change group(s). ` +
+      `${threads.length} comment thread(s) (${open} open) and revision history will not be included. ` +
+      "Review changes and comments first if this is intended as a final document.",
+  );
+}
 export const stamp = (name: string) => ({ by: name.slice(0, 100), at: new Date().toISOString() });
 export function boundary(doc: Node, index: number) {
   let pos = 0;

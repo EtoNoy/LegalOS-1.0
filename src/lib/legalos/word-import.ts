@@ -21,7 +21,7 @@ function stories(bytes: Uint8Array) {
     if (
       !photo &&
       !rels &&
-      !/^word\/(document|numbering|header1|footer1|footnotes|endnotes)\.xml$/.test(name)
+      !/^word\/(document|numbering|header[0-9]+|footer[0-9]+|footnotes|endnotes)\.xml$/.test(name)
     )
       return;
     let text = "";
@@ -62,6 +62,15 @@ function children(el: Element | undefined, tag: string) {
 }
 const child = (el: Element | undefined, tag: string) => children(el, tag)[0];
 const value = (el: Element | undefined, tag: string) => child(el, tag)?.getAttributeNS(ns, "val");
+const enabled = (el: Element | undefined, tag: string) =>
+  !!child(el, tag) && !["false", "0", "off", "none"].includes(value(el, tag) ?? "");
+const contains = (el: Element | undefined, ...tags: string[]) =>
+  tags.some((tag) => !!el?.getElementsByTagNameNS(ns, tag).length);
+const tracked = [
+  "del", "ins", "moveFrom", "moveTo", "delText", "pPrChange", "rPrChange",
+  "sectPrChange", "tblPrChange", "trPrChange", "tcPrChange", "cellIns", "cellDel",
+  "cellMerge", "moveFromRangeStart", "moveToRangeStart",
+];
 function anchorId(name: string | null | undefined) {
   const match =
     /^(?:LOS|BM)_([a-f0-9]{8})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{12})$/i.exec(
@@ -69,7 +78,7 @@ function anchorId(name: string | null | undefined) {
     );
   return match?.slice(1).join("-");
 }
-function readParagraph(p: Element, notes: Map<string, string>) {
+function readParagraph(p: Element, notes: Map<string, string>, warnings: Set<string>) {
   const props = child(p, "pPr");
   const heading = /^heading\s*([1-6])$/i.exec(value(props, "pStyle") ?? "");
   const jc = value(props, "jc");
@@ -106,7 +115,10 @@ function readParagraph(p: Element, notes: Map<string, string>) {
         content.push({ type: "crossReference", attrs: { target } });
       continue;
     }
-    if (child(pr, "vanish")) continue;
+    if (enabled(pr, "vanish")) {
+      warnings.add("Hidden text was omitted. Check the original before relying on this draft.");
+      continue;
+    }
     const marks: unknown[] = [];
     for (const [tag, type] of [
       ["b", "bold"],
@@ -148,7 +160,11 @@ function readParagraph(p: Element, notes: Map<string, string>) {
         content.push({ type: kind, attrs: { note } });
       }
       if (["br", "cr"].includes(t.localName)) content.push({ type: "hardBreak" });
-      const text = t.localName === "t" ? t.textContent : t.localName === "tab" ? "\t" : "";
+      const text =
+        t.localName === "t" ? t.textContent :
+        t.localName === "tab" ? "\t" :
+        t.localName === "noBreakHyphen" ? "\u2011" :
+        t.localName === "softHyphen" ? "\u00ad" : "";
       if (text) content.push({ type: "text", text, ...(marks.length ? { marks } : {}) });
     }
   }
@@ -176,23 +192,20 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
   const targets = new Map(
     Array.from(xml.get("word/_rels/document.xml.rels")?.children ?? [])
       .filter((r) => !r.hasAttribute("TargetMode") || r.getAttribute("TargetMode") === "Internal")
-      .map((r) => [r.getAttribute("Id"), "word/" + r.getAttribute("Target")]),
+      .map((r) => {
+        const path = r.getAttribute("Target") ?? "";
+        return [r.getAttribute("Id"), path.startsWith("/word/") ? path.slice(1) : "word/" + path];
+      }),
   );
   const target = (el: Element | undefined, key = "id") =>
     targets.get(el?.getAttributeNS(relNs, key) ?? "") ?? "";
   const root = xml.get("word/document.xml");
   const body = child(root, "body");
   if (!body || root?.localName !== "document") throw Error("Missing Word document");
-  if (
-    ["del", "ins", "moveFrom", "moveTo", "delText", "pPrChange", "rPrChange"].some(
-      (t) => body.getElementsByTagNameNS(ns, t).length,
-    )
-  )
+  if ([...xml.values()].some((part) => contains(part, ...tracked)))
     throw Error("Resolve tracked changes in Word before importing.");
   if (
-    ["altChunk", "txbxContent", "fldSimple", "fldChar", "instrText", "object"].some(
-      (t) => body.getElementsByTagNameNS(ns, t).length,
-    )
+    contains(body, "altChunk", "txbxContent", "fldSimple", "fldChar", "instrText", "object", "sdt")
   )
     throw Error("Convert fields and embedded content to ordinary text in Word first.");
   const numbering = xml.get("word/numbering.xml");
@@ -206,18 +219,45 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     ]),
   );
   const warnings = new Set<string>();
+  if (contains(body, "commentRangeStart", "commentRangeEnd", "commentReference"))
+    warnings.add("Word comments were omitted. Review them in the original before sharing.");
+  if (Array.from(body.getElementsByTagNameNS(ns, "hyperlink")).some(
+    (link) => !anchorId(link.getAttributeNS(ns, "anchor")),
+  ))
+    warnings.add("Some hyperlinks were converted to text. Check links against the original.");
+  if (contains(body, "sym", "pict"))
+    warnings.add("Some symbols or drawings may be omitted. Compare the original.");
+  if (Array.from(body.getElementsByTagNameNS(ns, "pStyle")).some(
+    (style) => !/^(?:Normal|Heading\s*[1-6]|LegalOSContents[1-6]|LegalOSEntry)$/i.test(
+      style.getAttributeNS(ns, "val") ?? "",
+    ),
+  ))
+    warnings.add("Custom paragraph styles were converted to direct formatting. Check the original.");
   const notes = new Map<string, string>();
   for (const kind of ["footnote", "endnote"])
     for (const foot of children(xml.get("word/" + kind + "s.xml"), kind)) {
-      if (
-        foot.getElementsByTagNameNS(ns, "del").length ||
-        foot.getElementsByTagNameNS(ns, "ins").length
-      )
-        throw Error("Resolve tracked changes in Word before importing.");
+      if (contains(foot, "altChunk", "txbxContent", "fldSimple", "fldChar", "instrText", "object", "sdt"))
+        throw Error("Convert fields and embedded content to ordinary text in Word first.");
+      if (contains(foot, "tbl", "drawing", "pict"))
+        warnings.add("Footnote or endnote tables and drawings may be omitted.");
       const text = children(foot, "p")
         .map((p) =>
-          Array.from(p.getElementsByTagNameNS(ns, "t"))
-            .map((t) => t.textContent)
+          Array.from(p.getElementsByTagNameNS(ns, "r"))
+            .map((r) => {
+              if (enabled(child(r, "rPr"), "vanish")) {
+                warnings.add("Hidden text was omitted. Check the original before relying on this draft.");
+                return "";
+              }
+              return Array.from(r.children).map((t) => {
+                if (t.namespaceURI !== ns) return "";
+                if (t.localName === "t") return t.textContent;
+                if (t.localName === "tab") return "\t";
+                if (["br", "cr"].includes(t.localName)) return "\n";
+                if (t.localName === "noBreakHyphen") return "\u2011";
+                if (t.localName === "softHyphen") return "\u00ad";
+                return "";
+              }).join("");
+            })
             .join(""),
         )
         .join("\n")
@@ -232,7 +272,7 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     )
   )
     warnings.add("Review imported bookmark labels. They use the target paragraph text.");
-  const paragraph = (p: Element) => readParagraph(p, notes);
+  const paragraph = (p: Element) => readParagraph(p, notes, warnings);
   const blocks: unknown[] = [];
   type Item = { type: "listItem"; content: unknown[] };
   const stack: { id: string; items: Item[] }[] = [];
@@ -246,6 +286,7 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     if (el.localName === "sectPr") continue;
     if (el.localName === "tbl") {
       const rows = children(el, "tr");
+      if (contains(el, "drawing", "pict")) warnings.add("Pictures inside tables were omitted.");
       if (
         rows.length &&
         children(rows[0], "tc").length <= 32 &&
@@ -370,8 +411,17 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
   if (!body.getElementsByTagNameNS(ns, "t").length) throw Error("No editable text found.");
   const section = child(body, "sectPr");
   const margin = Number(child(section, "pgMar")?.getAttributeNS(ns, "top")) / 15;
-  const head = xml.get(target(child(section, "headerReference")));
-  const foot = xml.get(target(child(section, "footerReference")));
+  function runningText(kind: "header" | "footer") {
+    const references = children(section, kind + "Reference");
+    if (references.length > 1 || references.some((ref) => !["default", null].includes(ref.getAttributeNS(ns, "type"))))
+      warnings.add("First-page or alternate headers and footers use a single layout. Check the original.");
+    const reference = references.find((ref) => ref.getAttributeNS(ns, "type") === "default") ?? references[0];
+    const part = xml.get(target(reference));
+    if (reference && !part) warnings.add("A referenced header or footer could not be imported.");
+    return part;
+  }
+  const head = runningText("header");
+  const foot = runningText("footer");
   const numbers = Array.from(foot?.getElementsByTagNameNS(ns, "instrText") ?? []).some(
     (t) => t.textContent?.trim() === "PAGE",
   );
@@ -379,8 +429,11 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     let text = "";
     for (const run of Array.from(part?.getElementsByTagNameNS(ns, "r") ?? [])) {
       if (child(run, "fldChar")) break;
-      if (!child(child(run, "rPr"), "vanish")) text += child(run, "t")?.textContent ?? "";
+      if (!enabled(child(run, "rPr"), "vanish")) text += child(run, "t")?.textContent ?? "";
+      else warnings.add("Hidden text was omitted. Check the original before relying on this draft.");
     }
+    if (text.trim().length > 60) warnings.add("Long header or footer text was shortened to 60 characters.");
+    if (contains(part, "drawing", "pict", "tbl")) warnings.add("Header or footer drawings and tables may be omitted.");
     return text.trim().slice(0, 60);
   }
   const size = child(section, "pgSz");
@@ -392,6 +445,10 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     warnings.add("Unsupported paper size. Check the A4 layout before printing.");
   if (body.getElementsByTagNameNS(ns, "sectPr").length > 1)
     warnings.add("Multiple sections use the final section layout. Review page breaks and headers.");
+  const margins = child(section, "pgMar");
+  if (margins && (!([48, 72, 96].includes(margin)) || ["left", "right", "bottom"].some(
+    (side) => margins.hasAttributeNS(ns, side) && Number(margins.getAttributeNS(ns, side)) / 15 !== margin,
+  ))) warnings.add("Custom or asymmetric margins were converted to a supported uniform preset.");
   const layout = {
     ...(page.success && (page.data.w !== 11906 || page.data.h !== 16838)
       ? { paper: page.data }

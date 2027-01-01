@@ -1,5 +1,5 @@
 import { plainDraft } from "./draft-fields";
-import { reviewOf, setReview } from "./revision-engine";
+import { confirmReviewOutput, reviewOf, setReview } from "./revision-engine";
 import { useState } from "react";
 import { useEditorState } from "@tiptap/react";
 import { PageTools } from "./draft-pages";
@@ -119,7 +119,9 @@ export function DraftTools({
             className="draft-copy"
             onSubmit={(e) => {
               e.preventDefault();
-              if (copyName.trim()) duplicate?.(copyName.trim(), clean);
+              if (!copyName.trim()) return;
+              if (clean && !confirmReviewOutput(editor.state.doc, "Open a clean copy")) return;
+              duplicate?.(copyName.trim(), clean);
             }}
           >
             <input
@@ -145,6 +147,7 @@ export function DraftTools({
           </form>
           <button
             onClick={() => {
+              if (!confirmReviewOutput(editor.state.doc, "Download plain text")) return;
               const url = URL.createObjectURL(
                 new Blob([plainDraft(editor.state.doc)], {
                   type: "text/plain;charset=utf-8",
@@ -163,7 +166,11 @@ export function DraftTools({
             <FileDown />
             Download Word document
           </button>
-          <button onClick={() => window.print()}>
+          <button
+            onClick={() => {
+              if (confirmReviewOutput(editor.state.doc, "Print or save PDF")) window.print();
+            }}
+          >
             <Printer />
             Print / Save PDF
           </button>

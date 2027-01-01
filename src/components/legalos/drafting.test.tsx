@@ -677,3 +677,64 @@ it("renumbers converted notes and marks a removed bookmark target", async () => 
   expect(el.querySelector(".note-marker")).toHaveAttribute("data-label", "E1");
   expect(screen.getByLabelText("Edit note 1")).toHaveValue("Source A");
 });
+
+it("requires a review acknowledgement before printing or making clean output", async () => {
+  const open = vi.fn();
+  const body = {
+    ...initial.body,
+    attrs: {
+      review: {
+        tracking: true,
+        changes: [
+          {
+            by: "Reviewer",
+            at: "2027-01-01T00:00:00.000Z",
+            index: 0,
+            count: 1,
+            before: [
+              { type: "paragraph" as const, content: [{ type: "text" as const, text: "Earlier" }] },
+            ],
+          },
+        ],
+        threads: [],
+      },
+    },
+  };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    render(
+      <WritingDesk
+        openCopy={open}
+        scope={scope}
+        initial={{ ...initial, body }}
+        destination="test"
+        close={() => {}}
+      />,
+    );
+    await screen.findByLabelText("Draft content");
+    fireEvent.click(screen.getByLabelText("Print or save PDF"));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("1 pending change group"));
+    expect(print).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Word", exact: true }));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Download Word document"));
+    fireEvent.click(screen.getByText("File"));
+    fireEvent.click(screen.getByText("Print / Save PDF"));
+    expect(print).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Download plain text"));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Download plain text"));
+    fireEvent.change(screen.getByLabelText("Copy title"), { target: { value: "Clean copy" } });
+    fireEvent.click(screen.getByLabelText("Current text without comments or revision history"));
+    fireEvent.click(screen.getByText("Open as new copy"));
+    expect(open).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByText("Print / Save PDF"));
+    expect(print).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Open as new copy"));
+    expect(open.mock.calls[0]![0].body.attrs?.review).toBeUndefined();
+    expect(screen.getByLabelText("Draft content")).toHaveTextContent("Original letter");
+  } finally {
+    confirm.mockRestore();
+    print.mockRestore();
+  }
+});

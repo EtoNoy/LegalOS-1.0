@@ -77,11 +77,11 @@ January 2027 · Word specification sections 1–23. Line ranges refer to the sup
 | 11.6 Editing assistance | 1503–1529 | Browser spellcheck, repeated words and placeholder checks. |
 | 12.1 Track Changes | 1531–1552 | Draft-level tracking. Adjacent body blocks grouped with a last-editor label, time, visual markers, text comparisons, hide markup, filters and order controls. No native Word revision exchange. |
 | 12.2 Accept and reject changes | 1554–1565 | Accept or reject a group or all, confirm bulk actions and undo. No independent word-level decisions within one edited block. |
-| 12.3 Comments | 1567–1585 | Searchable threads on selections and documents, replies, resolve, reopen, delete and mapped anchors. Reviewer display labels are client metadata. No comments in external exports. |
+| 12.3 Comments | 1567–1585 | Searchable threads on selections and documents, replies, resolve, reopen, delete and mapped anchors. Reviewer display labels are client metadata. No comments in external exports; in-app output actions require acknowledgement when review metadata exists. |
 | 12.4 Document comparison | 1587–1598 | AI text comparison and saved versions. No general DOCX redline. |
 | 12.5 Document collaboration | 1600–1615 | Matter sharing and revision conflicts. No simultaneous coauthoring. |
 | 13.1 Access protection | 1619–1630 | Authenticated matter access. Downloaded files have no added protection. |
-| 13.2 Information protection | 1632–1645 | Inspect document before sharing and optionally omit internal review data when copying. No automated redaction. |
+| 13.2 Information protection | 1632–1645 | Inspect document before sharing and optionally omit internal review data when copying. Word, plain text, app print and clean copies require acknowledgement when tracked changes or comment threads exist. Browser-native printing bypasses the app confirmation. No automated redaction. |
 | 13.3 Document integrity | 1647–1660 | Revision history. No digital signatures. |
 | 14.1 Form controls | 1662–1673 | Open |
 | 14.2 Form functionality | 1675–1685 | Open |
@@ -139,6 +139,6 @@ Run `bun run test` for unit and editor integrations. For the long-document check
 ### Next acceptance gates
 
 1. Compare preview, exported Word and printed PDF using the same typefaces and a mixed 50-page submission with tables, exhibits, page breaks and numbered clauses. Cover section-specific margins, running text, long rows and substituted fonts. CSS pagination and the browser print engine currently reflow independently.
-2. Add section-specific layout and page-local note placement, then test dynamic Word field exchange in desktop Word. Preserve unrecognised content on import or warn before conversion.
+2. Add section-specific layout and page-local note placement, then test dynamic Word field exchange in desktop Word. Continue checking unsupported content against real desktop Word files; explicit warnings now cover several additional lossy conversions.
 3. Verify comment and revision round trips against signed-in hosted accounts. Add independently verified author identities before using review metadata as an audit record. Test role revocation, concurrent saves, stale clients and offline recovery.
 4. Evaluate ONLYOFFICE Docs and Collabora using a synthetic corpus if fidelity requires a separate service. Compare exact DOCX preservation, integration and licensing costs, data location, isolation, callback security and accessibility before sending any matter data. No additional editor service was installed.

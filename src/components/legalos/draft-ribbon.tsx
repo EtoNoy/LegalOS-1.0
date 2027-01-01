@@ -1,7 +1,7 @@
 import { DraftInspector } from "./draft-inspector";
 import { FieldPanel } from "./field-panel";
 import { RevisionPanel } from "./revision-panel";
-import { reviewOf, setReview } from "./revision-engine";
+import { confirmReviewOutput, reviewOf, setReview } from "./revision-engine";
 import { DraftIndex } from "./draft-index";
 import { EditingTools, WordCount, ListOptions } from "./draft-editing";
 import { DraftPages } from "./draft-pages";
@@ -202,11 +202,14 @@ export function DraftCanvas({
     if (element) element.scrollBy({ left: direction * element.clientWidth * 0.8 });
   }
   async function download() {
+    if (exporting || !confirmReviewOutput(editor.state.doc, "Download Word document")) return;
+    const snapshot = editor.getJSON();
+    const filename = title;
     setError("");
     setExporting(true);
     try {
       const { exportWord } = await import("@/lib/legalos/word-export");
-      await exportWord(editor.getJSON(), title);
+      await exportWord(snapshot, filename);
     } catch {
       setError("Word export failed. Check document formatting and retry.");
     } finally {
@@ -492,7 +495,9 @@ export function DraftCanvas({
               <button
                 title="Print or save PDF"
                 aria-label="Print or save PDF"
-                onClick={() => window.print()}
+                onClick={() => {
+                  if (confirmReviewOutput(editor.state.doc, "Print or save PDF")) window.print();
+                }}
               >
                 <Printer />
               </button>

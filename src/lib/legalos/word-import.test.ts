@@ -244,3 +244,56 @@ it("distinguishes footnotes and endnotes with the same numeric ID and keeps book
   const { body } = importWord(new Uint8Array(await Packer.toBuffer(file)));
   expect(body.content).toMatchObject(content);
 });
+
+it("reports omitted comments, true hidden text, custom styles and external link targets", () => {
+  const result = importWord(zip(
+    '<w:p><w:pPr><w:pStyle w:val="CustomLegal"/></w:pPr>' +
+      '<w:commentRangeStart w:id="1"/><w:r><w:t>Visible</w:t></w:r>' +
+      '<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t> Not hidden</w:t></w:r>' +
+      '<w:r><w:rPr><w:vanish/></w:rPr><w:t>SECRET</w:t></w:r>' +
+      '<w:hyperlink><w:r><w:t> Display text</w:t></w:r></w:hyperlink>' +
+      '<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r></w:p>' +
+      '<w:sectPr><w:pgMar w:top="1440" w:left="720"/></w:sectPr>',
+  ));
+  const out = JSON.stringify(result.body);
+  expect(out).toContain("Not hidden");
+  expect(out).toContain("Display text");
+  expect(out).not.toContain("SECRET");
+  for (const warning of ["Word comments", "Hidden text", "Custom paragraph styles", "hyperlinks", "asymmetric margins"])
+    expect(result.warnings.join(" ")).toContain(warning);
+});
+
+it.each(["sectPrChange", "tblPrChange", "cellDel", "moveFromRangeStart"])(
+  "rejects unsupported tracked structural changes: %s",
+  (tag) => expect(() => importWord(zip(para + "<w:" + tag + "/>"))).toThrow("Resolve tracked changes"),
+);
+
+it("rejects tracked changes in native footnotes rather than silently flattening them", () => {
+  const footnotes = '<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:footnote w:id="1"><w:p><w:r><w:rPr><w:rPrChange/></w:rPr><w:t>Note</w:t></w:r></w:p></w:footnote></w:footnotes>';
+  expect(() => importWord(zip(para, { "word/footnotes.xml": strToU8(footnotes) }))).toThrow("Resolve tracked changes");
+});
+
+it("preserves non-breaking and soft hyphens in legal text", () => {
+  const result = importWord(zip('<w:p><w:r><w:t>File</w:t><w:noBreakHyphen/><w:t>123</w:t><w:softHyphen/></w:r></w:p>'));
+  const block = result.body.content[0];
+  expect(block?.type).toBe("paragraph");
+  if (block?.type === "paragraph")
+    expect(block.content?.map((node) => node.type === "text" ? node.text : "").join("")).toBe("File\u2011123\u00ad");
+});
+
+it("imports a non-first default header and flags alternate layouts", () => {
+  const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="h2" Target="/word/header2.xml"/><Relationship Id="h1" Target="header1.xml"/></Relationships>';
+  const header = (text: string) => '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:p><w:r><w:t>' + text + '</w:t></w:r></w:p></w:hdr>';
+  const result = importWord(zip(para + '<w:sectPr xmlns:r="' + r +
+    '"><w:headerReference w:type="first" r:id="h1"/><w:headerReference w:type="default" r:id="h2"/></w:sectPr>', {
+      "word/_rels/document.xml.rels": strToU8(rels),
+      "word/header1.xml": strToU8(header("First page")),
+      "word/header2.xml": strToU8(header("Default header")),
+    }));
+  expect(result.body.attrs?.layout?.header).toBe("Default header");
+  expect(result.warnings.join(" ")).toContain("alternate headers");
+});

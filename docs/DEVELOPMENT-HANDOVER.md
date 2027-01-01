@@ -1,5 +1,14 @@
 # LegalOS Development Handover
 
+## 1 January 2027 — Draft review output and Word import integrity
+
+Base application 5fd72330c894518c18d6b8cd10111f9d0855597f. [Base CI run 53089467299](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/53089467299) passed web, database and promotion jobs; staging and main matched. Promotion logs explicitly warn that RENDER_STAGING_DEPLOY_HOOK is missing, so the live revision is not verified. Supabase project ACTIVE_HEALTHY in ap-northeast-1; existing ledger through 20261230231826, no migration or other hosted data change. Keep synthetic-only.
+
+- Draft review output now asks for confirmation before exporting current text when pending changes or comment threads exist, including app Word/PDF/TXT and clean copies. Word snapshot is captured before lazy loading the exporter. Native browser printing does not use this confirmation.
+- Word import warns about omitted comments, hidden text, non-preserved hyperlinks, custom styles, tables with pictures, asymmetric margins and alternate or truncated headers/footers. It handles higher-numbered default running-text parts and explicit non-hidden runs, preserves hyphen characters and rejects unsupported structural revisions and fields/content controls.
+- Changed revision-engine, draft-ribbon, draft-tools, drafting.test, word-import and word-import.test plus this handover and drafting register. Regression tests are included; local checkout failed due to TLS certificate chain in execution environment, so use exact GitHub CI after commit. No new infrastructure or provider charges.
+- Next: confirm live staging hook setup privately, verify hosted signed-in two-user save/revocation/role workflows; authoritative reviewer identities; desktop Word and PDF mixed-document fidelity; then section layout and page-local footnotes. Keep scanner and AI provider work paused.
+
 ## 1 January 2027 — Vertical pages and document review
 
 Application commit 99790612e65401cf39c255a39e8d37e0f74c045c. Check Actions and staging health on the containing main commit. No migration. See [register](DRAFTING-CAPABILITIES.md).
