@@ -168,6 +168,11 @@ Security, document integrity, reliable billing and operational readiness remain 
 - [x] Matter workspaces with overview, tasks, documents, activity and billing sections.
 - [x] Matter dates/events, defence details and related people/parties foundations.
 - [x] CRM enquiry pipeline, follow-up and conversion foundations.
+- [x] CRM board and list views, firm-wide register filters and stable pagination, exact pipeline/record counts, actual due follow-up tasks, and searchable create-or-link conversion.
+- [x] Client profile direct client/matter document register, original enquiry history, complete activity search, historical activity date, and staff-assigned matter follow-ups.
+- [x] Reject stale enquiry form, owner and stage changes; preserve converted client outcomes.
+- [ ] Validate the new CRM register, conversion, client documents and activity flows in a signed-in hosted browser for a synthetic owner and solicitor, including larger and restricted-matter datasets.
+- [ ] CRM next: structured intake requirements, closing reasons and reopened/on-hold decisions; actual stage duration and communication/follow-up outcomes; client contacts, direct client follow-ups, safe duplicate review and merge; saved filters and referral/conversion reporting. Keep the small-firm workflow simple and avoid unapproved automated outreach.
 - [x] Verify the complete enquiry-to-client-to-matter journey in a connected test environment. Mobile Chrome layout and hosted synthetic records verified on 24 December 2026 (Sydney).
 - [ ] Improve matter correspondence and activity context without duplicating the communications register.
 - [ ] Complete firm onboarding, firm switching and membership lifecycle.

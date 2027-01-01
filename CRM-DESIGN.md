@@ -1,6 +1,6 @@
 # LegalOS CRM — workflow and pipeline design
 
-Status: product and implementation specification. Structured enquiry intake, firm-configurable pipelines, owner assignment, linked tasks, internal notes, conversion and audit history are implemented. The register supports board and list layouts, literal search, firm-scoped server filters/sorts and exact matching totals. Follow-ups due uses incomplete tasks with due dates; received-2+-days is a separate view. Required-field transition rules, automated actions and richer stage-age reporting remain future work.
+Status: product and implementation specification. Structured enquiry intake, firm-configurable pipelines, owner assignment, linked tasks, internal notes, conversion and audit history are implemented. The register supports board and list layouts, literal search, firm-scoped server filters/sorts, and exact matching and quick-view totals. It opens on active enquiries by default. Client profiles link back to the original intake records and show paginated client/matter documents via the secured Document Centre register, full searchable activity, and assignable matter-linked follow-ups. Concurrent enquiry edits, owner changes and stage movement reject stale records. Follow-ups due uses incomplete tasks with due dates; received-2+-days is a separate view. Required-field transition rules, automated actions and richer stage-age reporting remain future work.
 
 ## Product objective
 
@@ -125,7 +125,7 @@ The board should show:
 - Time in current stage, not just age since initial enquiry.
 - Clear warnings for overdue follow-up, urgent matters and unresolved conflict checks.
 
-Provide a list view for dense work and reporting. Filters should include pipeline, stage, assigned staff, practice area, lead source, priority, conflict status, age, consultation date and follow-up due date. Counts must state whether they cover loaded or all records.
+Provide a list view for dense work and reporting. Filters should include pipeline, stage, assigned staff, practice area, lead source, priority, conflict status, age, consultation date and follow-up due date. Counts must state whether they cover loaded or all records. The register now displays exact matching totals and full-pipeline quick-view totals; stage counts intentionally represent loaded cards. Follow-ups due means an open task with a due timestamp at or before the current time, not an old enquiry. The separate received-2+-days view is receipt age, not time in the current stage.
 
 ## Follow-up and communication
 
@@ -164,9 +164,9 @@ After conversion:
 2. Add clear filters for priority and conflict-check status. **Implemented in the current intake metadata batch.**
 3. Design and migrate from fixed status values to firm-owned pipeline and stage records, including a safe mapping of existing enquiries.
 4. Build the pipeline settings editor and role checks.
-5. Add stage transition validation, event history and required-field rules.
-6. Add assignment, next follow-up, and stage-age indicators.
-7. Expand enquiry detail into a full timeline and conversion workspace.
-8. Improve reporting and client relationship views.
+5. Add stage transition validation, event history and required-field rules. **Partial:** conversion requires clear conflict status; movement and editing preserve successful outcomes and reject stale updates. Owner audit history is available; configurable required-field rules and dedicated stage duration remain future work.
+6. Add assignment, next follow-up, and stage-age indicators. **Partial:** assigned owners, linked follow-up tasks, due quick view, and earliest incomplete task indicators are available. True stage age remains future work.
+7. Expand enquiry detail into a full timeline and conversion workspace. **Partial:** notes, tasks, owner audit history and atomic create-or-link conversion with searchable existing clients are available. Communication outcomes and combined timeline remain future work.
+8. Improve reporting and client relationship views. **Implemented foundations:** list/board, server-side filters and totals, complete client-document and activity registers, and original enquiry links. Next: intake performance and referral reporting, client contacts, direct client follow-up tasks, safe duplicate review/merge, and practitioner validation.
 
 This document describes product requirements and implementation boundaries. Features marked as future work must not be represented in the UI as already operational.
