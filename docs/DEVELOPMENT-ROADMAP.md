@@ -1,5 +1,11 @@
 # LegalOS Development Roadmap
 
+## 1 January 2027 — Word feature implementation
+
+- [Capability register](DRAFTING-CAPABILITIES.md) maps sections 1–23 of the Word specification and records the remaining acceptance gates. This increment covers editing, page geometry, nested list import, legal templates and reference navigation.
+- Next prioritise mixed-document fidelity, sections and named styles, then persistent anchors, fields, contents and notes. Plan attributed revisions and comments with matter-specific access checks. Compare document services against a synthetic corpus before any infrastructure decision.
+- Scanner and AI engine work remains paused.
+
 ## 1 January 2027 — Drafting, firm oversight and billing
 
 - Continuous drafting, focus, page jump, owner-only Settings audit review and invoice follow-up filters implemented. Next verify draft recovery and document layout on physical phones, then extend invoice filtering and totals across the entire authorised ledger.

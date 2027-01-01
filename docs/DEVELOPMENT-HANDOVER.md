@@ -1,5 +1,13 @@
 # LegalOS Development Handover
 
+## 1 January 2027 — Word feature implementation
+
+Application commit 65e2e74bead2d21d26d5fe96736ed82d05d9e21d. See the [capability register and acceptance gates](DRAFTING-CAPABILITIES.md) for limitations. Verify Actions on the containing main revision before deployment.
+
+- Drafting components, paper and draft schemas, import/export, editor route and legal templates changed. Added reference and accessibility checks, formatting and navigation, template search and copy, scoped replacement, paper sizes, nested numbering and DOCX fidelity tests. Custom font sizes use half-point steps.
+- Local suite passed 1,297 tests. Focused tests passed 78 after the font update, TypeScript and lint passed. The Chromium fixture under tests/browser/draft used mock account and save handlers. All three viewports passed, desktop generated a Word download and a 53-page PDF with 900 ordered paragraphs. Recheck full hosted save and reopen as an authorised solicitor, verify restrictions after demotion, and compare in desktop Word.
+- No database migrations, provider, storage, scanner or AI engine changes. Hosted Supabase was not modified or revalidated in this increment. Upgrade clients together because earlier draft validators may reject new attributes. Test complex lists, tables, missing fonts and drafts close to the 240,000-byte cap. Reference suggestions are heuristics and are not legal verification.
+
 ## 1 January 2027 — Drafting, firm oversight and billing
 
 Application 953f34356c18f080bf959b12af612552a7e7b277 · [GitHub checks](https://github.com/EtoNoy/LegalOS-1.0/actions/runs/52977257749).
