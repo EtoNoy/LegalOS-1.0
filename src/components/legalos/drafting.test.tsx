@@ -716,7 +716,7 @@ it("requires a review acknowledgement before printing or making clean output", a
     fireEvent.click(screen.getByLabelText("Print or save PDF"));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("1 pending change group"));
     expect(print).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Word", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Word$/ }));
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Download Word document"));
     fireEvent.click(screen.getByText("File"));
     fireEvent.click(screen.getByText("Print / Save PDF"));
