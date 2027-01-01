@@ -1,10 +1,11 @@
+import { useState } from "react";
+import { useEditorState } from "@tiptap/react";
 import { PageTools } from "./draft-pages";
 import { Extension, type Editor } from "@tiptap/core";
-import { useState } from "react";
+import { DraftFind } from "./draft-find";
 import {
   FileDown,
   Printer,
-  Search,
   PanelRight,
   Focus,
   BookOpen,
@@ -19,6 +20,32 @@ export const ParagraphLayout = Extension.create({
       {
         types: ["paragraph", "heading"],
         attributes: {
+          ...Object.fromEntries(
+            Object.entries({
+              before: "margin-top",
+              after: "margin-bottom",
+              firstLine: "text-indent",
+              rightIndent: "margin-right",
+              keepLines: "break-inside",
+              keepNext: "break-after",
+            }).map(([key, css]) => [
+              key,
+              {
+                default: null,
+                parseHTML: () => null,
+                renderHTML: (attrs: Record<string, unknown>) => {
+                  const val = attrs[key];
+                  if (val == null) return {};
+                  return {
+                    style:
+                      css +
+                      ":" +
+                      (typeof val === "boolean" ? (val ? "avoid" : "auto") : Number(val) + "pt"),
+                  };
+                },
+              },
+            ]),
+          ),
           spacing: {
             default: null,
             parseHTML: () => null,
@@ -38,6 +65,8 @@ export const ParagraphLayout = Extension.create({
 export function DraftTools({
   section,
   editor,
+  title,
+  duplicate,
   download,
   show,
   focus,
@@ -47,6 +76,8 @@ export function DraftTools({
 }: {
   section: string;
   editor: Editor;
+  title: string;
+  duplicate: ((name: string) => void) | undefined;
   download: () => void;
   show: (name: string) => void;
   focus: () => void;
@@ -54,36 +85,12 @@ export function DraftTools({
   showRuler: () => void;
   ruler: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const [replace, setReplace] = useState("");
-  const [feedback, setFeedback] = useState("");
-  function find() {
-    if (!query) return;
-    const { doc, selection } = editor.state;
-    const matches: number[] = [];
-    doc.descendants((n, p) => {
-      if (n.isText && n.text) {
-        let i = n.text.indexOf(query);
-        while (i !== -1) {
-          matches.push(p + i);
-          i = n.text.indexOf(query, i + query.length);
-        }
-      }
-    });
-    const at = matches.find((n) => n >= selection.to) ?? matches[0];
-    if (at === undefined) {
-      setFeedback("No matches");
-      return;
-    }
-    editor
-      .chain()
-      .focus()
-      .setTextSelection({ from: at, to: at + query.length })
-      .scrollIntoView()
-      .run();
-    setFeedback(matches.indexOf(at) + 1 + " of " + matches.length);
-  }
-  function update(attrs: Record<string, number>) {
+  const [copyName, setCopyName] = useState("");
+  const current = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.getAttributes(e.isActive("heading") ? "heading" : "paragraph"),
+  });
+  function update(attrs: Record<string, number | boolean | null>) {
     editor
       .chain()
       .focus()
@@ -99,6 +106,46 @@ export function DraftTools({
       <PageTools editor={editor} section={section} />
       {section === "File" && (
         <>
+          <form
+            className="draft-copy"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (copyName.trim()) duplicate?.(copyName.trim());
+            }}
+          >
+            <input
+              className="field"
+              maxLength={160}
+              aria-label="Copy title"
+              placeholder="Title for new copy"
+              value={copyName}
+              onChange={(e) => setCopyName(e.target.value)}
+            />
+            <button disabled={!duplicate || !copyName.trim()} type="submit">
+              Open as new copy
+            </button>
+            <small>
+              {duplicate
+                ? "Save the copy to keep it in this matter."
+                : "Save the original before copying."}
+            </small>
+          </form>
+          <button
+            onClick={() => {
+              const url = URL.createObjectURL(
+                new Blob([editor.getText({ blockSeparator: "\n" })], {
+                  type: "text/plain;charset=utf-8",
+                }),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = (title.trim().replace(/[^a-zA-Z0-9 _.()-]/g, "_") || "Draft") + ".txt";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
+          >
+            Download plain text
+          </button>
           <button onClick={download}>
             <FileDown />
             Download Word document
@@ -130,7 +177,30 @@ export function DraftTools({
             <Signature />
             Signature line
           </button>
-          {["§", "¶", "©", "™", "—", "–", "…", "•", "✓"].map((s) => (
+          {[
+            "§",
+            "¶",
+            "©",
+            "™",
+            "—",
+            "–",
+            "…",
+            "•",
+            "✓",
+            "°",
+            "£",
+            "€",
+            "±",
+            "×",
+            "≤",
+            "≥",
+            "→",
+            "†",
+            "‡",
+            "½",
+            "¼",
+            "¾",
+          ].map((s) => (
             <button key={s} title={"Insert " + s} onClick={() => insert(s)}>
               {s}
             </button>
@@ -145,6 +215,53 @@ export function DraftTools({
               {n}
             </button>
           ))}
+          <div className="para-tools">
+            {Object.entries({
+              before: "Space before",
+              after: "Space after",
+              firstLine: "First line",
+              rightIndent: "Right indent",
+            }).map(([key, label]) => {
+              const value = current[key] ?? "";
+              const values =
+                key === "firstLine"
+                  ? [-72, -36, -18, 0, 18, 36, 72]
+                  : [0, 3, 6, 8, 9, 12, 15, 18, 24, 36, 48, 72];
+              if (value !== "" && !values.includes(value)) values.push(value);
+              return (
+                <label key={key}>
+                  {label}
+                  <select
+                    aria-label={label}
+                    value={value}
+                    onChange={(e) =>
+                      update({ [key]: e.target.value === "" ? null : Number(e.target.value) })
+                    }
+                  >
+                    <option value="">Default</option>
+                    {values.map((n) => (
+                      <option key={n} value={n}>
+                        {n < 0 ? "Hanging " : ""}
+                        {Math.abs(n)} pt
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <button
+              aria-pressed={!!current["keepNext"]}
+              onClick={() => update({ keepNext: !current["keepNext"] })}
+            >
+              Keep with next
+            </button>
+            <button
+              aria-pressed={!!current["keepLines"]}
+              onClick={() => update({ keepLines: !current["keepLines"] })}
+            >
+              Keep lines together
+            </button>
+          </div>
           <span>Left indent</span>
           {[0, 1, 2, 3].map((n) => (
             <button key={n} onClick={() => update({ inset: n })}>
@@ -153,9 +270,24 @@ export function DraftTools({
           ))}
         </>
       )}
+      {section === "References" && (
+        <>
+          <button onClick={() => show("Index")}>Reference index</button>
+          <button onClick={() => show("Sources")}>Evidence sources</button>
+          <button onClick={() => insert("[Case name] [year] [court] [number] at [pinpoint]")}>
+            Case citation
+          </button>
+          <button onClick={() => insert("[Act title] [year] ([jurisdiction]) s [section]")}>
+            Legislation
+          </button>
+          <button onClick={() => insert("Exhibit [identifier] — [description]")}>Exhibit</button>
+          <button onClick={() => insert("Annexure [identifier] — [description]")}>Annexure</button>
+        </>
+      )}
       {section === "Review" && (
         <>
           <button onClick={() => show("Checks")}>Draft checks</button>
+          <button onClick={() => show("Accessibility")}>Accessibility checks</button>
           <button onClick={() => show("Sources")}>
             <BookOpen />
             Matter evidence
@@ -164,48 +296,7 @@ export function DraftTools({
             <SpellCheck />
             Drafting assistant
           </button>
-          <input
-            className="field"
-            placeholder="Find text"
-            aria-label="Find text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setFeedback("");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") find();
-            }}
-          />
-          <button disabled={!query} onClick={find}>
-            <Search />
-            Find next
-          </button>
-          <input
-            className="field"
-            aria-label="Replace with"
-            placeholder="Replace with"
-            value={replace}
-            onChange={(e) => setReplace(e.target.value)}
-          />
-          <button
-            disabled={!query}
-            onClick={() => {
-              const {
-                selection: { from, to },
-                doc,
-              } = editor.state;
-              if (doc.textBetween(from, to) !== query) {
-                setFeedback("Find a match first");
-                return;
-              }
-              editor.view.dispatch(editor.state.tr.insertText(replace, from, to));
-              setFeedback("Replaced");
-            }}
-          >
-            Replace
-          </button>
-          <span aria-live="polite">{feedback}</span>
+          <DraftFind editor={editor} />
         </>
       )}
       {section === "View" && (

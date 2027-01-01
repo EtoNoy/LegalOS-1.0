@@ -1,3 +1,9 @@
+// jsdom has no text layout. The Chromium drafting suite checks real ranges and scrolling.
+if (!Range.prototype.getClientRects)
+  Object.defineProperties(Range.prototype, {
+    getClientRects: { value: () => [] },
+    getBoundingClientRect: { value: () => document.body.getBoundingClientRect() },
+  });
 vi.mock("@/lib/legalos/ai/search.functions", () => ({ loadGraph: vi.fn() }));
 import { afterEach, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -399,4 +405,149 @@ it("keeps the same editable document through layout and focus changes", async ()
   fireEvent.keyDown(window, { key: "Escape" });
   expect(document.querySelector(".draft-frame[data-focus=false]")).toBeTruthy();
   expect(document.querySelector(".continuous .tiptap")).toBe(original);
+});
+
+it("finds across marks and replaces the confirmed matches in a single undo step", async () => {
+  const content = [
+    {
+      type: "paragraph" as const,
+      content: [
+        { type: "text" as const, text: "Law", marks: [{ type: "bold" as const }] },
+        { type: "text" as const, text: " firm, law firm, law firms." },
+      ],
+    },
+  ];
+  render(
+    <WritingDesk
+      scope={scope}
+      initial={{ ...initial, body: { type: "doc", content } }}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  const el = await screen.findByLabelText("Draft content");
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "law firm" } });
+  fireEvent.click(screen.getByLabelText("Whole words"));
+  expect(await screen.findByText("2 matches")).toBeVisible();
+  fireEvent.click(screen.getByLabelText("Match case"));
+  expect(el.querySelectorAll(".draft-hit")).toHaveLength(1);
+  fireEvent.click(screen.getByLabelText("Match case"));
+  fireEvent.change(screen.getByLabelText("Replace with"), { target: { value: "practice" } });
+  fireEvent.click(screen.getByText("Replace all"));
+  expect(el).toHaveTextContent("Law firm, law firm, law firms.");
+  fireEvent.click(screen.getByText("Replace 2 matches?"));
+  expect(el).toHaveTextContent("practice, practice, law firms.");
+  expect(el.querySelector("strong")).toHaveTextContent("practice");
+  fireEvent.click(screen.getByText("Home"));
+  fireEvent.click(screen.getByLabelText("Undo"));
+  expect(el).toHaveTextContent("Law firm, law firm, law firms.");
+});
+it("persists paper orientation, character spacing and paragraph rules", async () => {
+  await desk();
+  save.mockResolvedValueOnce({ revision: 3 });
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "Original" } });
+  fireEvent.click(screen.getByText("Find next"));
+  fireEvent.click(screen.getByText("Home"));
+  fireEvent.change(screen.getByLabelText("Change case"), { target: { value: "upper" } });
+  fireEvent.change(screen.getByLabelText("Character spacing"), { target: { value: "10" } });
+  fireEvent.click(screen.getByText("Layout"));
+  fireEvent.change(screen.getByLabelText("Paper size"), { target: { value: "Legal" } });
+  fireEvent.change(screen.getByLabelText("Orientation"), { target: { value: "Landscape" } });
+  fireEvent.change(screen.getByLabelText("Space before"), { target: { value: "12" } });
+  fireEvent.click(screen.getByText("Keep with next"));
+  fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+  await screen.findByText("Saved · v3");
+  const body = save.mock.calls[0]![0].data.body;
+  expect(body.attrs.layout.paper).toEqual({ w: 20160, h: 12240 });
+  expect(body.content[0].attrs).toMatchObject({ before: 12, keepNext: true });
+  expect(body.content[0].content[0]).toMatchObject({
+    text: "ORIGINAL",
+    marks: [{ type: "textStyle", attrs: { tracking: 10 } }],
+  });
+});
+it("inserts the selected table size", async () => {
+  await desk();
+  fireEvent.click(screen.getByText("Insert"));
+  fireEvent.change(screen.getByLabelText("Table rows"), { target: { value: "4" } });
+  fireEvent.change(screen.getByLabelText("Table columns"), { target: { value: "2" } });
+  fireEvent.click(screen.getByText("Table"));
+  const el = screen.getByLabelText("Draft content");
+  expect(el.querySelectorAll("tr")).toHaveLength(4);
+  expect(el.querySelectorAll("th")).toHaveLength(2);
+  fireEvent.click(screen.getByText("Column left"));
+  expect(el.querySelectorAll("th")).toHaveLength(3);
+});
+it("indexes Australian citations and exhibits across formatting without calling them placeholders", async () => {
+  const content = [
+    {
+      type: "paragraph" as const,
+      content: [
+        { type: "text" as const, text: "[2024] ", marks: [{ type: "bold" as const }] },
+        {
+          type: "text" as const,
+          text: "HCA 1 at [35]. Evidence Act 1995 (NSW) s 55(1). Exhibit AB-2.",
+        },
+      ],
+    },
+  ];
+  render(
+    <WritingDesk
+      scope={scope}
+      initial={{ ...initial, body: { type: "doc", content } }}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  await screen.findByLabelText("Draft content");
+  fireEvent.click(screen.getByText("References"));
+  for (const ref of [
+    "[2024] HCA 1",
+    "at [35]",
+    "Evidence Act 1995 (NSW)",
+    "s 55(1)",
+    "Exhibit AB-2.",
+  ])
+    expect(screen.getByText(ref.replace(/\.$/, ""))).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Reference type"), { target: { value: "Cases" } });
+  expect(screen.queryByText("at [35]")).toBeNull();
+  fireEvent.click(screen.getByText("Checks"));
+  expect(screen.queryByText("Check placeholder")).toBeNull();
+});
+it("flags a skipped heading level and finds a template by its name", async () => {
+  await desk();
+  fireEvent.change(screen.getByLabelText("Paragraph style"), { target: { value: "4" } });
+  fireEvent.click(screen.getByText("Review"));
+  fireEvent.click(screen.getByText("Accessibility checks"));
+  expect(screen.getByText(/Skipped heading level before/)).toBeVisible();
+  cleanup();
+  const { Drafting } = await import("./drafting");
+  render(<Drafting matter={undefined} start={undefined} />);
+  fireEvent.change(screen.getByLabelText("Search legal templates"), { target: { value: "bail" } });
+  fireEvent.click(screen.getByLabelText("Preview Bail application"));
+  expect(screen.getByText("Proposed conditions")).toBeVisible();
+});
+it("opens a copy with a fresh ID and no revision without overwriting the saved draft", async () => {
+  const open = vi.fn();
+  render(
+    <WritingDesk
+      openCopy={open}
+      scope={scope}
+      initial={initial}
+      destination="test"
+      close={() => {}}
+    />,
+  );
+  await screen.findByText("Original letter");
+  fireEvent.click(screen.getByText("File"));
+  fireEvent.change(screen.getByLabelText("Copy title"), { target: { value: "Second letter" } });
+  fireEvent.click(screen.getByText("Open as new copy"));
+  expect(open.mock.calls[0]![0]).toMatchObject({
+    revision: 0,
+    title: "Second letter",
+    body: { content: initial.body.content },
+  });
+  expect(open.mock.calls[0]![0].id).not.toEqual(initial.id);
+  expect(save).not.toHaveBeenCalled();
 });

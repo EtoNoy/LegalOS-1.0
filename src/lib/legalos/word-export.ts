@@ -17,16 +17,23 @@ import {
   LevelFormat,
 } from "docx";
 import type { JSONContent } from "@tiptap/core";
+import { presets } from "./paper";
 import { draftBody } from "./drafts";
 
 export function wordFile(raw: JSONContent, title: string) {
   const body = draftBody.parse(raw);
   const children: (Paragraph | Table)[] = [];
   const layout = body.attrs?.layout;
+  const { w, h } = layout?.paper ?? presets.A4;
   const margin = (layout?.margin ?? 96) * 15;
   const config: {
     reference: string;
-    levels: { level: number; format: typeof LevelFormat.DECIMAL; text: string; start: number }[];
+    levels: {
+      level: number;
+      format: (typeof LevelFormat)[keyof typeof LevelFormat];
+      text: string;
+      start: number;
+    }[];
   }[] = [];
   function visit(
     node: JSONContent,
@@ -89,7 +96,13 @@ export function wordFile(raw: JSONContent, title: string) {
           levels: [
             {
               level: depth,
-              format: LevelFormat.DECIMAL,
+              format:
+                new Map([
+                  ["a", LevelFormat.LOWER_LETTER],
+                  ["A", LevelFormat.UPPER_LETTER],
+                  ["i", LevelFormat.LOWER_ROMAN],
+                  ["I", LevelFormat.UPPER_ROMAN],
+                ]).get(node.attrs?.["type"]) ?? LevelFormat.DECIMAL,
               text: "%" + (depth + 1) + ".",
               start: node.attrs?.["start"] ?? 1,
             },
@@ -115,9 +128,10 @@ export function wordFile(raw: JSONContent, title: string) {
       const attrs = mark("textStyle")?.attrs;
       return new TextRun({
         text: n.text ?? "",
+        characterSpacing: attrs?.["tracking"] ?? undefined,
         font: attrs?.["fontFamily"] ?? "Times New Roman",
         size: attrs?.["fontSize"]
-          ? parseInt(attrs["fontSize"]) * 2
+          ? parseFloat(attrs["fontSize"]) * 2
           : heading === 1
             ? 36
             : heading
@@ -145,12 +159,29 @@ export function wordFile(raw: JSONContent, title: string) {
                 ? AlignmentType.RIGHT
                 : AlignmentType.LEFT,
         ...(heading
-          ? { heading: heading === 1 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2 }
+          ? {
+              heading: [
+                HeadingLevel.HEADING_1,
+                HeadingLevel.HEADING_2,
+                HeadingLevel.HEADING_3,
+                HeadingLevel.HEADING_4,
+                HeadingLevel.HEADING_5,
+                HeadingLevel.HEADING_6,
+              ][heading - 1],
+            }
           : {}),
         ...(numbering ? { numbering } : bullet ? { bullet: { level: depth - 1 } } : {}),
-        ...(node.attrs?.["inset"] ? { indent: { left: node.attrs["inset"] * 720 } } : {}),
+        keepNext: node.attrs?.["keepNext"] ?? undefined,
+        keepLines: node.attrs?.["keepLines"] ?? undefined,
+        indent: {
+          ...(node.attrs?.["inset"] ? { left: node.attrs["inset"] * 720 } : {}),
+          ...(node.attrs?.["rightIndent"] ? { right: node.attrs["rightIndent"] * 20 } : {}),
+          ...(node.attrs?.["firstLine"] > 0 ? { firstLine: node.attrs?.["firstLine"] * 20 } : {}),
+          ...(node.attrs?.["firstLine"] < 0 ? { hanging: -node.attrs?.["firstLine"] * 20 } : {}),
+        },
         spacing: {
-          after: 160,
+          before: (node.attrs?.["before"] ?? 0) * 20,
+          after: (node.attrs?.["after"] ?? 8) * 20,
           line: node.attrs?.["spacing"] ? Math.round(node.attrs["spacing"] * 240) : 320,
         },
       }),
@@ -195,7 +226,11 @@ export function wordFile(raw: JSONContent, title: string) {
           : {}),
         properties: {
           page: {
-            size: { width: 11906, height: 16838 },
+            size: {
+              width: Math.min(w, h),
+              height: Math.max(w, h),
+              orientation: w > h ? "landscape" : "portrait",
+            },
             margin: {
               top: margin,
               bottom: margin,

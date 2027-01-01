@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { importWord, maxWordBytes } from "@/lib/legalos/word-import";
-import type { DraftBody } from "@/lib/legalos/drafts";
+import { importText } from "@/lib/legalos/text-import";
+import { type DraftBody } from "@/lib/legalos/drafts";
 
 export function ImportWord({
   open,
@@ -18,17 +19,19 @@ export function ImportWord({
     setPreview(undefined);
     setError("");
     try {
-      if (!/\.docx$/i.test(file.name) || file.size > maxWordBytes) throw Error();
+      const plain = /\.txt$/i.test(file.name);
+      if ((!plain && !/\.docx$/i.test(file.name)) || file.size > (plain ? 240000 : maxWordBytes))
+        throw Error();
       setPreview({
-        ...importWord(new Uint8Array(await file.arrayBuffer())),
-        title: file.name.slice(0, -5).slice(0, 160) || "Imported draft",
+        ...(plain ? importText : importWord)(new Uint8Array(await file.arrayBuffer())),
+        title: file.name.replace(/\.(docx|txt)$/i, "").slice(0, 160) || "Imported draft",
       });
     } catch (err) {
       setError(
         err instanceof Error &&
           /^(Resolve tracked|Convert fields|No editable|Unsupported Word layout)/.test(err.message)
           ? err.message
-          : "Unable to import. Choose a valid, unencrypted .docx file up to 12 MB with supported formatting.",
+          : "Unable to import. Choose a valid, unencrypted .docx file up to 12 MB or a short UTF-8 .txt file within draft limits.",
       );
     } finally {
       setBusy(false);
@@ -40,7 +43,7 @@ export function ImportWord({
         type="file"
         hidden
         ref={input}
-        accept=".docx"
+        accept=".docx,.txt"
         aria-label="Word document"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -50,7 +53,7 @@ export function ImportWord({
       />
       <Button disabled={busy} variant="outline" onClick={() => input.current?.click()}>
         <FileUp size={16} />
-        {busy ? "Reading…" : "Import Word"}
+        {busy ? "Reading…" : "Import Word or text"}
       </Button>
       {error && <p role="alert">{error}</p>}
       {preview && (

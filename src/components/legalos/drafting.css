@@ -1272,3 +1272,189 @@
   border-radius: 4px;
   text-align: center;
 }
+.paper-size,
+.paper-size label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.draft-ribbon .paper-size input {
+  width: 6rem;
+}
+@media screen {
+  .draft-hit {
+    background-color: #ffe599;
+    color: #222;
+  }
+  .draft-ribbon .draft-search-tools {
+    display: grid;
+    gap: 4px;
+    align-items: center;
+    flex: none;
+  }
+  .draft-search-tools > div,
+  .draft-search-tools label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .draft-frame .draft-search-tools input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--ink);
+  }
+  .draft-frame .draft-search-tools button {
+    padding: 3px 7px;
+    min-height: 24px;
+    height: auto;
+  }
+}
+.draft-ribbon .para-tools {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 5px 12px;
+}
+.para-tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.legal-paper .tiptap :is(h3, h4, h5, h6) {
+  font-weight: bold;
+  line-height: 1.25;
+  break-after: avoid;
+  margin: 1em 0 0.5em;
+}
+.legal-paper .tiptap h3 {
+  font-size: 14pt;
+}
+.legal-paper .tiptap h4 {
+  font-size: 13pt;
+}
+.legal-paper .tiptap h5 {
+  font-size: 12pt;
+}
+.legal-paper .tiptap h6 {
+  font-size: 11pt;
+}
+.draft-home .template-title {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.template-title input.field {
+  width: min(210px, 100%);
+  height: 34px;
+  font-size: 13px;
+  margin-left: auto;
+}
+.template-title button {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  background: var(--wash);
+  border-radius: 6px;
+}
+.draft-count {
+  margin: auto;
+  padding: 22px;
+  max-width: min(95vw, 480px);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 14px 75px #0003;
+  white-space: normal;
+}
+.draft-count::backdrop {
+  background: #10251f66;
+}
+.draft-count table {
+  margin-block: 14px;
+  font-size: 13px;
+}
+.draft-count :is(th, td) {
+  padding: 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--edge);
+}
+.draft-count :is(th, td):first-child {
+  text-align: left;
+}
+.draft-count h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.draft-status > button:first-child {
+  margin-right: auto;
+}
+.draft-toolstrip {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  flex: none;
+  min-width: 0;
+}
+.draft-toolstrip > button {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--wash);
+}
+.draft-toolstrip > button:hover {
+  background: var(--edge);
+}
+.draft-frame:is([data-focus="true"], [data-compact="true"]) .draft-toolstrip {
+  display: none;
+}
+.draft-search-tools input:not([type="checkbox"]) {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 4px 8px;
+  width: 158px;
+}
+.draft-outline .field {
+  margin-bottom: 6px;
+  width: 100%;
+}
+@media print {
+  .draft-toolstrip {
+    display: none !important;
+  }
+}
+.legal-paper .tiptap ol[type="a"] {
+  list-style-type: lower-alpha;
+}
+.legal-paper .tiptap ol[type="A"] {
+  list-style-type: upper-alpha;
+}
+.legal-paper .tiptap ol[type="i"] {
+  list-style-type: lower-roman;
+}
+.legal-paper .tiptap ol[type="I"] {
+  list-style-type: upper-roman;
+}
+.draft-ribbon [data-group="List level"] form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.draft-copy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 6px;
+}
+.draft-copy small {
+  grid-column: 1/-1;
+}
+.draft-precise {
+  display: flex;
+  align-items: center;
+}
+.draft-precise input {
+  width: 5rem;
+  border: 1px solid var(--edge);
+  padding: 3px;
+  border-radius: 5px;
+}

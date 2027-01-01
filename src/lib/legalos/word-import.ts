@@ -1,5 +1,5 @@
 import { Unzip, UnzipInflate } from "fflate";
-import { draftBody, fonts, sizes, type DraftBody } from "./drafts";
+import { paperSchema, draftBody, fonts, type DraftBody } from "./drafts";
 
 const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 export const maxWordBytes = 12 * 1024 * 1024;
@@ -59,11 +59,26 @@ const child = (el: Element | undefined, tag: string) => children(el, tag)[0];
 const value = (el: Element | undefined, tag: string) => child(el, tag)?.getAttributeNS(ns, "val");
 function paragraph(p: Element) {
   const props = child(p, "pPr");
-  const heading = /^heading\s*([12])$/i.exec(value(props, "pStyle") ?? "");
+  const heading = /^heading\s*([1-6])$/i.exec(value(props, "pStyle") ?? "");
   const jc = value(props, "jc");
   const spacing = Number(child(props, "spacing")?.getAttributeNS(ns, "line")) / 240;
   const inset = Number(child(props, "ind")?.getAttributeNS(ns, "left")) / 720;
+  function points(tag: string, name: string, max: number) {
+    const raw = child(props, tag)?.getAttributeNS(ns, name);
+    if (raw == null) return null;
+    const n = Math.round(Number(raw) / 20);
+    return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+  }
+  const hanging = points("ind", "hanging", 72);
+  const flag = (key: string) =>
+    child(props, key) ? !["0", "false", "off"].includes(value(props, key) ?? "") : null;
   const attrs = {
+    before: points("spacing", "before", 120),
+    after: points("spacing", "after", 120),
+    rightIndent: points("ind", "right", 72),
+    firstLine: hanging ? -hanging : points("ind", "firstLine", 72),
+    keepNext: flag("keepNext"),
+    keepLines: flag("keepLines"),
     spacing: [1, 1.15, 1.5, 2].includes(spacing) ? spacing : null,
     inset: [1, 2, 3].includes(inset) ? inset : null,
     textAlign: jc === "both" ? "justify" : jc === "center" || jc === "right" ? jc : "left",
@@ -87,11 +102,22 @@ function paragraph(p: Element) {
     const ink = value(pr, "color") ?? "";
     const color = /^[0-9a-f]{6}$/i.test(ink) ? "#" + ink : null;
     const fontFamily = fonts.find((f) => f === child(pr, "rFonts")?.getAttributeNS(ns, "ascii"));
-    const fontSize = sizes.find((s) => parseInt(s) * 2 === Number(value(pr, "sz")));
-    if (color || fontFamily || fontSize)
+    const halfPoints = Number(value(pr, "sz"));
+    const fontSize =
+      Number.isInteger(halfPoints) && halfPoints >= 12 && halfPoints <= 288
+        ? halfPoints / 2 + "pt"
+        : null;
+    const raw = Number(value(pr, "spacing"));
+    const tracking = Number.isInteger(raw) && raw >= -20 && raw <= 200 ? raw : 0;
+    if (color || fontFamily || fontSize || tracking)
       marks.push({
         type: "textStyle",
-        attrs: { color, fontFamily: fontFamily ?? null, fontSize: fontSize ?? null },
+        attrs: {
+          ...(tracking ? { tracking } : {}),
+          color,
+          fontFamily: fontFamily ?? null,
+          fontSize: fontSize ?? null,
+        },
       });
     for (const t of Array.from(r.children)) {
       if (t.namespaceURI !== ns) continue;
@@ -141,8 +167,14 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
   );
   const warnings = new Set<string>();
   const blocks: unknown[] = [];
-  let last = "",
-    items: unknown[] = [];
+  type Item = { type: "listItem"; content: unknown[] };
+  const stack: { id: string; items: Item[] }[] = [];
+  const numberTypes = new Map([
+    ["lowerLetter", "a"],
+    ["upperLetter", "A"],
+    ["lowerRoman", "i"],
+    ["upperRoman", "I"],
+  ]);
   for (const el of Array.from(body.children)) {
     if (el.localName === "sectPr") continue;
     if (el.localName === "tbl") {
@@ -167,12 +199,12 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
             })),
           })),
         });
-        last = "";
+        stack.length = 0;
         continue;
       }
       warnings.add("Tables converted to paragraphs in reading order.");
       for (const p of Array.from(el.getElementsByTagNameNS(ns, "p"))) blocks.push(paragraph(p));
-      last = "";
+      stack.length = 0;
       continue;
     }
     if (el.localName !== "p") throw Error("Unsupported Word layout. Save a simpler copy first.");
@@ -184,7 +216,7 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     ) {
       if (standalone) {
         blocks.push({ type: "pageBreak" });
-        last = "";
+        stack.length = 0;
         continue;
       }
       warnings.add("Check inline page breaks against the original.");
@@ -203,11 +235,13 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
             src,
             width: Math.max(1, Math.round(w * scale)),
             height: Math.max(1, Math.round(h * scale)),
-            alt: "Imported picture",
+            alt:
+              el.getElementsByTagNameNS("*", "docPr")[0]?.getAttribute("descr")?.slice(0, 100) ??
+              "Imported picture",
             title: null,
           },
         });
-        last = "";
+        stack.length = 0;
         continue;
       }
       warnings.add("Some pictures were omitted.");
@@ -217,25 +251,39 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     const id = value(list, "numId");
     if (!id || id === "0") {
       blocks.push(node);
-      last = "";
+      stack.length = 0;
       continue;
     }
     const level = value(list, "ilvl") ?? "0";
     const def = children(lists.get(id), "lvl").find((n) => n.getAttributeNS(ns, "ilvl") === level);
     const bullet = value(def, "numFmt") === "bullet";
     warnings.add("Check list numbering and nesting against the original.");
-    if (last !== id + "/" + level) {
-      last = id + "/" + level;
-      items = [];
-      blocks.push({
+    const requested = Number(level);
+    const depth =
+      Number.isInteger(requested) && requested >= 0 ? Math.min(stack.length, 8, requested) : 0;
+    stack.length = Math.min(stack.length, depth + 1);
+    if (stack[depth]?.id !== id) {
+      const items: Item[] = [];
+      const type = numberTypes.get(value(def, "numFmt") ?? "");
+      const parent = stack[depth - 1]?.items.at(-1);
+      (parent?.content ?? blocks).push({
         type: bullet ? "bulletList" : "orderedList",
-        ...(bullet ? {} : { attrs: { start: Number(value(def, "start") ?? 1) } }),
+        ...(bullet
+          ? {}
+          : { attrs: { start: Number(value(def, "start") ?? 1), ...(type ? { type } : {}) } }),
         content: items,
       });
+      stack[depth] = { id, items };
     }
-    items.push({
+    stack[depth]!.items.push({
       type: "listItem",
-      content: [{ ...node, type: "paragraph", attrs: { textAlign: node.attrs.textAlign } }],
+      content: [
+        {
+          ...node,
+          type: "paragraph",
+          attrs: Object.fromEntries(Object.entries(node.attrs).filter(([key]) => key !== "level")),
+        },
+      ],
     });
   }
   if (!body.getElementsByTagNameNS(ns, "t").length) throw Error("No editable text found.");
@@ -254,7 +302,19 @@ export function importWord(bytes: Uint8Array): { body: DraftBody; warnings: stri
     }
     return text.trim().slice(0, 60);
   }
+  const size = child(section, "pgSz");
+  const page = paperSchema.safeParse({
+    w: Number(size?.getAttributeNS(ns, "w")),
+    h: Number(size?.getAttributeNS(ns, "h")),
+  });
+  if (size && !page.success)
+    warnings.add("Unsupported paper size. Check the A4 layout before printing.");
+  if (body.getElementsByTagNameNS(ns, "sectPr").length > 1)
+    warnings.add("Multiple sections use the final section layout. Review page breaks and headers.");
   const layout = {
+    ...(page.success && (page.data.w !== 11906 || page.data.h !== 16838)
+      ? { paper: page.data }
+      : {}),
     header: label(head),
     footer: label(foot),
     numbers,

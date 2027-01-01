@@ -97,3 +97,72 @@ it("round trips page settings, a manual break and embedded JPEG without external
     attrs: { src: attrs.src, width: 24, height: 16 },
   });
 });
+
+it.each([
+  { w: 20160, h: 12240 },
+  { w: 12240, h: 15840 },
+  { w: 12222, h: 13666 },
+])("round trips sized paper, advanced paragraph and character settings %o", async (paper) => {
+  const attrs = {
+    level: 5,
+    firstLine: -18,
+    rightIndent: 36,
+    keepNext: true,
+    keepLines: true,
+    before: 6,
+    after: 12,
+  };
+  const style = { fontFamily: "Aptos", fontSize: "13.5pt", tracking: -10 };
+  const doc = wordFile(
+    {
+      type: "doc",
+      attrs: { layout: { header: "File", footer: "Private", numbers: true, margin: 72, paper } },
+      content: [
+        {
+          type: "heading",
+          attrs,
+          content: [{ type: "text", text: "Brief", marks: [{ type: "textStyle", attrs: style }] }],
+        },
+      ],
+    },
+    "Brief",
+  );
+  const { body } = importWord(new Uint8Array(await Packer.toBuffer(doc)));
+  expect(body.attrs?.layout?.paper).toEqual(paper);
+  expect(body.content[0]).toMatchObject({
+    type: "heading",
+    attrs,
+    content: [
+      {
+        text: "Brief",
+        marks: expect.arrayContaining([
+          expect.objectContaining({ type: "textStyle", attrs: expect.objectContaining(style) }),
+        ]),
+      },
+    ],
+  });
+});
+it("warns when paper exceeds supported bounds", () => {
+  const result = importWord(zip(para + '<w:sectPr><w:pgSz w:w="10" w:h="200000"/></w:sectPr>'));
+  expect(result.warnings.join(" ")).toContain("Unsupported paper size");
+});
+
+it("keeps lettered clauses, nested Roman subparagraphs and returning parent levels", async () => {
+  const item = (text: string) => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const sub = {
+    type: "orderedList",
+    attrs: { start: 2, type: "i" },
+    content: [item("Particulars")],
+  };
+  const parent = {
+    type: "orderedList",
+    attrs: { start: 3, type: "A" },
+    content: [{ type: "listItem", content: [...item("Conditions").content, sub] }, item("Term")],
+  };
+  const file = wordFile({ type: "doc", content: [parent] }, "Terms");
+  const { body } = importWord(new Uint8Array(await Packer.toBuffer(file)));
+  expect(body.content).toMatchObject([parent]);
+});

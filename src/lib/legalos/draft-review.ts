@@ -33,6 +33,7 @@ export function scanDraft(doc: Node) {
     for (const m of text.matchAll(
       /\[[^\]\n]{1,180}\]|\{\{[^}\n]{1,180}\}\}|\b(?:TBC|TBD|TODO|FIXME|XXX+)\b|\b([a-z]{3,})[ \t]+\1\b/gi,
     )) {
+      if (/^\[\d+\]$/.test(m[0])) continue;
       findings.push({
         label: m[1] ? "Repeated word" : "Check placeholder",
         text: m[0],

@@ -5,10 +5,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { draftBody, type PageSettings } from "@/lib/legalos/drafts";
 
-const width = (210 * 96) / 25.4,
-  height = (297 * 96) / 25.4,
-  gap = 24,
-  stride = width + gap;
+import { presets, paperName, rotate, twips, mm, type Paper } from "@/lib/legalos/paper";
+const gap = 24;
 const literal = (text: string) =>
   '"' + Array.from(text, (c) => "\\" + c.codePointAt(0)!.toString(16) + " ").join("") + '"';
 export function DraftPages({
@@ -26,6 +24,10 @@ export function DraftPages({
   fit: boolean;
   setFit: (value: boolean) => void;
 }) {
+  const paper = settings(editor).paper ?? presets.A4;
+  const width = paper.w / 15,
+    height = paper.h / 15,
+    stride = width + gap;
   const scroll = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(height);
   const [count, setCount] = useState(1);
@@ -64,7 +66,7 @@ export function DraftPages({
       el.removeEventListener("load", measure, true);
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [editor, doc, margin, flow]);
+  }, [editor, doc, margin, flow, stride]);
   const lastPage = useRef(page);
   useLayoutEffect(() => {
     lastPage.current = page;
@@ -72,7 +74,7 @@ export function DraftPages({
   useLayoutEffect(() => {
     const el = scroll.current!;
     if (!flow) el.scrollLeft = (lastPage.current - 1) * stride * scale;
-  }, [scale, flow]);
+  }, [scale, flow, stride]);
   useLayoutEffect(() => {
     const el = scroll.current!;
     el.scrollTop = 0;
@@ -165,10 +167,23 @@ export function DraftPages({
                   style={{ left: i * stride, width, height, paddingInline: margin }}
                 >
                   {ruler && (
-                    <div className="paper-ruler" style={{ paddingInline: margin }}>
-                      {Array.from({ length: 17 }, (_, j) => (
-                        <span key={j}>{j}</span>
-                      ))}
+                    <div
+                      className="paper-ruler"
+                      style={{
+                        paddingInline: margin,
+                        maxWidth: "none",
+                        justifyContent: "flex-start",
+                        background: "white",
+                      }}
+                    >
+                      {Array.from(
+                        { length: 1 + Math.floor(((width - 2 * margin) * 2.54) / 96) },
+                        (_, j) => (
+                          <span style={{ flex: "0 0 1cm" }} key={j}>
+                            {j}
+                          </span>
+                        ),
+                      )}
                     </div>
                   )}
                   <div className="running-head" style={{ height: margin }}>
@@ -200,7 +215,11 @@ export function DraftPages({
       </div>
       {typeof CSSPageRule !== "undefined" && (
         <style>
-          {"@page legalDraft { size:A4; margin:" +
+          {"@page legalDraft { size:" +
+            mm(paper.w) +
+            "mm " +
+            mm(paper.h) +
+            "mm; margin:" +
             margin +
             "px; @top-left {font:10pt Arial;content:" +
             literal(header) +
@@ -257,12 +276,22 @@ async function insertPicture(file: File, editor: Editor) {
 export function PageTools({ editor, section }: { editor: Editor; section: string }) {
   const file = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
-  const { layout, table, img, list } = useEditorState({
+  const [rows, setRows] = useState(3),
+    [cols, setCols] = useState(3),
+    [header, setHeader] = useState(true);
+  const { layout, table, img, list, picture, columns } = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       layout: settings(e),
       table: e.isActive("table"),
       img: e.isActive("image"),
+      picture: e.getAttributes("image"),
+      columns: (() => {
+        const { $from } = e.state.selection;
+        for (let i = $from.depth; i > 0; i--)
+          if ($from.node(i).type.name === "table") return $from.node(i).firstChild?.childCount ?? 0;
+        return 0;
+      })(),
       list: e.isActive("listItem"),
     }),
   });
@@ -270,6 +299,11 @@ export function PageTools({ editor, section }: { editor: Editor; section: string
   if (section === "Layout")
     return (
       <>
+        <PaperTools
+          key={JSON.stringify(layout.paper)}
+          paper={layout.paper ?? presets.A4}
+          apply={(paper) => update({ paper })}
+        />
         <label>
           Margins{" "}
           <select
@@ -314,18 +348,65 @@ export function PageTools({ editor, section }: { editor: Editor; section: string
       <button disabled={table || list} onClick={() => addBreak(editor)}>
         Page break
       </button>
-      <button
-        disabled={table || list}
-        onClick={() =>
-          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-        }
-      >
-        Table
-      </button>
+      {!table && (
+        <>
+          <label>
+            Rows{" "}
+            <select
+              aria-label="Table rows"
+              value={rows}
+              onChange={(e) => setRows(Number(e.target.value))}
+            >
+              {Array.from({ length: 30 }, (_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Columns{" "}
+            <select
+              aria-label="Table columns"
+              value={cols}
+              onChange={(e) => setCols(Number(e.target.value))}
+            >
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} />
+            Header row
+          </label>
+          <button
+            disabled={list}
+            onClick={() =>
+              editor.chain().focus().insertTable({ rows, cols, withHeaderRow: header }).run()
+            }
+          >
+            Table
+          </button>
+        </>
+      )}
       {table && (
         <>
+          <button onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
+            Toggle header row
+          </button>
+          <button onClick={() => editor.chain().focus().addRowBefore().run()}>Row above</button>
           <button onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button>
-          <button onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button>
+          <button
+            disabled={columns >= 32}
+            onClick={() => editor.chain().focus().addColumnBefore().run()}
+          >
+            Column left
+          </button>
+          <button
+            disabled={columns >= 32}
+            onClick={() => editor.chain().focus().addColumnAfter().run()}
+          >
+            Add column
+          </button>
           <button onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button>
           <button onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button>
           <button onClick={() => editor.chain().focus().deleteTable().run()}>Remove table</button>
@@ -348,14 +429,113 @@ export function PageTools({ editor, section }: { editor: Editor; section: string
         Picture
       </button>
       {img && (
-        <button onClick={() => editor.chain().focus().deleteSelection().run()}>
-          Remove picture
-        </button>
+        <>
+          <label>
+            Alt text{" "}
+            <input
+              className="field"
+              aria-label="Picture description"
+              maxLength={100}
+              value={picture["alt"] ?? ""}
+              onChange={(e) => editor.commands.updateAttributes("image", { alt: e.target.value })}
+            />
+          </label>
+          <label>
+            Width {picture["width"]} px{" "}
+            <input
+              type="range"
+              min={1}
+              max={Math.max(
+                1,
+                Math.min(480, Math.floor((560 * picture["width"]) / picture["height"])),
+              )}
+              aria-label="Picture width"
+              value={picture["width"]}
+              onChange={(e) => {
+                const width = Number(e.target.value);
+                editor.commands.updateAttributes("image", {
+                  width,
+                  height: Math.max(1, Math.round((width * picture["height"]) / picture["width"])),
+                });
+              }}
+            />
+          </label>
+          <button onClick={() => editor.chain().focus().deleteSelection().run()}>
+            Remove picture
+          </button>
+        </>
       )}
       {error && (
         <span role="alert">
           Use a smaller PNG or JPEG and place the cursor outside tables and lists.
         </span>
+      )}
+    </>
+  );
+}
+
+function PaperTools({ paper, apply }: { paper: Paper; apply: (paper: Paper) => void }) {
+  const landscape = paper.w > paper.h;
+  const [custom, setCustom] = useState(paperName(paper) === "Custom");
+  return (
+    <>
+      <label>
+        Paper{" "}
+        <select
+          aria-label="Paper size"
+          value={custom ? "Custom" : paperName(paper)}
+          onChange={(e) => {
+            const name = e.target.value;
+            setCustom(name === "Custom");
+            if (name === "Custom") return;
+            const next = presets[name as keyof typeof presets];
+            apply(landscape ? rotate(next) : next);
+          }}
+        >
+          {Object.keys(presets).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+          <option>Custom</option>
+        </select>
+      </label>
+      <label>
+        Orientation{" "}
+        <select
+          aria-label="Orientation"
+          value={landscape ? "Landscape" : "Portrait"}
+          onChange={() => apply(rotate(paper))}
+        >
+          <option>Portrait</option>
+          <option>Landscape</option>
+        </select>
+      </label>
+      {custom && (
+        <form
+          className="paper-size"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            apply({ w: twips(Number(data.get("w"))), h: twips(Number(data.get("h"))) });
+          }}
+        >
+          {(["w", "h"] as const).map((key) => (
+            <label key={key}>
+              {key === "w" ? "Width" : "Height"}
+              <input
+                aria-label={key === "w" ? "Width in mm" : "Height in mm"}
+                name={key}
+                type="number"
+                min={180}
+                max={500}
+                step="0.01"
+                defaultValue={mm(paper[key])}
+                required
+              />
+              mm
+            </label>
+          ))}
+          <button type="submit">Apply size</button>
+        </form>
       )}
     </>
   );

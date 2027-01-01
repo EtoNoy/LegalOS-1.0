@@ -1,12 +1,16 @@
+import { DraftIndex } from "./draft-index";
+import { EditingTools, WordCount, ListOptions } from "./draft-editing";
 import { DraftPages } from "./draft-pages";
 import { DraftTools } from "./draft-tools";
 import { DraftCheck } from "./draft-review";
 import { keyOf, mergeSources, type SourceRef } from "@/lib/legalos/draft-review";
 import { ListChecks, Highlighter, Subscript, Superscript } from "lucide-react";
 import { reviewed, type Picked } from "@/lib/legalos/draft-evidence";
-import { useEffect, useState, type ReactNode } from "react";
+import { useMemo, useRef, useEffect, useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Undo2,
   Redo2,
   Bold,
@@ -30,6 +34,7 @@ import {
   Sparkles,
   FileSearch,
 } from "lucide-react";
+import { paperName } from "@/lib/legalos/paper";
 import { fonts, sizes } from "@/lib/legalos/drafts";
 import { useServerFn } from "@tanstack/react-start";
 import { loadGraph } from "@/lib/legalos/ai/search.functions";
@@ -39,6 +44,7 @@ type Scope = { firmId: string; matterId: string };
 export function DraftCanvas({
   editor,
   title,
+  duplicate,
   scope,
   ai,
   picks,
@@ -47,6 +53,7 @@ export function DraftCanvas({
 }: {
   editor: Editor;
   title: string;
+  duplicate: ((name: string) => void) | undefined;
   scope: Scope;
   ai: boolean;
   picks: Picked[];
@@ -54,6 +61,33 @@ export function DraftCanvas({
   children: ReactNode;
 }) {
   const [section, setSection] = useState("Home");
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (
+        !(e.ctrlKey || e.metaKey) ||
+        e.altKey ||
+        e.shiftKey ||
+        !["f", "h"].includes(e.key.toLowerCase())
+      )
+        return;
+      if (!editor.isFocused) return;
+      e.preventDefault();
+      setCompact(false);
+      setFocus(false);
+      setSection("Review");
+      requestAnimationFrame(() => {
+        if (editor.isDestroyed) return;
+        const label = e.key.toLowerCase() === "h" ? "Replace with" : "Find text";
+        const field = editor.view.dom
+          .closest(".draft-frame")
+          ?.querySelector<HTMLInputElement>('input[aria-label="' + label + '"]');
+        field?.focus();
+        field?.select();
+      });
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [editor]);
   const [ruler, setRuler] = useState(true);
   const [panel, setPanel] = useState(
     () => typeof window === "undefined" || window.innerWidth > 930,
@@ -77,6 +111,7 @@ export function DraftCanvas({
     changeZoom(value);
   };
   const [exporting, setExporting] = useState(false);
+  const [customSize, setCustomSize] = useState(false);
   const [error, setError] = useState("");
   const state = useEditorState({
     editor,
@@ -99,6 +134,7 @@ export function DraftCanvas({
         "left";
       return {
         active,
+        tracking: style["tracking"] ?? 0,
         font: style["fontFamily"] ?? "Times New Roman",
         size: style["fontSize"] ?? "12pt",
         level: e.getAttributes("heading")["level"] ?? 0,
@@ -107,11 +143,29 @@ export function DraftCanvas({
       };
     },
   });
-  const outline: { label: string; pos: number }[] = [];
-  state.doc.descendants((node, pos) => {
-    if (node.type.name === "heading") outline.push({ label: node.textContent, pos: pos + 1 });
-  });
-  const words = state.doc.textBetween(0, state.doc.content.size, " ").match(/\S+/g)?.length ?? 0;
+  const [headingQuery, setHeadingQuery] = useState("");
+  const [headingDepth, setHeadingDepth] = useState(6);
+  const { outline, words } = useMemo(() => {
+    const outline: { label: string; pos: number; level: number }[] = [];
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === "heading")
+        outline.push({ label: node.textContent, pos: pos + 1, level: node.attrs["level"] });
+      return !node.isTextblock;
+    });
+    return {
+      outline,
+      words: state.doc.textBetween(0, state.doc.content.size, " ", " ").match(/\S+/g)?.length ?? 0,
+    };
+  }, [state.doc]);
+  const filtered = outline.filter(
+    (h) =>
+      h.level <= headingDepth && h.label.toLowerCase().includes(headingQuery.toLowerCase().trim()),
+  );
+  const tools = useRef<HTMLDivElement>(null);
+  function pan(direction: number) {
+    const element = tools.current?.querySelector(".draft-ribbon");
+    if (element) element.scrollBy({ left: direction * element.clientWidth * 0.8 });
+  }
   async function download() {
     setError("");
     setExporting(true);
@@ -135,13 +189,17 @@ export function DraftCanvas({
         >
           <PanelRight size={16} />
         </button>
-        {["File", "Home", "Insert", "Layout", "Review", "View"].map((t) => (
+        {["File", "Home", "Insert", "Layout", "References", "Review", "View"].map((t) => (
           <button
             aria-pressed={section === t}
             key={t}
             onClick={() => {
               setSection(t);
               if (t === "Layout") setFlow(false);
+              if (t === "References") {
+                setPanel(true);
+                setTab("Index");
+              }
               setCompact(false);
             }}
           >
@@ -165,174 +223,253 @@ export function DraftCanvas({
           ✦ LegalOS AI
         </button>
       </nav>
-      {section !== "Home" ? (
-        <DraftTools
-          section={section}
-          editor={editor}
-          download={download}
-          show={(name) => {
-            setPanel(true);
-            setTab(name);
-          }}
-          focus={() => setFocus(true)}
-          zoom={setZoom}
-          ruler={!flow && ruler}
-          showRuler={() => {
-            setRuler(flow || !ruler);
-            setFlow(false);
-          }}
-        />
-      ) : (
-        <div className="draft-ribbon" aria-label="Document formatting" role="group">
-          <div data-group="History">
-            <button
-              title="Undo"
-              aria-label="Undo"
-              onClick={() => editor.chain().focus().undo().run()}
-            >
-              <Undo2 />
-            </button>
-            <button
-              title="Redo"
-              aria-label="Redo"
-              onClick={() => editor.chain().focus().redo().run()}
-            >
-              <Redo2 />
-            </button>
-          </div>
-          <div data-group="Styles & type">
-            <select
-              aria-label="Paragraph style"
-              value={state["level"]}
-              onChange={(e) => {
-                const level = Number(e.target.value);
-                if (level)
-                  editor
-                    .chain()
-                    .focus()
-                    .setHeading({ level: level === 1 ? 1 : 2 })
-                    .run();
-                else editor.chain().focus().setParagraph().run();
-              }}
-            >
-              <option value={0}>Normal</option>
-              <option value={1}>Heading 1</option>
-              <option value={2}>Heading 2</option>
-            </select>
-            <select
-              aria-label="Font family"
-              value={state.font}
-              onChange={(e) => editor.chain().focus().setFontFamily(e.target.value).run()}
-            >
-              {fonts.map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Font size"
-              value={state.size}
-              onChange={(e) => editor.chain().focus().setFontSize(e.target.value).run()}
-            >
-              {sizes.map((f) => (
-                <option key={f} value={f}>
-                  {f.slice(0, -2)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div data-group="Font">
-            {(
-              [
-                ["bold", Bold],
-                ["italic", Italic],
-                ["underline", Underline],
-                ["strike", Strikethrough],
-                ["subscript", Subscript],
-                ["superscript", Superscript],
-                ["highlight", Highlighter],
-              ] as const
-            ).map(([mark, Icon]) => (
+      <div className="draft-toolstrip" ref={tools} key={section}>
+        <button aria-label="Earlier tools" title="Scroll ribbon left" onClick={() => pan(-1)}>
+          <ChevronLeft size={16} />
+        </button>
+        {section !== "Home" ? (
+          <DraftTools
+            duplicate={duplicate}
+            title={title}
+            section={section}
+            editor={editor}
+            download={download}
+            show={(name) => {
+              setPanel(true);
+              setTab(name);
+            }}
+            focus={() => setFocus(true)}
+            zoom={setZoom}
+            ruler={!flow && ruler}
+            showRuler={() => {
+              setRuler(flow || !ruler);
+              setFlow(false);
+            }}
+          />
+        ) : (
+          <div className="draft-ribbon" aria-label="Document formatting" role="group">
+            <div data-group="History">
               <button
-                key={mark}
-                title={mark}
-                aria-label={mark}
-                aria-pressed={state.active.includes(mark)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => editor.chain().focus().toggleMark(mark).run()}
+                title="Undo"
+                aria-label="Undo"
+                onClick={() => editor.chain().focus().undo().run()}
               >
-                <Icon />
+                <Undo2 />
               </button>
-            ))}
-            <label className="ink-picker" title="Font colour">
-              A
-              <input
-                aria-label="Font colour"
-                type="color"
-                defaultValue="#164e46"
-                onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
-              />
-            </label>
-            <button
-              title="Clear formatting"
-              aria-label="Clear formatting"
-              onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-            >
-              <RemoveFormatting />
-            </button>
-          </div>
-          <div data-group="Alignment">
-            {(
-              [
-                ["left", AlignLeft],
-                ["center", AlignCenter],
-                ["right", AlignRight],
-                ["justify", AlignJustify],
-              ] as const
-            ).map(([align, Icon]) => (
               <button
-                key={align}
-                title={"Align " + align}
-                aria-label={"Align " + align}
-                aria-pressed={state.align === align}
-                onClick={() => editor.chain().focus().setTextAlign(align).run()}
+                title="Redo"
+                aria-label="Redo"
+                onClick={() => editor.chain().focus().redo().run()}
               >
-                <Icon />
+                <Redo2 />
               </button>
-            ))}
+            </div>
+            <div data-group="Styles & type">
+              <select
+                aria-label="Paragraph style"
+                value={state["level"]}
+                onChange={(e) => {
+                  const level = Number(e.target.value);
+                  if (level)
+                    editor
+                      .chain()
+                      .focus()
+                      .setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 })
+                      .run();
+                  else editor.chain().focus().setParagraph().run();
+                }}
+              >
+                <option value={0}>Normal</option>
+                <option value={1}>Heading 1</option>
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <option value={n} key={n}>
+                    Heading {n}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Font family"
+                value={state.font}
+                onChange={(e) => editor.chain().focus().setFontFamily(e.target.value).run()}
+              >
+                {fonts.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+              {customSize ? (
+                <form
+                  className="draft-precise"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    editor
+                      .chain()
+                      .focus()
+                      .setFontSize(Number(new FormData(e.currentTarget).get("size")) + "pt")
+                      .run();
+                    setCustomSize(false);
+                  }}
+                >
+                  <input
+                    type="number"
+                    min={6}
+                    max={144}
+                    step={0.5}
+                    name="size"
+                    aria-label="Custom size in points"
+                    required
+                    defaultValue={parseFloat(state.size)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setCustomSize(false);
+                    }}
+                  />
+                  <button type="submit">Apply</button>
+                  <button type="button" onClick={() => setCustomSize(false)}>
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <select
+                  aria-label="Font size"
+                  value={state.size}
+                  onChange={(e) => {
+                    if (e.target.value === "custom") {
+                      setCustomSize(true);
+                      return;
+                    }
+                    editor.chain().focus().setFontSize(e.target.value).run();
+                  }}
+                >
+                  {Array.from(new Set([...sizes, state.size])).map((f) => (
+                    <option key={f} value={f}>
+                      {f.slice(0, -2)}
+                    </option>
+                  ))}
+                  <option value="custom">Custom…</option>
+                </select>
+              )}
+            </div>
+            <EditingTools editor={editor} />
+            <div data-group="Font">
+              <label title="Character spacing in points">
+                AV↔{" "}
+                <select
+                  aria-label="Character spacing"
+                  value={state.tracking}
+                  onChange={(e) =>
+                    editor
+                      .chain()
+                      .focus()
+                      .setMark("textStyle", { tracking: Number(e.target.value) || null })
+                      .removeEmptyTextStyle()
+                      .run()
+                  }
+                >
+                  {Array.from(
+                    new Set([-20, -10, 0, 5, 10, 20, 30, 40, 60, 80, 100, 200, state.tracking]),
+                  ).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "Normal" : (n > 0 ? "+" : "") + n / 20 + " pt"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(
+                [
+                  ["bold", Bold],
+                  ["italic", Italic],
+                  ["underline", Underline],
+                  ["strike", Strikethrough],
+                  ["subscript", Subscript],
+                  ["superscript", Superscript],
+                  ["highlight", Highlighter],
+                ] as const
+              ).map(([mark, Icon]) => (
+                <button
+                  key={mark}
+                  title={mark}
+                  aria-label={mark}
+                  aria-pressed={state.active.includes(mark)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => editor.chain().focus().toggleMark(mark).run()}
+                >
+                  <Icon />
+                </button>
+              ))}
+              <label className="ink-picker" title="Font colour">
+                A
+                <input
+                  aria-label="Font colour"
+                  type="color"
+                  defaultValue="#164e46"
+                  onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
+                />
+              </label>
+              <button
+                title="Clear formatting"
+                aria-label="Clear formatting"
+                onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
+              >
+                <RemoveFormatting />
+              </button>
+            </div>
+            <div data-group="Alignment">
+              {(
+                [
+                  ["left", AlignLeft],
+                  ["center", AlignCenter],
+                  ["right", AlignRight],
+                  ["justify", AlignJustify],
+                ] as const
+              ).map(([align, Icon]) => (
+                <button
+                  key={align}
+                  title={"Align " + align}
+                  aria-label={"Align " + align}
+                  aria-pressed={state.align === align}
+                  onClick={() => editor.chain().focus().setTextAlign(align).run()}
+                >
+                  <Icon />
+                </button>
+              ))}
+            </div>
+            <div data-group="Lists">
+              <button
+                title="Bullet list"
+                aria-label="Bullet list"
+                aria-pressed={state.active.includes("bulletList")}
+                onClick={() => editor.chain().focus().toggleBulletList().run()}
+              >
+                <List />
+              </button>
+              <button
+                title="Numbered list"
+                aria-label="Numbered list"
+                aria-pressed={state.active.includes("orderedList")}
+                onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              >
+                <ListOrdered />
+              </button>
+            </div>
+            <ListOptions editor={editor} />
+            <div data-group="Output">
+              <button
+                title="Print or save PDF"
+                aria-label="Print or save PDF"
+                onClick={() => window.print()}
+              >
+                <Printer />
+              </button>
+              <button disabled={exporting} onClick={download}>
+                <Download />
+                Word
+              </button>
+            </div>
           </div>
-          <div data-group="Lists">
-            <button
-              title="Bullet list"
-              aria-label="Bullet list"
-              aria-pressed={state.active.includes("bulletList")}
-              onClick={() => editor.chain().focus().toggleBulletList().run()}
-            >
-              <List />
-            </button>
-            <button
-              title="Numbered list"
-              aria-label="Numbered list"
-              aria-pressed={state.active.includes("orderedList")}
-              onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            >
-              <ListOrdered />
-            </button>
-          </div>
-          <div data-group="Output">
-            <button
-              title="Print or save PDF"
-              aria-label="Print or save PDF"
-              onClick={() => window.print()}
-            >
-              <Printer />
-            </button>
-            <button disabled={exporting} onClick={download}>
-              <Download />
-              Word
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+        <button aria-label="More tools" title="Scroll ribbon right" onClick={() => pan(1)}>
+          <ChevronRight size={16} />
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
       <div className={"draft-split" + (panel ? "" : " wide")}>
         <div className="page-work">
@@ -362,6 +499,9 @@ export function DraftCanvas({
             ))}
           </nav>
           <div hidden={tab !== "Assistant"}>{children}</div>
+          {(tab === "Index" || tab === "Accessibility") && (
+            <DraftIndex editor={editor} access={tab === "Accessibility"} />
+          )}
           {tab === "Checks" && (
             <DraftCheck
               editor={editor}
@@ -384,34 +524,62 @@ export function DraftCanvas({
               <BookOpen size={22} />
               <h4>Document outline</h4>
               {outline.length ? (
-                outline.map((h) => (
-                  <button
-                    key={h.pos}
-                    onClick={() =>
-                      editor.chain().focus().setTextSelection(h.pos).scrollIntoView().run()
-                    }
+                <>
+                  <input
+                    className="field"
+                    type="search"
+                    placeholder="Search headings"
+                    aria-label="Search headings"
+                    value={headingQuery}
+                    onChange={(e) => setHeadingQuery(e.target.value)}
+                  />
+                  <select
+                    className="field"
+                    aria-label="Outline depth"
+                    value={headingDepth}
+                    onChange={(e) => setHeadingDepth(Number(e.target.value))}
                   >
-                    {h.label || "Untitled section"}
-                  </button>
-                ))
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <option key={n} value={n}>
+                        {n === 6 ? "All levels" : n === 1 ? "Main headings" : "Levels 1–" + n}
+                      </option>
+                    ))}
+                  </select>
+                  {!filtered.length && <p>No matching headings</p>}
+                  {filtered.map((h) => (
+                    <button
+                      key={h.pos}
+                      style={{
+                        paddingInlineStart: 8 + (h.level - 1) * 10,
+                        fontWeight: h.level === 1 ? 600 : 400,
+                      }}
+                      onClick={() =>
+                        editor.chain().focus().setTextSelection(h.pos).scrollIntoView().run()
+                      }
+                    >
+                      {h.label || "Untitled section"}
+                    </button>
+                  ))}
+                </>
               ) : (
-                <p>Apply Heading 1 or Heading 2 to a paragraph to navigate your document here.</p>
+                <p>Apply a heading style to a paragraph to navigate your document here.</p>
               )}
               <hr />
               <h4>Editing shortcuts</h4>
               <p>
                 Bold · Ctrl / ⌘ B<br />
                 Italic · Ctrl / ⌘ I<br />
-                Undo · Ctrl / ⌘ Z
+                Undo · Ctrl / ⌘ Z<br />
+                Find · Ctrl / ⌘ F<br />
+                Replace · Ctrl / ⌘ H<br />
+                Page break · Ctrl / ⌘ Enter
               </p>
             </div>
           )}
         </section>
       </div>
       <div className="draft-status">
-        <span>
-          {words} {words === 1 ? "word" : "words"}
-        </span>
+        <WordCount editor={editor} words={words} />
         <button
           aria-pressed={flow}
           title="Scroll continuously without page gaps"
@@ -424,7 +592,7 @@ export function DraftCanvas({
           title="See paper margins, headers and footers"
           onClick={() => setFlow(false)}
         >
-          A4
+          {paperName(state.doc.attrs["layout"]?.paper)}
         </button>
         <button
           aria-pressed={focus}

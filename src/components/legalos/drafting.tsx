@@ -252,6 +252,8 @@ function Library({ start, ...scope }: Scope & { start: number | undefined }) {
       </div>
       {current ? (
         <WritingDesk
+          key={current.id}
+          openCopy={setCurrent}
           scope={scope}
           initial={current}
           destination={destination}
@@ -323,12 +325,14 @@ function Library({ start, ...scope }: Scope & { start: number | undefined }) {
   );
 }
 export function WritingDesk({
+  openCopy,
   scope,
   initial,
   destination,
   close,
 }: {
   scope: Scope;
+  openCopy?: (copy: Working) => void;
   initial: Working;
   destination: string | null;
   close: () => void;
@@ -360,7 +364,7 @@ export function WritingDesk({
       FontSize,
       TextAlign.configure({ types: ["paragraph", "heading"] }),
       StarterKit.configure({
-        heading: { levels: [1, 2] },
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
         link: false,
 
         code: false,
@@ -557,6 +561,17 @@ export function WritingDesk({
         </section>
       )}
       <DraftCanvas
+        duplicate={
+          openCopy && state === "ready" && !dirty && revision > 0
+            ? (name) =>
+                openCopy({
+                  id: crypto.randomUUID(),
+                  title: name,
+                  revision: 0,
+                  body: draftBody.parse(editor.getJSON()),
+                })
+            : undefined
+        }
         picks={picks}
         onPicks={setPicks}
         editor={editor}

@@ -7,19 +7,55 @@ export const fonts = [
   "Calibri",
   "Cambria",
   "Verdana",
+  "Aptos",
+  "Aptos Display",
+  "Arial Narrow",
+  "Candara",
+  "Century Gothic",
+  "Courier New",
+  "Garamond",
+  "Palatino Linotype",
+  "Tahoma",
+  "Trebuchet MS",
+  "Book Antiqua",
+  "Segoe UI",
+  "Helvetica",
+  "Baskerville",
+  "Constantia",
+  "Consolas",
+  "Lucida Sans Unicode",
+  "Comic Sans MS",
 ] as const;
 export const sizes = [
+  "6pt",
+  "7pt",
+  "8pt",
   "9pt",
   "10pt",
+  "10.5pt",
   "11pt",
   "12pt",
+  "13pt",
   "14pt",
+  "15pt",
   "16pt",
   "18pt",
   "20pt",
+  "22pt",
   "24pt",
+  "26pt",
   "28pt",
   "32pt",
+  "36pt",
+  "40pt",
+  "44pt",
+  "48pt",
+  "54pt",
+  "60pt",
+  "66pt",
+  "72pt",
+  "80pt",
+  "96pt",
 ] as const;
 const style = z.strictObject({
   type: z.literal("textStyle"),
@@ -29,7 +65,12 @@ const style = z.strictObject({
       .regex(/^#[0-9a-f]{6}$/i)
       .nullish(),
     fontFamily: z.enum(fonts).nullish(),
-    fontSize: z.enum(sizes).nullish(),
+    fontSize: z
+      .string()
+      .regex(/^[1-9]\d{0,2}(?:\.5)?pt$/)
+      .refine((v) => parseFloat(v) >= 6 && parseFloat(v) <= 144)
+      .nullish(),
+    tracking: z.int().min(-20).max(200).nullish(),
   }),
 });
 const inline = z.union([
@@ -61,6 +102,12 @@ const inline = z.union([
 const line = z.array(inline).optional();
 const align = {
   spacing: z.union([z.literal(1), z.literal(1.15), z.literal(1.5), z.literal(2)]).nullish(),
+  before: z.int().min(0).max(120).nullish(),
+  after: z.int().min(0).max(120).nullish(),
+  rightIndent: z.int().min(0).max(72).nullish(),
+  firstLine: z.int().min(-72).max(72).nullish(),
+  keepNext: z.boolean().nullish(),
+  keepLines: z.boolean().nullish(),
   inset: z.int().min(0).max(3).nullish(),
   textAlign: z.enum(["left", "center", "right", "justify"]).nullish(),
 };
@@ -71,7 +118,7 @@ const paragraph = z.strictObject({
 });
 const heading = z.strictObject({
   type: z.literal("heading"),
-  attrs: z.strictObject({ ...align, level: z.union([z.literal(1), z.literal(2)]) }),
+  attrs: z.strictObject({ ...align, level: z.int().min(1).max(6) }),
   content: line,
 });
 type List = {
@@ -106,7 +153,10 @@ function list(depth: number): z.ZodType<List> {
     z.strictObject({ type: z.literal("bulletList"), content: items }),
   ]);
 }
+const dimension = z.int().min(10205).max(28346);
+export const paperSchema = z.strictObject({ w: dimension, h: dimension });
 const layout = z.strictObject({
+  paper: paperSchema.optional(),
   header: z.string().max(60),
   footer: z.string().max(60),
   numbers: z.boolean(),
@@ -164,6 +214,25 @@ export const draftBody = z
       .min(1)
       .max(3000),
   })
+  .transform(
+    (b) =>
+      JSON.parse(
+        JSON.stringify(b, (key, v) =>
+          v === null &&
+          [
+            "tracking",
+            "before",
+            "after",
+            "rightIndent",
+            "firstLine",
+            "keepNext",
+            "keepLines",
+          ].includes(key)
+            ? undefined
+            : v,
+        ),
+      ) as typeof b,
+  )
   .refine((b) => new TextEncoder().encode(JSON.stringify(b)).length <= 240000);
 const scope = { firmId: z.uuid(), matterId: z.uuid() };
 export const readInput = z.strictObject({

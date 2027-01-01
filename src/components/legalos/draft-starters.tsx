@@ -70,6 +70,13 @@ export function Starters({
   choose: (index: number) => void;
   selected?: number | undefined;
 }) {
+  const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const visible = starters
+    .map(([name], index) => ({ name, index }))
+    .filter(
+      ({ index, name }) => index > 0 && name.toLowerCase().includes(filter.toLowerCase().trim()),
+    );
   const trigger = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<number>();
   const item = preview === undefined ? undefined : starters[preview];
@@ -77,52 +84,77 @@ export function Starters({
     <>
       <div className="template-title">
         <h3>Legal templates</h3>
-        <span>Editable outlines</span>
+        <input
+          aria-label="Search legal templates"
+          placeholder="Search templates…"
+          className="field"
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setPreview(undefined);
+          }}
+        />
+        <button
+          onClick={() => {
+            setExpanded(!expanded);
+            setFilter("");
+            setPreview(undefined);
+          }}
+        >
+          {expanded ? "Show fewer" : "Show all " + (starters.length - 1)}
+        </button>
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Editable outlines. Check current court forms and local requirements before filing.
+      </p>
       <div className="draft-gallery">
-        {starters.map(([name], index) =>
-          index === 0 ? null : (
-            <div key={name} className="template-card">
-              <button
-                onClick={() => {
-                  setPreview(undefined);
-                  choose(index);
-                }}
-                aria-pressed={selected === index}
-              >
-                <span className="draft-swatch" aria-hidden="true">
-                  <span className="draft-mini">
-                    <b>
-                      {["", "Advice", "Demand", "File note", "Submissions", "Affidavit"][index]}
-                    </b>
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
+        {!visible.length && <p role="status">No matching templates.</p>}
+        {visible
+          .filter((row, i) => filter || expanded || i < 5 || selected === row.index)
+          .map(({ name, index }) =>
+            index === 0 ? null : (
+              <div key={name} className="template-card">
+                <button
+                  onClick={() => {
+                    setPreview(undefined);
+                    choose(index);
+                  }}
+                  aria-pressed={selected === index}
+                >
+                  <span className="draft-swatch" aria-hidden="true">
+                    <span className="draft-mini">
+                      <b>
+                        {["", "Advice", "Demand", "File note", "Submissions", "Affidavit"][index] ??
+                          name.split(" ")[0]}
+                      </b>
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
                   </span>
-                </span>
-                <span>
-                  {name}
-                  {selected === index ? <Check size={15} /> : <ArrowRight size={15} />}
-                </span>
-              </button>
-              <button
-                className="see-template"
-                aria-expanded={preview === index}
-                aria-label={"Preview " + name}
-                onClick={(event) => {
-                  trigger.current = event.currentTarget;
-                  setPreview(preview === index ? undefined : index);
-                }}
-              >
-                <BookOpen size={14} />
-                Preview
-              </button>
-            </div>
-          ),
-        )}
+                  <span>
+                    {name}
+                    {selected === index ? <Check size={15} /> : <ArrowRight size={15} />}
+                  </span>
+                </button>
+                <button
+                  className="see-template"
+                  aria-expanded={preview === index}
+                  aria-label={"Preview " + name}
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    setPreview(preview === index ? undefined : index);
+                  }}
+                >
+                  <BookOpen size={14} />
+                  Preview
+                </button>
+              </div>
+            ),
+          )}
       </div>
       {item && preview !== undefined && (
         <section

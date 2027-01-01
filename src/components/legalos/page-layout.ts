@@ -1,3 +1,4 @@
+import { FindHighlights } from "./draft-find";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { Extension, Node, type Editor } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
@@ -9,6 +10,19 @@ const Layout = Extension.create({
   name: "pageSettings",
   addGlobalAttributes() {
     return [
+      {
+        types: ["textStyle"],
+        attributes: {
+          tracking: {
+            default: null,
+            parseHTML: () => null,
+            renderHTML: (attrs) =>
+              attrs["tracking"]
+                ? { style: "letter-spacing:" + Number(attrs["tracking"]) / 20 + "pt" }
+                : {},
+          },
+        },
+      },
       {
         types: ["doc"],
         attributes: {
@@ -31,6 +45,7 @@ const Break = Node.create({
 });
 export const pageExtensions = [
   Layout,
+  FindHighlights,
   Break,
   TableKit.configure({ table: { resizable: false } }),
   Image.extend({ parseHTML: () => [], addInputRules: () => [] }).configure({ allowBase64: true }),
