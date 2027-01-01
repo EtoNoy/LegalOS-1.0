@@ -391,16 +391,25 @@ export default function FirmAssistant({
             ))}
           </select>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            clear();
-            input.current?.focus();
-          }}
-        >
-          <SquarePen size={15} />
-          New chat
-        </button>
+        {(!welcome || question.trim()) && (
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                question.trim() &&
+                !window.confirm("Discard your unsent question and start a new chat?")
+              ) {
+                input.current?.focus();
+                return;
+              }
+              clear();
+              input.current?.focus();
+            }}
+          >
+            <SquarePen size={15} />
+            New chat
+          </button>
+        )}
       </div>
       <div ref={log} role="log" aria-label="Firm conversation" className="ask-log space-y-5">
         {welcome && (

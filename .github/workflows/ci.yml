@@ -121,7 +121,8 @@ jobs:
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY/git"
-          if [[ "$(gh api "$repo/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+          latest=$(gh api "$repo/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
             echo "A newer main revision is being checked."
             exit 0
           fi

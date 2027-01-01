@@ -1,11 +1,11 @@
-# Connect this repository through the Render GitHub App so CI results are visible.
+# GitHub Actions advances staging only after both main checks succeed.
 services:
   - type: web
     name: legalos-staging
     runtime: node
     plan: free
-    branch: main
-    autoDeployTrigger: checksPass
+    branch: staging
+    autoDeployTrigger: commit
     buildCommand: bun install --frozen-lockfile && node scripts/staging/build.mjs
     startCommand: node scripts/staging/start.mjs
     healthCheckPath: /__staging/health

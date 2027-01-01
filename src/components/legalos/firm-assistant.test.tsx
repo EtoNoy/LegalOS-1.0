@@ -317,3 +317,21 @@ it("keeps the full page quiet and lets users include document text", () => {
   fireEvent.change(scope, { target: { value: "documents" } });
   expect(scope).toHaveValue("documents");
 });
+
+it("keeps an unsent question when the user cancels a new chat", () => {
+  setup(true, true);
+  const box = screen.getByLabelText("Ask LegalOS");
+  expect(screen.queryByText("New chat")).toBeNull();
+  fireEvent.change(box, { target: { value: "Review the lease" } });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    fireEvent.click(screen.getByText("New chat"));
+    expect(box).toHaveValue("Review the lease");
+    expect(box).toHaveFocus();
+    fireEvent.click(screen.getByText("New chat"));
+    expect(box).toHaveValue("");
+    expect(screen.queryByText("New chat")).toBeNull();
+  } finally {
+    confirm.mockRestore();
+  }
+});
