@@ -22,6 +22,8 @@ import {
   getMatterCreationClients,
   updateCrmClient,
   updateCrmEnquiry,
+  assignCrmEnquiry,
+  markCrmEnquiryContacted,
   getEnquiryAuditHistory,
   getCrmEnquiryNotes,
   getCrmEnquiryFollowUps,
@@ -43,7 +45,7 @@ type ClientRecord = {
 };
 type EnquiryRecord = {
   id: string; client_id: string | null; name: string; email: string | null; phone: string | null;
-  practice_area: string | null; message: string | null; status: string; created_at: string;
+  practice_area: string | null; message: string | null; status: string; created_at: string; updated_at: string;
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
   pipeline_id: string; pipeline_stage_id: string; assigned_to: string | null;
@@ -219,8 +221,8 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
 }
 
 export function CrmWorkspace() {
-  const { firm } = useFirm();
-  return <FirmCrmWorkspace key={firm?.id ?? 'no-firm'}/>;
+  const { firm, userId } = useFirm();
+  return <FirmCrmWorkspace key={JSON.stringify([firm?.id, userId])}/>;
 }
 
 function FirmCrmWorkspace() {
@@ -237,6 +239,8 @@ function FirmCrmWorkspace() {
   const updateClient = useServerFn(updateCrmClient);
   const createEnquiry = useServerFn(createCrmEnquiry);
   const updateEnquiry = useServerFn(updateCrmEnquiry);
+  const assignEnquiry = useServerFn(assignCrmEnquiry);
+  const markEnquiryContacted = useServerFn(markCrmEnquiryContacted);
   const loadEnquiryHistory = useServerFn(getEnquiryAuditHistory);
   const loadEnquiryNotes = useServerFn(getCrmEnquiryNotes);
   const loadEnquiryFollowUps = useServerFn(getCrmEnquiryFollowUps);
@@ -470,41 +474,17 @@ function FirmCrmWorkspace() {
     }
     toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} loaded records.`);
   };
-  const changeEnquiryStatus = useMutation({
-    mutationFn: ({ row, status }: { row: EnquiryRecord; status: string }) => {
-      if (!canManuallySetEnquiryStatus(row.status, status)) {
-        throw new Error('An enquiry cannot be marked converted until it is linked to a client record. Use the Convert action instead.');
-      }
-      return updateEnquiry({ data: {
-        firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
-        practice_area: row.practice_area ?? '', message: row.message ?? '',
-        lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '', urgency: row.urgency || 'normal', conflict_check_status: row.conflict_check_status || 'not_started', consultation_at: row.consultation_at ?? '',
-        status: status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
-      } });
-    },
-    onSuccess: async () => {
-      await refresh();
-      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
-      toast.success('Enquiry status updated.');
-    },
-    onError: error => toast.error(error.message),
-  });
   const changeEnquiryOwnerMutation = useMutation({
-    mutationFn: ({ row, assignedTo }: { row: EnquiryRecord; assignedTo: string }) => updateEnquiry({ data: {
-      firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
-      practice_area: row.practice_area ?? '', message: row.message ?? '',
-      lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '',
-      urgency: (row.urgency || 'normal') as 'low' | 'normal' | 'high' | 'urgent',
-      conflict_check_status: (row.conflict_check_status || 'not_started') as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict',
-      consultation_at: row.consultation_at ?? '', status: row.status as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
-      assigned_to: assignedTo,
-    } }),
-    onSuccess: async () => { await refresh(); toast.success('Enquiry owner updated.'); },
+    mutationFn: ({ row, assignedTo }: { row: EnquiryRecord; assignedTo: string }) =>
+      assignEnquiry({ data: { firmId, enquiryId: row.id, assignedTo, expectedUpdatedAt: row.updated_at } }),
+    onSuccess: () => toast.success('Enquiry owner updated.'),
+    onSettled: refresh,
     onError: error => toast.error(error.message),
   });
   const moveStageMutation = useMutation({
-    mutationFn: ({ row, stageId }: { row: EnquiryRecord; stageId: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId } }),
-    onSuccess: async () => { await refresh(); toast.success('Enquiry moved to the selected stage.'); },
+    mutationFn: ({ row, stageId }: { row: EnquiryRecord; stageId: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId, expectedUpdatedAt: row.updated_at } }),
+    onSuccess: () => toast.success('Enquiry moved to the selected stage.'),
+    onSettled: refresh,
     onError: error => toast.error(error.message),
   });
   const clientMutation = useMutation({
@@ -516,15 +496,12 @@ function FirmCrmWorkspace() {
     onError: (error) => toast.error(error.message),
   });
   const markContactedMutation = useMutation({
-    mutationFn: (row: EnquiryRecord) => updateEnquiry({ data: {
-      firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
-      practice_area: row.practice_area ?? '', message: row.message ?? '', lead_source: row.lead_source || 'other', referral_details: row.referral_details ?? '', urgency: row.urgency || 'normal', conflict_check_status: row.conflict_check_status || 'not_started', consultation_at: row.consultation_at ?? '', status: 'contacted',
-    } }),
+    mutationFn: (row: EnquiryRecord) => markEnquiryContacted({ data: { firmId, enquiryId: row.id, expectedUpdatedAt: row.updated_at } }),
     onSuccess: async () => {
-      await refresh();
       await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
       toast.success('Enquiry marked as contacted.');
     },
+    onSettled: refresh,
     onError: error => toast.error(error.message),
   });
   const followUpMutation = useMutation({
@@ -545,10 +522,10 @@ function FirmCrmWorkspace() {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
       const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: deadlineInstant(enquiryConsultationAt, zone, enquiryEditor?.consultation_at), assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
-      return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id } }) : createEnquiry({ data: fields });
+      return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id, expectedUpdatedAt: enquiryEditor.updated_at } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
-    onError: (error) => toast.error(error.message),
+    onError: async (error) => { toast.error(error.message); await refresh(); },
   });
 
   const convertMutation = useMutation({
@@ -706,7 +683,7 @@ function FirmCrmWorkspace() {
             <td data-label="Conflict"><span className={['conflict','potential_conflict'].includes(row.conflict_check_status) ? 'text-destructive font-medium' : ''}>{titleCase(row.conflict_check_status)}</span></td>
             <td data-label="Received">{dateLabel(row.created_at)}</td>
             <td><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => openEnquiry(row)}>Open</Button><Button size="sm" variant="ghost" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Task</Button>{row.client_id ? <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(row.client_id)}>Client</Button> : !['converted','declined'].includes(row.status) && <Button size="sm" variant="ghost" onClick={() => openConvert(row)}>Convert</Button>}</div>
-              <label className="sr-only" htmlFor={'move-enquiry-' + row.id}>Move {row.name}</label><select id={'move-enquiry-' + row.id} aria-label={'Move ' + row.name + ' to another stage'} className="select-field mt-1 w-full" value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select>
+              <label className="sr-only" htmlFor={'move-enquiry-' + row.id}>Move {row.name}</label><select id={'move-enquiry-' + row.id} aria-label={'Move ' + row.name + ' to another stage'} className="select-field mt-1 w-full" value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id} disabled={stage.id !== row.pipeline_stage_id && (row.status === 'converted' ? stage.stage_type !== 'won' : stage.stage_type === 'won')}>{stage.name}</option>)}</select>
             </td>
           </tr>)}
         </tbody></table></div>
@@ -732,7 +709,7 @@ function FirmCrmWorkspace() {
                     <option value="">Unassigned</option>
                     {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
                   </select></label>
-                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
+                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id} disabled={option.id !== row.pipeline_stage_id && (row.status === 'converted' ? option.stage_type !== 'won' : option.stage_type === 'won')}>{option.name}</option>)}</select></label>
                   </details>
                   <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}

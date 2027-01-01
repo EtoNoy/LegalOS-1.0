@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getCrmClientRegister, getCrmEnquiryRegister, getMatterCreationClients } from './crm.functions';
+import { getCrmClientRegister, getCrmEnquiryRegister, getMatterCreationClients, getCrmClientDocumentRegister, assignCrmEnquiry, markCrmEnquiryContacted } from './crm.functions';
 import { crmRegisterSearchFilter, getCrmFollowUpLabel } from './crm-utils';
 
 vi.mock('@tanstack/react-start', () => ({
@@ -21,6 +21,7 @@ const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 function fixture(member = true) {
   const query = {
+    update: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: userId }, error: null }),
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
     filter: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(), gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
@@ -50,7 +51,7 @@ describe('CRM registers', () => {
   it('filters overdue enquiries using incomplete same-firm tasks rather than receipt age', async () => {
     const f = fixture();
     await getCrmEnquiryRegister({ data: { firmId, pipelineId, stageId, view: 'follow_up', owner: 'mine', urgency: 'urgent', source: 'referral', conflict: 'clear', offset: 100, limit: 100 }, context: f.context } as never);
-    expect(f.query.select.mock.calls[0][0]).toContain('tasks!tasks_enquiry_id_firm_id_fkey!inner');
+    expect(f.query.select.mock.calls[0]?.[0]).toContain('tasks!tasks_enquiry_id_firm_id_fkey!inner');
     expect(f.query.eq.mock.calls).toEqual(expect.arrayContaining([
       ['firm_id', firmId], ['pipeline_id', pipelineId], ['pipeline_stage_id', stageId],
       ['assigned_to', userId], ['next_follow_up.completed', false], ['urgency', 'urgent'], ['lead_source', 'referral'], ['conflict_check_status', 'clear'],
@@ -65,7 +66,7 @@ describe('CRM registers', () => {
   it('keeps enquiries without tasks in the ordinary register and filters future consultations explicitly', async () => {
     const f = fixture();
     await getCrmEnquiryRegister({ data: { firmId, pipelineId, view: 'consultations', owner: 'unassigned', practiceArea: 'Wills & Estates', sort: 'consultation' }, context: f.context } as never);
-    expect(f.query.select.mock.calls[0][0]).not.toContain('!inner');
+    expect(f.query.select.mock.calls[0]?.[0]).not.toContain('!inner');
     expect(f.query.is).toHaveBeenCalledWith('assigned_to', null);
     expect(f.query.filter).toHaveBeenCalledWith('practice_area', 'imatch', '***=Wills & Estates');
     expect(f.query.gte).toHaveBeenCalledWith('consultation_at', expect.any(String));
@@ -110,5 +111,49 @@ describe('CRM display and literal search', () => {
     expect(getCrmFollowUpLabel({ due_at: '2026-12-31T00:00:00Z' }, now, 'Australia/Sydney')).toMatchObject({ due: true });
     expect(getCrmFollowUpLabel({ due_at: '2027-01-01T00:00:00Z' }, now, 'Australia/Sydney')).toMatchObject({ due: false });
     expect(getCrmFollowUpLabel({ due_at: 'invalid' }, now, 'Australia/Sydney')).toEqual({ due: false, label: 'Follow-up date unavailable' });
+  });
+});
+
+describe('Client-linked documents and targeted enquiry actions', () => {
+  const clientId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const documentId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const updatedAt = '2026-12-31T00:00:00+00:00';
+  const directDocument = { id: documentId, name: 'Synthetic letter', category: null, status: 'final', created_at: updatedAt, client_id: clientId, matter_id: null, matter_client_id: null, matter_exists: false };
+
+  it('uses the existing secure client-filtered document register and keeps direct client files', async () => {
+    const f = fixture();
+    f.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: { total: 1, records: [directDocument], nextCursor: null }, error: null });
+    const result = await getCrmClientDocumentRegister({ data: { firmId, clientId, search: 'letter' }, context: f.context } as never);
+    expect(f.query.eq).toHaveBeenCalledWith('firm_id', firmId);
+    expect(f.query.eq).toHaveBeenCalledWith('id', clientId);
+    expect(f.rpc).toHaveBeenLastCalledWith('document_register_page', expect.objectContaining({
+      _firm_id: firmId, _limit: 50, _search: 'letter',
+      _filters: expect.objectContaining({ clientId, filingScope: 'all', categoryGroup: 'All documents' }),
+    }));
+    expect(result.records).toEqual([directDocument]);
+  });
+
+  it('fails closed rather than showing a document returned for another client', async () => {
+    const f = fixture();
+    f.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: { total: 1, records: [{ ...directDocument, client_id: userId }], nextCursor: null }, error: null });
+    await expect(getCrmClientDocumentRegister({ data: { firmId, clientId }, context: f.context } as never)).rejects.toThrow('outside the selected client');
+  });
+
+  it('updates only assignment and compares the row version rather than overwriting intake details', async () => {
+    const f = fixture();
+    await assignCrmEnquiry({ data: { firmId, enquiryId: clientId, assignedTo: userId, expectedUpdatedAt: updatedAt }, context: f.context } as never);
+    expect(f.query.update).toHaveBeenCalledExactlyOnceWith({ assigned_to: userId });
+    expect(f.query.eq).toHaveBeenCalledWith('updated_at', updatedAt);
+    expect(f.query.eq).toHaveBeenCalledWith('status', 'active');
+  });
+
+  it('marks only a still-new unlinked enquiry contacted and rejects a stale row', async () => {
+    const f = fixture();
+    f.query.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await expect(markCrmEnquiryContacted({ data: { firmId, enquiryId: clientId, expectedUpdatedAt: updatedAt }, context: f.context } as never)).rejects.toThrow('changed or is no longer new');
+    expect(f.query.update).toHaveBeenCalledExactlyOnceWith({ status: 'contacted' });
+    expect(f.query.eq).toHaveBeenCalledWith('status', 'new');
+    expect(f.query.is).toHaveBeenCalledWith('client_id', null);
+    expect(f.query.eq).toHaveBeenCalledWith('updated_at', updatedAt);
   });
 });

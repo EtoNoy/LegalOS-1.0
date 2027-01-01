@@ -4,7 +4,7 @@ import { useScheduleZone } from './schedule-zone';
 import { ClientFees } from './client-fees';
 import { deadlineInstant } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, CalendarClock, CheckCircle2, Download, FileText, Mail, MessageSquare, Pencil, Phone, Plus, Search, Users } from 'lucide-react';
@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
-import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, filterClientActivities, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
@@ -21,7 +21,6 @@ import { buildCrmCsv, filterClientActivities, parseLocalDateValue, type ClientAc
 type Props = { clientId: string; onBack: () => void; onEdit: (client: Awaited<ReturnType<typeof getClientProfile>>['client']) => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
-type ClientDocument = { id: string; matter_id: string | null; name: string; category: string | null; status: string; created_at: string };
 type FollowUp = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean };
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
@@ -34,11 +33,15 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const queryClient = useQueryClient();
   const getProfile = useServerFn(getClientProfile);
   const getActivityPage = useServerFn(getClientActivityPage);
+  const getClientDocuments = useServerFn(getCrmClientDocumentRegister);
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
   const [activeTab, setActiveTab] = useState<'overview' | 'matters' | 'documents' | 'activity' | 'followups'>('overview');
   const [activityOpen, setActivityOpen] = useState(false);
+  const [documentSearch, setDocumentSearch] = useState('');
+  const [documentLookup, setDocumentLookup] = useState('');
+  useEffect(() => { const timeout = window.setTimeout(() => setDocumentLookup(documentSearch.trim()), 300); return () => window.clearTimeout(timeout); }, [documentSearch]);
   const [activityType, setActivityType] = useState('internal_note');
   const [activityDirection, setActivityDirection] = useState('outbound');
   const [activitySubject, setActivitySubject] = useState('');
@@ -64,6 +67,16 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
     getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
     enabled: !!firmId && !!clientId && activeTab === 'activity',
   });
+  const documentQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'client-documents', clientId, documentLookup],
+    initialPageParam: undefined as { createdAt: string; id: string } | undefined,
+    queryFn: ({ pageParam }) => getClientDocuments({ data: { firmId, clientId, search: documentLookup, before: pageParam } }),
+    getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
+    enabled: !!firmId && !!clientId && activeTab === 'documents',
+  });
+  const documents = documentQuery.data?.pages.flatMap(page => page.records) ?? [];
+  const documentTotal = documentQuery.data?.pages[0]?.total ?? 0;
+  const documentSearchPending = documentSearch.trim() !== documentLookup;
   const data = profile.data;
   const matters = (data?.matters ?? []) as Matter[];
   const activities = (data?.communications ?? []) as Activity[];
@@ -71,7 +84,6 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
   const visibleActivities = filterClientActivities(activityRecords, activitySearch, activityFilter);
   const activityTotal = activityPagesQuery.data?.pages[0]?.total ?? data?.communicationCount ?? activities.length;
   const followUps = (data?.tasks ?? []) as FollowUp[];
-  const documents = (data?.documents ?? []) as ClientDocument[];
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
@@ -139,33 +151,33 @@ export function ClientProfile({ clientId, onBack, onEdit }: Props) {
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        {(data.matterCount > matters.length || data.taskCount > followUps.length || data.documentCount > documents.length) &&
-          <p className="notice-band" role="status">Document and follow-up lists and counts cover loaded records only. Open a matter in Matters &amp; work to browse its full task and document lists.</p>}
+        {(data.matterCount > matters.length || data.taskCount > followUps.length) &&
+          <p className="notice-band" role="status">Follow-up lists and counts cover loaded matters and tasks only. Open a matter in Matters &amp; work to browse its full task list.</p>}
         <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{activityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div><ClientFees clientId={clientId}/></section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
-        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? ` (${documents.length})` : tab.id === 'activity' ? ` (${activities.length})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
+        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? '' : tab.id === 'activity' ? ` (${activityTotal})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
       </div>
 
       {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/>}
 
       {activeTab === 'documents' && <section className="profile-section client-documents-section">
-        <div className="section-heading"><div><h2>Client documents</h2><p>{documents.length} {documents.length === 1 ? 'record' : 'records'}</p></div></div>
-        {documents.length ? <div className="client-document-list">{[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map(document => {
+        <div className="section-heading"><div><h2>Client documents</h2><p>{documentSearchPending || documentQuery.isPending ? 'Loading linked documents…' : `${documentTotal} matching ${documentTotal === 1 ? 'record' : 'records'}`}</p></div></div>
+        <div className="filter-bar"><div className="directory-search"><Search size={14}/><input className="field" aria-label="Search client documents" maxLength={100} placeholder="Search documents, categories or matter references…" value={documentSearch} onChange={event => setDocumentSearch(event.target.value)}/></div>{documentSearch && <Button size="sm" variant="ghost" onClick={() => setDocumentSearch('')}>Clear search</Button>}</div>
+        {documentSearchPending || documentQuery.isPending ? <p role="status" className="muted-copy">Loading documents…</p> : documentQuery.isError ? <div className="notice-band" role="alert">{documentQuery.error.message}<Button size="sm" variant="outline" onClick={() => documentQuery.refetch()}>Retry</Button></div> : documents.length ? <div className="client-document-list">{documents.map(document => {
           const matter = matters.find(item => item.id === document.matter_id);
           return <article className="client-document-item" key={document.id}>
             <div className="client-document-icon"><FileText size={17}/></div>
-            <div className="client-document-main"><strong>{document.name}</strong><span>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : 'General client record'}</span></div>
+            <div className="client-document-main"><button type="button" className="text-link text-left font-semibold" onClick={() => openRecord({ id: document.id, title: document.name, kind: 'Document', destination: 'documents' })}>{document.name}</button><span>{matter ? (matter.reference ? matter.reference + ' · ' : '') + matter.title : document.matter_id ? 'Linked matter' : 'Filed directly to client'}</span></div>
             <span className="client-document-category">{document.category || 'Uncategorised'}</span>
             <span className="status status-neutral">{document.status.replaceAll('_', ' ')}</span>
             <time>{new Date(document.created_at).toLocaleDateString('en-AU')}</time>
           </article>;
-        })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>No client documents yet</h2><p>No document records linked to this client.</p></div>}
-        <p className="sample-note">Records only. File storage is not connected.</p>
+        })}</div> : <div className="empty-state compact"><FileText size={22}/><h2>{documentSearch ? 'No matching documents' : 'No client documents yet'}</h2><p>{documentSearch ? 'Try a different search.' : 'Documents filed directly to this client or to their accessible matters appear here.'}</p></div>}
+        {!documentQuery.isPending && !documentQuery.isError && !documentSearchPending && documentTotal > 0 && <div className="live-records-pagination" aria-live="polite"><span>{documents.length} of {documentTotal} documents loaded</span>{documentQuery.hasNextPage && <Button size="sm" variant="outline" disabled={documentQuery.isFetchingNextPage} onClick={() => documentQuery.fetchNextPage()}>{documentQuery.isFetchingNextPage ? 'Loading…' : 'Load more documents'}</Button>}</div>}
+        <p className="muted-copy">Select a document to open it in Document Centre using the firm's existing file access controls.</p>
       </section>}
-
-
 
       <div className="profile-columns client-profile-single-column">
         {activeTab === 'activity' && <section className="profile-section">

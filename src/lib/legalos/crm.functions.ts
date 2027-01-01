@@ -131,7 +131,7 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     await requireActiveFirm(context, data.firmId);
     // The FK includes firm_id. The embedded task query uses the caller's task RLS,
     // never a service-role read. One earliest incomplete task per enquiry is enough.
-    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to';
+    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,updated_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to';
     const taskRelation = data.view === 'follow_up'
       ? 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey!inner(id,due_at)'
       : 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey(id,due_at)';
@@ -168,9 +168,46 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     fail(result.error);
     // The select is dynamic only to choose left versus inner embedding; its shape is identical.
     type Record = Pick<Database['public']['Tables']['enquiries']['Row'],
-      'id' | 'client_id' | 'name' | 'email' | 'phone' | 'practice_area' | 'message' | 'status' | 'created_at' |
+      'id' | 'client_id' | 'name' | 'email' | 'phone' | 'practice_area' | 'message' | 'status' | 'created_at' | 'updated_at' |
       'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to'> & { next_follow_up: { id: string; due_at: string | null }[] };
     return { records: (result.data ?? []) as unknown as Record[], total: result.count ?? 0, offset: data.offset };
+  });
+
+/** The client Documents tab uses the same RLS-protected, keyset-paginated register as Document Centre.
+ * Do not fall back to a firm-wide search if the client-filtered RPC is unavailable. */
+export const getCrmClientDocumentRegister = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({
+    clientId: z.uuid(),
+    search: z.string().trim().max(100).default(''),
+    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    const client = await context.supabase.from('clients').select('id')
+      .eq('firm_id', data.firmId).eq('id', data.clientId).maybeSingle();
+    fail(client.error);
+    if (!client.data) throw new Error('Client not found in this firm.');
+    const result = await context.supabase.rpc('document_register_page', {
+      _firm_id: data.firmId, _search: data.search, _limit: 50,
+      ...(data.before ? { _before_created_at: data.before.createdAt, _before_id: data.before.id } : {}),
+      _filters: { clientId: data.clientId, quickView: 'all', filingScope: 'all', folderId: '', matterId: '', status: 'all', category: 'all', categoryGroup: 'All documents', days: 'all' },
+    });
+    fail(result.error);
+    const payload = z.object({
+      total: z.number().int().nonnegative(),
+      records: z.array(z.object({
+        id: z.uuid(), name: z.string(), category: z.string().nullable(), status: z.string(),
+        created_at: z.string(), client_id: z.uuid().nullable(), matter_id: z.uuid().nullable(),
+        matter_client_id: z.uuid().nullable(), matter_exists: z.boolean(),
+      })),
+      nextCursor: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).nullable(),
+    }).parse(result.data);
+    if (payload.records.some(record => (record.client_id ?? record.matter_client_id) !== data.clientId)) {
+      throw new Error('The document register returned a record outside the selected client.');
+    }
+    return payload;
   });
 
 export const createCrmClient = createServerFn({ method: 'POST' })
@@ -260,14 +297,19 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
 
 export const updateCrmEnquiry = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator((input) => firmIdSchema.extend({ id: z.uuid(), ...enquiryFields }).parse(input))
+  .validator((input) => firmIdSchema.extend({ id: z.uuid(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(), ...enquiryFields }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    if (data.status === 'converted') {
-      const current = await context.supabase.from('enquiries').select('id,status').eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
-      fail(current.error);
-      if (!current.data) throw new Error('Enquiry not found in this firm.');
-      if (current.data.status !== 'converted') throw new Error('Use the Convert action to create or link a client before marking an enquiry converted.');
+    const current = await context.supabase.from('enquiries').select('id,status,client_id,updated_at,pipeline_stage_id')
+      .eq('id', data.id).eq('firm_id', data.firmId).maybeSingle();
+    fail(current.error);
+    if (!current.data) throw new Error('Enquiry not found in this firm.');
+    if (data.expectedUpdatedAt && data.expectedUpdatedAt !== current.data.updated_at) {
+      throw new Error('This enquiry changed since you opened it. Close and reopen it before saving.');
+    }
+    if (data.status === 'converted' && current.data.status !== 'converted') throw new Error('Use the Convert action to create or link a client before marking an enquiry converted.');
+    if ((current.data.status === 'converted' || current.data.client_id) && data.status !== 'converted') {
+      throw new Error('A converted enquiry must retain its client relationship and successful outcome.');
     }
     const updateValues: Database['public']['Tables']['enquiries']['Update'] = {
       name: data.name,
@@ -294,22 +336,60 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
     }
     if (data.pipeline_id || data.pipeline_stage_id) {
       if (!data.pipeline_id || !data.pipeline_stage_id) throw new Error('Choose both a pipeline and a stage.');
-      const stage = await context.supabase.from('crm_pipeline_stages').select('id')
+      const stage = await context.supabase.from('crm_pipeline_stages').select('id,stage_type')
         .eq('id', data.pipeline_stage_id).eq('pipeline_id', data.pipeline_id).eq('firm_id', data.firmId).maybeSingle();
       fail(stage.error);
       if (!stage.data) throw new Error('That stage does not belong to the selected firm pipeline.');
+      if (stage.data.stage_type === 'won' && data.status !== 'converted') throw new Error('Convert the enquiry before moving it to a successful outcome stage.');
+      if ((current.data.client_id || current.data.status === 'converted') && data.pipeline_stage_id !== current.data.pipeline_stage_id && stage.data.stage_type !== 'won') throw new Error('Converted enquiries must remain in a successful outcome stage.');
       updateValues.pipeline_id = data.pipeline_id;
       updateValues.pipeline_stage_id = data.pipeline_stage_id;
     }
     const result = await context.supabase.from('enquiries').update(updateValues)
-      .eq('id', data.id).eq('firm_id', data.firmId)
+      .eq('id', data.id).eq('firm_id', data.firmId).eq('updated_at', current.data.updated_at)
       .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').maybeSingle();
     fail(result.error);
-    if (!result.data) throw new Error('Enquiry not found or you do not have permission to update it.');
+    if (!result.data) throw new Error('The enquiry changed or access was lost. Reopen it before saving.');
     return result.data;
   });
 
 
+
+// Targeted mutations avoid resending stale contact details, notes or conflict outcomes.
+export const assignCrmEnquiry = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({
+    enquiryId: z.uuid(), assignedTo: z.union([z.uuid(), z.literal('')]),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    if (data.assignedTo) {
+      const member = await context.supabase.from('firm_memberships').select('user_id')
+        .eq('firm_id', data.firmId).eq('user_id', data.assignedTo).eq('status', 'active').maybeSingle();
+      fail(member.error);
+      if (!member.data) throw new Error('Choose an active member of this firm.');
+    }
+    const result = await context.supabase.from('enquiries').update({ assigned_to: data.assignedTo || null })
+      .eq('firm_id', data.firmId).eq('id', data.enquiryId).eq('updated_at', data.expectedUpdatedAt)
+      .select('id').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('The enquiry changed or access was lost. Refresh and try again.');
+    return result.data;
+  });
+
+export const markCrmEnquiryContacted = createServerFn({ method: 'POST' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), expectedUpdatedAt: z.iso.datetime({ offset: true }) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await requireActiveFirm(context, data.firmId);
+    const result = await context.supabase.from('enquiries').update({ status: 'contacted' })
+      .eq('firm_id', data.firmId).eq('id', data.enquiryId).eq('status', 'new').is('client_id', null).eq('updated_at', data.expectedUpdatedAt)
+      .select('id').maybeSingle();
+    fail(result.error);
+    if (!result.data) throw new Error('The enquiry changed or is no longer new. Refresh and try again.');
+    return result.data;
+  });
 
 export const getMatterCreationClients = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
@@ -1251,11 +1331,11 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
 
 export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const [enquiry, stage] = await Promise.all([
-      context.supabase.from('enquiries').select('id,status,pipeline_id').eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle(),
+      context.supabase.from('enquiries').select('id,status,pipeline_id,client_id,updated_at').eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle(),
       context.supabase.from('crm_pipeline_stages').select('id,stage_type,name').eq('id', data.stageId).eq('pipeline_id', data.pipelineId).eq('firm_id', data.firmId).maybeSingle(),
     ]);
     fail(enquiry.error); fail(stage.error);
@@ -1265,8 +1345,14 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
     if (stage.data.stage_type === 'won' && enquiry.data.status !== 'converted') {
       throw new Error('Convert the enquiry into a client before moving it to a successful outcome stage.');
     }
+    if (data.expectedUpdatedAt && data.expectedUpdatedAt !== enquiry.data.updated_at) {
+      throw new Error('The enquiry changed. Refresh and try again.');
+    }
+    if ((enquiry.data.status === 'converted' || enquiry.data.client_id) && stage.data.stage_type !== 'won') {
+      throw new Error('Converted enquiries must remain in a successful outcome stage.');
+    }
     const stageName = stage.data.name.toLowerCase();
-    const nextStatus = stage.data.stage_type === 'lost'
+    const nextStatus = stage.data.stage_type === 'won' ? 'converted' : stage.data.stage_type === 'lost'
       ? 'declined'
       : stageName.includes('consult')
         ? 'consultation_booked'
@@ -1279,9 +1365,10 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
       pipeline_stage_id: data.stageId,
       status: nextStatus,
       updated_at: new Date().toISOString(),
-    }).eq('id', data.enquiryId).eq('firm_id', data.firmId)
-      .select('id,pipeline_id,pipeline_stage_id,status').single();
+    }).eq('id', data.enquiryId).eq('firm_id', data.firmId).eq('updated_at', enquiry.data.updated_at)
+      .select('id,pipeline_id,pipeline_stage_id,status').maybeSingle();
     fail(update.error);
+    if (!update.data) throw new Error('The enquiry changed or access was lost. Refresh and try again.');
     return update.data;
   });
 
