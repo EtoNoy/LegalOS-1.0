@@ -245,3 +245,26 @@ export function pipelineMatchesPracticeArea(
   const key = normalizePracticeAreaKey(practiceArea);
   return !!key && configuredAreas.some(area => normalizePracticeAreaKey(area) === key);
 }
+
+
+/** Quick views in the persisted CRM register. "Follow-ups due" uses real incomplete tasks. */
+export type CrmRegisterView = 'all' | 'open' | 'follow_up' | 'stale' | 'consultations' | 'closed';
+
+/** The server returns at most one earliest incomplete task; a task without a due date is not overdue. */
+export function getCrmFollowUpLabel(task: { due_at: string | null } | undefined, now: number, zone: string): { due: boolean; label: string } {
+  if (!task) return { due: false, label: 'No open follow-up' };
+  if (!task.due_at) return { due: false, label: 'Follow-up without due date' };
+  const date = new Date(task.due_at);
+  if (!Number.isFinite(date.getTime())) return { due: false, label: 'Follow-up date unavailable' };
+  const due = date.getTime() <= now;
+  const label = date.toLocaleString('en-AU', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
+  return { due, label: (due ? 'Due: ' : 'Next: ') + label };
+}
+
+/** PostgreSQL literal regex matching avoids treating names such as O'Connor or 50% as syntax. */
+export function crmRegisterSearchFilter(columns: readonly string[], value: string): string | null {
+  const term = value.trim();
+  if (!term) return null;
+  const literal = JSON.stringify('***=' + term);
+  return columns.map(column => column + '.imatch.' + literal).join(',');
+}

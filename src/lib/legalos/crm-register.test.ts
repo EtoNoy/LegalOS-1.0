@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from 'vitest';
+import { getCrmClientRegister, getCrmEnquiryRegister, getMatterCreationClients } from './crm.functions';
+import { crmRegisterSearchFilter, getCrmFollowUpLabel } from './crm-utils';
+
+vi.mock('@tanstack/react-start', () => ({
+  createServerFn: () => ({
+    middleware() { return this; },
+    validator(parse: (data: unknown) => unknown) {
+      return { handler: (handler: (args: unknown) => unknown) => (args: { data: unknown }) => handler({ ...args, data: parse(args.data) }) };
+    },
+  }),
+}));
+vi.mock('@tanstack/react-start/server', () => ({ setResponseHeader: vi.fn() }));
+vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth: {} }));
+vi.mock('@/lib/legalos/auth-attachment', () => ({ attachFirmSession: {} }));
+
+const firmId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const pipelineId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const stageId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+function fixture(member = true) {
+  const query = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
+    filter: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
+    is: vi.fn().mockReturnThis(), gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue({ data: [{ id: 'synthetic' }], count: 205, error: null }),
+  };
+  const from = vi.fn(() => query);
+  const rpc = vi.fn().mockResolvedValue({ data: member, error: null });
+  const context = { userId, supabase: { from, rpc } };
+  return { query, from, rpc, context };
+}
+
+describe('CRM registers', () => {
+  it('filters and sorts the full client register before requesting a bounded page', async () => {
+    const f = fixture();
+    const result = await getCrmClientRegister({ data: { firmId, offset: 100, limit: 100, search: "O'Connor", status: 'active', clientType: 'business', sort: 'name_asc' }, context: f.context } as never);
+    expect(f.rpc).toHaveBeenCalledWith('is_firm_member', { _firm: firmId });
+    expect(f.from).toHaveBeenCalledWith('clients');
+    expect(f.query.eq.mock.calls).toEqual([['firm_id', firmId], ['status', 'active'], ['client_type', 'business']]);
+    expect(f.query.or).toHaveBeenCalledWith(crmRegisterSearchFilter(['name', 'email', 'phone'], "O'Connor"));
+    expect(f.query.order).toHaveBeenCalledWith('name', { ascending: true });
+    expect(f.query.order).toHaveBeenCalledWith('id');
+    expect(f.query.range).toHaveBeenCalledWith(100, 199);
+    expect(result).toMatchObject({ total: 205, offset: 100 });
+  });
+
+  it('filters overdue enquiries using incomplete same-firm tasks rather than receipt age', async () => {
+    const f = fixture();
+    await getCrmEnquiryRegister({ data: { firmId, pipelineId, stageId, view: 'follow_up', owner: 'mine', urgency: 'urgent', source: 'referral', conflict: 'clear', offset: 100, limit: 100 }, context: f.context } as never);
+    expect(f.query.select.mock.calls[0][0]).toContain('tasks!tasks_enquiry_id_firm_id_fkey!inner');
+    expect(f.query.eq.mock.calls).toEqual(expect.arrayContaining([
+      ['firm_id', firmId], ['pipeline_id', pipelineId], ['pipeline_stage_id', stageId],
+      ['assigned_to', userId], ['next_follow_up.completed', false], ['urgency', 'urgent'], ['lead_source', 'referral'], ['conflict_check_status', 'clear'],
+    ]));
+    expect(f.query.not).toHaveBeenCalledWith('status', 'in', '(converted,declined)');
+    expect(f.query.lte).toHaveBeenCalledWith('next_follow_up.due_at', expect.any(String));
+    expect(f.query.lte).not.toHaveBeenCalledWith('created_at', expect.any(String));
+    expect(f.query.limit).toHaveBeenCalledWith(1, { referencedTable: 'next_follow_up' });
+    expect(f.query.range).toHaveBeenCalledWith(100, 199);
+  });
+
+  it('keeps enquiries without tasks in the ordinary register and filters future consultations explicitly', async () => {
+    const f = fixture();
+    await getCrmEnquiryRegister({ data: { firmId, pipelineId, view: 'consultations', owner: 'unassigned', practiceArea: 'Wills & Estates', sort: 'consultation' }, context: f.context } as never);
+    expect(f.query.select.mock.calls[0][0]).not.toContain('!inner');
+    expect(f.query.is).toHaveBeenCalledWith('assigned_to', null);
+    expect(f.query.filter).toHaveBeenCalledWith('practice_area', 'imatch', '***=Wills & Estates');
+    expect(f.query.gte).toHaveBeenCalledWith('consultation_at', expect.any(String));
+    expect(f.query.order).toHaveBeenCalledWith('consultation_at', { ascending: true, nullsFirst: false });
+  });
+
+  it('denies inactive membership before reading clients or enquiries', async () => {
+    const f = fixture(false);
+    await expect(getCrmClientRegister({ data: { firmId }, context: f.context } as never)).rejects.toThrow('no longer active');
+    await expect(getCrmEnquiryRegister({ data: { firmId, pipelineId }, context: f.context } as never)).rejects.toThrow('no longer active');
+    expect(f.from).not.toHaveBeenCalled();
+  });
+
+  it('validates invalid IDs, filters and page sizes', async () => {
+    const f = fixture();
+    expect(() => getCrmEnquiryRegister({ data: { firmId, pipelineId: 'invalid' }, context: f.context } as never)).toThrow();
+    expect(() => getCrmClientRegister({ data: { firmId, limit: 101 }, context: f.context } as never)).toThrow();
+    expect(() => getCrmClientRegister({ data: { firmId, status: 'invalid' }, context: f.context } as never)).toThrow();
+    expect(f.from).not.toHaveBeenCalled();
+  });
+
+  it('searches the entire client register when linking an enquiry, in stable pages', async () => {
+    const f = fixture();
+    await getMatterCreationClients({ data: { firmId, offset: 100, search: "O'Connor" }, context: f.context } as never);
+    expect(f.query.eq).toHaveBeenCalledWith('firm_id', firmId);
+    expect(f.query.or).toHaveBeenCalledWith(crmRegisterSearchFilter(['name', 'email', 'phone'], "O'Connor"));
+    expect(f.query.range).toHaveBeenCalledWith(100, 149);
+  });
+});
+
+describe('CRM display and literal search', () => {
+  it('preserves punctuation and quotes each literal search value', () => {
+    const term = 'O\'Connor, (50%) "test"';
+    expect(crmRegisterSearchFilter(['name', 'email'], term)).toBe(['name', 'email'].map(column => column + '.imatch.' + JSON.stringify('***=' + term)).join(','));
+    expect(crmRegisterSearchFilter(['name'], ' ')).toBeNull();
+    expect(crmRegisterSearchFilter(['name'], 'A')).toBe('name.imatch."***=A"');
+  });
+  it('distinguishes actual due, future and undated tasks', () => {
+    const now = Date.parse('2026-12-31T00:00:00Z');
+    expect(getCrmFollowUpLabel(undefined, now, 'Australia/Sydney')).toEqual({ due: false, label: 'No open follow-up' });
+    expect(getCrmFollowUpLabel({ due_at: null }, now, 'Australia/Sydney')).toEqual({ due: false, label: 'Follow-up without due date' });
+    expect(getCrmFollowUpLabel({ due_at: '2026-12-31T00:00:00Z' }, now, 'Australia/Sydney')).toMatchObject({ due: true });
+    expect(getCrmFollowUpLabel({ due_at: '2027-01-01T00:00:00Z' }, now, 'Australia/Sydney')).toMatchObject({ due: false });
+    expect(getCrmFollowUpLabel({ due_at: 'invalid' }, now, 'Australia/Sydney')).toEqual({ due: false, label: 'Follow-up date unavailable' });
+  });
+});

@@ -9,7 +9,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { attachFirmSession } from '@/lib/legalos/auth-attachment';
 import { loadFirmMemberDirectory } from '@/lib/legalos/member-directory';
-import { buildSearchOrFilter, nextMatterReference, normalizePracticeAreas, pipelineMatchesPracticeArea } from '@/lib/legalos/crm-utils';
+import { buildSearchOrFilter, crmRegisterSearchFilter, nextMatterReference, normalizePracticeAreas, pipelineMatchesPracticeArea } from '@/lib/legalos/crm-utils';
 
 const firmIdSchema = z.object({ firmId: z.uuid() });
 const optionalEmail = z.union([z.literal(''), z.email()]).optional();
@@ -76,6 +76,101 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
     fail(clients.error);
     fail(enquiries.error);
     return { clients: clients.data ?? [], enquiries: enquiries.data ?? [] };
+  });
+
+// Filter and order before pagination, so a firm is not limited to records loaded by the browser.
+const registerPageFields = {
+  offset: z.number().int().min(0).max(10000000).default(0),
+  limit: z.number().int().min(1).max(100).default(100),
+  search: z.string().trim().max(200).refine(value => !/[\p{Cc}]/u.test(value)).default(''),
+};
+const registerSort = z.enum(['recent', 'oldest', 'name_asc', 'name_desc']);
+
+export const getCrmClientRegister = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({
+    ...registerPageFields,
+    status: z.enum(['all', 'active', 'inactive']).default('all'),
+    clientType: z.enum(['all', 'individual', 'business']).default('all'),
+    sort: registerSort.default('recent'),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    let query = context.supabase.from('clients')
+      .select('id,name,email,phone,client_type,status,created_at', { count: 'exact' })
+      .eq('firm_id', data.firmId);
+    const filter = crmRegisterSearchFilter(['name', 'email', 'phone'], data.search);
+    if (filter) query = query.or(filter);
+    if (data.status !== 'all') query = query.eq('status', data.status);
+    if (data.clientType !== 'all') query = query.eq('client_type', data.clientType);
+    const byName = data.sort === 'name_asc' || data.sort === 'name_desc';
+    const result = await query.order(byName ? 'name' : 'created_at', { ascending: data.sort === 'name_asc' || data.sort === 'oldest' })
+      .order('id').range(data.offset, data.offset + data.limit - 1);
+    fail(result.error);
+    return { records: result.data ?? [], total: result.count ?? 0, offset: data.offset };
+  });
+
+export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({
+    ...registerPageFields,
+    pipelineId: z.uuid(),
+    stageId: z.union([z.uuid(), z.literal('all')]).default('all'),
+    status: z.enum(['all', 'new', 'contacted', 'consultation_booked', 'converted', 'declined']).default('all'),
+    practiceArea: z.string().trim().max(120).refine(value => !/[\p{Cc}]/u.test(value)).default(''),
+    urgency: z.enum(['all', 'low', 'normal', 'high', 'urgent']).default('all'),
+    conflict: z.enum(['all', 'not_started', 'in_progress', 'clear', 'potential_conflict', 'conflict']).default('all'),
+    owner: z.union([z.uuid(), z.enum(['all', 'unassigned', 'mine'])]).default('all'),
+    source: z.enum(['all', 'website', 'phone', 'email', 'referral', 'repeat_client', 'walk_in', 'other']).default('all'),
+    view: z.enum(['all', 'follow_up', 'stale', 'consultations', 'closed', 'open']).default('all'),
+    sort: z.enum(['recent', 'oldest', 'name_asc', 'name_desc', 'consultation']).default('oldest'),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    await requireActiveFirm(context, data.firmId);
+    // The FK includes firm_id. The embedded task query uses the caller's task RLS,
+    // never a service-role read. One earliest incomplete task per enquiry is enough.
+    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to';
+    const taskRelation = data.view === 'follow_up'
+      ? 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey!inner(id,due_at)'
+      : 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey(id,due_at)';
+    let query = context.supabase.from('enquiries')
+      .select(`${columns},${taskRelation}`, { count: 'exact' })
+      .eq('firm_id', data.firmId).eq('pipeline_id', data.pipelineId)
+      .eq('next_follow_up.completed', false);
+    const now = new Date();
+    const filter = crmRegisterSearchFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search);
+    if (filter) query = query.or(filter);
+    if (data.stageId !== 'all') query = query.eq('pipeline_stage_id', data.stageId);
+    if (data.status !== 'all') query = query.eq('status', data.status);
+    if (data.practiceArea.trim()) {
+      query = query.filter('practice_area', 'imatch', '***=' + data.practiceArea.trim());
+    }
+    if (data.urgency !== 'all') query = query.eq('urgency', data.urgency);
+    if (data.conflict !== 'all') query = query.eq('conflict_check_status', data.conflict);
+    if (data.source !== 'all') query = query.eq('lead_source', data.source);
+    if (data.owner === 'unassigned') query = query.is('assigned_to', null);
+    else if (data.owner !== 'all') query = query.eq('assigned_to', data.owner === 'mine' ? context.userId : data.owner);
+    if (data.view === 'closed') query = query.in('status', ['converted', 'declined']);
+    if (['open', 'follow_up', 'stale', 'consultations'].includes(data.view)) query = query.not('status', 'in', '(converted,declined)');
+    if (data.view === 'follow_up') query = query.lte('next_follow_up.due_at', now.toISOString());
+    if (data.view === 'stale') query = query.lte('created_at', new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString());
+    if (data.view === 'consultations') query = query.gte('consultation_at', now.toISOString());
+    const byName = data.sort === 'name_asc' || data.sort === 'name_desc';
+    const result = await query
+      .order('due_at', { referencedTable: 'next_follow_up', ascending: true, nullsFirst: false })
+      .order('id', { referencedTable: 'next_follow_up' })
+      .limit(1, { referencedTable: 'next_follow_up' })
+      .order(byName ? 'name' : data.sort === 'consultation' ? 'consultation_at' : 'created_at', {
+        ascending: data.sort !== 'recent' && data.sort !== 'name_desc', nullsFirst: false,
+      }).order('id').range(data.offset, data.offset + data.limit - 1);
+    fail(result.error);
+    // The select is dynamic only to choose left versus inner embedding; its shape is identical.
+    type Record = Pick<Database['public']['Tables']['enquiries']['Row'],
+      'id' | 'client_id' | 'name' | 'email' | 'phone' | 'practice_area' | 'message' | 'status' | 'created_at' |
+      'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to'> & { next_follow_up: { id: string; due_at: string | null }[] };
+    return { records: (result.data ?? []) as unknown as Record[], total: result.count ?? 0, offset: data.offset };
   });
 
 export const createCrmClient = createServerFn({ method: 'POST' })
@@ -218,12 +313,12 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
 
 export const getMatterCreationClients = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => firmIdSchema.extend({ offset: z.number().int().min(0), search: z.string().max(200) }).parse(input))
+  .validator(input => firmIdSchema.extend({ offset: z.number().int().min(0), search: z.string().trim().max(200).refine(value => !/[\p{Cc}]/u.test(value)) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
     let clients = context.supabase.from('clients').select('id,name,email').eq('firm_id', data.firmId);
-    const filter = buildSearchOrFilter(['name', 'email', 'phone'], data.search);
+    const filter = crmRegisterSearchFilter(['name', 'email', 'phone'], data.search);
     if (filter) clients = clients.or(filter);
     const result = await clients.order('name').order('id').range(data.offset, data.offset + 49);
     fail(result.error);

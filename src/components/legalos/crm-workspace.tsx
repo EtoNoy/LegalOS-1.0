@@ -1,4 +1,3 @@
-import { inPipeline } from './register-views';
 import { useScheduleZone } from './schedule-zone';
 import { deadlineInstant, wallInput } from '@/lib/legalos/scheduling';
 import { refreshTaskViews } from '@/lib/legalos/task-refresh';
@@ -6,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History, UserCheck, ArrowUp, ArrowDown, Trash2, Settings2 } from 'lucide-react';
+import { Plus, Search, Users, Inbox, Pencil, X, Eye, ListTodo, Phone, Download, History, UserCheck, ArrowUp, ArrowDown, Trash2, Settings2, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
@@ -18,7 +17,9 @@ import {
   createCrmClient,
   createCrmEnquiry,
   getAccessibleEnquiry,
-  getCrmWorkspace,
+  getCrmClientRegister,
+  getCrmEnquiryRegister,
+  getMatterCreationClients,
   updateCrmClient,
   updateCrmEnquiry,
   getEnquiryAuditHistory,
@@ -34,7 +35,7 @@ import {
   saveCrmPipeline,
 } from '@/lib/legalos/crm.functions';
 import { createFirmTask } from '@/lib/legalos/firm.functions';
-import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getEnquiryQuickViewCounts, matchesEnquiryQuickView, sortEnquiriesByAttention, type EnquiryQuickView } from '@/lib/legalos/crm-utils';
+import { buildCrmCsv, canManuallySetEnquiryStatus, findPossibleDuplicateClients, findPossibleDuplicateContacts, getEnquiryAge, getCrmFollowUpLabel, type CrmRegisterView } from '@/lib/legalos/crm-utils';
 
 type ClientRecord = {
   id: string; name: string; email: string | null; phone: string | null;
@@ -46,6 +47,7 @@ type EnquiryRecord = {
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
   pipeline_id: string; pipeline_stage_id: string; assigned_to: string | null;
+  next_follow_up?: { id: string; due_at: string | null }[];
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
 
@@ -217,13 +219,20 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
 }
 
 export function CrmWorkspace() {
+  const { firm } = useFirm();
+  return <FirmCrmWorkspace key={firm?.id ?? 'no-firm'}/>;
+}
+
+function FirmCrmWorkspace() {
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
   const zone = useScheduleZone(enquiryEditor !== undefined || !!followUpEnquiry);
   const { firm, role, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const queryClient = useQueryClient();
-  const getWorkspace = useServerFn(getCrmWorkspace);
+  const getClientRegister = useServerFn(getCrmClientRegister);
+  const getEnquiryRegister = useServerFn(getCrmEnquiryRegister);
+  const findClients = useServerFn(getMatterCreationClients);
   const createClient = useServerFn(createCrmClient);
   const updateClient = useServerFn(updateCrmClient);
   const createEnquiry = useServerFn(createCrmEnquiry);
@@ -239,14 +248,21 @@ export function CrmWorkspace() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [clientStatusFilter, setClientStatusFilter] = useState('all');
+  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState('all');
+  const statusFilter = tab === 'clients' ? clientStatusFilter : enquiryStatusFilter;
+  const setStatusFilter = tab === 'clients' ? setClientStatusFilter : setEnquiryStatusFilter;
   const [clientTypeFilter, setClientTypeFilter] = useState('all');
   const [clientSort, setClientSort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc'>('recent');
-  const [practiceAreaFilter, setPracticeAreaFilter] = useState('all');
+  const [practiceAreaFilter, setPracticeAreaFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [enquirySort, setEnquirySort] = useState<'recent' | 'oldest' | 'name_asc' | 'name_desc' | 'consultation'>('oldest');
+  const [enquiryLayout, setEnquiryLayout] = useState<'board' | 'list'>('board');
   const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [conflictFilter, setConflictFilter] = useState('all');
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
-  const [enquiryView, setEnquiryView] = useState<EnquiryQuickView>('all');
+  const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('all');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
@@ -276,6 +292,9 @@ export function CrmWorkspace() {
   const [convertTarget, setConvertTarget] = useState<EnquiryRecord | null>(null);
   const [convertMode, setConvertMode] = useState<'create' | 'link'>('create');
   const [convertClientId, setConvertClientId] = useState('');
+  const [conversionSearch, setConversionSearch] = useState('');
+  const [conversionLookup, setConversionLookup] = useState('');
+  const [chosenConversionClient, setChosenConversionClient] = useState<{ id: string; name: string; email: string | null } | null>(null);
   const [convertName, setConvertName] = useState('');
   const [convertType, setConvertType] = useState<'individual' | 'business'>('individual');
   const [convertOpenMatter, setConvertOpenMatter] = useState(false);
@@ -292,15 +311,6 @@ export function CrmWorkspace() {
 
   const [serverSearch, setServerSearch] = useState('');
   useEffect(() => { const timeout = window.setTimeout(() => setServerSearch(search.trim()), 300); return () => window.clearTimeout(timeout); }, [search]);
-  const query = useInfiniteQuery({
-    queryKey: ['crm', firmId, 'register', serverSearch],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => getWorkspace({ data: { firmId, offset: pageParam, limit: 100, search: serverSearch } }),
-    getNextPageParam: (lastPage, pages) => lastPage.clients.length === 100 || lastPage.enquiries.length === 100 ? pages.length * 100 : undefined,
-    enabled: !!firmId,
-    staleTime: 0,
-    placeholderData: previous => previous,
-  });
   const getPipelines = useServerFn(getCrmPipelines);
   const pipelinesQuery = useQuery({
     queryKey: ['crm', firmId, 'pipelines'],
@@ -315,9 +325,45 @@ export function CrmWorkspace() {
     ?? activePipelines[0]
     ?? null;
   useEffect(() => {
-    if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) setSelectedPipelineId(selectedPipeline.id);
+    if (selectedPipeline && selectedPipelineId !== selectedPipeline.id) { setSelectedPipelineId(selectedPipeline.id); setStageFilter('all'); }
   }, [selectedPipeline, selectedPipelineId]);
 
+
+  const [serverPracticeArea, setServerPracticeArea] = useState('');
+  useEffect(() => { const timeout = window.setTimeout(() => setServerPracticeArea(practiceAreaFilter.trim()), 300); return () => window.clearTimeout(timeout); }, [practiceAreaFilter]);
+  const clientFilters = { status: clientStatusFilter as 'all' | 'active' | 'inactive', clientType: clientTypeFilter as 'all' | 'individual' | 'business', sort: clientSort };
+  const enquiryFilters = {
+    pipelineId: selectedPipeline?.id ?? '', stageId: stageFilter, status: enquiryStatusFilter as 'all' | 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined',
+    practiceArea: serverPracticeArea, urgency: urgencyFilter as 'all' | 'low' | 'normal' | 'high' | 'urgent',
+    conflict: conflictFilter as 'all' | 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict',
+    owner: enquiryOwnerFilter, source: sourceFilter as 'all' | 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other',
+    sort: enquirySort, view: enquiryView,
+  };
+  const clientQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'client-register', serverSearch, clientFilters],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getClientRegister({ data: { firmId, offset: pageParam, limit: 100, search: serverSearch, ...clientFilters } }),
+    getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
+    enabled: !!firmId && tab === 'clients',
+  });
+  const enquiryQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'enquiry-register', serverSearch, enquiryFilters],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getEnquiryRegister({ data: { firmId, offset: pageParam, limit: 100, search: serverSearch, ...enquiryFilters } }),
+    getNextPageParam: lastPage => lastPage.records.length && lastPage.offset + lastPage.records.length < lastPage.total ? lastPage.offset + lastPage.records.length : undefined,
+    enabled: !!firmId && tab === 'enquiries' && !!selectedPipeline,
+    refetchInterval: 60_000,
+  });
+  const query = tab === 'clients' ? clientQuery : enquiryQuery;
+  const searchPending = search.trim() !== serverSearch || (tab === 'enquiries' && practiceAreaFilter.trim() !== serverPracticeArea);
+  useEffect(() => { const timeout = window.setTimeout(() => setConversionLookup(conversionSearch.trim()), 300); return () => window.clearTimeout(timeout); }, [conversionSearch]);
+  const conversionClientsQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'conversion-clients', conversionLookup],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => findClients({ data: { firmId, offset: pageParam, search: conversionLookup } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === 50 ? pages.length * 50 : undefined,
+    enabled: !!firmId && !!convertTarget && convertMode === 'link',
+  });
 
   const enquiryFollowUpsQuery = useQuery({
     queryKey: ['crm', firmId, 'enquiry-follow-ups', enquiryEditor?.id],
@@ -356,8 +402,10 @@ export function CrmWorkspace() {
   });
   const historyEvents = historyQuery.data?.pages.flatMap(page => page.records) ?? [];
   const historyTotal = historyQuery.data?.pages[0]?.total ?? 0;
-  const clients = useMemo(() => (query.data?.pages.flatMap(page => page.clients) ?? []) as ClientRecord[], [query.data]);
-  const enquiries = useMemo(() => (query.data?.pages.flatMap(page => page.enquiries) ?? []) as unknown as EnquiryRecord[], [query.data]);
+  const visibleClients = useMemo(() => clientQuery.data?.pages.flatMap(page => page.records) ?? [], [clientQuery.data]);
+  const visibleEnquiries = useMemo(() => enquiryQuery.data?.pages.flatMap(page => page.records) ?? [], [enquiryQuery.data]);
+  const registerTotal = query.data?.pages[0]?.total ?? 0;
+  const enquiryNow = Date.now();
   const openEnquiry = useCallback((row: EnquiryRecord) => {
     setEnquiryNoteDraft('');
     setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(wallInput(row.consultation_at, zone)); setEnquiryPipelineId(row.pipeline_id); setEnquiryAssigneeId(row.assigned_to ?? ''); setEnquiryEditor(row);
@@ -383,36 +431,12 @@ export function CrmWorkspace() {
         setSelectedClientId(null);
         setTab('enquiries');
         setSelectedPipelineId(requested.data.pipeline_id);
+        setStageFilter('all');
         openEnquiry(requested.data);
       }
     }
     clearSearchRequest();
   }, [searchRequest, clearSearchRequest, enquiryId, requested.isPending, requested.isFetching, requested.isError, requested.data, openEnquiry]);
-
-  const visibleClients = useMemo(() => clients.filter((row) => {
-    const term = search.trim().toLocaleLowerCase();
-    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.id, row.client_type].join(' ').toLocaleLowerCase().includes(term);
-    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
-      && (clientTypeFilter === 'all' || row.client_type === clientTypeFilter);
-  }).sort((a, b) => {
-    if (clientSort === 'name_asc') return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
-    if (clientSort === 'name_desc') return b.name.localeCompare(a.name, 'en', { sensitivity: 'base' });
-    const aDate = new Date(a.created_at).getTime();
-    const bDate = new Date(b.created_at).getTime();
-    return clientSort === 'oldest' ? aDate - bDate : bDate - aDate;
-  }), [clients, search, statusFilter, clientTypeFilter, clientSort]);
-  const enquiryNow = Date.now();
-  const board = useMemo(() => inPipeline(enquiries, selectedPipeline), [enquiries, selectedPipeline]);
-  const enquiryQuickViewCounts = getEnquiryQuickViewCounts(board, enquiryNow);
-  const visibleEnquiries = useMemo(() => sortEnquiriesByAttention(board.filter((row) => {
-    const matchesSearch = [row.name, row.email ?? '', row.phone ?? '', row.practice_area ?? '', row.message ?? ''].join(' ').toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (statusFilter === 'all' || row.status === statusFilter)
-      && (practiceAreaFilter === 'all' || (row.practice_area || 'Not specified') === practiceAreaFilter)
-      && (urgencyFilter === 'all' || (row.urgency || 'normal') === urgencyFilter)
-      && (conflictFilter === 'all' || (row.conflict_check_status || 'not_started') === conflictFilter)
-      && (enquiryOwnerFilter === 'all' || (enquiryOwnerFilter === 'unassigned' ? !row.assigned_to : row.assigned_to === enquiryOwnerFilter))
-      && matchesEnquiryQuickView(row.status, row.created_at, enquiryView, enquiryNow);
-  })), [board, search, statusFilter, enquiryView, enquiryNow, practiceAreaFilter, urgencyFilter, conflictFilter, enquiryOwnerFilter]);
 
   const [matchInput, setMatchInput] = useState({ email: '', phone: '' });
   const modalOpen = clientEditor !== undefined || enquiryEditor !== undefined || !!convertTarget;
@@ -423,14 +447,15 @@ export function CrmWorkspace() {
     return () => window.clearTimeout(timeout);
   }, [watchedEmail, watchedPhone]);
   const loadMatches = useServerFn(findContactMatches);
+  const matchesCurrentContact = matchInput.email === watchedEmail.trim() && matchInput.phone === watchedPhone.trim();
   const contactMatches = useQuery({
     queryKey: ['crm', firmId, 'contact-matches', matchInput.email, matchInput.phone],
     queryFn: () => loadMatches({ data: { firmId, email: matchInput.email, phone: matchInput.phone } }),
-    enabled: !!firmId && modalOpen && (!!matchInput.email || !!matchInput.phone),
+    enabled: !!firmId && modalOpen && matchesCurrentContact && (!!matchInput.email || !!matchInput.phone),
   });
-  const possibleDuplicateClients = (contactMatches.data?.clients ?? []).filter(row => row.id !== clientEditor?.id);
-  const possibleExistingClientsForEnquiry = contactMatches.data?.clients ?? [];
-  const possibleExistingEnquiries = (contactMatches.data?.enquiries ?? []).filter(row => !['converted', 'declined'].includes(row.status) && row.id !== enquiryEditor?.id);
+  const possibleDuplicateClients = ((matchesCurrentContact ? contactMatches.data?.clients : undefined) ?? []).filter(row => row.id !== clientEditor?.id);
+  const possibleExistingClientsForEnquiry = (matchesCurrentContact ? contactMatches.data?.clients : undefined) ?? [];
+  const possibleExistingEnquiries = ((matchesCurrentContact ? contactMatches.data?.enquiries : undefined) ?? []).filter(row => !['converted', 'declined'].includes(row.status) && row.id !== enquiryEditor?.id);
 
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId] }); };
   const exportCurrentRecords = () => {
@@ -440,15 +465,15 @@ export function CrmWorkspace() {
         visibleClients.map(row => [row.name, row.email, row.phone, row.client_type, row.status, row.created_at]));
     } else {
       downloadCsv('legalos-enquiries.csv',
-        ['Name', 'Email', 'Phone', 'Practice area', 'Owner', 'Message', 'Status', 'Received'],
-        visibleEnquiries.map(row => [row.name, row.email, row.phone, row.practice_area, crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name ?? row.assigned_to ?? 'Unassigned', row.message, row.status, row.created_at]));
+        ['Name', 'Email', 'Phone', 'Practice area', 'Owner', 'Pipeline stage', 'Priority', 'Source', 'Conflict check', 'Consultation', 'Next follow-up due', 'Status', 'Received', 'Message'],
+        visibleEnquiries.map(row => [row.name, row.email, row.phone, row.practice_area, crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name ?? (row.assigned_to ? 'Firm member' : 'Unassigned'), selectedPipeline?.crm_pipeline_stages.find(stage => stage.id === row.pipeline_stage_id)?.name ?? '', row.urgency, row.lead_source, row.conflict_check_status, row.consultation_at, row.next_follow_up?.[0]?.due_at, row.status, row.created_at, row.message]));
     }
-    toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} visible records.`);
+    toast.success(`Exported ${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} loaded records.`);
   };
   const changeEnquiryStatus = useMutation({
     mutationFn: ({ row, status }: { row: EnquiryRecord; status: string }) => {
       if (!canManuallySetEnquiryStatus(row.status, status)) {
-        throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
+        throw new Error('An enquiry cannot be marked converted until it is linked to a client record. Use the Convert action instead.');
       }
       return updateEnquiry({ data: {
         firmId, id: row.id, name: row.name, email: row.email ?? '', phone: row.phone ?? '',
@@ -508,8 +533,7 @@ export function CrmWorkspace() {
       return createTask({ data: { firmId, title: followUpTitle.trim(), matterId: '', enquiryId: followUpEnquiry.id, assigneeId: followUpAssignee || userId || '', dueAt: followUpDue ? deadlineInstant(followUpDue, zone) : '' } });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'task-workspace'] });
-      await queryClient.invalidateQueries({ queryKey: ['firm', firmId, 'dashboard'] });
+      await refreshTaskViews(queryClient, firmId);
       setFollowUpEnquiry(null); setFollowUpDue(''); setFollowUpTitle(''); setFollowUpAssignee('');
       toast.success('Enquiry follow-up task created.');
     },
@@ -548,17 +572,18 @@ export function CrmWorkspace() {
     onError: error => toast.error(error.message),
   });
   const openConvert = (row: EnquiryRecord) => {
-    setConvertName(row.name); setConvertType('individual'); setConvertClientId(''); setConvertOpenMatter(false);
+    setConvertName(row.name); setConvertType('individual'); setConvertClientId(''); setConversionSearch(''); setConversionLookup(''); setChosenConversionClient(null); setConvertOpenMatter(false);
     setConvertMatterTitle(row.practice_area ? `${row.name} — ${row.practice_area}` : row.name);
     setConvertMode('create'); setConvertTarget(row);
   };
   const convertCandidates = useMemo(() => {
-    const seen = new Map<string, { id: string; name: string; email: string | null; phone: string | null }>();
-    for (const match of contactMatches.data?.clients ?? []) seen.set(match.id, match);
-    for (const client of clients) if (!seen.has(client.id)) seen.set(client.id, client);
+    const seen = new Map<string, { id: string; name: string; email: string | null }>();
+    if (chosenConversionClient) seen.set(chosenConversionClient.id, chosenConversionClient);
+    for (const match of (matchesCurrentContact ? contactMatches.data?.clients : undefined) ?? []) seen.set(match.id, match);
+    for (const client of conversionClientsQuery.data?.pages.flat() ?? []) seen.set(client.id, client);
     return Array.from(seen.values());
-  }, [contactMatches.data, clients]);
-  const matchedClientIds = new Set((contactMatches.data?.clients ?? []).map(match => match.id));
+  }, [contactMatches.data, conversionClientsQuery.data, chosenConversionClient, matchesCurrentContact]);
+  const matchedClientIds = new Set(((matchesCurrentContact ? contactMatches.data?.clients : undefined) ?? []).map(match => match.id));
   const openNewClient = () => {
     setClientName(''); setClientEmail(''); setClientPhone(''); setClientType('individual'); setClientStatus('active'); setClientEditor(null);
   };
@@ -574,7 +599,18 @@ export function CrmWorkspace() {
 
   if (!firm) return <FirmOnboarding />;
   const filtersApplied = [statusFilter, ...(tab === 'clients' ? [clientTypeFilter] :
-    [practiceAreaFilter, urgencyFilter, conflictFilter, enquiryOwnerFilter])].filter(value => value !== 'all').length;
+    [practiceAreaFilter || 'all', urgencyFilter, conflictFilter, enquiryOwnerFilter, sourceFilter, stageFilter])].filter(value => value !== 'all').length;
+  const clearFilters = () => {
+    setSearch(''); setClientStatusFilter('all'); setEnquiryStatusFilter('all'); setClientTypeFilter('all'); setPracticeAreaFilter('');
+    setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setStageFilter('all'); setSourceFilter('all'); setEnquiryView('all');
+  };
+  const stageName = (row: EnquiryRecord) => selectedPipeline?.crm_pipeline_stages.find(stage => stage.id === row.pipeline_stage_id)?.name ?? 'Unassigned stage';
+  const ownerName = (row: EnquiryRecord) => crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned');
+  const followUpLabel = (row: EnquiryRecord) => getCrmFollowUpLabel(row.next_follow_up?.[0], enquiryNow, zone);
+  const startFollowUp = (row: EnquiryRecord) => {
+    setFollowUpEnquiry(row); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + row.name);
+    setFollowUpAssignee(row.assigned_to && crmAssignees.some(member => member.user_id === row.assigned_to) ? row.assigned_to : userId ?? '');
+  };
   if (selectedClientId) {
     return <ClientProfile clientId={selectedClientId} onBack={() => setSelectedClientId(null)} onEdit={client => { setSelectedClientId(null); openClient(client); }} />;
   }
@@ -587,15 +623,15 @@ export function CrmWorkspace() {
       </PageHeading>
 
       <div className="crm-tabs" role="group" aria-label="CRM sections">
-        <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { setTab('enquiries'); setStatusFilter('all'); setEnquiryView('all'); }}>Enquiries</Button>
-        <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { setTab('clients'); setStatusFilter('all'); setEnquiryView('all'); }}>Clients</Button>
+        <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { if (tab !== 'enquiries') { setTab('enquiries'); setSearch(''); } }}>Enquiries</Button>
+        <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { if (tab !== 'clients') { setTab('clients'); setSearch(''); } }}>Clients</Button>
         <Button size="sm" variant={tab === 'conflicts' ? 'default' : 'outline'} aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Conflict check</Button>
         {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
       {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
       <div className="filter-bar crm-filters">
-        <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
-        {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => setSelectedPipelineId(event.target.value)}>
+        <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" maxLength={200} placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
+        {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>
           {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}</option>)}
           {!activePipelines.length && <option value="">No active pipelines</option>}
         </select>}
@@ -608,9 +644,7 @@ export function CrmWorkspace() {
           <option value="all">All statuses</option>
           {(tab === 'clients' ? ['active','inactive'] : ['new','contacted','consultation_booked','converted','declined']).map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
         </select>
-        {tab === 'enquiries' && <select className="select-field" aria-label="Filter enquiries by practice area" value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}>
-          <option value="all">All practice areas</option>{Array.from(new Set(enquiries.map(item => item.practice_area?.trim() || 'Not specified'))).sort((a,b) => a.localeCompare(b)).map(area => <option key={area} value={area}>{area}</option>)}
-        </select>}
+        {tab === 'enquiries' && <input className="field" aria-label="Filter enquiries by practice area" placeholder="Practice area (contains)" maxLength={120} value={practiceAreaFilter} onChange={event => setPracticeAreaFilter(event.target.value)}/>}
         {tab === 'enquiries' && <>
           <select className="select-field" aria-label="Filter enquiries by priority" value={urgencyFilter} onChange={event => setUrgencyFilter(event.target.value)}>
             <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
@@ -619,9 +653,12 @@ export function CrmWorkspace() {
             <option value="all">All conflict checks</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="potential_conflict">Potential conflict</option><option value="conflict">Conflict identified</option><option value="clear">Clear</option>
           </select>
           <select className="select-field" aria-label="Filter enquiries by owner" value={enquiryOwnerFilter} onChange={event => setEnquiryOwnerFilter(event.target.value)}>
-            <option value="all">All owners</option><option value="unassigned">Unassigned</option>
+            <option value="all">All owners</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option>
             {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
           </select>
+          <select className="select-field" aria-label="Filter enquiries by stage" value={stageFilter} onChange={event => setStageFilter(event.target.value)}><option value="all">All stages</option>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select>
+          <select className="select-field" aria-label="Filter enquiries by source" value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}><option value="all">All sources</option>{['website','phone','email','referral','repeat_client','walk_in','other'].map(source => <option key={source} value={source}>{titleCase(source)}</option>)}</select>
+          <select className="select-field" aria-label="Sort enquiries" value={enquirySort} onChange={event => setEnquirySort(event.target.value as typeof enquirySort)}><option value="oldest">Oldest first</option><option value="recent">Newest first</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option><option value="consultation">Consultation date</option></select>
         </>}
         {tab === 'clients' && <>
           <select className="select-field" aria-label="Filter by client type" value={clientTypeFilter} onChange={event => setClientTypeFilter(event.target.value)}>
@@ -633,27 +670,46 @@ export function CrmWorkspace() {
         </>}
         </div>
         <div className="heading-actions">
-          <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0}><Download size={14}/> Export CSV</Button>
+          <Button size="sm" variant="outline" onClick={exportCurrentRecords} disabled={searchPending || query.isPending || query.isError || (tab === 'clients' ? visibleClients.length === 0 : visibleEnquiries.length === 0)}><Download size={14}/> Export loaded CSV</Button>
         </div>
       </div>
-      {tab === 'enquiries' && <div className="crm-enquiry-quick-views" aria-label="Enquiry quick views">
-        <Button size="sm" variant={enquiryView === 'all' ? 'default' : 'outline'} aria-pressed={enquiryView === 'all'} onClick={() => setEnquiryView('all')}>All enquiries <span className="crm-quick-count">{enquiryQuickViewCounts.all}</span></Button>
-        <Button size="sm" variant={enquiryView === 'follow_up' ? 'default' : 'outline'} aria-pressed={enquiryView === 'follow_up'} onClick={() => setEnquiryView('follow_up')}>Needs follow-up <span className="crm-quick-count">{enquiryQuickViewCounts.follow_up}</span></Button>
-        <Button size="sm" variant={enquiryView === 'consultations' ? 'default' : 'outline'} aria-pressed={enquiryView === 'consultations'} onClick={() => setEnquiryView('consultations')}>Consultations <span className="crm-quick-count">{enquiryQuickViewCounts.consultations}</span></Button>
-        <Button size="sm" variant={enquiryView === 'closed' ? 'default' : 'outline'} aria-pressed={enquiryView === 'closed'} onClick={() => setEnquiryView('closed')}>Closed <span className="crm-quick-count">{enquiryQuickViewCounts.closed}</span></Button>
-        <Button size="sm" variant="ghost" aria-pressed={wrapStages} onClick={() => setWrapStages(value => !value)}>
-          {wrapStages ? 'View in one row' : 'Fit stages to screen'}
-        </Button>
+      {tab === 'enquiries' && <div className="flex flex-wrap items-center justify-between gap-3 my-3">
+        <div className="crm-enquiry-quick-views" role="group" aria-label="Enquiry quick views">
+          {([['all','All enquiries'],['open','Open'],['follow_up','Follow-ups due'],['stale','Received 2+ days ago'],['consultations','Upcoming consultations'],['closed','Closed']] as const).map(([value, label]) =>
+            <Button key={value} size="sm" variant={enquiryView === value ? 'default' : 'outline'} aria-pressed={enquiryView === value} onClick={() => setEnquiryView(value)}>{label}</Button>)}
+        </div>
+        <div className="flex items-center gap-1" role="group" aria-label="Enquiry layout">
+          <Button size="sm" variant={enquiryLayout === 'board' ? 'default' : 'outline'} aria-pressed={enquiryLayout === 'board'} onClick={() => setEnquiryLayout('board')}><LayoutGrid size={14}/> Board</Button>
+          <Button size="sm" variant={enquiryLayout === 'list' ? 'default' : 'outline'} aria-pressed={enquiryLayout === 'list'} onClick={() => setEnquiryLayout('list')}><List size={14}/> List</Button>
+          {enquiryLayout === 'board' && <Button size="sm" variant="ghost" aria-pressed={wrapStages} onClick={() => setWrapStages(value => !value)}>{wrapStages ? 'One row' : 'Fit stages'}</Button>}
+        </div>
       </div>}
-
-      {!query.isPending && !query.error && <div className="crm-register-meta" aria-live="polite">
-        {tab === 'clients' ? <><span>{visibleClients.length} shown</span><span>{clients.length} loaded</span>{(search || statusFilter !== 'all' || clientTypeFilter !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setClientTypeFilter('all'); }}>Clear filters</Button>}</> : <><span>{visibleEnquiries.length} shown</span><span>{board.length} loaded in this pipeline</span>{(search || statusFilter !== 'all' || practiceAreaFilter !== 'all' || urgencyFilter !== 'all' || conflictFilter !== 'all' || enquiryOwnerFilter !== 'all' || enquiryView !== 'all') && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setStatusFilter('all'); setPracticeAreaFilter('all'); setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setEnquiryView('all'); }}>Clear filters</Button>}</>}
+      {(!query.isPending && !query.error) && <div className="crm-register-meta" aria-live="polite">
+        <span>{searchPending ? 'Searching…' : `${tab === 'clients' ? visibleClients.length : visibleEnquiries.length} loaded of ${registerTotal} matching records`}</span>
+        {tab === 'enquiries' && enquiryLayout === 'board' && <span>Stage counts show loaded cards</span>}
+        {(search || filtersApplied > 0 || (tab === 'enquiries' && enquiryView !== 'all')) && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
       </div>}
-      {query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}</div> : tab === 'clients' ? (
+      {tab === 'enquiries' && pipelinesQuery.isError ? <div className="notice-band" role="alert">{pipelinesQuery.error.message}<Button size="sm" variant="outline" onClick={() => pipelinesQuery.refetch()}>Retry</Button></div> : tab === 'enquiries' && !pipelinesQuery.isPending && !selectedPipeline ? <div className="empty-state"><Inbox className="mx-auto"/><h2>No active pipeline</h2><p>Ask a firm owner to configure an active enquiry pipeline.</p>{role === 'owner' && <Button size="sm" onClick={() => setTab('pipelines')}>Configure pipelines</Button>}</div> : searchPending || query.isPending ? <p role="status">Loading CRM records…</p> : query.error ? <div className="notice-band" role="alert">{query.error.message}<Button size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></div> : tab === 'clients' ? (
         visibleClients.length ? <div className="table-wrap record-directory"><table className="data-table"><thead><tr><th>Client</th><th>Type</th><th>Status</th><th>Phone</th><th>Added</th><th/></tr></thead><tbody>
           {visibleClients.map((row) => <tr key={row.id}><td><button type="button" className="table-name crm-client-open" onClick={() => setSelectedClientId(row.id)}>{row.name}</button><div className="table-subtext">{row.email ? <a className="text-primary hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : 'No email recorded'}</div></td><td data-label="Type">{titleCase(row.client_type)}</td><td data-label="Status"><Status value={titleCase(row.status)}/></td><td data-label="Phone">{row.phone ? <a className="text-primary hover:underline" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}>{row.phone}</a> : '—'}</td><td data-label="Added" className="mono text-muted-foreground">{dateLabel(row.created_at)}</td><td><Button variant="ghost" size="icon" aria-label={`View ${row.name}`} onClick={() => setSelectedClientId(row.id)}><Eye size={15}/></Button><Button variant="ghost" size="icon" aria-label="Edit client" onClick={() => openClient(row)}><Pencil size={15}/></Button></td></tr>)}
         </tbody></table></div>
-        : <div className="empty-state"><Users className="mx-auto"/><h2>{search || statusFilter !== 'all' || clientTypeFilter !== 'all' ? 'No matching clients' : 'No clients yet'}</h2><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></div>
+        : <div className="empty-state"><Users className="mx-auto"/><h2>{search || filtersApplied > 0 ? 'No matching clients' : 'No clients yet'}</h2>{search || filtersApplied > 0 ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>}</div>
+      ) : !visibleEnquiries.length ? (
+        <div className="empty-state"><Inbox className="mx-auto"/><h2>{search || filtersApplied || enquiryView !== 'all' ? 'No matching enquiries' : 'No enquiries in this pipeline'}</h2>{search || filtersApplied || enquiryView !== 'all' ? <Button size="sm" variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}</div>
+      ) : enquiryLayout === 'list' ? (
+        <div className="table-wrap record-directory"><table className="data-table"><thead><tr><th>Enquiry</th><th>Stage / priority</th><th>Owner</th><th>Next follow-up</th><th>Conflict</th><th>Received</th><th>Actions</th></tr></thead><tbody>
+          {visibleEnquiries.map(row => <tr key={row.id}>
+            <td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.practice_area || 'Practice area not specified'} · {titleCase(row.lead_source)}</div><div className="table-subtext">{row.email || row.phone || 'No contact details'}</div></td>
+            <td data-label="Stage / priority"><p>{stageName(row)}</p><span className={row.urgency === 'urgent' ? 'text-destructive font-medium' : 'text-muted-foreground'}>{titleCase(row.urgency)} priority</span></td>
+            <td data-label="Owner">{ownerName(row)}</td>
+            <td data-label="Next follow-up"><span className={followUpLabel(row).due ? 'text-destructive font-medium' : 'text-muted-foreground'}>{followUpLabel(row).label}</span>{row.consultation_at && <div className="table-subtext">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</div>}</td>
+            <td data-label="Conflict"><span className={['conflict','potential_conflict'].includes(row.conflict_check_status) ? 'text-destructive font-medium' : ''}>{titleCase(row.conflict_check_status)}</span></td>
+            <td data-label="Received">{dateLabel(row.created_at)}</td>
+            <td><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => openEnquiry(row)}>Open</Button><Button size="sm" variant="ghost" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Task</Button>{row.client_id ? <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(row.client_id)}>Client</Button> : !['converted','declined'].includes(row.status) && <Button size="sm" variant="ghost" onClick={() => openConvert(row)}>Convert</Button>}</div>
+              <label className="sr-only" htmlFor={'move-enquiry-' + row.id}>Move {row.name}</label><select id={'move-enquiry-' + row.id} aria-label={'Move ' + row.name + ' to another stage'} className="select-field mt-1 w-full" value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select>
+            </td>
+          </tr>)}
+        </tbody></table></div>
       ) : (
         <div className="intake-board" data-wrap={wrapStages} aria-label="Enquiry pipeline" role="region" tabIndex={0}>
           {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
@@ -664,11 +720,12 @@ export function CrmWorkspace() {
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
-                  <p className="text-xs text-muted-foreground">Owner: {crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned')}</p>
+                  <p className="text-xs text-muted-foreground">Owner: {ownerName(row)}</p>
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
-                  {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
+                  <p className={followUpLabel(row).due ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}><ListTodo size={13} className="inline mr-1"/>{followUpLabel(row).label}</p>
+                   {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
                   <p className="text-xs text-muted-foreground">{row.email || 'No email'}{row.phone ? ' · ' + row.phone : ''}</p>
-                  <div className="flex items-center justify-between text-xs"><span className={enquiryAge(row.created_at).stale && !['converted','declined'].includes(row.status) ? 'text-destructive font-medium' : 'text-muted-foreground'}>{enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
+                  <div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Received {enquiryAge(row.created_at).label}</span>{role === 'owner' && <Button size="sm" variant="ghost" onClick={() => setHistoryEnquiry(row)}><History size={13}/> History</Button>}</div>
                   <details className="stage-controls">
                     <summary>Assign or move</summary>
                   <label className="block text-xs text-muted-foreground">Assigned to<select className="select-field mt-1 w-full" aria-label={'Assign ' + row.name + ' to a firm member'} value={row.assigned_to ?? ''} disabled={changeEnquiryOwnerMutation.isPending} onChange={event => changeEnquiryOwnerMutation.mutate({ row, assignedTo: event.target.value })}>
@@ -677,7 +734,7 @@ export function CrmWorkspace() {
                   </select></label>
                   <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
                   </details>
-                  <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(row); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + row.name); setFollowUpAssignee(userId ?? ''); }}><ListTodo size={13}/> Follow up</Button></div>
+                  <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}
                 {!stageRows.length && <p className="text-xs text-muted-foreground text-center py-5">No enquiries in this stage.</p>}
               </div>
@@ -685,7 +742,7 @@ export function CrmWorkspace() {
           })}
         </div>
       )}
-      {query.hasNextPage && <div className="live-records-pagination" aria-live="polite"><span>{clients.length} clients and {enquiries.length} enquiries loaded</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load next 100 clients and enquiries'}</Button></div>}
+      {query.hasNextPage && !searchPending && !query.isError && <div className="live-records-pagination" aria-live="polite"><span>{tab === 'clients' ? visibleClients.length : visibleEnquiries.length} of {registerTotal} records loaded</span><Button size="sm" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load more records'}</Button></div>}
 
       </>}
 
@@ -729,13 +786,13 @@ export function CrmWorkspace() {
           <fieldset className="form-stack">
             <legend>Client record</legend>
             <label><input type="radio" name="convert-mode" checked={convertMode === 'create'} onChange={() => setConvertMode('create')}/> Create a new client</label>
-            <label><input type="radio" name="convert-mode" checked={convertMode === 'link'} onChange={() => { setConvertMode('link'); if (!convertClientId) setConvertClientId(Array.from(matchedClientIds)[0] ?? ''); }}/> Link to an existing client</label>
+            <label><input type="radio" name="convert-mode" checked={convertMode === 'link'} onChange={() => { setConvertMode('link'); if (!convertClientId) { const match = convertCandidates.find(client => matchedClientIds.has(client.id)); if (match) { setConvertClientId(match.id); setChosenConversionClient(match); } } }}/> Link to an existing client</label>
           </fieldset>
           {convertMode === 'create' ? <>
             <label>Client name<input className="field" required maxLength={200} value={convertName} onChange={event => setConvertName(event.target.value)}/></label>
             <label>Client type<select className="select-field" value={convertType} onChange={event => setConvertType(event.target.value as 'individual' | 'business')}><option value="individual">Individual</option><option value="business">Business</option></select></label>
             <p className="muted-copy">Email {convertTarget.email || 'not recorded'} · Phone {convertTarget.phone || 'not recorded'} are copied from the enquiry.</p>
-          </> : <label>Existing client<select className="select-field" required value={convertClientId} onChange={event => setConvertClientId(event.target.value)}><option value="">Select a client…</option>{convertCandidates.map(client => <option key={client.id} value={client.id}>{client.name}{matchedClientIds.has(client.id) ? ' (matches contact details)' : ''}{client.email ? ` · ${client.email}` : ''}</option>)}</select></label>}
+          </> : <div className="form-stack"><label>Find existing client<input className="field" maxLength={200} value={conversionSearch} onChange={event => setConversionSearch(event.target.value)} placeholder="Search by name, email or phone"/></label><label>Existing client<select className="select-field" required value={convertClientId} onChange={event => { setConvertClientId(event.target.value); setChosenConversionClient(convertCandidates.find(client => client.id === event.target.value) ?? null); }}><option value="">Select a client…</option>{convertCandidates.map(client => <option key={client.id} value={client.id}>{client.name}{matchedClientIds.has(client.id) ? ' (matches contact details)' : ''}{client.email ? ` · ${client.email}` : ''}</option>)}</select></label>{conversionClientsQuery.isPending || conversionLookup !== conversionSearch.trim() ? <p role="status" className="muted-copy">Searching clients…</p> : conversionClientsQuery.isError ? <p role="alert" className="text-destructive">{conversionClientsQuery.error.message}</p> : conversionClientsQuery.hasNextPage ? <Button type="button" size="sm" variant="outline" disabled={conversionClientsQuery.isFetchingNextPage} onClick={() => conversionClientsQuery.fetchNextPage()}>Load more clients</Button> : !convertCandidates.length ? <p className="muted-copy">No matching clients.</p> : null}</div>}
           <label><input type="checkbox" checked={convertOpenMatter} disabled={role === 'staff'} onChange={event => setConvertOpenMatter(event.target.checked)}/> Open a matter now{role === 'staff' ? ' (owners and solicitors only)' : ''}</label>
           {convertOpenMatter && <label>Matter title<input className="field" required maxLength={200} value={convertMatterTitle} onChange={event => setConvertMatterTitle(event.target.value)}/></label>}
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setConvertTarget(null)}>Cancel</Button><Button type="submit" disabled={convertTarget.conflict_check_status !== 'clear' || convertMutation.isPending || (convertMode === 'link' && !convertClientId)}>{convertMutation.isPending ? 'Converting…' : 'Convert enquiry'}</Button></div>
@@ -804,7 +861,7 @@ export function CrmWorkspace() {
 
 
           {enquiryEditor && <section className="space-y-3 rounded-lg border border-border p-4">
-            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Follow-up tasks</h3><Button type="button" size="sm" variant="outline" onClick={() => { setFollowUpEnquiry(enquiryEditor); setFollowUpDue(''); setFollowUpTitle('Follow up enquiry: ' + enquiryEditor.name); setFollowUpAssignee(userId ?? ''); }}><Plus size={13}/> Add task</Button></div>
+            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Follow-up tasks</h3><Button type="button" size="sm" variant="outline" onClick={() => startFollowUp(enquiryEditor)}><Plus size={13}/> Add task</Button></div>
             {enquiryFollowUpsQuery.isPending ? <p className="muted-copy">Loading follow-ups…</p> : enquiryFollowUpsQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryFollowUpsQuery.error.message}</p> : enquiryFollowUpsQuery.data?.length ? <ul className="space-y-2">
               {enquiryFollowUpsQuery.data.map(task => <li key={task.id} className="flex items-start gap-2 rounded-md border border-border p-3">
                 <Button type="button" size="icon" variant="ghost" aria-label={task.completed ? 'Reopen follow-up task' : 'Complete follow-up task'} disabled={completeEnquiryFollowUpMutation.isPending} onClick={() => completeEnquiryFollowUpMutation.mutate({ taskId: task.id, expectedUpdatedAt: task.updated_at, completed: !task.completed })}>{task.completed ? <span aria-hidden="true">✓</span> : <span aria-hidden="true">○</span>}</Button>
@@ -820,10 +877,10 @@ export function CrmWorkspace() {
                 <p className="mt-1 text-sm whitespace-pre-wrap break-words">{note.body}</p>
               </li>)}
             </ol> : <p className="muted-copy">No internal notes recorded.</p>}
-            <form className="space-y-2" onSubmit={event => { event.preventDefault(); addEnquiryNoteMutation.mutate(); }}>
+            <div className="space-y-2">
               <label className="block text-sm font-medium">Add note<textarea className="field mt-1" rows={3} maxLength={10000} value={enquiryNoteDraft} onChange={event => setEnquiryNoteDraft(event.target.value)} placeholder="Record a call, instruction, concern or internal update…"/></label>
-              <div className="flex justify-end"><Button type="submit" size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Adding…' : 'Add note'}</Button></div>
-            </form>
+              <div className="flex justify-end"><Button type="button" onClick={() => addEnquiryNoteMutation.mutate()} size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Adding…' : 'Add note'}</Button></div>
+            </div>
           </section>}
           <p className="muted-copy">Move this enquiry through its configured pipeline from the board. Use Convert to create or link a client record; an enquiry cannot be marked successful by simply changing its stage.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>

@@ -1,6 +1,6 @@
 # LegalOS CRM — workflow and pipeline design
 
-Status: product and implementation specification. Structured enquiry intake and firm-configurable pipelines are now persisted. Stage movement is connected to the configured board. Required-field rules, automated actions and full stage-event history remain future work.
+Status: product and implementation specification. Structured enquiry intake, firm-configurable pipelines, owner assignment, linked tasks, internal notes, conversion and audit history are implemented. The register supports board and list layouts, literal search, firm-scoped server filters/sorts and exact matching totals. Follow-ups due uses incomplete tasks with due dates; received-2+-days is a separate view. Required-field transition rules, automated actions and richer stage-age reporting remain future work.
 
 ## Product objective
 
