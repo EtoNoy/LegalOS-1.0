@@ -229,10 +229,6 @@ body:has(.ask-popup[open]) {
   background: var(--card);
   box-shadow: 0 6px 24px #1424350c;
 }
-.ask-composer:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--wash);
-}
 .ask-composer textarea {
   font: inherit;
   font-size: 15px;
@@ -344,10 +340,28 @@ body:has(.ask-popup[open]) {
   outline: none;
   box-shadow: none;
 }
-.ask-composer:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
 .ask-log article:focus-visible {
   outline-offset: -2px;
+}
+.ask-composer:focus-within {
+  border-color: #738eac;
+  box-shadow:
+    0 0 0 3px #779ec41a,
+    0 6px 24px #1424350c;
+}
+.ask-start {
+  overflow-y: auto;
+  background: transparent;
+}
+.ask-start .ask-log {
+  flex: none;
+  margin-top: auto;
+  padding: 20px 0 24px;
+}
+.ask-start .ask-composer {
+  width: min(100%, 720px);
+}
+.ask-start .ask-disclosure {
+  margin-bottom: auto;
+  padding-bottom: min(10vh, 96px);
 }

@@ -51,10 +51,11 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.useRealTimers();
 });
-function setup(legal = true) {
+function setup(legal = true, page = false) {
   render(
     <FirmAssistant
       firmId="firm"
+      page={page}
       open={open}
       legal={legal}
       reviewTask={review}
@@ -305,4 +306,14 @@ it("resolves saved queue follow-ups without replaying a search until requested",
   ask("Show them");
   await screen.findByText(/Current overdue tasks/);
   expect(attention.mock.calls[0]?.[0].data.queue).toBe("overdue tasks");
+});
+
+it("keeps the full page quiet and lets users include document text", () => {
+  setup(true, true);
+  expect(screen.getByText("How can I help?")).toBeTruthy();
+  expect(screen.queryByText("Explore evidence")).toBeNull();
+  expect(screen.queryByLabelText("Daily briefing")).toBeNull();
+  const scope = screen.getByLabelText("Search scope or open Matter AI");
+  fireEvent.change(scope, { target: { value: "documents" } });
+  expect(scope).toHaveValue("documents");
 });

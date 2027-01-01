@@ -44,6 +44,7 @@ type Turn = {
   indexed: boolean;
 };
 export default function FirmAssistant({
+  page = false,
   firmId,
   legal,
   open,
@@ -53,6 +54,7 @@ export default function FirmAssistant({
   dailyScope,
   reviewTask,
 }: {
+  page?: boolean;
   firmId: string;
   legal: boolean;
   open: (request: GlobalSearchRequest) => void;
@@ -355,8 +357,10 @@ export default function FirmAssistant({
         </Suspense>
       </div>
     );
+  const welcome = page && !turns.length && !pending;
+  const matters = welcome && legal && dailyScope ? dailyChoices(dailyScope) : [];
   return (
-    <div className="ask-body text-sm">
+    <div className={welcome ? "ask-body ask-start text-sm" : "ask-body text-sm"}>
       <div className="ask-tools">
         <button
           type="button"
@@ -399,7 +403,13 @@ export default function FirmAssistant({
         </button>
       </div>
       <div ref={log} role="log" aria-label="Firm conversation" className="ask-log space-y-5">
-        {!turns.length && !pending && (
+        {welcome && (
+          <div className="ask-welcome">
+            <h2>How can I help?</h2>
+            {expired && <p role="status">Search cleared for privacy.</p>}
+          </div>
+        )}
+        {!page && !turns.length && !pending && (
           <div className="ask-welcome">
             <div className="ask-orbit">
               <Sparkles size={26} />
@@ -771,7 +781,9 @@ export default function FirmAssistant({
           placeholder={
             refine
               ? "Add a name, date or detail…"
-              : "Ask about a record, describe an incident or create a task…"
+              : welcome
+                ? "Ask LegalOS…"
+                : "Ask about a record, describe an incident or create a task…"
           }
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -783,7 +795,32 @@ export default function FirmAssistant({
           }}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {legal && (
+          {legal && welcome && (
+            <select
+              aria-label="Search scope or open Matter AI"
+              className="min-w-0 max-w-[60%] truncate rounded-full bg-muted px-3 py-2 text-xs"
+              value={indexed ? "documents" : "records"}
+              onChange={(event) => {
+                const value = event.target.value;
+                const match = matters.find((m) => m.id === value);
+                if (match) setMatter({ id: match.id, name: match.name, prompt: question });
+                else setIndexed(value === "documents");
+              }}
+            >
+              <option value="records">Firm records</option>
+              <option value="documents">Records + documents</option>
+              {matters.length > 0 && (
+                <optgroup label="Open Matter AI · dashboard matters">
+                  {matters.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          )}
+          {legal && !welcome && (
             <label className="ask-evidence">
               <input
                 type="checkbox"
@@ -794,7 +831,7 @@ export default function FirmAssistant({
               Search inside documents
             </label>
           )}
-          <small className="ml-auto" role="status">
+          <small className="ml-auto" hidden={welcome && prompt.length < 450} role="status">
             {prompt.length > 500 ? "Shorten by " + (prompt.length - 500) : prompt.length + "/500"}
           </small>
           {pending ? (
@@ -802,13 +839,20 @@ export default function FirmAssistant({
               Stop
             </Button>
           ) : (
-            <Button disabled={!question.trim() || prompt.length < 2 || prompt.length > 500}>
+            <Button
+              className={welcome ? "ml-auto rounded-full" : ""}
+              disabled={!question.trim() || prompt.length < 2 || prompt.length > 500}
+            >
               <ArrowUp size={15} />
-              {/^(?:please )?(?:create|add|draft) (?:a )?task\b/i.test(question)
-                ? "Prepare"
-                : /^(?:how many |count )/i.test(question)
-                  ? "Ask"
-                  : "Search"}
+              {welcome ? (
+                <span className="sr-only">Send question</span>
+              ) : /^(?:please )?(?:create|add|draft) (?:a )?task\b/i.test(question) ? (
+                "Prepare"
+              ) : /^(?:how many |count )/i.test(question) ? (
+                "Ask"
+              ) : (
+                "Search"
+              )}
             </Button>
           )}
         </div>
