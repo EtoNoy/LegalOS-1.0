@@ -48,8 +48,8 @@ begin
     if sqlerrm <> 'crm_qa_rollback' then raise;end if;
   end;
 end $qa$;
-do $ begin
+do $rollback_check$ begin
   if exists(select 1 from public.firms where name in ('Synthetic CRM register QA 20270101','Synthetic CRM outsider register QA 20270101')) then
     raise exception 'CRM synthetic fixtures were not rolled back';
   end if;
-end $;
+end $rollback_check$;
