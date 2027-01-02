@@ -11,6 +11,7 @@ import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
+import { CrmStageAutomation, CrmStageHistory } from './crm-stage-automation';
 import { CrmInsights } from '@/components/legalos/crm-insights';
 import { createCrmSavedView, deleteCrmSavedView, getCrmSavedViews } from '@/lib/legalos/crm-intake.functions';
 import { crmSavedViewFilters, type CrmSavedViewFilters } from '@/lib/legalos/crm-intake-model';
@@ -238,6 +239,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
         </>}
       </div>
     </div>
+    {!creating && selected && <CrmStageAutomation key={selected.id} firmId={firmId} pipelineId={selected.id} stages={selected.crm_pipeline_stages}/>}
   </div>;
 }
 
@@ -566,7 +568,7 @@ function FirmCrmWorkspace() {
   });
   const moveStageMutation = useMutation({
     mutationFn: ({ row, stageId, reason, reviewAt }: { row: EnquiryRecord; stageId: string; reason?: string; reviewAt?: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId, expectedUpdatedAt: row.updated_at, reason, reviewAt } }),
-    onSuccess: () => { setStageMove(null); toast.success('Enquiry moved to the selected stage.'); },
+    onSuccess: async () => { setStageMove(null); await refreshTaskViews(queryClient, firmId); toast.success('Enquiry moved to the selected stage.'); },
     onSettled: refresh,
     onError: error => toast.error(error.message),
   });
@@ -623,7 +625,7 @@ function FirmCrmWorkspace() {
       const fields = { firmId, preferred_contact: preferredContact, jurisdiction, key_date: keyDate, qualification_status: qualification, qualification_notes: qualificationNotes, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: deadlineInstant(enquiryConsultationAt, zone, enquiryEditor?.consultation_at), assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id, expectedUpdatedAt: enquiryEditor.updated_at } }) : createEnquiry({ data: fields });
     },
-    onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
+    onSuccess: async () => { await refreshTaskViews(queryClient, firmId); await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
     onError: async (error) => { toast.error(error.message); await refresh(); },
   });
 
@@ -1017,6 +1019,7 @@ function FirmCrmWorkspace() {
               <div className="flex justify-end"><Button type="button" onClick={() => addEnquiryNoteMutation.mutate()} size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Recording…' : 'Record activity'}</Button></div>
             </div>
           </section>}
+          {enquiryEditor && <CrmStageHistory firmId={firmId} enquiryId={enquiryEditor.id}/>}
           <p className="muted-copy">Move this enquiry through its configured pipeline from the board. Use Convert to create or link a client record; an enquiry cannot be marked successful by simply changing its stage.</p>
           <div className="heading-actions"><Button type="button" variant="outline" onClick={() => setEnquiryEditor(undefined)}><X size={14}/> Cancel</Button><Button type="submit" disabled={enquiryMutation.isPending}>{enquiryMutation.isPending ? 'Saving…' : enquiryEditor ? 'Save changes' : 'Record enquiry'}</Button></div>
         </form>
