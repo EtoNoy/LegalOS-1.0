@@ -2683,6 +2683,7 @@ export type Database = {
       tasks: {
         Row: {
           assignee_id: string | null
+          client_id: string | null
           completed: boolean
           completed_at: string | null
           created_at: string
@@ -2698,6 +2699,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignee_id?: string | null
+          client_id?: string | null
           completed?: boolean
           completed_at?: string | null
           created_at?: string
@@ -2712,6 +2714,7 @@ export type Database = {
         }
         Update: {
           assignee_id?: string | null
+          client_id?: string | null
           completed?: boolean
           completed_at?: string | null
           created_at?: string
@@ -2725,6 +2728,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tasks_client_firm_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
+          },
           {
             foreignKeyName: "tasks_enquiry_id_firm_id_fkey"
             columns: ["enquiry_id", "firm_id"]
@@ -3058,6 +3068,7 @@ export type Database = {
         }
         Returns: {
           assignee_id: string | null
+          client_id: string | null
           completed: boolean
           completed_at: string | null
           created_at: string
@@ -3094,6 +3105,15 @@ export type Database = {
       }
       crm_client_duplicate_groups: {
         Args: { _firm_id: string; _limit: number; _offset: number }
+        Returns: Json
+      }
+      crm_client_followups_page: {
+        Args: {
+          _client_id: string
+          _firm_id: string
+          _limit: number
+          _offset: number
+        }
         Returns: Json
       }
       crm_pipeline_insights: {
