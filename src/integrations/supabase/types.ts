@@ -355,6 +355,63 @@ export type Database = {
           },
         ]
       }
+      crm_client_contacts: {
+        Row: {
+          archived_at: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          email: string | null
+          firm_id: string
+          id: string
+          is_primary: boolean
+          name: string
+          notes: string | null
+          phone: string | null
+          relationship: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          firm_id: string
+          id?: string
+          is_primary?: boolean
+          name: string
+          notes?: string | null
+          phone?: string | null
+          relationship: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          firm_id?: string
+          id?: string
+          is_primary?: boolean
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          relationship?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_client_contacts_client_id_firm_id_fkey"
+            columns: ["client_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
       crm_enquiry_notes: {
         Row: {
           author_id: string
@@ -2935,6 +2992,10 @@ export type Database = {
         }
         Returns: string
       }
+      crm_client_duplicate_groups: {
+        Args: { _firm_id: string; _limit: number; _offset: number }
+        Returns: Json
+      }
       crm_pipeline_insights: {
         Args: { _days: number; _firm_id: string; _pipeline_id: string }
         Returns: Json
@@ -3268,6 +3329,22 @@ export type Database = {
       revoke_calendar_feed_token: {
         Args: { _firm: string }
         Returns: undefined
+      }
+      save_crm_client_contact: {
+        Args: {
+          _archived: boolean
+          _client_id: string
+          _email: string
+          _expected_updated_at: string
+          _firm_id: string
+          _id: string
+          _is_primary: boolean
+          _name: string
+          _notes: string
+          _phone: string
+          _relationship: string
+        }
+        Returns: string
       }
       save_crm_pipeline_configuration: {
         Args: {
