@@ -4,9 +4,10 @@ import { z } from "zod";
 import { graphPage, type graphQuery, type Decision } from "./graph";
 
 type Scope = { _firm: string; _matter: string };
-type Api = Database & {
-  public: {
-    Functions: {
+// Generated PostgreSQL RPC arguments do not expose SQL nullability. Keep the explicit nullable contract.
+type Api = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: Omit<Database["public"]["Functions"], "ai_graph" | "ai_decide"> & {
       ai_graph: {
         Args: Scope & { _history: boolean; _offset: number; _filter: string };
         Returns: unknown;

@@ -359,27 +359,39 @@ export type Database = {
         Row: {
           author_id: string
           body: string
+          channel: string
           created_at: string
+          direction: string
           enquiry_id: string
           firm_id: string
           id: string
+          occurred_at: string | null
+          outcome: string
         }
         ComputedFields: never
         Insert: {
           author_id: string
           body: string
+          channel?: string
           created_at?: string
+          direction?: string
           enquiry_id: string
           firm_id: string
           id?: string
+          occurred_at?: string | null
+          outcome?: string
         }
         Update: {
           author_id?: string
           body?: string
+          channel?: string
           created_at?: string
+          direction?: string
           enquiry_id?: string
           firm_id?: string
           id?: string
+          occurred_at?: string | null
+          outcome?: string
         }
         Relationships: [
           {
@@ -506,6 +518,45 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "crm_pipelines_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_saved_views: {
+        Row: {
+          created_at: string
+          filters: NonNullable<Json>
+          firm_id: string
+          id: string
+          kind: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          filters: NonNullable<Json>
+          firm_id: string
+          id?: string
+          kind: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          filters?: NonNullable<Json>
+          firm_id?: string
+          id?: string
+          kind?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_saved_views_firm_id_fkey"
             columns: ["firm_id"]
             isOneToOne: false
             referencedRelation: "firms"
@@ -836,6 +887,8 @@ export type Database = {
           firm_id: string
           hold_reason: string | null
           id: string
+          jurisdiction: string | null
+          key_date: string | null
           lead_source: string
           message: string | null
           name: string
@@ -843,6 +896,9 @@ export type Database = {
           pipeline_id: string
           pipeline_stage_id: string
           practice_area: string | null
+          preferred_contact: string
+          qualification_notes: string | null
+          qualification_status: string
           referral_details: string | null
           review_at: string | null
           stage_entered_at: string | null
@@ -862,6 +918,8 @@ export type Database = {
           firm_id: string
           hold_reason?: string | null
           id?: string
+          jurisdiction?: string | null
+          key_date?: string | null
           lead_source?: string
           message?: string | null
           name: string
@@ -869,6 +927,9 @@ export type Database = {
           pipeline_id: string
           pipeline_stage_id: string
           practice_area?: string | null
+          preferred_contact?: string
+          qualification_notes?: string | null
+          qualification_status?: string
           referral_details?: string | null
           review_at?: string | null
           stage_entered_at?: string | null
@@ -887,6 +948,8 @@ export type Database = {
           firm_id?: string
           hold_reason?: string | null
           id?: string
+          jurisdiction?: string | null
+          key_date?: string | null
           lead_source?: string
           message?: string | null
           name?: string
@@ -894,6 +957,9 @@ export type Database = {
           pipeline_id?: string
           pipeline_stage_id?: string
           practice_area?: string | null
+          preferred_contact?: string
+          qualification_notes?: string | null
+          qualification_status?: string
           referral_details?: string | null
           review_at?: string | null
           stage_entered_at?: string | null
@@ -2868,6 +2934,10 @@ export type Database = {
           _title: string
         }
         Returns: string
+      }
+      crm_pipeline_insights: {
+        Args: { _days: number; _firm_id: string; _pipeline_id: string }
+        Returns: Json
       }
       decide_ask_plan: {
         Args: {

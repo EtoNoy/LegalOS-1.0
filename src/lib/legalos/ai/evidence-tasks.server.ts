@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
-type Api = Database & {
-  public: {
-    Functions: {
+// Generated PostgreSQL RPC arguments do not expose SQL nullability. Keep the explicit nullable contract.
+type Api = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: Omit<Database["public"]["Functions"], "evidence_task_links" | "evidence_task_create"> & {
       evidence_task_links: { Args: { _firm: string; _tasks: string[] }; Returns: unknown };
       evidence_task_create: {
         Args: {

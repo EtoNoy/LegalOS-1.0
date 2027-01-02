@@ -2,6 +2,8 @@
 
 ## 2 January 2027 — CRM pipeline qualification and configuration
 
+- Migration **20270102013415_crm_intake_activity_saved_views_insights** applied and its exact migration ledger SQL recovered from connected Supabase. Adds structured intake, append-only communication metadata, private saved view RLS and aggregate pipeline insights. Type generator exposed nullable RPC arguments in three older local API intersections; their explicit local contracts now replace, rather than intersect, generated definitions. UI follow-up and synthetic coverage in subsequent commits.
+
 - Application commit `a6eae1ce606be1ba4fda68b4616ab4ec006dd6af` adds transactional owner-only configuration, compare-and-save version checks, prospective stage timestamps, target days, entry requirements, and reason/review metadata for stage movement. Legacy entry times remain unknown; requirements are enforced on stage entry, not retroactively. The existing conversion function and conflict clearance remain in place.
 - Migration **20270102012951_crm_transactional_stage_configuration** explicitly applied and verified on connected Supabase project `lxrairlqtdyfdoasuytw`. The synthetic rollback-only `tests/database/crm-stages.sql` fixture passed against that database, including qualification, hold/closure validation, stale saves, role and firm isolation, and rollback. Generated database types regenerated using Supabase. No real client records were read or changed. CI run 53230011339 identified that the first migration commit needed its version listed in this handover; this follow-up records it for the migration ledger check.
 

@@ -787,7 +787,7 @@ function FirmCrmWorkspace() {
         <form className="form-stack" onSubmit={event => {
           event.preventDefault();
           try {
-            moveStageMutation.mutate({ row: stageMove.row, stageId: stageMove.stage.id, reason: moveReason, reviewAt: moveReview ? deadlineInstant(moveReview, zone) : undefined });
+            moveStageMutation.mutate({ row: stageMove.row, stageId: stageMove.stage.id, reason: moveReason, ...(moveReview ? { reviewAt: deadlineInstant(moveReview, zone) } : {}) });
           } catch (error) { toast.error(error instanceof Error ? error.message : 'Invalid review date.'); }
         }}>
           <p className="text-sm">{stageMove.row.name}</p>

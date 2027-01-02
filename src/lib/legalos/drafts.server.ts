@@ -8,9 +8,10 @@ import { configuredGateway, draftCompletion } from "./ai/gateway.server";
 import { draftHead, draftRecord, type readInput, type saveInput, type Assist } from "./drafts";
 
 type Scope = { _firm: string; _matter: string };
-type Api = Database & {
-  public: {
-    Functions: {
+// Generated PostgreSQL RPC arguments do not expose SQL nullability. Keep the explicit nullable contract.
+type Api = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: Omit<Database["public"]["Functions"], "drafting_read" | "drafting_save"> & {
       drafting_read: {
         Args: Scope & { _draft: string | null; _revision: number | null };
         Returns: Json;
