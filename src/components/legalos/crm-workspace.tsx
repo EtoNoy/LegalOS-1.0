@@ -11,6 +11,9 @@ import { Modal, PageHeading, Status } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { FirmOnboarding } from '@/components/legalos/firm-settings';
 import { useGlobalSearchRequest } from '@/components/legalos/global-search-context';
+import { CrmInsights } from '@/components/legalos/crm-insights';
+import { createCrmSavedView, deleteCrmSavedView, getCrmSavedViews } from '@/lib/legalos/crm-intake.functions';
+import { crmSavedViewFilters, type CrmSavedViewFilters } from '@/lib/legalos/crm-intake-model';
 import { ClientProfile } from '@/components/legalos/client-profile';
 import { ConflictCheck } from '@/components/legalos/conflict-check';
 import {
@@ -54,7 +57,7 @@ type EnquiryRecord = {
   preferred_contact?: string; jurisdiction?: string | null; key_date?: string | null; qualification_status?: string; qualification_notes?: string | null;
   next_follow_up?: { id: string; due_at: string | null }[];
 };
-type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
+type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines' | 'insights';
 
 const dateLabel = (value: string) => new Date(value).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -289,6 +292,8 @@ function FirmCrmWorkspace() {
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
   const [qualificationFilter, setQualificationFilter] = useState<'all' | 'unassessed' | 'needs_information' | 'qualified' | 'not_suitable'>('all');
   const [reviewDueFilter, setReviewDueFilter] = useState(false);
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [savedViewName, setSavedViewName] = useState('');
   const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('open');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [returnToClientId, setReturnToClientId] = useState<string | null>(null);
@@ -375,6 +380,39 @@ function FirmCrmWorkspace() {
     conflict: conflictFilter as 'all' | 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict',
     owner: enquiryOwnerFilter, source: sourceFilter as 'all' | 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other',
     sort: enquirySort, view: enquiryView, qualification: qualificationFilter, reviewDue: reviewDueFilter,
+  };
+  const loadSavedViews = useServerFn(getCrmSavedViews);
+  const saveView = useServerFn(createCrmSavedView);
+  const deleteView = useServerFn(deleteCrmSavedView);
+  const savedKind = tab === 'clients' ? 'clients' : 'enquiries';
+  const savedViews = useQuery({
+    queryKey: ['crm', firmId, 'saved-views', savedKind],
+    queryFn: () => loadSavedViews({ data: { firmId, kind: savedKind } }),
+    enabled: !!firmId && savedViewsOpen,
+  });
+  const saveViewMutation = useMutation({
+    mutationFn: () => saveView({ data: { firmId, name: savedViewName, filters: crmSavedViewFilters.parse(tab === 'clients' ? { kind: 'clients', ...clientFilters } : { kind: 'enquiries', ...enquiryFilters, practiceArea: practiceAreaFilter.trim(), layout: enquiryLayout }) } }),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'saved-views', savedKind] }); setSavedViewName(''); toast.success('Private view saved.'); },
+    onError: error => toast.error(error.message),
+  });
+  const deleteViewMutation = useMutation({
+    mutationFn: (id: string) => deleteView({ data: { firmId, id } }),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'saved-views', savedKind] }); toast.success('Saved view removed.'); },
+    onError: error => toast.error(error.message),
+  });
+  const applySavedView = (filters: CrmSavedViewFilters) => {
+    if (filters.kind === 'clients') { setClientStatusFilter(filters.status); setClientTypeFilter(filters.clientType); setClientSort(filters.sort); }
+    else {
+      const pipeline = activePipelines.find(item => item.id === filters.pipelineId);
+      if (!pipeline) { toast.error('This view uses an archived or unavailable pipeline.'); return; }
+      setSelectedPipelineId(pipeline.id);
+      setStageFilter(filters.stageId === 'all' || pipeline.crm_pipeline_stages.some(stage => stage.id === filters.stageId) ? filters.stageId : 'all');
+      setEnquiryStatusFilter(filters.status); setPracticeAreaFilter(filters.practiceArea); setUrgencyFilter(filters.urgency);
+      setConflictFilter(filters.conflict); setEnquiryOwnerFilter(filters.owner); setSourceFilter(filters.source);
+      setEnquirySort(filters.sort); setEnquiryView(filters.view); setEnquiryLayout(filters.layout);
+      setQualificationFilter(filters.qualification); setReviewDueFilter(filters.reviewDue);
+    }
+    setSearch(''); setSavedViewsOpen(false); toast.success('Saved view applied.');
   };
   const clientQuery = useInfiniteQuery({
     queryKey: ['crm', firmId, 'client-register', serverSearch, clientFilters],
@@ -675,16 +713,21 @@ function FirmCrmWorkspace() {
       <div className="crm-tabs" role="group" aria-label="CRM sections">
         <Button size="sm" variant={tab === 'enquiries' ? 'default' : 'outline'} aria-pressed={tab === 'enquiries'} onClick={() => { if (tab !== 'enquiries') { setTab('enquiries'); setSearch(''); } }}>Enquiries</Button>
         <Button size="sm" variant={tab === 'clients' ? 'default' : 'outline'} aria-pressed={tab === 'clients'} onClick={() => { if (tab !== 'clients') { setTab('clients'); setSearch(''); } }}>Clients</Button>
+        <Button size="sm" variant={tab === 'insights' ? 'default' : 'outline'} aria-pressed={tab === 'insights'} onClick={() => setTab('insights')}>Insights</Button>
         <Button size="sm" variant={tab === 'conflicts' ? 'default' : 'outline'} aria-pressed={tab === 'conflicts'} onClick={() => setTab('conflicts')}>Conflict check</Button>
         {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
-      {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
+      {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'insights' ? <>
+        <div className="mb-4"><label>Pipeline <select className="select-field" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>{activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}</select></label></div>
+        {selectedPipeline ? <CrmInsights firmId={firmId} pipelineId={selectedPipeline.id} pipelineName={selectedPipeline.name} onStage={id => { clearFilters(); setStageFilter(id); setTab('enquiries'); }}/>: <p className="muted-copy">Choose an active pipeline to see insights.</p>}
+      </> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
       <div className="filter-bar crm-filters">
         <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" maxLength={200} placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
         {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>
           {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}</option>)}
           {!activePipelines.length && <option value="">No active pipelines</option>}
         </select>}
+        <Button size="sm" variant="outline" onClick={() => { setSavedViewName(''); setSavedViewsOpen(true); }}>Saved views</Button>
         <Button size="sm" variant="outline" className="crm-filter-toggle" aria-expanded={showFilters}
           aria-controls="intake-filters" onClick={() => setShowFilters(value => !value)}>
           Filters &amp; sort{filtersApplied ? ' (' + filtersApplied + ')' : ''}
@@ -800,6 +843,12 @@ function FirmCrmWorkspace() {
 
       </>}
 
+      {savedViewsOpen && <Modal title="Your saved views" onClose={() => setSavedViewsOpen(false)}>
+        <div className="space-y-4"><p className="muted-copy">Save filters, sort and layout for this register. Views are private to your account and firm. Search text is never saved.</p>
+          {savedViews.isPending ? <p role="status">Loading saved views…</p> : savedViews.error ? <p role="alert" className="text-destructive text-sm">{savedViews.error.message}</p> : savedViews.data?.length ? <ul className="space-y-2">{savedViews.data.map(view => <li key={view.id} className="flex items-center gap-2 border rounded p-2"><Button variant="ghost" className="flex-1 justify-start" onClick={() => applySavedView(view.filters)}>{view.name}</Button><Button variant="ghost" size="icon" aria-label={'Delete saved view ' + view.name} disabled={deleteViewMutation.isPending} onClick={() => deleteViewMutation.mutate(view.id)}><Trash2 size={14}/></Button></li>)}</ul> : <p className="muted-copy">No saved views yet.</p>}
+          <form className="form-stack" onSubmit={event => { event.preventDefault(); saveViewMutation.mutate(); }}><label>New view name<input className="field" value={savedViewName} maxLength={80} required onChange={event => setSavedViewName(event.target.value)} placeholder="e.g. My urgent follow-ups"/></label><Button type="submit" disabled={!savedViewName.trim() || saveViewMutation.isPending || (tab === 'enquiries' && !selectedPipeline)}>{saveViewMutation.isPending ? 'Saving…' : 'Save current view'}</Button></form>
+        </div>
+      </Modal>}
       {stageMove && <Modal title={'Move to ' + stageMove.stage.name} onClose={() => { if (!moveStageMutation.isPending) setStageMove(null); }}>
         <form className="form-stack" onSubmit={event => {
           event.preventDefault();
