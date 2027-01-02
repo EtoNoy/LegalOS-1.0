@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
-import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, getCrmClientEnquiryHistory, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, getCrmClientEnquiryHistory, getCrmClientFollowUpPage, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
 import { ClientContacts } from './client-contacts';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
@@ -22,7 +22,7 @@ import { buildCrmCsv, parseLocalDateValue, type ClientActivityFilter } from '@/l
 type Props = { clientId: string; backLabel?: string; onBack: () => void; onEdit: (client: Awaited<ReturnType<typeof getClientProfile>>['client']) => void };
 type Matter = { id: string; reference: string | null; title: string; practice_area: string | null; status: string };
 type Activity = { id: string; channel: string; direction: string; subject: string | null; body: string | null; occurred_at: string; matter_id: string | null };
-type FollowUp = { updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; assignee_id: string | null };
+type FollowUp = { matter_title?: string | null; updated_at: string; id: string; matter_id: string | null; title: string; due_at: string | null; completed: boolean; assignee_id: string | null };
 const dateOnly = (value: string | null) => { const date = value ? parseLocalDateValue(value) : null; return date ? date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'; };
 
 export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack, onEdit }: Props) {
@@ -39,6 +39,7 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
+  const loadFollowUpPage = useServerFn(getCrmClientFollowUpPage);
   const [activeTab, setActiveTab] = useState<'overview' | 'matters' | 'documents' | 'activity' | 'followups' | 'contacts'>('overview');
   const [activityOpen, setActivityOpen] = useState(false);
   const [documentSearch, setDocumentSearch] = useState('');
@@ -101,7 +102,13 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
   const activitySearchPending = activitySearch.trim() !== activityLookup;
   const overallActivityTotal = data?.communicationCount ?? activities.length;
   const activityTotal = activityPagesQuery.data?.pages[0]?.total ?? 0;
-  const followUps = (data?.tasks ?? []) as FollowUp[];
+  const followUpPages = useInfiniteQuery({ queryKey: ['crm', firmId, 'client-followups', clientId], initialPageParam: 0,
+    queryFn: ({pageParam}) => loadFollowUpPage({data:{firmId,clientId,offset:pageParam}}),
+    getNextPageParam: page => page.records.length && page.offset + page.records.length < page.total ? page.offset + page.records.length : undefined,
+    enabled: !!firmId && !!clientId, refetchInterval: 60_000,
+  });
+  const followUps = followUpPages.data?.pages.flatMap(page => page.records) ?? [];
+  const followUpCounts = followUpPages.data?.pages[0];
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'client', clientId] });
     await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
@@ -171,13 +178,12 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
           <div className="profile-card-heading"><h2>Contact details</h2><Status value={client.status === 'active' ? 'Active' : 'Inactive'}/></div>
           <dl className="profile-contact"><div><dt>Email</dt><dd>{client.email ? <a className="text-primary hover:underline" href={`mailto:${client.email}`}>{client.email}</a> : 'Not recorded'}</dd></div><div><dt>Phone</dt><dd>{client.phone ? <a className="text-primary hover:underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : 'Not recorded'}</dd></div><div><dt>Client since</dt><dd>{dateOnly(client.created_at)}</dd></div></dl>
         </section>
-        {(data.matterCount > matters.length || data.taskCount > followUps.length) &&
-          <p className="notice-band" role="status">Follow-up lists and counts cover loaded matters and tasks only. Open a matter in Matters &amp; work to browse its full task list.</p>}
-        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{overallActivityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUps.filter((item) => !item.completed).length}</strong></div><div><span>Overdue</span><strong>{followUps.filter(item => !item.completed && isTaskOverdue(item)).length}</strong></div><ClientFees clientId={clientId}/></section>
+        {followUpPages.error && <p className="notice-band" role="alert">Follow-ups unavailable: {followUpPages.error.message}</p>}
+        <section className="profile-card profile-counts"><div><span>Matters</span><strong>{data.matterCount}</strong></div><div><span>Activities</span><strong>{overallActivityTotal}</strong></div><div><span>Open follow-ups</span><strong>{followUpCounts?.open ?? '—'}</strong></div><div><span>Overdue</span><strong>{followUpCounts?.overdue ?? '—'}</strong></div><ClientFees clientId={clientId}/></section>
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
-        {([{ id: 'overview', label: 'Overview' }, { id: 'contacts', label: 'Contacts' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? '' : tab.id === 'activity' ? ` (${overallActivityTotal})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
+        {([{ id: 'overview', label: 'Overview' }, { id: 'contacts', label: 'Contacts' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? '' : tab.id === 'activity' ? ` (${overallActivityTotal})` : tab.id === 'followups' ? ` (${followUpCounts?.open ?? '—'})` : ''}</Button>)}
       </div>
 
       {activeTab === 'contacts' && <ClientContacts firmId={firmId} clientId={clientId}/>}
@@ -231,8 +237,9 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
             </section>
           </>}
           <section className="profile-section">
-            <div className="section-heading"><div><h2>Follow-ups</h2></div><Button size="sm" variant="outline" disabled={!matters.length} onClick={() => { setFollowUpMatter(matters[0]?.id ?? ''); setFollowUpAssignee(userId ?? ''); setFollowUpOpen(true); }}><Plus size={14}/> Schedule follow-up</Button></div>
-            {followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {matterName(item.matter_id)} · {assigneeName(item.assignee_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>{matters.length ? 'No follow-ups yet.' : 'Create a matter before adding a linked follow-up.'}</p></div>}
+            <div className="section-heading"><div><h2>Follow-ups</h2></div><Button size="sm" variant="outline" onClick={() => { setFollowUpMatter(''); setFollowUpAssignee(userId ?? ''); setFollowUpOpen(true); }}><Plus size={14}/> Schedule follow-up</Button></div>
+            {followUpPages.isPending ? <p role="status">Loading follow-ups…</p> : followUpPages.error ? <Button variant="outline" size="sm" onClick={() => followUpPages.refetch()}>Retry follow-ups</Button> : followUps.length ? <div className="profile-list">{sortedFollowUps.map((item) => <div className={`follow-up-item ${item.completed ? 'is-complete' : ''}`} key={item.id}><button type="button" aria-label={item.completed ? 'Reopen follow-up' : 'Complete follow-up'} onClick={() => completionMutation.mutate(item)} disabled={completionMutation.isPending}><CheckCircle2 size={17}/></button><div><strong>{item.title}</strong><span>{followUpDueLabel(item)} · {item.matter_title || (item.matter_id ? matterName(item.matter_id) : 'General client follow-up')} · {assigneeName(item.assignee_id)}</span></div></div>)}</div> : <div className="empty-state compact"><CalendarClock size={20}/><p>No follow-ups yet.</p></div>}
+            {followUpPages.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={followUpPages.isFetchingNextPage} onClick={() => followUpPages.fetchNextPage()}>Load more follow-ups</Button>}
           </section>
         </div>}
       </div>
@@ -249,7 +256,8 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
       </form></Modal>}
 
       {followUpOpen && <Modal title="Schedule follow-up" onClose={() => setFollowUpOpen(false)}><form className="form-stack" onSubmit={submitFollowUp}>
-        <RelatedMatter required firmId={firmId} clientId={clientId} value={followUpMatter} change={setFollowUpMatter} matters={matters}/>
+        <RelatedMatter firmId={firmId} clientId={clientId} value={followUpMatter} change={setFollowUpMatter} matters={matters}/>
+        {!followUpMatter && <p className="muted-copy">This is a general client task visible to authorised firm members. Choose a matter for confidential matter-specific work.</p>}
         <label>Follow-up task<input required className="field" maxLength={200} value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} placeholder="e.g. Call client with update"/></label>
         <label>Assigned to<select className="select-field" value={followUpAssignee || userId || ''} onChange={event => setFollowUpAssignee(event.target.value)}>{activeMembers.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}</select></label>
         <label>Due date and time ({draftZone})<input required type="datetime-local" className="field" value={followUpDue} onChange={(event) => setFollowUpDue(event.target.value)}/></label>

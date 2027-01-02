@@ -5,14 +5,14 @@ import type { ReactNode } from 'react';
 import { ClientProfile } from './client-profile';
 
 const mocks = vi.hoisted(() => ({
-  profile: vi.fn(), documents: vi.fn(), enquiries: vi.fn(), activities: vi.fn(), openRecord: vi.fn(), contacts: vi.fn(), saveContact: vi.fn(),
+  profile: vi.fn(), documents: vi.fn(), enquiries: vi.fn(), activities: vi.fn(), openRecord: vi.fn(), contacts: vi.fn(), saveContact: vi.fn(), followups: vi.fn(), addFollowUp: vi.fn(),
 }));
 vi.mock('./firm-context', () => ({ useFirm: () => ({ firm: { id: 'firm' }, userId: 'user' }) }));
 vi.mock('./global-search-context', () => ({ useGlobalSearchRequest: () => ({ openRecord: mocks.openRecord }) }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/lib/legalos/crm.functions', () => ({
   getClientProfile: mocks.profile, getClientActivityPage: mocks.activities, getCrmClientDocumentRegister: mocks.documents,
-  getCrmClientEnquiryHistory: mocks.enquiries, addClientActivity: vi.fn(), addClientFollowUp: vi.fn(), setClientFollowUpCompleted: vi.fn(),
+  getCrmClientEnquiryHistory: mocks.enquiries, addClientActivity: vi.fn(), addClientFollowUp: mocks.addFollowUp, getCrmClientFollowUpPage: mocks.followups, setClientFollowUpCompleted: vi.fn(),
 }));
 vi.mock('@/lib/legalos/crm-client-relationships.functions', () => ({
   getCrmRelatedContacts: mocks.contacts, saveCrmRelatedContact: mocks.saveContact, getCrmDuplicateReview: vi.fn(),
@@ -39,6 +39,8 @@ function mount() {
   mocks.activities.mockResolvedValue({ records: [], total: 0, offset: 0, limit: 100 });
   mocks.contacts.mockResolvedValue({ records: [{ id: 'related-contact', name: 'Synthetic Director', relationship: 'Director', email: 'director@example.invalid', phone: null, notes: null, is_primary: true, archived_at: null, updated_at: date }], total: 1, offset: 0 });
   mocks.saveContact.mockResolvedValue({ id: 'related-contact' });
+  mocks.followups.mockResolvedValue({ records: [], total: 0, open: 0, overdue: 0, offset: 0 });
+  mocks.addFollowUp.mockResolvedValue({id:'general-client-task'});
   render(<QueryClientProvider client={client}><ClientProfile clientId="client" backLabel="Back to enquiries" onBack={vi.fn()} onEdit={vi.fn()}/></QueryClientProvider>);
 }
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -80,4 +82,15 @@ it('loads client contacts only from the chosen client and submits a version-chec
   await waitFor(() => expect(mocks.saveContact).toHaveBeenCalledWith({ data: expect.objectContaining({
     firmId: 'firm', clientId: 'client', id: 'related-contact', expectedUpdatedAt: date, name: 'Updated Director', isPrimary: true,
   }) }));
+});
+
+it('permits a general follow-up even when this client has no matters', async () => {
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Schedule follow-up' }));
+  expect(screen.getByText(/This is a general client task/)).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox', {name:'Follow-up task'}), {target:{value:'Synthetic callback'}});
+  fireEvent.change(screen.getByLabelText(/Due date and time/), {target:{value:'2027-01-05T10:00'}});
+  const buttons=screen.getAllByRole('button',{name:'Schedule follow-up'});
+  fireEvent.click(buttons[buttons.length-1]!);
+  await waitFor(()=>expect(mocks.addFollowUp).toHaveBeenCalledWith({data:expect.objectContaining({firmId:'firm',clientId:'client',matterId:'',title:'Synthetic callback'})}));
 });

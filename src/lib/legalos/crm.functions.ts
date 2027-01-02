@@ -798,7 +798,7 @@ export const addClientActivity = createServerFn({ method: 'POST' })
 
 const followUpInput = firmIdSchema.extend({
   clientId: z.uuid(),
-  matterId: z.uuid(),
+  matterId: z.union([z.uuid(), z.literal('')]),
   title: z.string().trim().min(1).max(200),
   dueAt: z.iso.datetime(),
   assigneeId: z.uuid().optional(),
@@ -809,21 +809,41 @@ export const addClientFollowUp = createServerFn({ method: 'POST' })
   .validator((input) => followUpInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
-    const matter = await context.supabase.from('matters').select('id')
-      .eq('id', data.matterId).eq('client_id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
-    fail(matter.error);
-    if (!matter.data) throw new Error('Choose a matter belonging to this client.');
+    if (data.matterId) {
+      const matter = await context.supabase.from('matters').select('id')
+        .eq('id', data.matterId).eq('client_id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(matter.error);
+      if (!matter.data) throw new Error('Choose a matter belonging to this client.');
+    } else {
+      const client = await context.supabase.from('clients').select('id')
+        .eq('id', data.clientId).eq('firm_id', data.firmId).maybeSingle();
+      fail(client.error);
+      if (!client.data) throw new Error('Client not found in this firm.');
+    }
     const assigneeId = data.assigneeId ?? context.userId;
     const assignee = await context.supabase.from('firm_memberships').select('user_id').eq('firm_id', data.firmId)
       .eq('user_id', assigneeId).eq('status', 'active').maybeSingle();
     fail(assignee.error);
     if (!assignee.data) throw new Error('Choose an active firm member for this follow-up.');
     const result = await context.supabase.from('tasks').insert({
-      firm_id: data.firmId, matter_id: data.matterId, title: data.title,
+      firm_id: data.firmId, matter_id: data.matterId || null, ...(data.matterId ? {} : { client_id: data.clientId }), title: data.title,
       due_at: data.dueAt, assignee_id: assigneeId, created_by: context.userId,
     }).select('id,firm_id,matter_id,title,due_at,completed,created_at').single();
     fail(result.error);
     return result.data;
+  });
+
+export const getCrmClientFollowUpPage = createServerFn({ method: 'GET' })
+  .middleware([attachFirmSession, requireSupabaseAuth])
+  .validator(input => firmIdSchema.extend({clientId:z.uuid(),offset:z.number().int().min(0).max(10000000).default(0)}).parse(input))
+  .handler(async ({data,context}) => {
+    setResponseHeader('Cache-Control','private, no-store');
+    const result = await context.supabase.rpc('crm_client_followups_page',{_firm_id:data.firmId,_client_id:data.clientId,_offset:data.offset,_limit:50});
+    fail(result.error);
+    return z.object({total:z.number().int().nonnegative(),open:z.number().int().nonnegative(),overdue:z.number().int().nonnegative(),offset:z.number().int(),
+      records:z.array(z.object({id:z.uuid(),title:z.string(),matter_id:z.uuid().nullable(),client_id:z.uuid().nullable(),matter_title:z.string().nullable(),
+        due_at:z.string().nullable(),completed:z.boolean(),updated_at:z.string(),assignee_id:z.uuid().nullable()})),
+    }).parse(result.data);
   });
 
 export const setClientFollowUpCompleted = createServerFn({ method: 'POST' })
