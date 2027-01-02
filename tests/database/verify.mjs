@@ -70,6 +70,7 @@ try {
   await db.query(readFileSync(new URL("crm-stages.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("crm-intake.sql", import.meta.url), "utf8"));
   await db.query(readFileSync(new URL("crm-client-relationships.sql", import.meta.url), "utf8"));
+  await db.query(readFileSync(new URL("crm-automation.sql", import.meta.url), "utf8"));
   console.log("Passed rollback-only draft review, conflict, role and access checks");
   const catalogSQL = readFileSync(
     new URL("../../scripts/recovery/restored_catalog.sql", import.meta.url),
