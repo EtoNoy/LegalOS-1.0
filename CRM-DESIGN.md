@@ -1,6 +1,6 @@
 # LegalOS CRM — workflow and pipeline design
 
-Status: product and implementation specification. Structured enquiry intake, firm-configurable pipelines, owner assignment, linked tasks, internal notes, conversion and audit history are implemented. The register supports board and list layouts, literal search, firm-scoped server filters/sorts, and exact matching and quick-view totals. It opens on active enquiries by default. Client profiles link back to the original intake records and show paginated client/matter documents via the secured Document Centre register, full searchable activity, and assignable matter-linked follow-ups. Concurrent enquiry edits, owner changes and stage movement reject stale records. Follow-ups due uses incomplete tasks with due dates; received-2+-days is a separate view. Required-field transition rules, automated actions and richer stage-age reporting remain future work.
+Status: implemented CRM foundations now include structured intake and qualification; firm-configurable transactional pipelines with entry requirements, hold/closure reasons and stage targets; prospective stage history; opt-in internal follow-up task rules; private saved views; full-pipeline intake cohort/working-stage insights; client contacts, conflict-search coverage and non-destructive duplicate review. Existing board/list, client profile, conversion, secure linked documents, task follow-ups and audit workflows remain. No automatic outreach or verified legal deadline/acceptance is implied. Historical stage timing is unknown where not captured; existing stage snapshots preserve old names. Hosted practitioner validation, direct client follow-ups without a matter, reviewed transactional client merging, more comprehensive engagement/party/consent workflows and richer automation remain future work.
 
 ## Product objective
 
@@ -43,13 +43,11 @@ Conflict status is a manually recorded outcome only. It does not run a legal con
 ### Recommended additional fields
 
 Before building more automation, assess the need for:
-- Assigned intake owner / responsible staff member.
-- Preferred contact method and contact availability.
+- Contact availability (assigned intake owner and preferred contact method are implemented).
 - Opposing parties and other relevant names for conflict review.
-- Jurisdiction and location.
-- Key dates, limitation dates and court deadlines (with explicit verification).
+- More structured jurisdiction/location and verified limitation dates or court deadlines (reported key dates and free-text jurisdiction are implemented for triage).
 - Estimated value / fee arrangement, only where appropriate.
-- Engagement decision, reason not proceeding and date closed.
+- Engagement acceptance and closure date beyond current stage history (unsuccessful reason and hold review are implemented).
 - Next follow-up date, follow-up owner and last successful contact.
 - Consent and privacy notice acknowledgement where applicable.
 
@@ -164,9 +162,9 @@ After conversion:
 2. Add clear filters for priority and conflict-check status. **Implemented in the current intake metadata batch.**
 3. Design and migrate from fixed status values to firm-owned pipeline and stage records, including a safe mapping of existing enquiries.
 4. Build the pipeline settings editor and role checks.
-5. Add stage transition validation, event history and required-field rules. **Partial:** conversion requires clear conflict status; movement and editing preserve successful outcomes and reject stale updates. Owner audit history is available; configurable required-field rules and dedicated stage duration remain future work.
-6. Add assignment, next follow-up, and stage-age indicators. **Partial:** assigned owners, linked follow-up tasks, due quick view, and earliest incomplete task indicators are available. True stage age remains future work.
-7. Expand enquiry detail into a full timeline and conversion workspace. **Partial:** notes, tasks, owner audit history and atomic create-or-link conversion with searchable existing clients are available. Communication outcomes and combined timeline remain future work.
-8. Improve reporting and client relationship views. **Implemented foundations:** list/board, server-side filters and totals, complete client-document and activity registers, and original enquiry links. Next: intake performance and referral reporting, client contacts, direct client follow-up tasks, safe duplicate review/merge, and practitioner validation.
+5. Add stage transition validation, event history and required-field rules. **Implemented foundations:** configurable required entry fields, owner-only transaction and version checks, hold/unsuccessful reason gates, prospective entry time and stage-history snapshots; conversion continues to require conflict clearance. Entry requirements are not retroactive.
+6. Add assignment, next follow-up, and stage-age indicators. **Implemented:** assigned owners, linked tasks, due quick view, earliest incomplete tasks, stage target and prospective stage age, hold review filter and owner-configured internal follow-up rules.
+7. Expand enquiry detail into a full timeline and conversion workspace. **Implemented foundations:** paginated manual activity with channel, direction, outcome and optional actual occurrence; prospective stage movement history; tasks, owner audit and atomic create-or-link conversion. A single merged timeline and external communication integrations remain future work.
+8. Improve reporting and client relationship views. **Implemented foundations:** board/list, personal saved views, full-pipeline receipt-cohort source/outcome and workload metrics, client contacts with reversible archive and primary designation, exact-email/digits-only duplicate review (no merge), original enquiry links, client-document and activity registers. Next: direct client follow-ups, reviewed migration-safe merge, verified engagement, and practitioner validation.
 
 This document describes product requirements and implementation boundaries. Features marked as future work must not be represented in the UI as already operational.

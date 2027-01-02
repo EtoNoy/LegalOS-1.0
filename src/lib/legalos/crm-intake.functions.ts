@@ -25,8 +25,8 @@ export const createCrmSavedView = createServerFn({ method: 'POST' })
   .handler(async ({data,context}) => {
     if (data.filters.kind === 'enquiries') {
       const pipeline = await context.supabase.from('crm_pipelines').select('id').eq('firm_id',data.firmId)
-        .eq('id',data.filters.pipelineId).eq('is_active',true).maybeSingle();
-      if (pipeline.error || !pipeline.data) throw new Error('Choose an active pipeline before saving this view.');
+        .eq('id',data.filters.pipelineId).maybeSingle();
+      if (pipeline.error || !pipeline.data) throw new Error('Choose an available pipeline before saving this view.');
       if (data.filters.stageId !== 'all') {
         const stage = await context.supabase.from('crm_pipeline_stages').select('id').eq('firm_id',data.firmId)
           .eq('pipeline_id',data.filters.pipelineId).eq('id',data.filters.stageId).maybeSingle();

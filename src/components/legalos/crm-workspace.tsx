@@ -107,6 +107,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
   const [isDefault, setIsDefault] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [editingVersion, setEditingVersion] = useState<string | undefined>();
+  const [draftPipelineId, setDraftPipelineId] = useState<string | null>(null);
   const [stages, setStages] = useState<PipelineStageDraft[]>([]);
   const pipelinesQuery = useQuery({
     queryKey: ['crm', firmId, 'pipelines'],
@@ -120,10 +121,12 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
   useEffect(() => {
     if (creating) return;
     if (!selected) {
+      setDraftPipelineId(null); setEditingVersion(undefined);
       setName(''); setDescription(''); setPracticeAreas(''); setIsDefault(false); setIsActive(true); setStages([]);
       return;
     }
-    setEditingVersion(selected.updated_at);
+    if (draftPipelineId === selected.id) return;
+    setDraftPipelineId(selected.id); setEditingVersion(selected.updated_at);
     setName(selected.name);
     setDescription(selected.description ?? '');
     setPracticeAreas(selected.applies_to_practice_areas.join(', '));
@@ -135,7 +138,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
       required_fields: stage.required_fields ?? [], target_days: stage.target_days ?? null,
     })));
-  }, [selected, creating]);
+  }, [selected, creating, draftPipelineId]);
 
   const saveMutation = useMutation({
     mutationFn: () => savePipeline({ data: {
@@ -144,15 +147,15 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       is_default: isDefault, is_active: isActive, stages,
     } }),
     onSuccess: async result => {
-      await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'pipelines'] });
-      setEditingId(result.pipelineId); setCreating(false);
+      await queryClient.invalidateQueries({ queryKey: ['crm', firmId] });
+      setDraftPipelineId(null); setEditingId(result.pipelineId); setCreating(false);
       toast.success('Pipeline configuration saved.');
     },
     onError: error => toast.error(error.message),
   });
 
   const startNew = () => {
-    setEditingId(null); setCreating(true); setName(''); setDescription(''); setPracticeAreas('');
+    setDraftPipelineId(null); setEditingId(null); setCreating(true); setName(''); setDescription(''); setPracticeAreas('');
     setIsDefault(false); setIsActive(true);
     setStages([
       { name: 'New enquiry', colour: 'blue', stage_type: 'active', is_entry_stage: true, is_terminal: false },
@@ -195,6 +198,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       <div className="rounded-lg border border-border p-4 space-y-4">
         {!creating && !selected ? <p className="muted-copy">Select a pipeline to edit, or create a new one.</p> : <>
           <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{creating ? 'Create pipeline' : 'Edit pipeline'}</h3>{!creating && selected?.is_default && <span className="text-xs text-primary">Firm default</span>}</div>
+          {!creating && selected && editingVersion && selected.updated_at !== editingVersion && <div className="notice-band" role="status"><p>This pipeline changed while you were editing. Your draft has been kept. Reload the saved configuration before continuing.</p><Button size="sm" type="button" variant="outline" onClick={() => setDraftPipelineId(null)}>Discard draft and reload</Button></div>}
           <form className="form-stack" onSubmit={event => { event.preventDefault(); saveMutation.mutate(); }}>
             <label>Pipeline name<input className="field" required maxLength={120} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Conveyancing intake"/></label>
             <label>Description<input className="field" maxLength={500} value={description} onChange={event => setDescription(event.target.value)} placeholder="What this workflow is used for"/></label>
@@ -234,7 +238,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
                 </details>
               </div>)}
             </div>
-            <div className="heading-actions"><Button type="submit" disabled={saveMutation.isPending || stages.length < 2 || !name.trim() || stages.some(stage => !stage.name.trim()) || stages.filter(stage => stage.is_entry_stage).length !== 1}>{saveMutation.isPending ? 'Saving…' : 'Save pipeline'}</Button></div>
+            <div className="heading-actions"><Button type="submit" disabled={saveMutation.isPending || (!creating && !!selected && selected.updated_at !== editingVersion) || stages.length < 2 || !name.trim() || stages.some(stage => !stage.name.trim()) || stages.filter(stage => stage.is_entry_stage).length !== 1}>{saveMutation.isPending ? 'Saving…' : 'Save pipeline'}</Button></div>
           </form>
         </>}
       </div>
@@ -366,7 +370,7 @@ function FirmCrmWorkspace() {
   const pipelines = (pipelinesQuery.data ?? []) as PipelineRecord[];
   const knownPracticeAreas = [...new Set(pipelines.flatMap(pipeline => pipeline.applies_to_practice_areas))].sort((a, b) => a.localeCompare(b));
   const activePipelines = pipelines.filter(pipeline => pipeline.is_active);
-  const selectedPipeline = activePipelines.find(pipeline => pipeline.id === selectedPipelineId)
+  const selectedPipeline = pipelines.find(pipeline => pipeline.id === selectedPipelineId)
     ?? activePipelines.find(pipeline => pipeline.is_default)
     ?? activePipelines[0]
     ?? null;
@@ -407,8 +411,8 @@ function FirmCrmWorkspace() {
   const applySavedView = (filters: CrmSavedViewFilters) => {
     if (filters.kind === 'clients') { setClientStatusFilter(filters.status); setClientTypeFilter(filters.clientType); setClientSort(filters.sort); }
     else {
-      const pipeline = activePipelines.find(item => item.id === filters.pipelineId);
-      if (!pipeline) { toast.error('This view uses an archived or unavailable pipeline.'); return; }
+      const pipeline = pipelines.find(item => item.id === filters.pipelineId);
+      if (!pipeline) { toast.error('This view uses an unavailable pipeline.'); return; }
       setSelectedPipelineId(pipeline.id);
       setStageFilter(filters.stageId === 'all' || pipeline.crm_pipeline_stages.some(stage => stage.id === filters.stageId) ? filters.stageId : 'all');
       setEnquiryStatusFilter(filters.status); setPracticeAreaFilter(filters.practiceArea); setUrgencyFilter(filters.urgency);
@@ -722,14 +726,14 @@ function FirmCrmWorkspace() {
         {role === 'owner' && <Button size="sm" variant={tab === 'pipelines' ? 'default' : 'outline'} aria-pressed={tab === 'pipelines'} onClick={() => setTab('pipelines')}><Settings2 size={14}/> Pipelines</Button>}
       </div>
       {tab === 'pipelines' ? <CrmPipelineSettings firmId={firm.id}/> : tab === 'insights' ? <>
-        <div className="mb-4"><label>Pipeline <select className="select-field" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>{activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}</select></label></div>
+        <div className="mb-4"><label>Pipeline <select className="select-field" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>{pipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{!pipeline.is_active ? ' (Archived)' : ''}</option>)}</select></label></div>
         {selectedPipeline ? <CrmInsights firmId={firmId} pipelineId={selectedPipeline.id} pipelineName={selectedPipeline.name} onStage={id => { clearFilters(); setStageFilter(id); setTab('enquiries'); }}/>: <p className="muted-copy">Choose an active pipeline to see insights.</p>}
       </> : tab === 'conflicts' ? <ConflictCheck onOpenClient={id => { setTab('clients'); setSelectedClientId(id); }}/> : <>
       <div className="filter-bar crm-filters">
         <div className="directory-search"><Search size={14}/><input className="field" aria-label="Search CRM" maxLength={200} placeholder={tab === 'clients' ? 'Search clients by name, email or phone…' : 'Search enquiries…'} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" className="crm-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</div>
         {tab === 'enquiries' && <select className="select-field" aria-label="Select enquiry pipeline" value={selectedPipeline?.id ?? ''} onChange={event => { setSelectedPipelineId(event.target.value); setStageFilter('all'); }}>
-          {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}</option>)}
-          {!activePipelines.length && <option value="">No active pipelines</option>}
+          {pipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}{pipeline.is_default ? ' (Default)' : ''}{!pipeline.is_active ? ' (Archived)' : ''}</option>)}
+          {!pipelines.length && <option value="">No pipelines</option>}
         </select>}
         <Button size="sm" variant="outline" onClick={() => { setSavedViewName(''); setSavedViewsOpen(true); }}>Saved views</Button>
         <Button size="sm" variant="outline" className="crm-filter-toggle" aria-expanded={showFilters}
@@ -986,8 +990,9 @@ function FirmCrmWorkspace() {
             <option value="">Unassigned</option>
             {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'} · {member.role}</option>)}
           </select><span className="muted-copy">The owner is responsible for progressing this enquiry. Follow-up tasks can have separate assignees.</span></label>
-          <label>Pipeline<select className="select-field" value={enquiryPipelineId} onChange={event => setEnquiryPipelineId(event.target.value)}>
+          <label>Pipeline<select className="select-field" value={enquiryPipelineId} disabled={!!enquiryEditor?.client_id || enquiryEditor?.status === 'converted'} onChange={event => setEnquiryPipelineId(event.target.value)}>
             <option value="">Automatically assign by practice area / firm default</option>
+            {pipelines.filter(pipeline => pipeline.id === enquiryPipelineId && !pipeline.is_active).map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name} (Archived)</option>)}
             {activePipelines.map(pipeline => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
           </select><span className="muted-copy">When automatic assignment is selected, LegalOS uses a pipeline configured for the practice area, or the firm default. Existing enquiries retain their current stage unless you change the pipeline.</span></label>
 
