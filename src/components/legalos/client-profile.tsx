@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeading, Status, Modal } from '@/components/legalos/primitives';
 import { useFirm } from '@/components/legalos/firm-context';
 import { addClientActivity, addClientFollowUp, getClientActivityPage, getClientProfile, getCrmClientDocumentRegister, getCrmClientEnquiryHistory, setClientFollowUpCompleted } from '@/lib/legalos/crm.functions';
+import { ClientContacts } from './client-contacts';
 import { ClientMatterWorkspace } from '@/components/legalos/client-matter-workspace';
 import { isTaskOverdue } from '@/lib/legalos/task-utils';
 import { buildCrmCsv, parseLocalDateValue, type ClientActivityFilter } from '@/lib/legalos/crm-utils';
@@ -38,7 +39,7 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
   const addActivity = useServerFn(addClientActivity);
   const addFollowUp = useServerFn(addClientFollowUp);
   const completeFollowUp = useServerFn(setClientFollowUpCompleted);
-  const [activeTab, setActiveTab] = useState<'overview' | 'matters' | 'documents' | 'activity' | 'followups'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'matters' | 'documents' | 'activity' | 'followups' | 'contacts'>('overview');
   const [activityOpen, setActivityOpen] = useState(false);
   const [documentSearch, setDocumentSearch] = useState('');
   const [documentLookup, setDocumentLookup] = useState('');
@@ -176,9 +177,10 @@ export function ClientProfile({ clientId, backLabel = 'Back to clients', onBack,
       </div>
 
       <div className="client-profile-tabs" role="group" aria-label="Client profile sections">
-        {([{ id: 'overview', label: 'Overview' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? '' : tab.id === 'activity' ? ` (${overallActivityTotal})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
+        {([{ id: 'overview', label: 'Overview' }, { id: 'contacts', label: 'Contacts' }, { id: 'matters', label: 'Matters & work' }, { id: 'documents', label: 'Documents' }, { id: 'activity', label: 'Activity' }, { id: 'followups', label: 'Follow-ups' }] as const).map(tab => <Button key={tab.id} size="sm" variant={activeTab === tab.id ? 'default' : 'ghost'} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === 'matters' ? ` (${data.matterCount})` : tab.id === 'documents' ? '' : tab.id === 'activity' ? ` (${overallActivityTotal})` : tab.id === 'followups' ? ` (${followUps.filter(item => !item.completed).length})` : ''}</Button>)}
       </div>
 
+      {activeTab === 'contacts' && <ClientContacts firmId={firmId} clientId={clientId}/>}
       {activeTab === 'matters' && <ClientMatterWorkspace clientId={clientId}/>}
 
       {activeTab === 'documents' && <section className="profile-section client-documents-section">

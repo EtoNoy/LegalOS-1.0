@@ -9,9 +9,11 @@ describe('Conflict search completeness', () => {
     const start = source.indexOf('export const runConflictSearch');
     const end = source.indexOf('export const findContactMatches', start);
     const handler = source.slice(start, end);
-    expect((handler.match(/count: 'exact'/g) ?? []).length).toBe(6);
-    expect((handler.match(/\.range\(0, 99\)/g) ?? []).length).toBe(6);
+    expect((handler.match(/count: 'exact'/g) ?? []).length).toBe(7);
+    expect((handler.match(/\.range\(0, 99\)/g) ?? []).length).toBe(7);
     expect(handler).toContain("capped.push('matter parties')");
+    expect(handler).toContain("capped.push('client contacts')");
+    expect(handler).toContain("from('crm_client_contacts')");
     expect(handler).toContain("buildSearchOrFilter(['name', 'notes', 'email', 'phone'], data.term)");
     expect(handler).toContain("select('id,matter_id,name,role,notes,email,phone'");
     expect(handler).toContain('if (!isMissingColumn(current.error)) return current');

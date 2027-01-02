@@ -1165,20 +1165,22 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       if (!legacyFilter) return current;
       return await recordsDb.from('matter_parties').select('id,matter_id,name,role,notes', { count: 'exact' }).eq('firm_id', data.firmId).or(legacyFilter).order('created_at', { ascending: false }).range(0, 99);
     };
-    const [clients, enquiries, matters, communications, parties] = await Promise.all([
+    const [clients, enquiries, matters, communications, parties, contacts] = await Promise.all([
       context.supabase.from('clients').select('id,name,email,phone,client_type,status', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
       context.supabase.from('enquiries').select('id,name,email,phone,practice_area,status,created_at', { count: 'exact' }).eq('firm_id', data.firmId).or(enquiryFilter).order('created_at', { ascending: false }).range(0, 99),
       context.supabase.from('matters').select('id,client_id,reference,title,practice_area,status', { count: 'exact' }).eq('firm_id', data.firmId).or(matterFilter).order('created_at', { ascending: false }).range(0, 99),
       context.supabase.from('communications').select('id,client_id,matter_id,channel,subject,body,occurred_at', { count: 'exact' }).eq('firm_id', data.firmId).or(commFilter).order('occurred_at', { ascending: false }).range(0, 99),
       loadParties(),
+      context.supabase.from('crm_client_contacts').select('id,client_id,name,relationship,email,phone,archived_at', { count: 'exact' }).eq('firm_id', data.firmId).or(people).order('name').range(0, 99),
     ]);
-    fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error);
+    fail(clients.error); fail(enquiries.error); fail(matters.error); fail(communications.error); fail(parties.error); fail(contacts.error);
     const capped: string[] = [];
     if ((clients.count ?? 0) > 100) capped.push('clients');
     if ((enquiries.count ?? 0) > 100) capped.push('enquiries');
     if ((matters.count ?? 0) > 100) capped.push('matters');
     if ((communications.count ?? 0) > 100) capped.push('communications');
     if ((parties.count ?? 0) > 100) capped.push('matter parties');
+    if ((contacts.count ?? 0) > 100) capped.push('client contacts');
     if (capped.length) {
       throw new Error(`Conflict search found more than 100 matches in ${capped.join(', ')}. No partial result has been treated as complete. Refine the search term and run the check again.`);
     }
@@ -1193,6 +1195,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       ...(matters.data ?? []).map(row => row.client_id),
       ...(communications.data ?? []).map(row => row.client_id),
       ...(partyMatters.data ?? []).map(row => row.client_id),
+      ...(contacts.data ?? []).map(row => row.client_id),
     ].filter((id): id is string => !!id)));
     const linked = linkedIds.length
       ? await context.supabase.from('clients').select('id,name').eq('firm_id', data.firmId).in('id', linkedIds)
@@ -1204,6 +1207,7 @@ export const runConflictSearch = createServerFn({ method: 'GET' })
       searchedAt: new Date().toISOString(),
       partyContactSearchAvailable,
       clients: clients.data ?? [],
+      contacts: (contacts.data ?? []).map(row => ({ ...row, client_name: clientNames[row.client_id] ?? null })),
       enquiries: enquiries.data ?? [],
       matters: (matters.data ?? []).map(row => ({ ...row, client_name: row.client_id ? clientNames[row.client_id] ?? null : null })),
       parties: partyRows.map(row => {

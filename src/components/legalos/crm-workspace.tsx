@@ -14,6 +14,7 @@ import { useGlobalSearchRequest } from '@/components/legalos/global-search-conte
 import { CrmInsights } from '@/components/legalos/crm-insights';
 import { createCrmSavedView, deleteCrmSavedView, getCrmSavedViews } from '@/lib/legalos/crm-intake.functions';
 import { crmSavedViewFilters, type CrmSavedViewFilters } from '@/lib/legalos/crm-intake-model';
+import { ClientDuplicateReview } from './client-contacts';
 import { ClientProfile } from '@/components/legalos/client-profile';
 import { ConflictCheck } from '@/components/legalos/conflict-check';
 import {
@@ -292,6 +293,7 @@ function FirmCrmWorkspace() {
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
   const [qualificationFilter, setQualificationFilter] = useState<'all' | 'unassessed' | 'needs_information' | 'qualified' | 'not_suitable'>('all');
   const [reviewDueFilter, setReviewDueFilter] = useState(false);
+  const [duplicateReviewOpen, setDuplicateReviewOpen] = useState(false);
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [savedViewName, setSavedViewName] = useState('');
   const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('open');
@@ -706,7 +708,7 @@ function FirmCrmWorkspace() {
   return (
     <>
       <PageHeading eyebrow="CLIENT RELATIONSHIPS" title="Clients & enquiries">
-        {tab === 'clients' && <Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button>}
+        {tab === 'clients' && <><Button size="sm" variant="outline" onClick={() => setDuplicateReviewOpen(true)}>Review duplicates</Button><Button size="sm" onClick={openNewClient}><Plus size={15}/> Add client</Button></>}
         {tab === 'enquiries' && <Button size="sm" onClick={openNewEnquiry}><Plus size={15}/> Log enquiry</Button>}
       </PageHeading>
 
@@ -843,6 +845,7 @@ function FirmCrmWorkspace() {
 
       </>}
 
+      {duplicateReviewOpen && <ClientDuplicateReview firmId={firmId} onClose={() => setDuplicateReviewOpen(false)} onOpenClient={id => { setDuplicateReviewOpen(false); setSelectedClientId(id); }}/>}
       {savedViewsOpen && <Modal title="Your saved views" onClose={() => setSavedViewsOpen(false)}>
         <div className="space-y-4"><p className="muted-copy">Save filters, sort and layout for this register. Views are private to your account and firm. Search text is never saved.</p>
           {savedViews.isPending ? <p role="status">Loading saved views…</p> : savedViews.error ? <p role="alert" className="text-destructive text-sm">{savedViews.error.message}</p> : savedViews.data?.length ? <ul className="space-y-2">{savedViews.data.map(view => <li key={view.id} className="flex items-center gap-2 border rounded p-2"><Button variant="ghost" className="flex-1 justify-start" onClick={() => applySavedView(view.filters)}>{view.name}</Button><Button variant="ghost" size="icon" aria-label={'Delete saved view ' + view.name} disabled={deleteViewMutation.isPending} onClick={() => deleteViewMutation.mutate(view.id)}><Trash2 size={14}/></Button></li>)}</ul> : <p className="muted-copy">No saved views yet.</p>}
