@@ -50,6 +50,7 @@ type EnquiryRecord = {
   lead_source: string; referral_details: string | null; urgency: string;
   conflict_check_status: string; consultation_at: string | null;
   pipeline_id: string; pipeline_stage_id: string; assigned_to: string | null;
+  stage_entered_at?: string | null; closed_reason?: string | null; hold_reason?: string | null; review_at?: string | null;
   next_follow_up?: { id: string; due_at: string | null }[];
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
@@ -70,15 +71,21 @@ const downloadCsv = (filename: string, headers: string[], rows: unknown[][]) => 
 };
 
 
+const stageRequirements = [
+  ['contact', 'Email or phone'], ['practice_area', 'Practice area'], ['conflict_clear', 'Conflict check cleared'],
+  ['consultation', 'Consultation booked'], ['owner', 'Assigned owner'], ['intake_summary', 'Intake summary'],
+] as const;
+type StageRequirement = typeof stageRequirements[number][0];
 type PipelineStageDraft = {
   id?: string; name: string; description?: string;
   colour: 'slate' | 'blue' | 'violet' | 'amber' | 'green' | 'red';
   stage_type: 'active' | 'won' | 'lost' | 'on_hold';
   is_entry_stage: boolean; is_terminal: boolean;
+  required_fields?: StageRequirement[]; target_days?: number | null;
 };
 type PipelineRecord = {
   id: string; name: string; description: string | null; applies_to_practice_areas: string[];
-  is_default: boolean; is_active: boolean;
+  is_default: boolean; is_active: boolean; updated_at: string;
   crm_pipeline_stages: (PipelineStageDraft & { id: string; sort_order: number })[];
 };
 
@@ -93,6 +100,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
   const [practiceAreas, setPracticeAreas] = useState('');
   const [isDefault, setIsDefault] = useState(false);
   const [isActive, setIsActive] = useState(true);
+  const [editingVersion, setEditingVersion] = useState<string | undefined>();
   const [stages, setStages] = useState<PipelineStageDraft[]>([]);
   const pipelinesQuery = useQuery({
     queryKey: ['crm', firmId, 'pipelines'],
@@ -109,6 +117,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       setName(''); setDescription(''); setPracticeAreas(''); setIsDefault(false); setIsActive(true); setStages([]);
       return;
     }
+    setEditingVersion(selected.updated_at);
     setName(selected.name);
     setDescription(selected.description ?? '');
     setPracticeAreas(selected.applies_to_practice_areas.join(', '));
@@ -118,12 +127,13 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
       id: stage.id, name: stage.name, description: stage.description ?? '',
       colour: stage.colour, stage_type: stage.stage_type,
       is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
+      required_fields: stage.required_fields ?? [], target_days: stage.target_days ?? null,
     })));
   }, [selected, creating]);
 
   const saveMutation = useMutation({
     mutationFn: () => savePipeline({ data: {
-      firmId, id: editingId ?? undefined, name, description,
+      firmId, id: editingId ?? undefined, expectedUpdatedAt: editingId ? editingVersion : undefined, name, description,
       applies_to_practice_areas: practiceAreas.split(',').map(value => value.trim()).filter(Boolean),
       is_default: isDefault, is_active: isActive, stages,
     } }),
@@ -157,7 +167,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
     next[target] = currentStage;
     return next;
   });
-  const setEntryStage = (index: number) => setStages(current => current.map((stage, i) => ({ ...stage, is_entry_stage: i === index })));
+  const setEntryStage = (index: number) => setStages(current => current.map((stage, i) => ({ ...stage, is_entry_stage: i === index, ...(i === index ? { stage_type: 'active' as const, is_terminal: false, required_fields: [] } : {}) })));
 
   if (pipelinesQuery.isPending) return <p role="status">Loading pipeline settings…</p>;
   if (pipelinesQuery.error) return <div className="notice-band" role="alert">{pipelinesQuery.error.message}</div>;
@@ -203,7 +213,7 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <select className="select-field" aria-label="Stage type" value={stage.stage_type} onChange={event => updateStage(index, { stage_type: event.target.value as PipelineStageDraft['stage_type'], is_terminal: event.target.value === 'won' || event.target.value === 'lost' })}>
+                  <select className="select-field" aria-label="Stage type" disabled={stage.is_entry_stage} value={stage.stage_type} onChange={event => updateStage(index, { stage_type: event.target.value as PipelineStageDraft['stage_type'], is_terminal: event.target.value === 'won' || event.target.value === 'lost' })}>
                     <option value="active">Active work</option><option value="won">Successful outcome</option><option value="lost">Unsuccessful outcome</option><option value="on_hold">On hold</option>
                   </select>
                   <select className="select-field" aria-label="Stage colour" value={stage.colour} onChange={event => updateStage(index, { colour: event.target.value as PipelineStageDraft['colour'] })}>
@@ -211,6 +221,11 @@ function CrmPipelineSettings({ firmId }: { firmId: string }) {
                   </select>
                   <label className="flex items-center gap-2 text-sm"><input type="radio" name="crm-pipeline-entry" checked={stage.is_entry_stage} onChange={() => setEntryStage(index)}/> Starting stage</label>
                 </div>
+                <details className="rounded border border-border p-2">
+                  <summary className="cursor-pointer text-sm font-medium">Entry requirements and target{stage.target_days ? ' · ' + stage.target_days + ' days' : ''}</summary>
+                  <label className="mt-2 block text-sm">Target time in stage (days)<input className="field" type="number" min={1} max={365} value={stage.target_days ?? ''} onChange={event => updateStage(index, { target_days: event.target.value ? Number(event.target.value) : null })} placeholder="No target"/></label>
+                  {stage.is_entry_stage ? <p className="muted-copy mt-2">Starting stages accept all new enquiries, including website enquiries.</p> : <fieldset className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"><legend className="muted-copy">Require before an enquiry can enter:</legend>{stageRequirements.map(([key,label]) => <label className="flex items-center gap-2 text-sm" key={key}><input type="checkbox" checked={stage.required_fields?.includes(key) ?? false} onChange={event => updateStage(index, { required_fields: event.target.checked ? [...(stage.required_fields ?? []), key] : (stage.required_fields ?? []).filter(value => value !== key) })}/>{label}</label>)}</fieldset>}
+                </details>
               </div>)}
             </div>
             <div className="heading-actions"><Button type="submit" disabled={saveMutation.isPending || stages.length < 2 || !name.trim() || stages.some(stage => !stage.name.trim()) || stages.filter(stage => stage.is_entry_stage).length !== 1}>{saveMutation.isPending ? 'Saving…' : 'Save pipeline'}</Button></div>
@@ -229,7 +244,10 @@ export function CrmWorkspace() {
 function FirmCrmWorkspace() {
   const [enquiryEditor, setEnquiryEditor] = useState<EnquiryRecord | null | undefined>(undefined);
   const [followUpEnquiry, setFollowUpEnquiry] = useState<EnquiryRecord | null>(null);
-  const zone = useScheduleZone(enquiryEditor !== undefined || !!followUpEnquiry);
+  const [stageMove, setStageMove] = useState<{ row: EnquiryRecord; stage: PipelineRecord['crm_pipeline_stages'][number] } | null>(null);
+  const [moveReason, setMoveReason] = useState('');
+  const [moveReview, setMoveReview] = useState('');
+  const zone = useScheduleZone(enquiryEditor !== undefined || !!followUpEnquiry || !!stageMove);
   const { firm, role, userId } = useFirm();
   const { request: searchRequest, clearRequest: clearSearchRequest } = useGlobalSearchRequest();
   const queryClient = useQueryClient();
@@ -493,11 +511,19 @@ function FirmCrmWorkspace() {
     onError: error => toast.error(error.message),
   });
   const moveStageMutation = useMutation({
-    mutationFn: ({ row, stageId }: { row: EnquiryRecord; stageId: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId, expectedUpdatedAt: row.updated_at } }),
-    onSuccess: () => toast.success('Enquiry moved to the selected stage.'),
+    mutationFn: ({ row, stageId, reason, reviewAt }: { row: EnquiryRecord; stageId: string; reason?: string; reviewAt?: string }) => moveEnquiryToPipelineStage({ data: { firmId, enquiryId: row.id, pipelineId: row.pipeline_id, stageId, expectedUpdatedAt: row.updated_at, reason, reviewAt } }),
+    onSuccess: () => { setStageMove(null); toast.success('Enquiry moved to the selected stage.'); },
     onSettled: refresh,
     onError: error => toast.error(error.message),
   });
+  const requestStageMove = (row: EnquiryRecord, stageId: string) => {
+    if (stageId === row.pipeline_stage_id) return;
+    const stage = selectedPipeline?.crm_pipeline_stages.find(item => item.id === stageId);
+    if (!stage) return;
+    if (stage.stage_type === 'lost' || stage.stage_type === 'on_hold' || stage.required_fields?.length) {
+      setMoveReason(''); setMoveReview(''); setStageMove({ row, stage });
+    } else moveStageMutation.mutate({ row, stageId });
+  };
   const clientMutation = useMutation({
     mutationFn: async () => {
       const fields = { firmId, name: clientName, email: clientEmail, phone: clientPhone, client_type: clientType as 'individual' | 'business', status: clientStatus as 'active' | 'inactive' };
@@ -606,6 +632,13 @@ function FirmCrmWorkspace() {
     setSearch(''); setClientStatusFilter('all'); setEnquiryStatusFilter('all'); setClientTypeFilter('all'); setPracticeAreaFilter('');
     setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setStageFilter('all'); setSourceFilter('all'); setEnquiryView('all');
   };
+  const stageTiming = (row: EnquiryRecord) => {
+    if (!row.stage_entered_at) return { label: 'Stage entry date unknown', overdue: false };
+    const age = getEnquiryAge(row.stage_entered_at, enquiryNow);
+    const stage = selectedPipeline?.crm_pipeline_stages.find(item => item.id === row.pipeline_stage_id);
+    const overdue = !!stage?.target_days && stage.stage_type === 'active' && age.hours !== null && age.hours >= stage.target_days * 24;
+    return { label: age.hours === 0 ? 'Just entered stage' : age.label + ' in stage', overdue };
+  };
   const stageName = (row: EnquiryRecord) => selectedPipeline?.crm_pipeline_stages.find(stage => stage.id === row.pipeline_stage_id)?.name ?? 'Unassigned stage';
   const ownerName = (row: EnquiryRecord) => crmAssignees.find(member => member.user_id === row.assigned_to)?.full_name || crmAssignees.find(member => member.user_id === row.assigned_to)?.email || (row.assigned_to ? 'Firm member' : 'Unassigned');
   const followUpLabel = (row: EnquiryRecord) => getCrmFollowUpLabel(row.next_follow_up?.[0], enquiryNow, zone);
@@ -702,13 +735,13 @@ function FirmCrmWorkspace() {
         <div className="table-wrap record-directory"><table className="data-table"><thead><tr><th>Enquiry</th><th>Stage / priority</th><th>Owner</th><th>Next follow-up</th><th>Conflict</th><th>Received</th><th>Actions</th></tr></thead><tbody>
           {visibleEnquiries.map(row => <tr key={row.id}>
             <td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.practice_area || 'Practice area not specified'} · {titleCase(row.lead_source)}</div><div className="table-subtext">{row.email || row.phone || 'No contact details'}</div></td>
-            <td data-label="Stage / priority"><p>{stageName(row)}</p><span className={row.urgency === 'urgent' ? 'text-destructive font-medium' : 'text-muted-foreground'}>{titleCase(row.urgency)} priority</span></td>
+            <td data-label="Stage / priority"><p>{stageName(row)}</p><div className={stageTiming(row).overdue ? 'text-xs font-medium text-destructive' : 'table-subtext'}>{stageTiming(row).label}{stageTiming(row).overdue ? ' · target exceeded' : ''}</div>{row.review_at && <div className="table-subtext">Review: {new Date(row.review_at).toLocaleString('en-AU', { timeZone: zone })}</div>}<span className={row.urgency === 'urgent' ? 'text-destructive font-medium' : 'text-muted-foreground'}>{titleCase(row.urgency)} priority</span></td>
             <td data-label="Owner">{ownerName(row)}</td>
             <td data-label="Next follow-up"><span className={followUpLabel(row).due ? 'text-destructive font-medium' : 'text-muted-foreground'}>{followUpLabel(row).label}</span>{row.consultation_at && <div className="table-subtext">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</div>}</td>
             <td data-label="Conflict"><span className={['conflict','potential_conflict'].includes(row.conflict_check_status) ? 'text-destructive font-medium' : ''}>{titleCase(row.conflict_check_status)}</span></td>
             <td data-label="Received">{dateLabel(row.created_at)}</td>
             <td><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => openEnquiry(row)}>Open</Button><Button size="sm" variant="ghost" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Task</Button>{row.client_id ? <Button size="sm" variant="ghost" onClick={() => setSelectedClientId(row.client_id)}>Client</Button> : !['converted','declined'].includes(row.status) && <Button size="sm" variant="ghost" onClick={() => openConvert(row)}>Convert</Button>}</div>
-              <label className="sr-only" htmlFor={'move-enquiry-' + row.id}>Move {row.name}</label><select id={'move-enquiry-' + row.id} aria-label={'Move ' + row.name + ' to another stage'} className="select-field mt-1 w-full" value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id} disabled={stage.id !== row.pipeline_stage_id && (row.status === 'converted' ? stage.stage_type !== 'won' : stage.stage_type === 'won')}>{stage.name}</option>)}</select>
+              <label className="sr-only" htmlFor={'move-enquiry-' + row.id}>Move {row.name}</label><select id={'move-enquiry-' + row.id} aria-label={'Move ' + row.name + ' to another stage'} className="select-field mt-1 w-full" value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => requestStageMove(row, event.target.value)}>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id} disabled={stage.id !== row.pipeline_stage_id && (row.status === 'converted' ? stage.stage_type !== 'won' : stage.stage_type === 'won')}>{stage.name}</option>)}</select>
             </td>
           </tr>)}
         </tbody></table></div>
@@ -717,12 +750,14 @@ function FirmCrmWorkspace() {
           {(selectedPipeline?.crm_pipeline_stages ?? []).map(stage => {
             const stageRows = visibleEnquiries.filter(row => row.pipeline_id === selectedPipeline?.id && row.pipeline_stage_id === stage.id);
             return <section key={stage.id} className="rounded-md border bg-card min-w-0">
-              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm flex items-center gap-2"><span aria-hidden="true" className={"inline-block h-2 w-2 rounded-full " + pipelineStageDotClass(stage.colour)}/>{stage.name}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.description || titleCase(stage.stage_type)}</p></header>
+              <header className="p-3 border-b bg-muted/40"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm flex items-center gap-2"><span aria-hidden="true" className={"inline-block h-2 w-2 rounded-full " + pipelineStageDotClass(stage.colour)}/>{stage.name}</h2><span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span></div><p className="text-xs text-muted-foreground mt-1">{stage.description || titleCase(stage.stage_type)}{stage.target_days ? ' · target ' + stage.target_days + ' days' : ''}</p></header>
               <div className="p-2 space-y-2 min-h-24">
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
                   <p className="text-xs text-muted-foreground">Owner: {ownerName(row)}</p>
+                  <p className={stageTiming(row).overdue ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}>{stageTiming(row).label}{stageTiming(row).overdue ? ' · target exceeded' : ''}</p>
+                  {row.review_at && <p className={Date.parse(row.review_at) <= enquiryNow ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}>Review: {new Date(row.review_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
                   <p className={followUpLabel(row).due ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}><ListTodo size={13} className="inline mr-1"/>{followUpLabel(row).label}</p>
                    {row.consultation_at && <p className="text-xs text-muted-foreground">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
@@ -734,7 +769,7 @@ function FirmCrmWorkspace() {
                     <option value="">Unassigned</option>
                     {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
                   </select></label>
-                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => moveStageMutation.mutate({ row, stageId: event.target.value })}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id} disabled={option.id !== row.pipeline_stage_id && (row.status === 'converted' ? option.stage_type !== 'won' : option.stage_type === 'won')}>{option.name}</option>)}</select></label>
+                  <label className="block text-xs text-muted-foreground">Move to stage<select className="select-field mt-1 w-full" aria-label={'Move ' + row.name + ' to another stage'} value={row.pipeline_stage_id} disabled={moveStageMutation.isPending} onChange={event => requestStageMove(row, event.target.value)}>{(selectedPipeline?.crm_pipeline_stages ?? []).map(option => <option key={option.id} value={option.id} disabled={option.id !== row.pipeline_stage_id && (row.status === 'converted' ? option.stage_type !== 'won' : option.stage_type === 'won')}>{option.name}</option>)}</select></label>
                   </details>
                   <div className="flex flex-wrap gap-1">{row.client_id && <Button size="sm" variant="outline" onClick={() => setSelectedClientId(row.client_id)}><Eye size={13}/> Open client</Button>}{row.status === 'new' && <Button size="sm" variant="outline" disabled={markContactedMutation.isPending} onClick={() => markContactedMutation.mutate(row)}>Mark contacted</Button>}{!['converted','declined'].includes(row.status) && <Button size="sm" variant="outline" onClick={() => openConvert(row)}><UserCheck size={13}/> Convert</Button>}<Button size="sm" variant="outline" onClick={() => startFollowUp(row)}><ListTodo size={13}/> Follow up</Button></div>
                 </article>)}
@@ -748,6 +783,20 @@ function FirmCrmWorkspace() {
 
       </>}
 
+      {stageMove && <Modal title={'Move to ' + stageMove.stage.name} onClose={() => { if (!moveStageMutation.isPending) setStageMove(null); }}>
+        <form className="form-stack" onSubmit={event => {
+          event.preventDefault();
+          try {
+            moveStageMutation.mutate({ row: stageMove.row, stageId: stageMove.stage.id, reason: moveReason, reviewAt: moveReview ? deadlineInstant(moveReview, zone) : undefined });
+          } catch (error) { toast.error(error instanceof Error ? error.message : 'Invalid review date.'); }
+        }}>
+          <p className="text-sm">{stageMove.row.name}</p>
+          {!!stageMove.stage.required_fields?.length && <div className="rounded border p-3"><p className="font-medium text-sm">Required before entry</p><ul className="list-disc pl-5 text-sm">{stageMove.stage.required_fields.map(key => <li key={key}>{stageRequirements.find(([value]) => value === key)?.[1] ?? key}</li>)}</ul><p className="muted-copy mt-1">If any information is missing, open the enquiry and complete it first.</p></div>}
+          {['lost','on_hold'].includes(stageMove.stage.stage_type) && <label>{stageMove.stage.stage_type === 'lost' ? 'Reason for not proceeding' : 'Reason for putting on hold'}<textarea className="field" required rows={3} maxLength={1000} value={moveReason} onChange={event => setMoveReason(event.target.value)}/></label>}
+          {stageMove.stage.stage_type === 'on_hold' && <label>Review date and time ({zone})<input className="field" type="datetime-local" required value={moveReview} onChange={event => setMoveReview(event.target.value)}/></label>}
+          <div className="heading-actions"><Button type="button" variant="outline" disabled={moveStageMutation.isPending} onClick={() => setStageMove(null)}>Cancel</Button><Button type="submit" disabled={moveStageMutation.isPending}>{moveStageMutation.isPending ? 'Moving…' : 'Move enquiry'}</Button></div>
+        </form>
+      </Modal>}
       {historyEnquiry && <Modal title={`Enquiry history · ${historyEnquiry.name}`} onClose={() => setHistoryEnquiry(null)} wide>
         
         <p className="muted-copy mb-4">{historyEvents.length} of {historyTotal} audit records loaded</p>
@@ -825,6 +874,7 @@ function FirmCrmWorkspace() {
       </Modal>}
       {enquiryEditor !== undefined && <Modal title={enquiryEditor ? 'Enquiry workspace' : 'Record enquiry'} onClose={() => setEnquiryEditor(undefined)} wide>
         <form className="form-stack" onSubmit={submitEnquiry}>
+          {enquiryEditor && (enquiryEditor.closed_reason || enquiryEditor.hold_reason || enquiryEditor.review_at) && <div className="notice-band"><strong>{enquiryEditor.closed_reason ? 'Unsuccessful outcome' : 'On hold'}</strong><p className="whitespace-pre-wrap break-words">{enquiryEditor.closed_reason || enquiryEditor.hold_reason}</p>{enquiryEditor.review_at && <p>Review: {new Date(enquiryEditor.review_at).toLocaleString('en-AU', { timeZone: zone })}</p>}</div>}
           <label>Enquirer name<input className="field" required maxLength={200} value={enquiryName} onChange={(event) => setEnquiryName(event.target.value)}/></label>
           <label>Email address<input className="field" type="email" maxLength={254} value={enquiryEmail} onChange={(event) => setEnquiryEmail(event.target.value)}/></label>
           <label>Phone number<input className="field" type="tel" maxLength={50} value={enquiryPhone} onChange={(event) => setEnquiryPhone(event.target.value)}/></label>

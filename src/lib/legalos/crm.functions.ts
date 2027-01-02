@@ -67,7 +67,7 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
     const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search ?? '');
     let clientQuery = context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId);
     if (clientFilter) clientQuery = clientQuery.or(clientFilter);
-    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').eq('firm_id', data.firmId);
+    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').eq('firm_id', data.firmId);
     if (enquiryFilter) enquiryQuery = enquiryQuery.or(enquiryFilter);
     const [clients, enquiries] = await Promise.all([
       clientQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
@@ -131,7 +131,7 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     await requireActiveFirm(context, data.firmId);
     // The FK includes firm_id. The embedded task query uses the caller's task RLS,
     // never a service-role read. One earliest incomplete task per enquiry is enough.
-    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,updated_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to';
+    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,updated_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at';
     const taskRelation = data.view === 'follow_up'
       ? 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey!inner(id,due_at)'
       : 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey(id,due_at)';
@@ -169,7 +169,7 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     // The select is dynamic only to choose left versus inner embedding; its shape is identical.
     type Record = Pick<Database['public']['Tables']['enquiries']['Row'],
       'id' | 'client_id' | 'name' | 'email' | 'phone' | 'practice_area' | 'message' | 'status' | 'created_at' | 'updated_at' |
-      'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to'> & { next_follow_up: { id: string; due_at: string | null }[] };
+      'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to' | 'stage_entered_at' | 'closed_reason' | 'hold_reason' | 'review_at'> & { next_follow_up: { id: string; due_at: string | null }[] };
     return { records: (result.data ?? []) as unknown as Record[], total: result.count ?? 0, offset: data.offset };
   });
 
@@ -335,7 +335,7 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       urgency: data.urgency,
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
-    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').single();
+    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').single();
     fail(result.error);
     return result.data;
   });
@@ -392,7 +392,7 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
     }
     const result = await context.supabase.from('enquiries').update(updateValues)
       .eq('id', data.id).eq('firm_id', data.firmId).eq('updated_at', current.data.updated_at)
-      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at').maybeSingle();
+      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('The enquiry changed or access was lost. Reopen it before saving.');
     return result.data;
@@ -481,7 +481,7 @@ export const getAccessibleEnquiry = createServerFn({ method: 'GET' })
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
-    const result = await context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,created_at,updated_at')
+    const result = await context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at')
       .eq('firm_id', data.firmId).eq('id', data.id).maybeSingle();
     fail(result.error);
     return result.data;
@@ -1276,6 +1276,8 @@ const crmPipelineStageInput = z.object({
   stage_type: z.enum(['active','won','lost','on_hold']).default('active'),
   is_entry_stage: z.boolean().default(false),
   is_terminal: z.boolean().default(false),
+  required_fields: z.array(z.enum(['contact', 'practice_area', 'conflict_clear', 'consultation', 'owner', 'intake_summary'])).max(6).default([]),
+  target_days: z.number().int().min(1).max(365).nullable().optional(),
 });
 
 export const getCrmPipelines = createServerFn({ method: 'GET' })
@@ -1285,7 +1287,7 @@ export const getCrmPipelines = createServerFn({ method: 'GET' })
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
     const result = await context.supabase.from('crm_pipelines')
-      .select('id,firm_id,name,description,applies_to_practice_areas,is_default,is_active,created_at,updated_at,crm_pipeline_stages(id,firm_id,pipeline_id,name,description,sort_order,colour,stage_type,is_entry_stage,is_terminal,created_at,updated_at)')
+      .select('id,firm_id,name,description,applies_to_practice_areas,is_default,is_active,created_at,updated_at,crm_pipeline_stages(id,firm_id,pipeline_id,name,description,sort_order,colour,stage_type,is_entry_stage,is_terminal,required_fields,target_days,created_at,updated_at)')
       .eq('firm_id', data.firmId).order('name');
     fail(result.error);
     return (result.data ?? []).map(pipeline => ({
@@ -1304,90 +1306,29 @@ export const saveCrmPipeline = createServerFn({ method: 'POST' })
     is_default: z.boolean().default(false),
     is_active: z.boolean().default(true),
     stages: z.array(crmPipelineStageInput).min(2).max(30),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
-    const permission = await context.supabase.rpc('has_firm_role', { _firm: data.firmId, _roles: ['owner'] });
-    fail(permission.error);
-    if (!permission.data) throw new Error('Only firm owners can configure CRM pipelines.');
-    const practiceAreas = normalizePracticeAreas(data.applies_to_practice_areas);
-    if (data.stages.filter(stage => stage.is_entry_stage).length !== 1) throw new Error('A pipeline must have exactly one starting stage.');
-    if (data.stages.filter(stage => stage.stage_type === 'won' || stage.stage_type === 'lost').length > 4) throw new Error('A pipeline can have at most four outcome stages.');
-    let pipelineId = data.id;
-    if (pipelineId) {
-      const existing = await context.supabase.from('crm_pipelines').update({
-        name: data.name, description: data.description || null,
-        applies_to_practice_areas: practiceAreas,
-        is_active: data.is_active, updated_at: new Date().toISOString(),
-      }).eq('id', pipelineId).eq('firm_id', data.firmId).select('id').maybeSingle();
-      fail(existing.error);
-      if (!existing.data) throw new Error('Pipeline not found in this firm.');
-    } else {
-      const created = await context.supabase.from('crm_pipelines').insert({
-        firm_id: data.firmId, name: data.name, description: data.description || null,
-        applies_to_practice_areas: practiceAreas,
-        is_active: data.is_active, created_by: context.userId,
-      }).select('id').single();
-      fail(created.error);
-      if (!created.data) throw new Error('Pipeline could not be created.');
-      pipelineId = created.data.id;
-    }
-    if (data.is_default) {
-      const clearDefault = await context.supabase.from('crm_pipelines').update({ is_default: false })
-        .eq('firm_id', data.firmId).neq('id', pipelineId);
-      fail(clearDefault.error);
-    }
-    if (!data.is_default) {
-      const otherDefault = await context.supabase.from('crm_pipelines').select('id')
-        .eq('firm_id', data.firmId).eq('is_default', true).neq('id', pipelineId).limit(1).maybeSingle();
-      fail(otherDefault.error);
-      if (!otherDefault.data) throw new Error('Keep at least one default pipeline for automatic enquiry assignment.');
-    }
-    const setDefault = await context.supabase.from('crm_pipelines').update({ is_default: data.is_default })
-      .eq('id', pipelineId).eq('firm_id', data.firmId);
-    fail(setDefault.error);
-    const existingStages = await context.supabase.from('crm_pipeline_stages').select('id')
-      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
-    fail(existingStages.error);
-    const requestedIds = data.stages.map(stage => stage.id).filter((id): id is string => !!id);
-    const removedIds = (existingStages.data ?? []).map(stage => stage.id).filter(id => !requestedIds.includes(id));
-    for (const removedId of removedIds) {
-      const usage = await context.supabase.from('enquiries').select('id', { count: 'exact', head: true })
-        .eq('firm_id', data.firmId).eq('pipeline_id', pipelineId).eq('pipeline_stage_id', removedId);
-      fail(usage.error);
-      if ((usage.count ?? 0) > 0) throw new Error('A stage cannot be removed while enquiries are assigned to it. Move those enquiries to another stage first.');
-    }
-    const clearEntry = await context.supabase.from('crm_pipeline_stages').update({ is_entry_stage: false })
-      .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId);
-    fail(clearEntry.error);
-    const savedIds: string[] = [];
-    for (const [index, stage] of data.stages.entries()) {
-      const values = {
-        firm_id: data.firmId, pipeline_id: pipelineId, name: stage.name,
-        description: stage.description || null, sort_order: index,
-        colour: stage.colour, stage_type: stage.stage_type,
-        is_entry_stage: stage.is_entry_stage, is_terminal: stage.is_terminal,
-        updated_at: new Date().toISOString(),
-      };
-      const result = stage.id
-        ? await context.supabase.from('crm_pipeline_stages').update(values).eq('id', stage.id).eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).select('id').maybeSingle()
-        : await context.supabase.from('crm_pipeline_stages').insert(values).select('id').single();
-      fail(result.error);
-      if (!result.data) throw new Error('A pipeline stage could not be saved.');
-      savedIds.push(result.data.id);
-    }
-    const finalRemovedIds = removedIds.filter(id => !savedIds.includes(id));
-    if (finalRemovedIds.length) {
-      const removed = await context.supabase.from('crm_pipeline_stages').delete()
-        .eq('pipeline_id', pipelineId).eq('firm_id', data.firmId).in('id', finalRemovedIds);
-      fail(removed.error);
-    }
-    return { pipelineId };
+    await requireActiveFirm(context, data.firmId);
+    // PostgreSQL validates ownership, the complete configuration and the version,
+    // then saves the default, stages and ordering in a single transaction.
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as (
+      name: string, args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const result = await rpc('save_crm_pipeline_configuration', {
+      _firm_id: data.firmId, _pipeline_id: data.id ?? null, _name: data.name,
+      _description: data.description || null, _practice_areas: normalizePracticeAreas(data.applies_to_practice_areas),
+      _is_default: data.is_default, _is_active: data.is_active, _stages: data.stages,
+      _expected_updated_at: data.expectedUpdatedAt ?? null,
+    });
+    fail(result.error);
+    return { pipelineId: z.uuid().parse(result.data) };
   });
 
 
 export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), pipelineId: z.uuid(), stageId: z.uuid(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(), reason: z.string().trim().max(1000).optional(), reviewAt: z.iso.datetime({ offset: true }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
     const [enquiry, stage] = await Promise.all([
@@ -1414,12 +1355,15 @@ export const moveEnquiryToPipelineStage = createServerFn({ method: 'POST' })
         ? 'consultation_booked'
         : stageName.includes('contact')
           ? 'contacted'
-          : stage.data.stage_type === 'active' && enquiry.data.status === 'declined'
+          : ['active', 'on_hold'].includes(stage.data.stage_type) && enquiry.data.status === 'declined'
             ? 'contacted'
             : enquiry.data.status;
     const update = await context.supabase.from('enquiries').update({
       pipeline_stage_id: data.stageId,
       status: nextStatus,
+      closed_reason: stage.data.stage_type === 'lost' ? data.reason || null : null,
+      hold_reason: stage.data.stage_type === 'on_hold' ? data.reason || null : null,
+      review_at: stage.data.stage_type === 'on_hold' ? data.reviewAt || null : null,
       updated_at: new Date().toISOString(),
     }).eq('id', data.enquiryId).eq('firm_id', data.firmId).eq('updated_at', enquiry.data.updated_at)
       .select('id,pipeline_id,pipeline_stage_id,status').maybeSingle();

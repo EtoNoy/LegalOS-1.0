@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      ask_actions: {
+        Row: {
+          actor: string
+          approved: boolean
+          decided_at: string
+          firm_id: string
+          matter_id: string
+          request_id: string
+          steps: NonNullable<Json>
+          task_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          approved: boolean
+          decided_at?: string
+          firm_id: string
+          matter_id: string
+          request_id: string
+          steps: NonNullable<Json>
+          task_ids: string[]
+        }
+        Update: {
+          actor?: string
+          approved?: boolean
+          decided_at?: string
+          firm_id?: string
+          matter_id?: string
+          request_id?: string
+          steps?: NonNullable<Json>
+          task_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ask_actions_matter_id_firm_id_fkey"
+            columns: ["matter_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id", "firm_id"]
+          },
+        ]
+      }
+      ask_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          firm_id: string
+          id: string
+          questions: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string
+          created_at?: string
+          firm_id: string
+          id: string
+          questions: string[]
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          firm_id?: string
+          id?: string
+          questions?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ask_history_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_events: {
         Row: {
           action: string
@@ -334,8 +409,10 @@ export type Database = {
           is_terminal: boolean
           name: string
           pipeline_id: string
+          required_fields: string[]
           sort_order: number
           stage_type: string
+          target_days: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -349,8 +426,10 @@ export type Database = {
           is_terminal?: boolean
           name: string
           pipeline_id: string
+          required_fields?: string[]
           sort_order?: number
           stage_type?: string
+          target_days?: number | null
           updated_at?: string
         }
         Update: {
@@ -363,8 +442,10 @@ export type Database = {
           is_terminal?: boolean
           name?: string
           pipeline_id?: string
+          required_fields?: string[]
           sort_order?: number
           stage_type?: string
+          target_days?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -747,11 +828,13 @@ export type Database = {
         Row: {
           assigned_to: string | null
           client_id: string | null
+          closed_reason: string | null
           conflict_check_status: string
           consultation_at: string | null
           created_at: string
           email: string | null
           firm_id: string
+          hold_reason: string | null
           id: string
           lead_source: string
           message: string | null
@@ -761,6 +844,8 @@ export type Database = {
           pipeline_stage_id: string
           practice_area: string | null
           referral_details: string | null
+          review_at: string | null
+          stage_entered_at: string | null
           status: string
           updated_at: string
           urgency: string
@@ -769,11 +854,13 @@ export type Database = {
         Insert: {
           assigned_to?: string | null
           client_id?: string | null
+          closed_reason?: string | null
           conflict_check_status?: string
           consultation_at?: string | null
           created_at?: string
           email?: string | null
           firm_id: string
+          hold_reason?: string | null
           id?: string
           lead_source?: string
           message?: string | null
@@ -783,6 +870,8 @@ export type Database = {
           pipeline_stage_id: string
           practice_area?: string | null
           referral_details?: string | null
+          review_at?: string | null
+          stage_entered_at?: string | null
           status?: string
           updated_at?: string
           urgency?: string
@@ -790,11 +879,13 @@ export type Database = {
         Update: {
           assigned_to?: string | null
           client_id?: string | null
+          closed_reason?: string | null
           conflict_check_status?: string
           consultation_at?: string | null
           created_at?: string
           email?: string | null
           firm_id?: string
+          hold_reason?: string | null
           id?: string
           lead_source?: string
           message?: string | null
@@ -804,6 +895,8 @@ export type Database = {
           pipeline_stage_id?: string
           practice_area?: string | null
           referral_details?: string | null
+          review_at?: string | null
+          stage_entered_at?: string | null
           status?: string
           updated_at?: string
           urgency?: string
@@ -1509,6 +1602,54 @@ export type Database = {
           version_ids?: string[]
         }
         Relationships: []
+      }
+      matter_ai_turns: {
+        Row: {
+          actor_id: string
+          answer: string | null
+          created_at: string
+          firm_id: string
+          matter_id: string
+          question: string
+          sources: NonNullable<Json>
+          thread_id: string
+          turn_id: string
+          versions: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string
+          answer?: string | null
+          created_at?: string
+          firm_id: string
+          matter_id: string
+          question: string
+          sources: NonNullable<Json>
+          thread_id: string
+          turn_id: string
+          versions: string[]
+        }
+        Update: {
+          actor_id?: string
+          answer?: string | null
+          created_at?: string
+          firm_id?: string
+          matter_id?: string
+          question?: string
+          sources?: NonNullable<Json>
+          thread_id?: string
+          turn_id?: string
+          versions?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matter_ai_turns_matter_id_fkey"
+            columns: ["matter_id"]
+            isOneToOne: false
+            referencedRelation: "matters"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       matter_disclosure_items: {
         Row: {
@@ -2484,9 +2625,34 @@ export type Database = {
       }
       ai_claim: { Args: { _ticket: string }; Returns: Json }
       ai_coverage: { Args: { _firm: string; _matter: string }; Returns: Json }
+      ai_decide: {
+        Args: {
+          _correction: string
+          _edge: string
+          _expected: number
+          _firm: string
+          _matter: string
+          _verdict: string
+        }
+        Returns: number
+      }
       ai_finish: {
         Args: { _chunks: Json; _failure: string; _lease: string }
         Returns: boolean
+      }
+      ai_firm_evidence: {
+        Args: { _firm: string; _query: number[]; _terms: string }
+        Returns: Json
+      }
+      ai_graph: {
+        Args: {
+          _filter: string
+          _firm: string
+          _history: boolean
+          _matter: string
+          _offset: number
+        }
+        Returns: Json
       }
       ai_match: {
         Args: {
@@ -2495,6 +2661,10 @@ export type Database = {
           _query: number[]
           _terms: string
         }
+        Returns: Json
+      }
+      ai_matter_snapshot: {
+        Args: { _firm: string; _matter: string }
         Returns: Json
       }
       apply_firm_requirement_template_version: {
@@ -2528,6 +2698,10 @@ export type Database = {
         Returns: boolean
       }
       can_access_matter: { Args: { _matter_id: string }; Returns: boolean }
+      can_write_document_storage_object: {
+        Args: { _path: string }
+        Returns: boolean
+      }
       client_fee_balances: {
         Args: {
           _as_of: string
@@ -2545,6 +2719,10 @@ export type Database = {
       }
       complete_failed_document_version_cleanup: {
         Args: { _firm_id: string; _version_id: string }
+        Returns: boolean
+      }
+      consume_matter_ai_generation_slot: {
+        Args: { _firm: string; _matter: string }
         Returns: boolean
       }
       convert_enquiry_to_client: {
@@ -2691,9 +2869,27 @@ export type Database = {
         }
         Returns: string
       }
+      decide_ask_plan: {
+        Args: {
+          _approve: boolean
+          _firm: string
+          _matter: string
+          _request: string
+          _steps: Json
+        }
+        Returns: string[]
+      }
       delete_matter_time_entry: {
         Args: { _entry_id: string; _firm_id: string; _matter_id: string }
         Returns: string
+      }
+      discovery_draft_heads: {
+        Args: { _firm: string }
+        Returns: {
+          draft_id: string
+          draft_title: string
+          matter_id: string
+        }[]
       }
       document_register_page: {
         Args: {
@@ -2718,6 +2914,44 @@ export type Database = {
           _tax: number
         }
         Returns: string
+      }
+      drafting_read: {
+        Args: {
+          _draft: string
+          _firm: string
+          _matter: string
+          _revision: number
+        }
+        Returns: Json
+      }
+      drafting_save: {
+        Args: {
+          _body: Json
+          _draft: string
+          _expected: number
+          _firm: string
+          _matter: string
+          _title: string
+        }
+        Returns: number
+      }
+      evidence_task_create: {
+        Args: {
+          _assignee: string
+          _due: string
+          _firm: string
+          _generation: string
+          _matter: string
+          _ordinal: number
+          _task: string
+          _title: string
+          _version: string
+        }
+        Returns: string
+      }
+      evidence_task_links: {
+        Args: { _firm: string; _tasks: string[] }
+        Returns: Json
       }
       export_document_register: {
         Args: { _filters: Json; _firm_id: string; _search: string }
@@ -2843,6 +3077,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      intake_claim: { Args: Record<PropertyKey, never>; Returns: Json }
+      intake_finish: {
+        Args: { _lease: string; _verdict: string }
+        Returns: boolean
+      }
+      intake_prepare: {
+        Args: {
+          _digest: string
+          _filename: string
+          _firm: string
+          _item: string
+          _matter: string
+          _size: number
+        }
+        Returns: Json
+      }
       is_firm_member: { Args: { _firm: string }; Returns: boolean }
       issue_firm_invoice: {
         Args: { _firm: string; _invoice: string }
@@ -2949,9 +3199,38 @@ export type Database = {
         Args: { _firm: string }
         Returns: undefined
       }
+      save_crm_pipeline_configuration: {
+        Args: {
+          _description: string
+          _expected_updated_at: string
+          _firm_id: string
+          _is_active: boolean
+          _is_default: boolean
+          _name: string
+          _pipeline_id: string
+          _practice_areas: string[]
+          _stages: Json
+        }
+        Returns: string
+      }
       save_firm_settings: {
         Args: { _firm: string; _section: string; _value: Json }
         Returns: Json
+      }
+      search_ask_history: {
+        Args: {
+          _firm: string
+          _matters: boolean
+          _offset: number
+          _term: string
+        }
+        Returns: {
+          at_time: string
+          id: string
+          matter: string
+          questions: string[]
+          title: string
+        }[]
       }
       search_firm_documents: {
         Args: {
@@ -3006,6 +3285,10 @@ export type Database = {
         Returns: Json
       }
       valid_document_tags: { Args: { _tags: string[] }; Returns: boolean }
+      workspace_discovery: {
+        Args: { _firm: string; _terms: string }
+        Returns: Json
+      }
     }
     Enums: {
       firm_role: "owner" | "solicitor" | "staff"
