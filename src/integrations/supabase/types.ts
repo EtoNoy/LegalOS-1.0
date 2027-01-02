@@ -467,6 +467,67 @@ export type Database = {
           },
         ]
       }
+      crm_enquiry_stage_history: {
+        Row: {
+          actor_id: string | null
+          enquiry_id: string
+          entered_at: string
+          firm_id: string
+          follow_up_task_id: string | null
+          from_stage_id: string | null
+          from_stage_name: string | null
+          id: string
+          pipeline_id: string
+          previous_entered_at: string | null
+          to_stage_id: string
+          to_stage_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          enquiry_id: string
+          entered_at: string
+          firm_id: string
+          follow_up_task_id?: string | null
+          from_stage_id?: string | null
+          from_stage_name?: string | null
+          id?: string
+          pipeline_id: string
+          previous_entered_at?: string | null
+          to_stage_id: string
+          to_stage_name: string
+        }
+        Update: {
+          actor_id?: string | null
+          enquiry_id?: string
+          entered_at?: string
+          firm_id?: string
+          follow_up_task_id?: string | null
+          from_stage_id?: string | null
+          from_stage_name?: string | null
+          id?: string
+          pipeline_id?: string
+          previous_entered_at?: string | null
+          to_stage_id?: string
+          to_stage_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_enquiry_stage_history_enquiry_id_firm_id_fkey"
+            columns: ["enquiry_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "enquiries"
+            referencedColumns: ["id", "firm_id"]
+          },
+          {
+            foreignKeyName: "crm_enquiry_stage_history_follow_up_task_id_fkey"
+            columns: ["follow_up_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_pipeline_stages: {
         Row: {
           colour: string
@@ -618,6 +679,45 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "firms"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_stage_follow_up_rules: {
+        Row: {
+          delay_hours: number
+          enabled: boolean
+          firm_id: string
+          pipeline_id: string
+          stage_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          delay_hours: number
+          enabled?: boolean
+          firm_id: string
+          pipeline_id: string
+          stage_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          delay_hours?: number
+          enabled?: boolean
+          firm_id?: string
+          pipeline_id?: string
+          stage_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_stage_follow_up_rules_stage_id_pipeline_id_firm_id_fkey"
+            columns: ["stage_id", "pipeline_id", "firm_id"]
+            isOneToOne: false
+            referencedRelation: "crm_pipeline_stages"
+            referencedColumns: ["id", "pipeline_id", "firm_id"]
           },
         ]
       }
