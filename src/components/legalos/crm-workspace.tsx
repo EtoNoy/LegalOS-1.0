@@ -51,6 +51,7 @@ type EnquiryRecord = {
   conflict_check_status: string; consultation_at: string | null;
   pipeline_id: string; pipeline_stage_id: string; assigned_to: string | null;
   stage_entered_at?: string | null; closed_reason?: string | null; hold_reason?: string | null; review_at?: string | null;
+  preferred_contact?: string; jurisdiction?: string | null; key_date?: string | null; qualification_status?: string; qualification_notes?: string | null;
   next_follow_up?: { id: string; due_at: string | null }[];
 };
 type Tab = 'clients' | 'enquiries' | 'conflicts' | 'pipelines';
@@ -286,6 +287,8 @@ function FirmCrmWorkspace() {
   const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [conflictFilter, setConflictFilter] = useState('all');
   const [enquiryOwnerFilter, setEnquiryOwnerFilter] = useState('all');
+  const [qualificationFilter, setQualificationFilter] = useState<'all' | 'unassessed' | 'needs_information' | 'qualified' | 'not_suitable'>('all');
+  const [reviewDueFilter, setReviewDueFilter] = useState(false);
   const [enquiryView, setEnquiryView] = useState<CrmRegisterView>('open');
   const [clientEditor, setClientEditor] = useState<ClientRecord | null | undefined>(undefined);
   const [returnToClientId, setReturnToClientId] = useState<string | null>(null);
@@ -298,6 +301,11 @@ function FirmCrmWorkspace() {
   const [enquiryEmail, setEnquiryEmail] = useState('');
   const [enquiryPhone, setEnquiryPhone] = useState('');
   const [practiceArea, setPracticeArea] = useState('');
+  const [preferredContact, setPreferredContact] = useState<'unspecified' | 'phone' | 'email' | 'sms' | 'other'>('unspecified');
+  const [jurisdiction, setJurisdiction] = useState('');
+  const [keyDate, setKeyDate] = useState('');
+  const [qualification, setQualification] = useState<'unassessed' | 'needs_information' | 'qualified' | 'not_suitable'>('unassessed');
+  const [qualificationNotes, setQualificationNotes] = useState('');
   const [enquiryMessage, setEnquiryMessage] = useState('');
   const [enquiryStatus, setEnquiryStatus] = useState('new');
   const [enquiryLeadSource, setEnquiryLeadSource] = useState('other');
@@ -314,6 +322,10 @@ function FirmCrmWorkspace() {
   const [followUpAssignee, setFollowUpAssignee] = useState('');
   const [historyEnquiry, setHistoryEnquiry] = useState<EnquiryRecord | null>(null);
   const [enquiryNoteDraft, setEnquiryNoteDraft] = useState('');
+  const [activityChannel, setActivityChannel] = useState<'internal_note' | 'phone' | 'email' | 'meeting' | 'sms' | 'other'>('internal_note');
+  const [activityDirection, setActivityDirection] = useState<'incoming' | 'outgoing'>('outgoing');
+  const [activityOutcome, setActivityOutcome] = useState<'not_applicable' | 'reached' | 'no_answer' | 'message_left' | 'response_received' | 'follow_up_required' | 'appointment_booked' | 'other'>('not_applicable');
+  const [activityOccurred, setActivityOccurred] = useState('');
   const [convertTarget, setConvertTarget] = useState<EnquiryRecord | null>(null);
   const [convertMode, setConvertMode] = useState<'create' | 'link'>('create');
   const [convertClientId, setConvertClientId] = useState('');
@@ -362,7 +374,7 @@ function FirmCrmWorkspace() {
     practiceArea: serverPracticeArea, urgency: urgencyFilter as 'all' | 'low' | 'normal' | 'high' | 'urgent',
     conflict: conflictFilter as 'all' | 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict',
     owner: enquiryOwnerFilter, source: sourceFilter as 'all' | 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other',
-    sort: enquirySort, view: enquiryView,
+    sort: enquirySort, view: enquiryView, qualification: qualificationFilter, reviewDue: reviewDueFilter,
   };
   const clientQuery = useInfiniteQuery({
     queryKey: ['crm', firmId, 'client-register', serverSearch, clientFilters],
@@ -408,20 +420,21 @@ function FirmCrmWorkspace() {
     onSettled: () => refreshTaskViews(queryClient, firmId),
     onError: error => toast.error(error.message),
   });
-  const enquiryNotesQuery = useQuery({
-    queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id],
-    queryFn: () => loadEnquiryNotes({ data: { firmId, enquiryId: enquiryEditor!.id } }),
+  const enquiryNotesQuery = useInfiniteQuery({
+    queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id], initialPageParam: 0,
+    queryFn: ({ pageParam }) => loadEnquiryNotes({ data: { firmId, enquiryId: enquiryEditor!.id, offset: pageParam } }),
+    getNextPageParam: (lastPage, pages) => lastPage.length === 50 ? pages.length * 50 : undefined,
     enabled: !!firmId && !!enquiryEditor?.id,
   });
+  const enquiryNotes = enquiryNotesQuery.data?.pages.flat() ?? [];
   const addEnquiryNoteMutation = useMutation({
     mutationFn: () => {
       if (!enquiryEditor?.id) throw new Error('Save the enquiry before adding a note.');
-      return addEnquiryNote({ data: { firmId, enquiryId: enquiryEditor.id, body: enquiryNoteDraft } });
+      return addEnquiryNote({ data: { firmId, enquiryId: enquiryEditor.id, body: enquiryNoteDraft, channel: activityChannel, direction: activityChannel === 'internal_note' ? 'internal' : activityDirection, outcome: activityChannel === 'internal_note' ? 'not_applicable' : activityOutcome, ...(activityOccurred ? { occurredAt: deadlineInstant(activityOccurred, zone) } : {}) } });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['crm', firmId, 'enquiry-notes', enquiryEditor?.id] });
-      setEnquiryNoteDraft('');
-      toast.success('Enquiry note added.');
+      setEnquiryNoteDraft(''); setActivityOccurred(''); setActivityOutcome('not_applicable'); toast.success('Enquiry activity recorded.');
     },
     onError: error => toast.error(error.message),
   });
@@ -439,7 +452,8 @@ function FirmCrmWorkspace() {
   const registerTotal = query.data?.pages[0]?.total ?? 0;
   const enquiryNow = Date.now();
   const openEnquiry = useCallback((row: EnquiryRecord) => {
-    setEnquiryNoteDraft('');
+    setEnquiryNoteDraft(''); setActivityChannel('internal_note'); setActivityDirection('outgoing'); setActivityOutcome('not_applicable'); setActivityOccurred('');
+    setPreferredContact((row.preferred_contact || 'unspecified') as typeof preferredContact); setJurisdiction(row.jurisdiction ?? ''); setKeyDate(row.key_date ?? ''); setQualification((row.qualification_status || 'unassessed') as typeof qualification); setQualificationNotes(row.qualification_notes ?? '');
     setEnquiryName(row.name); setEnquiryEmail(row.email ?? ''); setEnquiryPhone(row.phone ?? ''); setPracticeArea(row.practice_area ?? ''); setEnquiryMessage(row.message ?? ''); setEnquiryStatus(row.status); setEnquiryLeadSource(row.lead_source || 'other'); setEnquiryReferralDetails(row.referral_details ?? ''); setEnquiryUrgency(row.urgency || 'normal'); setEnquiryConflictStatus(row.conflict_check_status || 'not_started'); setEnquiryConsultationAt(wallInput(row.consultation_at, zone)); setEnquiryPipelineId(row.pipeline_id); setEnquiryAssigneeId(row.assigned_to ?? ''); setEnquiryEditor(row);
   }, [zone]);
 
@@ -566,7 +580,7 @@ function FirmCrmWorkspace() {
       if (!canManuallySetEnquiryStatus(enquiryEditor?.status ?? '', enquiryStatus)) {
         throw new Error('An enquiry cannot be marked converted until it is linked to a client record. That conversion workflow is not available yet.');
       }
-      const fields = { firmId, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: deadlineInstant(enquiryConsultationAt, zone, enquiryEditor?.consultation_at), assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
+      const fields = { firmId, preferred_contact: preferredContact, jurisdiction, key_date: keyDate, qualification_status: qualification, qualification_notes: qualificationNotes, name: enquiryName, email: enquiryEmail, phone: enquiryPhone, practice_area: practiceArea, message: enquiryMessage, status: enquiryStatus as 'new' | 'contacted' | 'consultation_booked' | 'converted' | 'declined', lead_source: enquiryLeadSource as 'website' | 'phone' | 'email' | 'referral' | 'repeat_client' | 'walk_in' | 'other', referral_details: enquiryReferralDetails, urgency: enquiryUrgency as 'low' | 'normal' | 'high' | 'urgent', conflict_check_status: enquiryConflictStatus as 'not_started' | 'in_progress' | 'clear' | 'potential_conflict' | 'conflict', consultation_at: deadlineInstant(enquiryConsultationAt, zone, enquiryEditor?.consultation_at), assigned_to: enquiryAssigneeId, pipeline_id: enquiryPipelineId || undefined, pipeline_stage_id: enquiryEditor?.pipeline_id === enquiryPipelineId ? enquiryEditor.pipeline_stage_id : pipelines.find(pipeline => pipeline.id === enquiryPipelineId)?.crm_pipeline_stages.find(stage => stage.is_entry_stage)?.id };
       return enquiryEditor ? updateEnquiry({ data: { ...fields, id: enquiryEditor.id, expectedUpdatedAt: enquiryEditor.updated_at } }) : createEnquiry({ data: fields });
     },
     onSuccess: async () => { await refresh(); setEnquiryEditor(undefined); toast.success(enquiryEditor ? 'Enquiry updated.' : 'Enquiry recorded.'); },
@@ -615,7 +629,8 @@ function FirmCrmWorkspace() {
     setClientName(row.name); setClientEmail(row.email ?? ''); setClientPhone(row.phone ?? ''); setClientType(row.client_type); setClientStatus(row.status); setClientEditor(row);
   };
   const openNewEnquiry = () => {
-    setEnquiryNoteDraft('');
+    setEnquiryNoteDraft(''); setActivityChannel('internal_note'); setActivityDirection('outgoing'); setActivityOutcome('not_applicable'); setActivityOccurred('');
+    setPreferredContact('unspecified'); setJurisdiction(''); setKeyDate(''); setQualification('unassessed'); setQualificationNotes('');
     setEnquiryName(''); setEnquiryEmail(''); setEnquiryPhone(''); setPracticeArea(''); setEnquiryMessage(''); setEnquiryStatus('new'); setEnquiryLeadSource('other'); setEnquiryReferralDetails(''); setEnquiryUrgency('normal'); setEnquiryConflictStatus('not_started'); setEnquiryConsultationAt(''); setEnquiryPipelineId(''); setEnquiryAssigneeId(userId ?? ''); setEnquiryEditor(null);
   };
   const cancelClientEdit = () => {
@@ -627,10 +642,10 @@ function FirmCrmWorkspace() {
 
   if (!firm) return <FirmOnboarding />;
   const filtersApplied = [statusFilter, ...(tab === 'clients' ? [clientTypeFilter] :
-    [practiceAreaFilter || 'all', urgencyFilter, conflictFilter, enquiryOwnerFilter, sourceFilter, stageFilter])].filter(value => value !== 'all').length;
+    [practiceAreaFilter || 'all', urgencyFilter, conflictFilter, enquiryOwnerFilter, sourceFilter, stageFilter, qualificationFilter, reviewDueFilter ? 'review' : 'all'])].filter(value => value !== 'all').length;
   const clearFilters = () => {
     setSearch(''); setClientStatusFilter('all'); setEnquiryStatusFilter('all'); setClientTypeFilter('all'); setPracticeAreaFilter('');
-    setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setStageFilter('all'); setSourceFilter('all'); setEnquiryView('all');
+    setUrgencyFilter('all'); setConflictFilter('all'); setEnquiryOwnerFilter('all'); setStageFilter('all'); setSourceFilter('all'); setEnquiryView('all'); setQualificationFilter('all'); setReviewDueFilter(false);
   };
   const stageTiming = (row: EnquiryRecord) => {
     if (!row.stage_entered_at) return { label: 'Stage entry date unknown', overdue: false };
@@ -692,6 +707,8 @@ function FirmCrmWorkspace() {
             {crmAssignees.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || 'Firm member'}</option>)}
           </select>
           <select className="select-field" aria-label="Filter enquiries by stage" value={stageFilter} onChange={event => setStageFilter(event.target.value)}><option value="all">All stages</option>{selectedPipeline?.crm_pipeline_stages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select>
+          <select className="select-field" aria-label="Filter enquiries by qualification" value={qualificationFilter} onChange={event => setQualificationFilter(event.target.value as typeof qualificationFilter)}>{['all','unassessed','needs_information','qualified','not_suitable'].map(value => <option key={value} value={value}>{value === 'all' ? 'All qualification outcomes' : titleCase(value)}</option>)}</select>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reviewDueFilter} onChange={event => setReviewDueFilter(event.target.checked)}/> Hold review due</label>
           <select className="select-field" aria-label="Filter enquiries by source" value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}><option value="all">All sources</option>{['website','phone','email','referral','repeat_client','walk_in','other'].map(source => <option key={source} value={source}>{titleCase(source)}</option>)}</select>
           <select className="select-field" aria-label="Sort enquiries" value={enquirySort} onChange={event => setEnquirySort(event.target.value as typeof enquirySort)}><option value="oldest">Oldest first</option><option value="recent">Newest first</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option><option value="consultation">Consultation date</option></select>
         </>}
@@ -734,7 +751,7 @@ function FirmCrmWorkspace() {
       ) : enquiryLayout === 'list' ? (
         <div className="table-wrap record-directory"><table className="data-table"><thead><tr><th>Enquiry</th><th>Stage / priority</th><th>Owner</th><th>Next follow-up</th><th>Conflict</th><th>Received</th><th>Actions</th></tr></thead><tbody>
           {visibleEnquiries.map(row => <tr key={row.id}>
-            <td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.practice_area || 'Practice area not specified'} · {titleCase(row.lead_source)}</div><div className="table-subtext">{row.email || row.phone || 'No contact details'}</div></td>
+            <td><button type="button" className="table-name crm-client-open" onClick={() => openEnquiry(row)}>{row.name}</button><div className="table-subtext">{row.practice_area || 'Practice area not specified'} · {titleCase(row.lead_source)}</div><div className="table-subtext">{row.email || row.phone || 'No contact details'}</div>{row.qualification_status && <div className="table-subtext">{titleCase(row.qualification_status)}</div>}</td>
             <td data-label="Stage / priority"><p>{stageName(row)}</p><div className={stageTiming(row).overdue ? 'text-xs font-medium text-destructive' : 'table-subtext'}>{stageTiming(row).label}{stageTiming(row).overdue ? ' · target exceeded' : ''}</div>{row.review_at && <div className="table-subtext">Review: {new Date(row.review_at).toLocaleString('en-AU', { timeZone: zone })}</div>}<span className={row.urgency === 'urgent' ? 'text-destructive font-medium' : 'text-muted-foreground'}>{titleCase(row.urgency)} priority</span></td>
             <td data-label="Owner">{ownerName(row)}</td>
             <td data-label="Next follow-up"><span className={followUpLabel(row).due ? 'text-destructive font-medium' : 'text-muted-foreground'}>{followUpLabel(row).label}</span>{row.consultation_at && <div className="table-subtext">Consultation: {new Date(row.consultation_at).toLocaleString('en-AU', { timeZone: zone })}</div>}</td>
@@ -755,7 +772,7 @@ function FirmCrmWorkspace() {
                 {stageRows.map(row => <article key={row.id} className="rounded border bg-background p-3 space-y-2">
                   <button type="button" className="font-medium text-left hover:underline" onClick={() => openEnquiry(row)}>{row.name}</button>
                   <p className="text-xs text-muted-foreground">{row.practice_area || 'Practice area not specified'}</p>
-                  <p className="text-xs text-muted-foreground">Owner: {ownerName(row)}</p>
+                  <p className="text-xs text-muted-foreground">Owner: {ownerName(row)}</p>{row.qualification_status && row.qualification_status !== 'unassessed' && <p className="text-xs text-muted-foreground">Qualification: {titleCase(row.qualification_status)}</p>}
                   <p className={stageTiming(row).overdue ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}>{stageTiming(row).label}{stageTiming(row).overdue ? ' · target exceeded' : ''}</p>
                   {row.review_at && <p className={Date.parse(row.review_at) <= enquiryNow ? 'text-xs text-destructive font-medium' : 'text-xs text-muted-foreground'}>Review: {new Date(row.review_at).toLocaleString('en-AU', { timeZone: zone })}</p>}
                   <div className="flex flex-wrap gap-1 text-xs"><span className="rounded bg-muted px-2 py-1">{titleCase(row.lead_source || 'other')}</span><span className={row.urgency === 'urgent' ? 'rounded bg-destructive/10 text-destructive px-2 py-1 font-medium' : row.urgency === 'high' ? 'rounded bg-muted px-2 py-1 font-medium' : 'rounded bg-muted px-2 py-1'}>{titleCase(row.urgency || 'normal')} priority</span><span className="rounded bg-muted px-2 py-1">Conflict: {titleCase(row.conflict_check_status || 'not_started')}</span></div>
@@ -901,6 +918,15 @@ function FirmCrmWorkspace() {
           {possibleExistingClientsForEnquiry.length > 0 && <div className="notice-band" role="status"><strong>Check for an existing client before converting</strong><p>This enquiry shares an email address or phone number with these client records. Review them before creating a new client.</p><ul>{possibleExistingClientsForEnquiry.map(client => <li key={client.id}>{client.name}{client.email ? ` · ${client.email}` : ''}{client.phone ? ` · ${client.phone}` : ''}</li>)}</ul></div>}
           {possibleExistingEnquiries.length > 0 && <div className="notice-band" role="status"><strong>Possible duplicate enquiry</strong><p>These open enquiries share this email address or phone number. Check whether this is an existing conversation before recording another.</p><ul>{possibleExistingEnquiries.map(item => <li key={item.id}>{item.name} · {titleCase(item.status)} · {dateLabel(item.created_at)}</li>)}</ul></div>}
           <label>Practice area<input className="field" list="crm-enquiry-practice-area-options" maxLength={120} placeholder="e.g. Criminal defence, family law" value={practiceArea} onChange={(event) => setPracticeArea(event.target.value)}/><datalist id="crm-enquiry-practice-area-options">{knownPracticeAreas.map(area => <option key={area} value={area}/>)}</datalist><span className="muted-copy">Choose a configured area or enter another one. This determines which active enquiry pipeline receives the enquiry.</span></label>
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer font-medium">Intake &amp; qualification{qualification !== 'unassessed' ? ' · ' + titleCase(qualification) : ''}</summary>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              <label>Preferred contact<select className="select-field" value={preferredContact} onChange={event => setPreferredContact(event.target.value as typeof preferredContact)}>{['unspecified','phone','email','sms','other'].map(method => <option key={method} value={method}>{titleCase(method)}</option>)}</select></label>
+              <label>Jurisdiction / location<input className="field" value={jurisdiction} maxLength={120} onChange={event => setJurisdiction(event.target.value)} placeholder="e.g. NSW"/></label>
+              <label>Reported key date<input className="field" type="date" value={keyDate} onChange={event => setKeyDate(event.target.value)}/><span className="muted-copy">For intake triage only, not a verified legal deadline.</span></label>
+              <label>Qualification<select className="select-field" value={qualification} onChange={event => setQualification(event.target.value as typeof qualification)}>{['unassessed','needs_information','qualified','not_suitable'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
+            </div><label className="block mt-3">Qualification notes<textarea className="field" rows={3} value={qualificationNotes} maxLength={2000} onChange={event => setQualificationNotes(event.target.value)} placeholder="Scope, next steps, information still needed…"/></label>
+          </details>
           <label>Enquiry notes<textarea className="field" rows={4} maxLength={5000} value={enquiryMessage} onChange={(event) => setEnquiryMessage(event.target.value)}/></label>
           <label>Enquiry owner<select className="select-field" value={enquiryAssigneeId} onChange={event => setEnquiryAssigneeId(event.target.value)}>
             <option value="">Unassigned</option>
@@ -922,16 +948,21 @@ function FirmCrmWorkspace() {
             </ul> : <p className="muted-copy">No follow-up tasks linked to this enquiry.</p>}
           </section>}
           {enquiryEditor && <section className="space-y-3 rounded-lg border border-border p-4">
-            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Internal notes</h3><span className="text-xs text-muted-foreground">Visible to firm members</span></div>
-            {enquiryNotesQuery.isPending ? <p className="muted-copy">Loading notes…</p> : enquiryNotesQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryNotesQuery.error.message}</p> : enquiryNotesQuery.data?.length ? <ol className="space-y-3 max-h-64 overflow-y-auto">
-              {enquiryNotesQuery.data.map(note => <li key={note.id} className="border-b border-border pb-3 last:border-0">
-                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{note.author_name}</strong><time className="text-xs text-muted-foreground">{new Date(note.created_at).toLocaleString('en-AU')}</time></div>
-                <p className="mt-1 text-sm whitespace-pre-wrap break-words">{note.body}</p>
+            <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Enquiry activity</h3><span className="text-xs text-muted-foreground">Visible to firm members</span></div>
+            {enquiryNotesQuery.isPending ? <p className="muted-copy">Loading notes…</p> : enquiryNotesQuery.error ? <p className="text-sm text-destructive" role="alert">{enquiryNotesQuery.error.message}</p> : enquiryNotes.length ? <ol className="space-y-3 max-h-64 overflow-y-auto">
+              {enquiryNotes.map(note => <li key={note.id} className="border-b border-border pb-3 last:border-0">
+                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{titleCase(note.channel)}{note.direction !== 'internal' ? ' · ' + titleCase(note.direction) : ''}{note.outcome !== 'not_applicable' ? ' · ' + titleCase(note.outcome) : ''}</strong><time className="text-xs text-muted-foreground">Logged {new Date(note.created_at).toLocaleString('en-AU', { timeZone: zone })}</time></div>
+                <p className="muted-copy">{note.author_name}{note.occurred_at ? ' · Occurred ' + new Date(note.occurred_at).toLocaleString('en-AU', { timeZone: zone }) : ''}</p><p className="mt-1 text-sm whitespace-pre-wrap break-words">{note.body}</p>
               </li>)}
-            </ol> : <p className="muted-copy">No internal notes recorded.</p>}
+            </ol> : <p className="muted-copy">No activity recorded.</p>}
+            {enquiryNotesQuery.hasNextPage && <Button type="button" size="sm" variant="outline" disabled={enquiryNotesQuery.isFetchingNextPage} onClick={() => enquiryNotesQuery.fetchNextPage()}>Load earlier activity</Button>}
             <div className="space-y-2">
-              <label className="block text-sm font-medium">Add note<textarea className="field mt-1" rows={3} maxLength={10000} value={enquiryNoteDraft} onChange={event => setEnquiryNoteDraft(event.target.value)} placeholder="Record a call, instruction, concern or internal update…"/></label>
-              <div className="flex justify-end"><Button type="button" onClick={() => addEnquiryNoteMutation.mutate()} size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Adding…' : 'Add note'}</Button></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label>Activity type<select className="select-field" value={activityChannel} onChange={event => { setActivityChannel(event.target.value as typeof activityChannel); setActivityOutcome('not_applicable'); }}>{['internal_note','phone','email','meeting','sms','other'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
+                {activityChannel !== 'internal_note' && <><label>Direction<select className="select-field" value={activityDirection} onChange={event => setActivityDirection(event.target.value as typeof activityDirection)}><option value="outgoing">Outgoing</option><option value="incoming">Incoming</option></select></label><label>Outcome<select className="select-field" value={activityOutcome} onChange={event => setActivityOutcome(event.target.value as typeof activityOutcome)}>{['not_applicable','reached','no_answer','message_left','response_received','follow_up_required','appointment_booked','other'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label></>}
+                <label>Actual occurrence ({zone}, optional)<input className="field" type="datetime-local" value={activityOccurred} onChange={event => setActivityOccurred(event.target.value)}/></label>
+              </div><label className="block text-sm font-medium">Activity details<textarea className="field mt-1" rows={3} maxLength={10000} value={enquiryNoteDraft} onChange={event => setEnquiryNoteDraft(event.target.value)} placeholder="Record a call, instruction, concern or internal update…"/></label>
+              <div className="flex justify-end"><Button type="button" onClick={() => addEnquiryNoteMutation.mutate()} size="sm" disabled={!enquiryNoteDraft.trim() || addEnquiryNoteMutation.isPending}>{addEnquiryNoteMutation.isPending ? 'Recording…' : 'Record activity'}</Button></div>
             </div>
           </section>}
           <p className="muted-copy">Move this enquiry through its configured pipeline from the board. Use Convert to create or link a client record; an enquiry cannot be marked successful by simply changing its stage.</p>

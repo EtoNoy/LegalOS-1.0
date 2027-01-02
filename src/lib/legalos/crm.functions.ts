@@ -35,6 +35,11 @@ const enquiryFields = {
   pipeline_id: z.uuid().optional(),
   pipeline_stage_id: z.uuid().optional(),
   assigned_to: z.union([z.uuid(), z.literal('')]).optional(),
+  preferred_contact: z.enum(['unspecified','phone','email','sms','other']).optional(),
+  jurisdiction: z.string().trim().max(120).optional(),
+  key_date: z.union([z.iso.date(), z.literal('')]).optional(),
+  qualification_status: z.enum(['unassessed','needs_information','qualified','not_suitable']).optional(),
+  qualification_notes: z.string().trim().max(2000).optional(),
 };
 
 function fail(error: { message: string } | null) {
@@ -67,7 +72,7 @@ export const getCrmWorkspace = createServerFn({ method: 'GET' })
     const enquiryFilter = buildSearchOrFilter(['name', 'email', 'phone', 'practice_area', 'message'], data.search ?? '');
     let clientQuery = context.supabase.from('clients').select('id,firm_id,name,email,phone,client_type,status,created_at,updated_at').eq('firm_id', data.firmId);
     if (clientFilter) clientQuery = clientQuery.or(clientFilter);
-    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').eq('firm_id', data.firmId);
+    let enquiryQuery = context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,preferred_contact,jurisdiction,key_date,qualification_status,qualification_notes,created_at,updated_at').eq('firm_id', data.firmId);
     if (enquiryFilter) enquiryQuery = enquiryQuery.or(enquiryFilter);
     const [clients, enquiries] = await Promise.all([
       clientQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).range(data.offset, data.offset + data.limit - 1),
@@ -122,6 +127,8 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     urgency: z.enum(['all', 'low', 'normal', 'high', 'urgent']).default('all'),
     conflict: z.enum(['all', 'not_started', 'in_progress', 'clear', 'potential_conflict', 'conflict']).default('all'),
     owner: z.union([z.uuid(), z.enum(['all', 'unassigned', 'mine'])]).default('all'),
+    qualification: z.enum(['all','unassessed','needs_information','qualified','not_suitable']).default('all'),
+    reviewDue: z.boolean().default(false),
     source: z.enum(['all', 'website', 'phone', 'email', 'referral', 'repeat_client', 'walk_in', 'other']).default('all'),
     view: z.enum(['all', 'follow_up', 'stale', 'consultations', 'closed', 'open']).default('all'),
     sort: z.enum(['recent', 'oldest', 'name_asc', 'name_desc', 'consultation']).default('oldest'),
@@ -131,7 +138,7 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     await requireActiveFirm(context, data.firmId);
     // The FK includes firm_id. The embedded task query uses the caller's task RLS,
     // never a service-role read. One earliest incomplete task per enquiry is enough.
-    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,updated_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at';
+    const columns = 'id,client_id,name,email,phone,practice_area,message,status,created_at,updated_at,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,preferred_contact,jurisdiction,key_date,qualification_status,qualification_notes';
     const taskRelation = data.view === 'follow_up'
       ? 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey!inner(id,due_at)'
       : 'next_follow_up:tasks!tasks_enquiry_id_firm_id_fkey(id,due_at)';
@@ -152,6 +159,8 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     if (data.source !== 'all') query = query.eq('lead_source', data.source);
     if (data.owner === 'unassigned') query = query.is('assigned_to', null);
     else if (data.owner !== 'all') query = query.eq('assigned_to', data.owner === 'mine' ? context.userId : data.owner);
+    if (data.qualification !== 'all') query = query.eq('qualification_status', data.qualification);
+    if (data.reviewDue) query = query.not('status', 'in', '(converted,declined)').lte('review_at', now.toISOString());
     if (data.view === 'closed') query = query.in('status', ['converted', 'declined']);
     if (['open', 'follow_up', 'stale', 'consultations'].includes(data.view)) query = query.not('status', 'in', '(converted,declined)');
     if (data.view === 'follow_up') query = query.lte('next_follow_up.due_at', now.toISOString());
@@ -169,7 +178,7 @@ export const getCrmEnquiryRegister = createServerFn({ method: 'GET' })
     // The select is dynamic only to choose left versus inner embedding; its shape is identical.
     type Record = Pick<Database['public']['Tables']['enquiries']['Row'],
       'id' | 'client_id' | 'name' | 'email' | 'phone' | 'practice_area' | 'message' | 'status' | 'created_at' | 'updated_at' |
-      'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to' | 'stage_entered_at' | 'closed_reason' | 'hold_reason' | 'review_at'> & { next_follow_up: { id: string; due_at: string | null }[] };
+      'lead_source' | 'referral_details' | 'urgency' | 'conflict_check_status' | 'consultation_at' | 'pipeline_id' | 'pipeline_stage_id' | 'assigned_to' | 'stage_entered_at' | 'closed_reason' | 'hold_reason' | 'review_at' | 'preferred_contact' | 'jurisdiction' | 'key_date' | 'qualification_status' | 'qualification_notes'> & { next_follow_up: { id: string; due_at: string | null }[] };
     return { records: (result.data ?? []) as unknown as Record[], total: result.count ?? 0, offset: data.offset };
   });
 
@@ -335,7 +344,9 @@ export const createCrmEnquiry = createServerFn({ method: 'POST' })
       urgency: data.urgency,
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
-    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').single();
+      preferred_contact: data.preferred_contact ?? 'unspecified', jurisdiction: data.jurisdiction || null,
+      key_date: data.key_date || null, qualification_status: data.qualification_status ?? 'unassessed', qualification_notes: data.qualification_notes || null,
+    }).select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,preferred_contact,jurisdiction,key_date,qualification_status,qualification_notes,created_at,updated_at').single();
     fail(result.error);
     return result.data;
   });
@@ -369,6 +380,11 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
       conflict_check_status: data.conflict_check_status,
       consultation_at: data.consultation_at || null,
     };
+    if (data.preferred_contact !== undefined) updateValues.preferred_contact = data.preferred_contact;
+    if (data.jurisdiction !== undefined) updateValues.jurisdiction = data.jurisdiction || null;
+    if (data.key_date !== undefined) updateValues.key_date = data.key_date || null;
+    if (data.qualification_status !== undefined) updateValues.qualification_status = data.qualification_status;
+    if (data.qualification_notes !== undefined) updateValues.qualification_notes = data.qualification_notes || null;
     if (data.assigned_to !== undefined) {
       const assignedTo = data.assigned_to || null;
       if (assignedTo) {
@@ -392,7 +408,7 @@ export const updateCrmEnquiry = createServerFn({ method: 'POST' })
     }
     const result = await context.supabase.from('enquiries').update(updateValues)
       .eq('id', data.id).eq('firm_id', data.firmId).eq('updated_at', current.data.updated_at)
-      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at').maybeSingle();
+      .select('id,firm_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,preferred_contact,jurisdiction,key_date,qualification_status,qualification_notes,created_at,updated_at').maybeSingle();
     fail(result.error);
     if (!result.data) throw new Error('The enquiry changed or access was lost. Reopen it before saving.');
     return result.data;
@@ -481,7 +497,7 @@ export const getAccessibleEnquiry = createServerFn({ method: 'GET' })
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
-    const result = await context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,created_at,updated_at')
+    const result = await context.supabase.from('enquiries').select('id,firm_id,client_id,name,email,phone,practice_area,message,status,lead_source,referral_details,urgency,conflict_check_status,consultation_at,pipeline_id,pipeline_stage_id,assigned_to,stage_entered_at,closed_reason,hold_reason,review_at,preferred_contact,jurisdiction,key_date,qualification_status,qualification_notes,created_at,updated_at')
       .eq('firm_id', data.firmId).eq('id', data.id).maybeSingle();
     fail(result.error);
     return result.data;
@@ -1051,14 +1067,14 @@ export const getCrmEnquiryFollowUps = createServerFn({ method: 'GET' })
 
 export const getCrmEnquiryNotes = createServerFn({ method: 'GET' })
   .middleware([attachFirmSession, requireSupabaseAuth])
-  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid() }).parse(input))
+  .validator(input => firmIdSchema.extend({ enquiryId: z.uuid(), offset: z.number().int().min(0).max(10000000).default(0) }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     await requireActiveFirm(context, data.firmId);
     const result = await context.supabase.from('crm_enquiry_notes')
-      .select('id,author_id,body,created_at')
+      .select('id,author_id,body,created_at,channel,direction,outcome,occurred_at')
       .eq('firm_id', data.firmId).eq('enquiry_id', data.enquiryId)
-      .order('created_at', { ascending: false }).limit(100);
+      .order('created_at', { ascending: false }).order('id').range(data.offset, data.offset + 49);
     fail(result.error);
     const rows = result.data ?? [];
     const directory = await loadFirmMemberDirectory(context.supabase, data.firmId);
@@ -1074,16 +1090,20 @@ export const addCrmEnquiryNote = createServerFn({ method: 'POST' })
   .validator(input => firmIdSchema.extend({
     enquiryId: z.uuid(),
     body: z.string().trim().min(1, 'Enter a note before saving.').max(10000),
+    channel: z.enum(['internal_note','phone','email','meeting','sms','other']).default('internal_note'), direction: z.enum(['internal','incoming','outgoing']).default('internal'),
+    outcome: z.enum(['not_applicable','reached','no_answer','message_left','response_received','follow_up_required','appointment_booked','other']).default('not_applicable'), occurredAt: z.iso.datetime({ offset: true }).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     await requireActiveFirm(context, data.firmId);
+    if (data.occurredAt && Date.parse(data.occurredAt) > Date.now()) throw new Error('Actual contact time cannot be in the future.');
     const enquiry = await context.supabase.from('enquiries').select('id')
       .eq('id', data.enquiryId).eq('firm_id', data.firmId).maybeSingle();
     fail(enquiry.error);
     if (!enquiry.data) throw new Error('Enquiry not found in this firm.');
     const result = await context.supabase.from('crm_enquiry_notes').insert({
-      firm_id: data.firmId, enquiry_id: data.enquiryId, author_id: context.userId, body: data.body,
-    }).select('id,author_id,body,created_at').single();
+      firm_id: data.firmId, enquiry_id: data.enquiryId, author_id: context.userId, body: data.body, channel: data.channel,
+      direction: data.channel === 'internal_note' ? 'internal' : data.direction, outcome: data.channel === 'internal_note' ? 'not_applicable' : data.outcome, occurred_at: data.occurredAt ?? null,
+    }).select('id,author_id,body,created_at,channel,direction,outcome,occurred_at').single();
     fail(result.error);
     return result.data;
   });
