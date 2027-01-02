@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { ClientProfile } from './client-profile';
 
 const mocks = vi.hoisted(() => ({
-  profile: vi.fn(), documents: vi.fn(), enquiries: vi.fn(), activities: vi.fn(), openRecord: vi.fn(),
+  profile: vi.fn(), documents: vi.fn(), enquiries: vi.fn(), activities: vi.fn(), openRecord: vi.fn(), contacts: vi.fn(), saveContact: vi.fn(),
 }));
 vi.mock('./firm-context', () => ({ useFirm: () => ({ firm: { id: 'firm' }, userId: 'user' }) }));
 vi.mock('./global-search-context', () => ({ useGlobalSearchRequest: () => ({ openRecord: mocks.openRecord }) }));
@@ -13,6 +13,9 @@ vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/lib/legalos/crm.functions', () => ({
   getClientProfile: mocks.profile, getClientActivityPage: mocks.activities, getCrmClientDocumentRegister: mocks.documents,
   getCrmClientEnquiryHistory: mocks.enquiries, addClientActivity: vi.fn(), addClientFollowUp: vi.fn(), setClientFollowUpCompleted: vi.fn(),
+}));
+vi.mock('@/lib/legalos/crm-client-relationships.functions', () => ({
+  getCrmRelatedContacts: mocks.contacts, saveCrmRelatedContact: mocks.saveContact, getCrmDuplicateReview: vi.fn(),
 }));
 vi.mock('./client-fees', () => ({ ClientFees: () => null }));
 vi.mock('./client-matter-finder', () => ({ RelatedMatter: () => null }));
@@ -34,6 +37,8 @@ function mount() {
   mocks.enquiries.mockResolvedValue({ records: [{ id: 'enquiry', name: 'Original synthetic enquiry', practice_area: 'Family law', lead_source: 'referral', conflict_check_status: 'clear', status: 'converted', created_at: date, assigned_to: null }], total: 1, offset: 0 });
   mocks.documents.mockResolvedValue({ records: [{ id: 'doc', name: 'Direct synthetic client document', matter_id: null, category: 'Correspondence', status: 'final', created_at: date }], total: 1, nextCursor: null });
   mocks.activities.mockResolvedValue({ records: [], total: 0, offset: 0, limit: 100 });
+  mocks.contacts.mockResolvedValue({ records: [{ id: 'related-contact', name: 'Synthetic Director', relationship: 'Director', email: 'director@example.invalid', phone: null, notes: null, is_primary: true, archived_at: null, updated_at: date }], total: 1, offset: 0 });
+  mocks.saveContact.mockResolvedValue({ id: 'related-contact' });
   render(<QueryClientProvider client={client}><ClientProfile clientId="client" backLabel="Back to enquiries" onBack={vi.fn()} onEdit={vi.fn()}/></QueryClientProvider>);
 }
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -62,4 +67,17 @@ it('sends search and channel changes to the full activity register, not just its
   fireEvent.change(await screen.findByRole('combobox', { name: 'Filter activity type' }), { target: { value: 'phone' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Search client activity' }), { target: { value: "O'Connor" } });
   await waitFor(() => expect(mocks.activities).toHaveBeenCalledWith({ data: { firmId: 'firm', clientId: 'client', offset: 0, limit: 100, search: "O'Connor", channel: 'phone' } }));
+});
+
+it('loads client contacts only from the chosen client and submits a version-checked edit', async () => {
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Contacts' }));
+  expect(await screen.findByText('Synthetic Director')).toBeTruthy();
+  expect(mocks.contacts).toHaveBeenCalledWith({ data: { firmId: 'firm', clientId: 'client', archived: false, offset: 0 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Synthetic Director' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Updated Director' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save contact' }));
+  await waitFor(() => expect(mocks.saveContact).toHaveBeenCalledWith({ data: expect.objectContaining({
+    firmId: 'firm', clientId: 'client', id: 'related-contact', expectedUpdatedAt: date, name: 'Updated Director', isPrimary: true,
+  }) }));
 });
